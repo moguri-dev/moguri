@@ -318,7 +318,7 @@ function SideConversation({ sdk, session, snapshot, onSlash, editorFor, onDirty,
   return <><SessionCoordinationPanel key={`${sdk.profileId}:${session.id}`} sdk={sdk} session={session} snapshot={snapshot} onDirty={setCoordinationDirty} />
     <p className="side-read-only" data-side-session-id={session.id}><Icon name="ReadOnly" /><strong>Read-only</strong> / main chat context refreshes for each new question</p>
     {renderTranscript(session)}
-    {question && <QuestionCard key={question.id} sdk={sdk} question={question} onDirty={setQuestionDirty} />}
+    {question && <QuestionCard key={question.batch?.id ?? question.id} sdk={sdk} question={question} questions={snapshot.questions} onDirty={setQuestionDirty} />}
     {session.pendingApproval && <section className="side-approval" aria-label="Side read approval"><div className="approval-body">
       <ApprovalCall call={session.pendingApproval.call} snapshot={snapshot} /></div>
       <ApprovalActions key={session.pendingApproval.id} sdk={sdk} session={session} busy={busy} run={run} /></section>}

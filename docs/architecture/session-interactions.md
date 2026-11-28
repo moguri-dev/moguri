@@ -519,6 +519,21 @@ clears it only after acknowledgement. Existing side-chat and draft boundaries
 remain intact. On short windows the ordinary composer becomes one row while a
 question is pending, without clearing its draft or changing its shortcuts.
 
+### Batched questions
+
+When the model asks related questions together (D83), the card is titled "Your
+answers are needed" and shows one question at a time with the same choice list,
+Other field and Skip. Choosing an answer, or Enter in Other, saves it and moves
+to the next unanswered question; Previous/Next and the arrow keys move freely.
+After the last question, "Check your answers" lists every question with its
+answer; each row reopens that question. Send stays disabled until every
+question is answered or skipped, then sends them all at once (Cmd/Ctrl+Enter
+inside the card). Each choice is saved through `questions.saveDraft`, so a
+reload or the TUI shows the same unsent answers. A question already settled by
+the Autopilot Max decision provider is shown read-only. The composer never
+answers a batch and keeps queueing ordinary input; the card is keyed by its
+batch so moving between questions never loses typed text.
+
 Before this change the repeated generated macOS arm64 foundation checks passed:
 six intercepted provider requests, 32.57-ms cancellation; 1,000 WAL events,
 0.065-ms append p95 and 0.485-ms rebuild; owned PTY cancellation 152.78 ms with

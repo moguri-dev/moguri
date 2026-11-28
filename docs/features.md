@@ -615,6 +615,8 @@ Real structured clarifications record actual user answers and retain them by
 default, with an explicit opt-out. Answers never grant tool/Git permissions.
 Desktop [answer controls](architecture/session-interactions.md#direct-question-answers)
 use a scrollable choice list and a blank Other field that sends on Enter.
+Related questions arrive together: the desktop and TUI step through them, keep
+unsent answers for every client, and send every answer at once after a review.
 Documents can associate with profile folders and project work items. Explicit
 reviewed repository copies preserve complete history under `artifacts/`, with an
 optional new local Git branch. No checkout, push or unrelated staging changes;

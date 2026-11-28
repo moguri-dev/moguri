@@ -20,7 +20,7 @@ import { ChatComposer } from "./ChatComposer.tsx";
 import { AttentionPanel, SuggestionsPanel, ConfigurationProposals } from "./EngagementPanels.tsx";
 import { AttachmentChip } from "./ContextAttachments.tsx";
 import { SandboxPanel } from "./SandboxPanel.tsx";
-import { ModelAdvice, QuestionCard } from "./QuestionCard.tsx";
+import { ModelAdvice, QuestionCard, questionBatch } from "./QuestionCard.tsx";
 import { SessionBudgetSummary } from "./BudgetControls.tsx";
 import { MyWorkFiltersSchema, RoundupFiltersSchema, autonomyLabel, envLabel, parse, type MyWorkFilters, type RoundupFilters } from "@moguri-dev/sdk";
 import { ActivityRow, CurrentActivity, TurnActions } from "./ChatActivity.tsx";
@@ -759,7 +759,8 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       {continuedWork.prUrl && <button type="button" onClick={() => void run(async () => { await window.moguri.openExternal(continuedWork.prUrl!); })}>Open published PR</button>}
     </section>}
     <Timeline key={JSON.stringify([client.profileId, session.id])} session={session} editor={editorFor(session)} snapshot={snapshot} run={run} client={client} modal={setNativeModal} />
-    {pendingQuestion && <QuestionCard key={pendingQuestion.id} sdk={client} question={pendingQuestion} onDirty={questionDirtyChanged} decisionPending={decisionReview?.source.kind === "question" && decisionReview.source.questionId === pendingQuestion.id} />}
+    {pendingQuestion && <QuestionCard key={pendingQuestion.batch?.id ?? pendingQuestion.id} sdk={client} question={pendingQuestion} questions={snapshot.questions} onDirty={questionDirtyChanged}
+      decisionPending={questionBatch(snapshot.questions, pendingQuestion).some((question) => decisionReview?.source.kind === "question" && question.id === decisionReview.source.questionId)} />}
     {session.kind === "metachat" && <ConfigurationProposals sdk={client} snapshot={snapshot} session={session} modal={setNativeModal} />}
     <RepositoryProposal key={`${client.profileId}:${session.id}`} sdk={client} session={session} snapshot={snapshot} />
     <InstallerPreference key={`installer:${client.profileId}:${session.id}`} sdk={client} session={session} snapshot={snapshot} />

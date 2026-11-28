@@ -238,3 +238,50 @@ test("the question card offers Skip in its top-right corner and an inline Other,
     await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });
+
+test("related questions show one at a time, keep unsent answers across a reload and reach the model together after review", async () => {
+  const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();
+  await fixture.configure();
+  const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."], env: { ...process.env, MOGURI_STATE_DIR: join(fixture.directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
+  try {
+    const page = await app.firstWindow(), failures: string[] = [];
+    page.on("pageerror", (error) => failures.push(error.message));
+    await page.getByRole("textbox", { name: "Prompt", exact: true }).fill("generated batched questions");
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    const card = page.getByRole("region", { name: "User questions", exact: true }), send = card.getByRole("button", { name: /^Send/ });
+    const drafts = () => sdk.getState().snapshot!.questions.map((question) => question.draft ?? null);
+    await expect(card.getByRole("group", { name: "Question 1 of 3", exact: true })).toContainText("Choose a generated summary scope?");
+    await expect(send).toBeDisabled();
+    await card.getByRole("button", { name: "Generated search summary", exact: true }).click();
+    await expect(card.getByRole("group", { name: "Question 2 of 3", exact: true })).toContainText("Choose a generated model?");
+    await card.getByRole("textbox", { name: "Other answer", exact: true }).fill("Generated custom model");
+    await card.getByRole("textbox", { name: "Other answer", exact: true }).press("Enter");
+    await expect(card.getByRole("group", { name: "Question 3 of 3", exact: true })).toContainText("Where should the generated change land?");
+    await card.getByRole("button", { name: "Skip", exact: true }).click();
+    const review = card.getByRole("group", { name: "Check your answers", exact: true });
+    await expect(review.getByRole("listitem")).toHaveText([/Generated search summary/, /Generated custom model/, /Skipped/]);
+    await expect.poll(drafts).toEqual([{ text: "Generated search summary" }, { text: "Generated custom model", other: true }, { skipped: true }]);
+    expect(fixture.requests).toHaveLength(1);
+    await page.reload();
+    await expect(review.getByRole("listitem")).toHaveText([/Generated search summary/, /Generated custom model/, /Skipped/]);
+    await review.getByRole("button", { name: /^Edit answer 1:/ }).click();
+    await expect(card.getByRole("button", { name: "Generated search summary", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("1");
+    await expect(review.getByRole("listitem").first()).toContainText("Generated page summary");
+    await card.getByRole("button", { name: "Previous question", exact: true }).click();
+    await expect(card.getByRole("group", { name: "Question 3 of 3", exact: true })).toBeVisible();
+    await card.getByRole("button", { name: "Review answers", exact: true }).click();
+    await page.setViewportSize({ width: 840, height: 620 });
+    await expect(send).toBeInViewport({ ratio: 1 });
+    await mkdir(resolve(".moguri/artifacts"), { recursive: true });
+    await page.screenshot({ path: resolve(".moguri/artifacts/question-batch-review.png") });
+    await expect(send).toBeEnabled(); await page.keyboard.press("Meta+Enter");
+    await fixture.terminal();
+    await expect.poll(() => sdk.getState().snapshot!.questions.map((question) => [question.status, question.answer?.text, question.answer?.actor])).toEqual([
+      ["answered", "Generated page summary", "user"], ["answered", "Generated custom model", "user"], ["answered", "Skipped", "user"]]);
+    expect(fixture.requests).toHaveLength(2);
+    expect(fixture.session().messages.filter((message) => message.role === "tool" && message.text.includes('"batchId"'))).toHaveLength(1);
+    await expect(card).toHaveCount(0);
+    expect(failures).toEqual([]);
+  } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
+});
