@@ -79,7 +79,7 @@ export function SessionCoordinationPanel({ sdk, session, snapshot, onDirty }: { 
       {inspection && <section aria-label="Coordinated session state"><p><strong>{inspection.title}</strong>: {inspection.status} / {inspection.mode} / {envLabel(inspection.env)}. {inspection.queued} queued.</p>
         {inspection.lastError && <Alert as="p" className="inline-error" role="alert">{inspection.lastError}</Alert>}
         {inspection.plan && <><strong>{inspection.plan.title}</strong><ol>{inspection.plan.steps.map((step, index) => <li key={index}>{step.status}: {step.text}</li>)}</ol><p className="fine-print">Model-authored progress, not task acceptance or permission.</p></>}
-        {question && <QuestionCard key={question.id} sdk={sdk} question={question} onDirty={setQuestionDirty} />}
+        {question && <QuestionCard key={question.batch?.id ?? question.id} sdk={sdk} question={question} questions={snapshot.questions} onDirty={setQuestionDirty} />}
         {approval && <section aria-label="Coordinated child approval"><strong>Original child approval: {approval.call.name}</strong><pre tabIndex={0}>{JSON.stringify(approval.call.arguments, null, 2)}</pre><div className="button-row">
           {[false, true].map((allow) => <button key={String(allow)} type="button" disabled={busy} onClick={() => void perform(async () => {
             await sdk.command({ type: "approval.respond", sessionId: target.id, approvalId: approval.id, allow }); setResult(null); setStatus("Your actual decision was sent to the original child approval.");

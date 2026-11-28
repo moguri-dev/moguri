@@ -144,7 +144,9 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
   const held = heldModifier;
   const holdingNext = heldPending || held && Boolean(draft.text.trim() || draft.attachments.length);
   const hardBudget = Boolean(snapshot.budgetPolicy.limit || snapshot.globalBudgetPolicy?.limit);
-  const question = snapshot.questions.find((question) => question.id === session.pendingQuestionId && question.status === "open");
+  const pendingQuestion = snapshot.questions.find((question) => question.id === session.pendingQuestionId && question.status === "open");
+  // A batch is answered only from its question card, so the composer keeps queueing ordinary input while one waits.
+  const question = pendingQuestion?.batch ? undefined : pendingQuestion;
   const answering = Boolean(question && (delivery === "queue" || delivery === "auto") && !isSlash);
   const diskVolume = session.workspaceId ? snapshot.managedWorkspaces.find((workspace) => workspace.id === session.workspaceId)?.volume : undefined;
   const disk = useVirtualDisk(client, Boolean(diskVolume))?.disk;
@@ -391,7 +393,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
         await attachSession(source.sessionId);
       });
     }}
-    aria-label="Message composer" data-question-pending={question ? true : undefined} data-enlarged={enlarged || undefined}
+    aria-label="Message composer" data-question-pending={pendingQuestion ? true : undefined} data-enlarged={enlarged || undefined}
     aria-description={retryAction ? "Enter retries the original failed model request without sending or clearing this draft. Earlier tools and hooks are not replayed." : resumeAction ? "Enter resumes existing work without sending this draft. Inspect unconfirmed effects first. Shift+Enter adds a line. Cmd/Ctrl+Enter queues without resuming." : answering ? "Enter answers. Shift+Enter adds a line. Cmd/Ctrl+Enter queues without answering." : "Enter sends. Shift+Enter adds a line. Cmd/Ctrl+Enter holds or schedules without starting work."}>
     {failedRequest && <Alert as="p" className="composer-context-warning" role="status">{failedRequest.status === "exhausted" ? "Automatic recovery exhausted all four rounds. Retry remains an explicit action." :
       failedRequest.status === "blocked" ? failedRequest.diagnostic : nextRecoveryAt ? `Automatic recovery round ${recoveryCycle!.round + 1} is scheduled for ${nextRecoveryAt.toLocaleTimeString()}. Retry now leaves that countdown unchanged unless the response succeeds.` : failedRequest.diagnostic} Your unsent draft and queued prompts are preserved.</Alert>}
@@ -413,7 +415,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
     {dragging && <p className="session-drop-hint" role="status">Drop to attach this session's content</p>}
     <label className="sr-only" htmlFor={`prompt-${session.id}`}>{inputLabel}</label>
     <div className="composer-input">
-      <textarea ref={input} autoFocus={autoFocus} id={`prompt-${session.id}`} rows={question ? 1 : undefined} aria-controls={suggestions.length ? slashListId : undefined}
+      <textarea ref={input} autoFocus={autoFocus} id={`prompt-${session.id}`} rows={pendingQuestion ? 1 : undefined} aria-controls={suggestions.length ? slashListId : undefined}
         aria-autocomplete={suggestions.length ? "list" : undefined} aria-haspopup={suggestions.length ? "listbox" : undefined}
         aria-activedescendant={suggestions[slashOption] ? `${slashListId}-${slashOption}` : undefined}
         placeholder={answering ? question?.allowFreeform ? "Type your answer..." : "Choose one of the offered answers above..." : session.kind === "metachat" ? "Ask about Moguri settings..." : session.kind === "side" ? "Ask about the main conversation..." : project ? "Ask anything about this project..." : "Ask anything..."} value={draft.text} disabled={session.status === "archived"} onChange={(event) => editor.edit(event.target.value)}
@@ -449,7 +451,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
             if (current.text.startsWith("!") ? canRunShell(current) : current.text.startsWith("/") || action === "hold" ? canQueueDraft(current) : failedRequest ? canRetry : needsResume ? canResume : canSendDraft(current)) submit(undefined, action === "hold");
           }
         }} />
-      {!question && <button type="button" className="icon-button composer-enlarge" aria-pressed={enlarged} aria-label={enlarged ? "Restore the message box" : "Enlarge the message box"}
+      {!pendingQuestion && <button type="button" className="icon-button composer-enlarge" aria-pressed={enlarged} aria-label={enlarged ? "Restore the message box" : "Enlarge the message box"}
         title={enlarged ? "Restore the message box" : "Enlarge the message box"}
         onClick={() => { if (input.current) input.current.style.height = ""; setEnlarged((value) => !value); input.current?.focus(); }}><Icon name={enlarged ? "Minimize" : "Maximize"} /></button>}
     </div>

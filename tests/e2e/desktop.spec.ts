@@ -63,6 +63,8 @@ test("local Kanban, read-only merge/Linear integration and the managed dependenc
     await page.getByRole("button", { name: "Save board configuration", exact: true }).click();
     await page.getByRole("button", { name: "Save Linear team", exact: true }).click();
     await page.getByLabel("Enable read-only Linear import for this project").check();
+    // Settings refuses to change pages while this board write is in flight, and the toolbar can still show the earlier "Saved".
+    await expect.poll(() => fixture.service.controller.snapshot().boards.find((board) => board.projectId === fixture.session().projectId)?.linear?.enabled).toBe(true);
     await expect(page.locator(".settings-toolbar").getByRole("status")).toHaveText("Saved");
     await openSettingsSection(page, "Linear");
     await page.getByLabel("Linear personal API key", { exact: true }).fill("generated-linear-ui-key");

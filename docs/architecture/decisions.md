@@ -2696,6 +2696,25 @@ Protocol 124 adds the `hosted_cloud_acp_schema` marker.
   falls back to after the first reply only when no naming model fits yet. See
   [chat titles](chat-titles.md).
 
+## D83. Batched questions
+
+**Decision, 2026-11-28.** Protocol 125; `@moguri-dev/sdk` and `@moguri-dev/tui`
+0.32.0-alpha.10. The SDK's D83 is authoritative for the service contract.
+
+- **Asking.** A model that needs several answers asks them in one `ask_user`
+  call with `questions` (at most 16, a safety bound) instead of one after
+  another. A one-question call behaves exactly as before.
+- **Answering.** The desktop card and the TUI show a batch one question at a
+  time with Previous/Next, then a "Check your answers" review. Send
+  (Cmd/Ctrl+Enter on the desktop) records every answer or per-question skip in
+  one commit, and the model receives one result for the whole batch. The
+  composer never answers a batch; it keeps queueing ordinary input.
+- **Unsent answers.** Each choice is saved as a durable draft with its own
+  revision, so the desktop app and the TUI show the same unsent answers across
+  client reloads. A service restart still interrupts the turn and cancels its
+  questions (D23). See
+  [direct question answers](session-interactions.md#batched-questions).
+
 ## Still open
 
 Earlier SendBox releases were qualified and superseded; their receipts are
