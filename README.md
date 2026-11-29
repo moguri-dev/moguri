@@ -48,6 +48,9 @@ checksum, and drag Moguri onto Applications. The build is not notarized, so
 the first launch needs **System Settings > Privacy & Security > Open Anyway**.
 Follow the [installation guide](docs/installation.md) for the exact steps.
 
+**With Homebrew.** `brew install --cask mbianchidev/tap/moguri` installs the
+same DMG and the `moguri` command; the first launch still needs **Open Anyway**.
+
 **From source** (macOS on Apple silicon, Node.js 26, and a classic GitHub
 token with `read:packages` in `~/.npmrc`, which GitHub Packages needs even for the public `@moguri-dev/sdk` and `@moguri-dev/tui`;
 see [development](docs/development.md#setup-and-running)):
