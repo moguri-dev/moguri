@@ -2492,6 +2492,20 @@ Release tooling accepts the same two names. Installs whose SDK predates
 protocol 123 reject the `moguri-dev/moguri` name, so they stop updating and
 must be reinstalled by hand.
 
+**Homebrew packages, 2026-11-29.**
+[mbianchidev/homebrew-tap#64](https://github.com/mbianchidev/homebrew-tap/pull/64)
+adds the `moguri` cask and the `moguri-tui` formula, following the tap's own
+updater and review rules. The cask installs the release DMG and links the
+bundled launcher; it declares no `auto_updates`, because the Homebrew-managed
+app only reports releases. GitHub Packages needs a token even for public
+packages, so the formula installs the TUI release tarball plus the exact
+`@moguri-dev/sdk` tarball it pins, both from GitHub Releases. The tap's
+updater reads that pin from the verified tarball and checks both against
+GitHub's SHA-256 digests and their `SHA512SUMS`. Both packages install the
+`moguri` command, and Homebrew 7 cannot declare a conflict between a cask and
+a formula, so their caveats tell users to install one. Nothing changes in
+this repository's code, release assets or protocol.
+
 ## D76. Reviewed profile imports and live disk usage
 
 **Decision, 2026-11-22, by the project owner**, tracked by

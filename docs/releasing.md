@@ -26,7 +26,7 @@ scripts/release.sh --dry-run 0.33.0
 | Tags | Annotated `v<version>` on the squash-merged `release: <version>` commit on `main` |
 | Versions | [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html). Prerelease versions publish GitHub prereleases, which stable installs ignore. Build metadata (`+...`) is rejected because npm and the updater drop it |
 | Build model | Hybrid: the maintainer's Mac builds; CI verifies and publishes (decided 2026-11-19) |
-| Homebrew | Publish a cask to `mbianchidev/homebrew-tap` (decided 2026-11-19). The cask can only install once the repository and its release downloads are public |
+| Homebrew | The `moguri` cask and `moguri-tui` formula in `mbianchidev/homebrew-tap` (decided 2026-11-19), updated by the tap's own verified updater; see [Homebrew packages](#homebrew-packages) |
 
 ### Why releases build locally
 
@@ -170,15 +170,6 @@ fake `gh`, generated stand-ins for the slow npm checks and packaging, and a
 disposable `HOME`. Lint the entrypoint and workflow with
 `shellcheck scripts/release.sh` and `actionlint`.
 
-## Current blockers
-
-- **No green main CI run yet:** Actions start jobs since the repository
-  became public on 2026-11-23, but the last `main` run (`5652dd8`) stalled in
-  the SSH compound-environment tests and was cancelled. The release script
-  waits for a passing main CI run on the release merge commit.
-- **No release yet:** the in-app updater reads public releases without a
-  token once one exists. The Homebrew cask waits for the first release (D75).
-
 ## Repository move
 
 [#93](https://github.com/moguri-dev/moguri/issues/93) transferred this
@@ -203,24 +194,33 @@ the SendBox updater read it there directly, while the pinned identity stays
 - Never create a new repository at `mbianchidev/moguri`; it would replace
   GitHub's redirect.
 
-## Homebrew cask
+<a id="homebrew-cask"></a>
 
-The owner chose on 2026-11-19 to publish a cask to `mbianchidev/homebrew-tap`
-(first [#26](https://github.com/mbianchidev/moguri/issues/26), now part of
-[#93](https://github.com/mbianchidev/moguri/issues/93)). The tap
-accepts only immutable, published `vX.Y.Z` release assets whose `sha256`
-matches the GitHub digest and `SHA256SUMS`. It never accepts a placeholder or
-locally rebuilt checksum, so the cask PR can only be opened after the first
-release is published **and** the repository is public.
+## Homebrew packages
 
-At that point, open a draft PR in the tap that follows its `AGENTS.md`:
+The owner chose on 2026-11-19 to publish Moguri through `mbianchidev/homebrew-tap`
+(first [#26](https://github.com/mbianchidev/moguri/issues/26), then part of
+[#93](https://github.com/moguri-dev/moguri/issues/93)).
+[mbianchidev/homebrew-tap#64](https://github.com/mbianchidev/homebrew-tap/pull/64)
+adds two packages, with their guides in the tap's `docs/moguri.md` and
+`docs/moguri-tui.md`:
 
-- `Casks/moguri.rb` with the release DMG URL and digest, `depends_on arch:
-  :arm64`, `app "Moguri.app"`, a `moguri` command, caveats for the
-  unnotarized first launch, and a `zap` limited to Moguri's own state.
-- An updater registration in `scripts/ci/package_updates.py` (asset templates
-  and `SHA256SUMS`, with prerelease handling for alpha versions), with tests,
-  docs and the README rows.
+- **`moguri` cask:** the release DMG, Apple silicon and macOS 13 or newer,
+  `Moguri.app` and a `moguri` link to the bundled launcher, quarantine-preserving
+  first-launch caveats, and a `zap` limited to
+  `~/Library/Application Support/Moguri`.
+- **`moguri-tui` formula:** the `@moguri-dev/tui` release tarball from
+  `moguri-dev/moguri-tui` on Homebrew's Node.js, for terminal-only users.
+  GitHub Packages needs a token even for public packages, so the formula
+  installs the exact `@moguri-dev/sdk` tarball the TUI pins from the
+  `moguri-dev/moguri-sdk` release instead.
+
+Releases need no tap step. The tap's hourly updater picks up each published
+prerelease, checks the DMG against its GitHub digest and `SHA256SUMS` (and the
+npm tarballs against their digests and `SHA512SUMS`), and merges the version
+bump after its own CI. Keep publishing the DMG as
+`Moguri-<version>-macos-arm64.dmg` listed in `SHA256SUMS`; renaming it, or
+publishing a stable (non-prerelease) version, needs a matching tap change.
 
 The Moguri-side prerequisites are on `main` (protocol 121):
 
