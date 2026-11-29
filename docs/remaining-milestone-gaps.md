@@ -137,7 +137,7 @@ remaining work.
 | Delivered | #6 (#87), #7 (#52), #8 and #10 (#94), #9 (#58), #12 (#81), #13 (#60), #23 and #45 (#78), #36 and #37 (#51), #38 (#56), #53 (#79), #55 (#76), #63 (#71), #64 (#88), #69 (#72), #82 (#86), #84 (#90). See the table above. |
 | Covered by delivered work | #11 Deep Search, SRE, Stabilize, Swarm and Team presets: the owner closed it on 2026-11-21 as covered by [Kupo workflows](architecture/decisions.md#d56-kupo-workflows-price-class-cascade-cross-lab-critique-and-council) (D56: price-class Cascade, cross-lab Critique and Council) and [taggable personas](architecture/personas.md) (D67). No preset with those names ships. |
 | Moved to its own moguri-dev repository | #85 phone steering over Tailscale Serve (`moguri-dev/moguri-mobile-client`), #46 Slack mentions (`moguri-dev/moguri-slack`), #67 `moguri-assistant` (`moguri-dev/moguri-assistant`), #34 Laya and other decision providers (`moguri-dev/moguri-decision`), #14 the website (the existing `moguri-dev/moguri.synctune.it`). #85 closed here as completed on 2026-11-21 once its scope moved; the others closed as not planned on 2026-11-20. |
-| Folded into #93 | #26 Homebrew distribution: the launcher-symlink and Homebrew-managed-updater prerequisites are on `main`, and [mbianchidev/homebrew-tap#64](https://github.com/mbianchidev/homebrew-tap/pull/64) (draft) adds the cask and TUI formula; see [Homebrew packages](releasing.md#homebrew-packages). |
+| Folded into #93 | #26 Homebrew distribution: the launcher-symlink and Homebrew-managed-updater prerequisites are on `main`, and [mbianchidev/homebrew-tap#64](https://github.com/mbianchidev/homebrew-tap/pull/64) (merged 2026-11-29) added the cask and TUI formula; see [Homebrew packages](releasing.md#homebrew-packages). |
 | Not planned (owner, 2026-11-20) | #77 app-wide accessibility verification (no VoiceOver pass, WCAG 2.2 AA audit or physical-display contrast check is claimed; see [ACCESSIBILITY.md](../ACCESSIBILITY.md)), #80 Stainless MCP gateway ([D39](architecture/decisions.md#d39-moguri-owned-stainless-automation)'s revisit condition still applies if Stainless ships one), #54 GetMoshi. |
 
 **Open follow-ons.** [#93](https://github.com/mbianchidev/moguri/issues/93)
@@ -154,9 +154,9 @@ on `main` (#98). The second step,
 [#99](https://github.com/moguri-dev/moguri/pull/99) (merged 2026-11-25),
 consumes `@moguri-dev/sdk` 0.32.0-alpha.4 and `@moguri-dev/tui` 0.32.0-alpha.5
 and removes the embedded SDK, TUI and CLI. Neither closes #93; the Homebrew
-packages are in draft
+packages arrived in
 [mbianchidev/homebrew-tap#64](https://github.com/mbianchidev/homebrew-tap/pull/64)
-(cask for 0.32.0-beta.3, TUI formula for 0.32.0-alpha.10). The owner kept the transferred name `moguri-dev/moguri`
+(merged 2026-11-29: cask for 0.32.0-beta.3, TUI formula for 0.32.0-alpha.10). The owner kept the transferred name `moguri-dev/moguri`
 instead of renaming it to `moguri-dev/moguri-desktop`. #105 and
 [moguri-dev/moguri-sdk#16](https://github.com/moguri-dev/moguri-sdk/pull/16)
 (`@moguri-dev/sdk` 0.32.0-alpha.5, protocol 123) make the release tooling and

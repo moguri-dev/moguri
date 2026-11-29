@@ -202,7 +202,7 @@ The owner chose on 2026-11-19 to publish Moguri through `mbianchidev/homebrew-ta
 (first [#26](https://github.com/mbianchidev/moguri/issues/26), then part of
 [#93](https://github.com/moguri-dev/moguri/issues/93)).
 [mbianchidev/homebrew-tap#64](https://github.com/mbianchidev/homebrew-tap/pull/64)
-adds two packages, with their guides in the tap's `docs/moguri.md` and
+(merged 2026-11-29) added two packages, with their guides in the tap's `docs/moguri.md` and
 `docs/moguri-tui.md`:
 
 - **`moguri` cask:** the release DMG, Apple silicon and macOS 13 or newer,

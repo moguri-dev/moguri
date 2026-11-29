@@ -2494,7 +2494,7 @@ must be reinstalled by hand.
 
 **Homebrew packages, 2026-11-29.**
 [mbianchidev/homebrew-tap#64](https://github.com/mbianchidev/homebrew-tap/pull/64)
-adds the `moguri` cask and the `moguri-tui` formula, following the tap's own
+(merged 2026-11-29) adds the `moguri` cask and the `moguri-tui` formula, following the tap's own
 updater and review rules. The cask installs the release DMG and links the
 bundled launcher; it declares no `auto_updates`, because the Homebrew-managed
 app only reports releases. GitHub Packages needs a token even for public
