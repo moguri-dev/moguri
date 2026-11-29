@@ -156,7 +156,7 @@ consumes `@moguri-dev/sdk` 0.32.0-alpha.4 and `@moguri-dev/tui` 0.32.0-alpha.5
 and removes the embedded SDK, TUI and CLI. Neither closes #93; the Homebrew
 packages arrived in
 [mbianchidev/homebrew-tap#64](https://github.com/mbianchidev/homebrew-tap/pull/64)
-(merged 2026-11-29: cask for 0.32.0-beta.3, TUI formula for 0.32.0-alpha.10). The owner kept the transferred name `moguri-dev/moguri`
+(merged 2026-11-29: cask for 0.32.0-beta.3, TUI formula for 0.32.0-alpha.10), and `@moguri-dev/sdk` and `@moguri-dev/tui` 0.32.0-alpha.11, pinned here, tell models about them. The owner kept the transferred name `moguri-dev/moguri`
 instead of renaming it to `moguri-dev/moguri-desktop`. #105 and
 [moguri-dev/moguri-sdk#16](https://github.com/moguri-dev/moguri-sdk/pull/16)
 (`@moguri-dev/sdk` 0.32.0-alpha.5, protocol 123) make the release tooling and

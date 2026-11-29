@@ -2504,7 +2504,12 @@ updater reads that pin from the verified tarball and checks both against
 GitHub's SHA-256 digests and their `SHA512SUMS`. Both packages install the
 `moguri` command, and Homebrew 7 cannot declare a conflict between a cask and
 a formula, so their caveats tell users to install one. Nothing changes in
-this repository's code, release assets or protocol.
+this repository's code, release assets or protocol. The service's built-in
+product context named the old repository and said no Homebrew formula
+existed; `@moguri-dev/sdk` 0.32.0-alpha.11
+([moguri-dev/moguri-sdk#22](https://github.com/moguri-dev/moguri-sdk/pull/22),
+protocol 125 unchanged) names the current repositories and install channels,
+and this repository pins it with `@moguri-dev/tui` 0.32.0-alpha.11.
 
 ## D76. Reviewed profile imports and live disk usage
 
