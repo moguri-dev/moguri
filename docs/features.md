@@ -509,7 +509,7 @@ source, hidden desktop, SDK and package runs pass. Regression runs now use a
 [acceptance record and roadmap](remaining-milestone-gaps.md) maps every
 milestone criterion to its evidence, records the user-directed replacement of
 account-blocked hosted CI with local evidence, and records how every issue of
-the closed [#39](https://github.com/mbianchidev/moguri/issues/39) roadmap ended. It is still a
+the closed [#39](https://github.com/moguri-dev/moguri/issues/39) roadmap ended. It is still a
 development alpha: not signed, notarized or publicly distributed.
 
 The earlier issue-17 checkpoint used **protocol 37** for shared model windows, scoped

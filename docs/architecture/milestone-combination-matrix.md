@@ -3,7 +3,7 @@
 This document defines Milestone 1's composer axes, conditional and failure
 criteria and native gates, the current covering-array regression method and
 the final full-product qualification.
-[#39](https://github.com/mbianchidev/moguri/issues/39) owned acceptance;
+[#39](https://github.com/moguri-dev/moguri/issues/39) owned acceptance;
 #38 and #17 were consolidated into it. The unchanged
 [milestone criteria](../implementation.md#milestone-acceptance-criteria)
 remain authoritative. The criterion-by-criterion acceptance record is in
@@ -12,7 +12,7 @@ remain authoritative. The criterion-by-criterion acceptance record is in
 ## Regression method: covering array
 
 [D38](decisions.md#d38-covering-array-milestone-regression), signed off by the
-project owner on [#69](https://github.com/mbianchidev/moguri/issues/69) on
+project owner on [#69](https://github.com/moguri-dev/moguri/issues/69) on
 2026-11-16, replaces the full Cartesian product in the normal test loop.
 Milestone 1 was accepted on the full product (below); that record is
 historical and is not re-qualified or relabeled by this method.

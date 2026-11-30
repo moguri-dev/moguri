@@ -193,13 +193,16 @@ the SendBox updater read it there directly, while the pinned identity stays
   updating and must be reinstalled by hand (accepted gap).
 - Never create a new repository at `mbianchidev/moguri`; it would replace
   GitHub's redirect.
+- GitHub redirects old repository, pull request, file and run URLs, but
+  old issue URLs (`github.com/mbianchidev/moguri/issues/N`) return 404 to
+  signed-out visitors. Link `moguri-dev/moguri` directly in docs.
 
 <a id="homebrew-cask"></a>
 
 ## Homebrew packages
 
 The owner chose on 2026-11-19 to publish Moguri through `mbianchidev/homebrew-tap`
-(first [#26](https://github.com/mbianchidev/moguri/issues/26), then part of
+(first [#26](https://github.com/moguri-dev/moguri/issues/26), then part of
 [#93](https://github.com/moguri-dev/moguri/issues/93)).
 [mbianchidev/homebrew-tap#64](https://github.com/mbianchidev/homebrew-tap/pull/64)
 (merged 2026-11-29) added two packages, with their guides in the tap's `docs/moguri.md` and

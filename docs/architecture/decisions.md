@@ -87,7 +87,7 @@ countdowns, overdue one-time scheduled admission and explicitly enabled
 automatic text compaction. None is a permission or source-acceptance grant.
 
 **D31 revision, 2026-11-17: smart compaction is the default.** The owner asked
-for default smart compaction ([#55](https://github.com/mbianchidev/moguri/issues/55)),
+for default smart compaction ([#55](https://github.com/moguri-dev/moguri/issues/55)),
 replacing "compaction is explicit opt-in". Automatic text compaction now starts
 on for every profile: fixed-model chats summarize older complete turns with
 their own model, and Kupo inherits the shared setting unless its reviewed policy
@@ -1386,7 +1386,7 @@ default, tested only on exact listed builds, and other builds need a user-run
 check. No new dependency (`playwright-core` is already pinned, Apache-2.0) and
 Stainless itself is never bundled. Protocol/schema 111 adds a metadata marker
 and an optional setting; no event type changes. Integrating a future Stainless
-MCP was [#80](https://github.com/mbianchidev/moguri/issues/80), closed as not planned (D74). Contract and
+MCP was [#80](https://github.com/moguri-dev/moguri/issues/80), closed as not planned (D74). Contract and
 evidence: [Stainless integration](stainless.md).
 
 ## D40. OWASP Agentic Skills Top 10 follow-up (#45)
@@ -1585,7 +1585,7 @@ reason, with marker `tool_suggestion_automation_schema`. Contract:
 ## D50. Recurring automations and declarative workflows
 
 **Decision, 2026-11-19, chosen by the project owner from concrete options for
-[#6](https://github.com/mbianchidev/moguri/issues/6).** Protocol 115 adds
+[#6](https://github.com/moguri-dev/moguri/issues/6).** Protocol 115 adds
 service-owned automations: a name, an explicit project, a `once`, `interval`,
 `daily` or `weekly` schedule in an IANA timezone, 1 to 10 prompt or script
 steps and controls captured once from the project defaults plus explicit
@@ -2125,7 +2125,7 @@ because existing rows stay valid.
 
 ## D66. Dependency update roundups over My Work
 
-**Decision, 2026-11-21, delivers [#8](https://github.com/mbianchidev/moguri/issues/8).**
+**Decision, 2026-11-21, delivers [#8](https://github.com/moguri-dev/moguri/issues/8).**
 A dependency roundup is a read-only, model-free view of open update-bot PRs
 built from My Work's retained observations (the
 [My Work contract](my-work.md)), not a second GitHub reader. The profile owns one
@@ -2166,7 +2166,7 @@ Protocol 119 adds `dependency_roundups_schema`, `dependency_roundup.recorded`,
 
 ## D67. Taggable personas under an implicit orchestrator
 
-**Decision, 2026-11-21, delivers [#10](https://github.com/mbianchidev/moguri/issues/10).**
+**Decision, 2026-11-21, delivers [#10](https://github.com/moguri-dev/moguri/issues/10).**
 A persona is a profile-owned definition (handle, name, instructions, scope,
 model, tools, skills, budget, time limit, output, mention trigger) that runs on
 the existing session and coordination model, not a second agent engine.
@@ -2333,7 +2333,7 @@ No protocol or schema change.
 ## D74. Roadmap #39 closes
 
 **Decision, 2026-11-22, by the project owner.** Parent roadmap issue
-[#39](https://github.com/mbianchidev/moguri/issues/39) closes once its
+[#39](https://github.com/moguri-dev/moguri/issues/39) closes once its
 canonical record, the [roadmap closure](../remaining-milestone-gaps.md#roadmap-closure-2026-11-22),
 is on `main`. Every issue it tracked is closed. The owner closed the last
 children between 2026-11-19 and 2026-11-22 without closing comments; this
@@ -2374,7 +2374,7 @@ No protocol or schema change.
 ## D75. SDK and TUI split, repository moves and Homebrew prerequisites
 
 **Decision, 2026-11-22, by the project owner**, tracked by
-[#93](https://github.com/mbianchidev/moguri/issues/93).
+[#93](https://github.com/moguri-dev/moguri/issues/93).
 
 - **Split.** The embedded SDK (`packages/sdk`, `packages/protocol`,
   `packages/client` and `apps/service`, including the SDK-side plugin and
@@ -2514,7 +2514,7 @@ and this repository pins it with `@moguri-dev/tui` 0.32.0-alpha.11.
 ## D76. Reviewed profile imports and live disk usage
 
 **Decision, 2026-11-22, by the project owner**, tracked by
-[#97](https://github.com/mbianchidev/moguri/issues/97). Protocol 122.
+[#97](https://github.com/moguri-dev/moguri/issues/97). Protocol 122.
 
 - **Profile imports.** A profile can copy chosen items from another ready
   profile: hosted providers with an API key, model endpoints with their keys,

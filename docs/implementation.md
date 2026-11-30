@@ -5,7 +5,7 @@
 Moguri gives developers one place to run, inspect, steer, stop, resume, and understand AI software work across a terminal UI and desktop application.
 
 The [2026-11-06 merged-code audit](remaining-milestone-gaps.md#merged-code-audit-2026-11-06)
-reconciled protocol 92 / #51 with [roadmap #39](https://github.com/mbianchidev/moguri/issues/39),
+reconciled protocol 92 / #51 with [roadmap #39](https://github.com/moguri-dev/moguri/issues/39),
 which has since closed ([roadmap closure](remaining-milestone-gaps.md#roadmap-closure-2026-11-22)).
 Runtime readiness, pooled Kupo controls, candidate transports and the final
 implementation-owned source checks are delivered, not pending draft work.

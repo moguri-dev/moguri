@@ -8,7 +8,7 @@
 ![Platform: macOS arm64](https://img.shields.io/badge/platform-macOS%20arm64-lightgrey.svg)
 ![Status: alpha](https://img.shields.io/badge/status-alpha-orange.svg)
 
-[Documentation](docs/README.md) · [Installation](docs/installation.md) · [Roadmap](docs/remaining-milestone-gaps.md) · [Issues](https://github.com/mbianchidev/moguri/issues) · [Releases](https://github.com/mbianchidev/moguri/releases)
+[Documentation](docs/README.md) · [Installation](docs/installation.md) · [Roadmap](docs/remaining-milestone-gaps.md) · [Issues](https://github.com/moguri-dev/moguri/issues) · [Releases](https://github.com/moguri-dev/moguri/releases)
 
 ![Moguri desktop: the session list on the left, a conversation with a formatted reply in the center, and the Insights panel showing the session's environment, model, autonomy level, budget and usage on the right](docs/assets/design/after-conversation-1280.png)
 
@@ -43,7 +43,7 @@ open-source libraries. It is not a fork of another agent.
 ## Quickstart
 
 **From a release.** Download the DMG and `SHA256SUMS` from
-[Releases](https://github.com/mbianchidev/moguri/releases), verify the
+[Releases](https://github.com/moguri-dev/moguri/releases), verify the
 checksum, and drag Moguri onto Applications. The build is not notarized, so
 the first launch needs **System Settings > Privacy & Security > Open Anyway**.
 Follow the [installation guide](docs/installation.md) for the exact steps.
@@ -56,7 +56,7 @@ token with `read:packages` in `~/.npmrc`, which GitHub Packages needs even for t
 see [development](docs/development.md#setup-and-running)):
 
 ```sh
-git clone https://github.com/mbianchidev/moguri.git
+git clone https://github.com/moguri-dev/moguri.git
 cd moguri
 npm ci
 npm run build

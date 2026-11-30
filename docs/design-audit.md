@@ -1,12 +1,12 @@
 # Design audit and direction
 
-This is the whole-app audit for [#53](https://github.com/mbianchidev/moguri/issues/53).
+This is the whole-app audit for [#53](https://github.com/moguri-dev/moguri/issues/53).
 It separates what was observed from what changed, records the visual system it
 produced and lists what remains. It is a UI quality pass on the development
 alpha, not first-release acceptance, a human screen-reader audit or WCAG
 certification. App-wide accessibility verification (screen reader, WCAG 2.2 AA,
 keyboard and focus, contrast on a physical display) moved to
-[#77](https://github.com/mbianchidev/moguri/issues/77).
+[#77](https://github.com/moguri-dev/moguri/issues/77).
 
 ## Method
 
@@ -103,7 +103,7 @@ selection, system type. Polish comes from consistency, not decoration:
 | P3 | Automations uses the shared main-pane column; Suggestions headings nest under the section title and Refresh uses the refresh icon; Budgets shows provider names (O18, O19). | Done |
 | P3 | The plan file toggle is a chevron disclosure; Files names its root Workspace root (O21). | Done |
 | P3 | Provider failure text stays verbatim (O22). It is the exact retained diagnostic; rewording it would need a service change and could hide detail. It wraps within the notice. | Kept by design |
-| P3 | Human screen-reader pass (VoiceOver), WCAG 2.2 AA audit and a Light-theme review on a physical display. | Moved to [#77](https://github.com/mbianchidev/moguri/issues/77) |
+| P3 | Human screen-reader pass (VoiceOver), WCAG 2.2 AA audit and a Light-theme review on a physical display. | Moved to [#77](https://github.com/moguri-dev/moguri/issues/77) |
 
 ## Before and after
 
@@ -262,7 +262,7 @@ box and in Ctrl+V.
 ## Remaining limitations
 
 - App-wide accessibility verification moved to
-  [#77](https://github.com/mbianchidev/moguri/issues/77), which is closed as not
+  [#77](https://github.com/moguri-dev/moguri/issues/77), which is closed as not
   planned ([D74](architecture/decisions.md#d74-roadmap-39-closes)): no human screen-reader,
   WCAG 2.2 AA or physical-display audit was performed here, and ratios are
   computed from declared colors.
