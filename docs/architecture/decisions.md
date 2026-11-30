@@ -2360,8 +2360,9 @@ decision records what each closure means.
   MCP gateway and #54 GetMoshi. [ACCESSIBILITY.md](../../ACCESSIBILITY.md)
   keeps the known limitations and claims no audit; D39's revisit condition
   still covers a future Stainless MCP.
-- **Open follow-on:** #93 (SDK and TUI split, transition-safe repository
-  identities, Homebrew packages) is tracked on its own. No parent roadmap
+- **Follow-on:** #93 (SDK and TUI split, transition-safe repository
+  identities, Homebrew packages) was tracked on its own and closed on
+  2026-11-30 ([D75](#d75-sdk-and-tui-split-repository-moves-and-homebrew-prerequisites) closure). No parent roadmap
   issue exists after #39; the roadmap rules in `AGENTS.md` apply again if one
   is filed.
 
@@ -2510,6 +2511,15 @@ existed; `@moguri-dev/sdk` 0.32.0-alpha.11
 ([moguri-dev/moguri-sdk#22](https://github.com/moguri-dev/moguri-sdk/pull/22),
 protocol 125 unchanged) names the current repositories and install channels,
 and this repository pins it with `@moguri-dev/tui` 0.32.0-alpha.11.
+
+**Closure, 2026-11-30, by the project owner.** #93 closes: the SDK and TUI
+live in their own public repositories, this repository is
+`moguri-dev/moguri`, every Moguri package is released and installable from
+Homebrew, and the docs link the new repository directly (old issue URLs
+return 404 to signed-out visitors after the transfer). The owner excluded the
+last owner step, the launch blog post, from #93: it stays a draft in
+[mbianchidev/mbianchi.dev#123](https://github.com/mbianchidev/mbianchi.dev/pull/123)
+and is not tracked here.
 
 ## D76. Reviewed profile imports and live disk usage
 

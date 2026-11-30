@@ -19,8 +19,8 @@ merged.
 - Search [existing issues](https://github.com/moguri-dev/moguri/issues) first.
   The milestone and roadmap record is [remaining milestone gaps](docs/remaining-milestone-gaps.md).
   Its parent issue, [#39](https://github.com/moguri-dev/moguri/issues/39), is
-  closed; follow-on work such as [#93](https://github.com/moguri-dev/moguri/issues/93)
-  is tracked in its own issue.
+  closed; later work, such as the closed
+  [#93](https://github.com/moguri-dev/moguri/issues/93), is tracked in its own issue.
 - **Bugs:** include the Moguri version, your macOS version, the client (TUI,
   desktop, CLI or SDK), the environment (Local, Sandbox or Remote), what you
   expected, and the smallest steps that reproduce it. Use generated data;
