@@ -137,17 +137,17 @@ remaining work.
 | Delivered | #6 (#87), #7 (#52), #8 and #10 (#94), #9 (#58), #12 (#81), #13 (#60), #23 and #45 (#78), #36 and #37 (#51), #38 (#56), #53 (#79), #55 (#76), #63 (#71), #64 (#88), #69 (#72), #82 (#86), #84 (#90). See the table above. |
 | Covered by delivered work | #11 Deep Search, SRE, Stabilize, Swarm and Team presets: the owner closed it on 2026-11-21 as covered by [Kupo workflows](architecture/decisions.md#d56-kupo-workflows-price-class-cascade-cross-lab-critique-and-council) (D56: price-class Cascade, cross-lab Critique and Council) and [taggable personas](architecture/personas.md) (D67). No preset with those names ships. |
 | Moved to its own moguri-dev repository | #85 phone steering over Tailscale Serve (`moguri-dev/moguri-mobile-client`), #46 Slack mentions (`moguri-dev/moguri-slack`), #67 `moguri-assistant` (`moguri-dev/moguri-assistant`), #34 Laya and other decision providers (`moguri-dev/moguri-decision`), #14 the website (the existing `moguri-dev/moguri.synctune.it`). #85 closed here as completed on 2026-11-21 once its scope moved; the others closed as not planned on 2026-11-20. |
-| Folded into #93 | #26 Homebrew distribution: the launcher-symlink and Homebrew-managed-updater prerequisites are on `main`, and [mbianchidev/homebrew-tap#64](https://github.com/mbianchidev/homebrew-tap/pull/64) (merged 2026-11-29) added the cask and TUI formula; see [Homebrew packages](releasing.md#homebrew-packages). |
+| Folded into #93 (closed 2026-11-30) | #26 Homebrew distribution: the launcher-symlink and Homebrew-managed-updater prerequisites are on `main`, and [mbianchidev/homebrew-tap#64](https://github.com/mbianchidev/homebrew-tap/pull/64) (merged 2026-11-29) added the cask and TUI formula; see [Homebrew packages](releasing.md#homebrew-packages). |
 | Not planned (owner, 2026-11-20) | #77 app-wide accessibility verification (no VoiceOver pass, WCAG 2.2 AA audit or physical-display contrast check is claimed; see [ACCESSIBILITY.md](../ACCESSIBILITY.md)), #80 Stainless MCP gateway ([D39](architecture/decisions.md#d39-moguri-owned-stainless-automation)'s revisit condition still applies if Stainless ships one), #54 GetMoshi. |
 
-**Open follow-ons.** [#93](https://github.com/moguri-dev/moguri/issues/93)
-splits the SDK and the TUI into `moguri-dev/moguri-sdk` and
+**#93, closed 2026-11-30.** [#93](https://github.com/moguri-dev/moguri/issues/93)
+split the SDK and the TUI into `moguri-dev/moguri-sdk` and
 `moguri-dev/moguri-tui` repositories with history (both public since
 2026-11-23), keeps the updater and
 release tooling working across the owner's transfer of this repository to
-`moguri-dev/moguri`, and then adds the Homebrew packages
+`moguri-dev/moguri`, and then added the Homebrew packages
 ([D75](architecture/decisions.md#d75-sdk-and-tui-split-repository-moves-and-homebrew-prerequisites)).
-SendBox later moved to `sendbox-dev/sendbox` (D80 and D81, `@moguri-dev/sdk` 0.32.0-alpha.7 and alpha.8). It is tracked on its own, not as a #39
+SendBox later moved to `sendbox-dev/sendbox` (D80 and D81, `@moguri-dev/sdk` 0.32.0-alpha.7 and alpha.8). It was tracked on its own, not as a #39
 child. Its first step, protocol 121 (SDK import boundary, transition-safe
 updater and release tooling, Homebrew launcher and updater prerequisites), is
 on `main` (#98). The second step,
@@ -163,7 +163,15 @@ instead of renaming it to `moguri-dev/moguri-desktop`. #105 and
 the updater accept `moguri-dev/moguri` and `mbianchidev/moguri`, which fixes
 the `tests/release-assets.test.ts` failure on `main` (D75 revision). Installs
 on protocol 121 or 122 reject the kept name and must be reinstalled by hand
-once.
+once. After the transfer, old `mbianchidev/moguri` issue URLs return 404 to
+signed-out visitors, so #119, moguri-dev/moguri-sdk#24 and
+moguri-dev/moguri-tui#18 link `moguri-dev/moguri` directly, and
+moguri-dev/moguri.synctune.it#7 shows the published releases. #93 closed on
+2026-11-30 against `main` at
+[`12c1e18`](https://github.com/moguri-dev/moguri/commit/12c1e184e6d053087e3d35d0d0ae2a2d49257276)
+(desktop 0.32.0-beta.3, SDK and TUI 0.32.0-alpha.11, protocol 125). Its only
+unfinished owner step, the launch blog post, stays a draft outside this
+repository by the owner's decision (D75 closure).
 
 Requests filed after this closure are tracked on their own.
 [moguri-dev/moguri-sdk#15](https://github.com/moguri-dev/moguri-sdk/issues/15)
