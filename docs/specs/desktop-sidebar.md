@@ -135,7 +135,7 @@ or bypass normal approvals. The optional [Stainless integration](../architecture
 for Local previews; agents use Stainless only through approved `playwright`
 batches on a new headless instance with a disposable profile, with bounded
 console/network diagnostics. While it is on, Chromium `playwright` batches run
-in Stainless by default (D61). Stainless has no MCP yet ([#80](https://github.com/mbianchidev/moguri/issues/80)).
+in Stainless by default (D61). Stainless has no MCP yet ([#80](https://github.com/moguri-dev/moguri/issues/80)).
 
 Stainless connection, permission, and health state must be visible. Browser data enters model context only through an explicit user action, tool call, or configured policy. If Stainless is absent or unavailable, the panel shows the missing capability and setup path instead of a broken browser surface.
 

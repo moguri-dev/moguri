@@ -48,7 +48,7 @@ The [design rules](docs/design.md) are the detailed reference. In short:
 ## Known limitations
 
 - No formal accessibility audit has been performed. App-wide verification
-  ([#77](https://github.com/mbianchidev/moguri/issues/77)) is not planned for
+  ([#77](https://github.com/moguri-dev/moguri/issues/77)) is not planned for
   now (D74).
 - The embedded terminal renders to a canvas through Ghostty, so screen readers
   cannot read terminal output directly.
@@ -57,6 +57,6 @@ The [design rules](docs/design.md) are the detailed reference. In short:
 
 ## Reporting a barrier
 
-Open an [issue](https://github.com/mbianchidev/moguri/issues) that describes
+Open an [issue](https://github.com/moguri-dev/moguri/issues) that describes
 the barrier, the assistive technology and macOS version you use, and the
 steps to reach it. Accessibility bugs are treated as bugs, not enhancements.

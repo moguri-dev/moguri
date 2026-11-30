@@ -7,18 +7,18 @@
 <a id="merged-code-audit-2026-11-10"></a>
 
 Milestone 1 is accepted on draft
-[#68](https://github.com/mbianchidev/moguri/pull/68) at final cut `18e3f78`
+[#68](https://github.com/moguri-dev/moguri/pull/68) at final cut `18e3f78`
 (protocol 106, `0.32.0-alpha.1`, SendBox 0.2.7), with native runs at
 `e67faf5` whose runtime and native harness bytes are identical. Every required
 nominal cell, native gate and milestone criterion passes.
-[#39](https://github.com/mbianchidev/moguri/issues/39) owned this acceptance
+[#39](https://github.com/moguri-dev/moguri/issues/39) owned this acceptance
 and the later roadmap; #17 was consolidated into it. #68 delivered it to `main`
 on 2026-11-15, and #39 closed with the [roadmap closure](#roadmap-closure-2026-11-22).
 
 ### User-directed scope revision
 
 Hosted-main CI stayed blocked before any job step by account billing (latest
-run [43652897223](https://github.com/mbianchidev/moguri/actions/runs/43652897223)).
+run [43652897223](https://github.com/moguri-dev/moguri/actions/runs/43652897223)).
 On 2026-11-15 the user explicitly chose to **accept full local
 source/desktop/native evidence instead of hosted CI** for Milestone 1. The
 former "fresh authorized hosted-main CI pass" gate is therefore replaced by
@@ -126,7 +126,7 @@ No closed implementation/research issue certifies first-milestone acceptance.
 <a id="ordered-remaining-roadmap"></a>
 
 Audited 2026-11-22 against main
-[`1506735`](https://github.com/mbianchidev/moguri/commit/150673573b94cd49f99575b29ed84141a9d0eb54) (protocol 120,
+[`1506735`](https://github.com/moguri-dev/moguri/commit/150673573b94cd49f99575b29ed84141a9d0eb54) (protocol 120,
 `0.32.0-alpha.1`, SendBox 0.2.7). Every issue tracked under #39 is closed, so
 #39 closes with this record ([D74](architecture/decisions.md#d74-roadmap-39-closes)).
 No remaining roadmap is tracked here, and closed issues never reappear as
@@ -140,7 +140,7 @@ remaining work.
 | Folded into #93 | #26 Homebrew distribution: the launcher-symlink and Homebrew-managed-updater prerequisites are on `main`, and [mbianchidev/homebrew-tap#64](https://github.com/mbianchidev/homebrew-tap/pull/64) (merged 2026-11-29) added the cask and TUI formula; see [Homebrew packages](releasing.md#homebrew-packages). |
 | Not planned (owner, 2026-11-20) | #77 app-wide accessibility verification (no VoiceOver pass, WCAG 2.2 AA audit or physical-display contrast check is claimed; see [ACCESSIBILITY.md](../ACCESSIBILITY.md)), #80 Stainless MCP gateway ([D39](architecture/decisions.md#d39-moguri-owned-stainless-automation)'s revisit condition still applies if Stainless ships one), #54 GetMoshi. |
 
-**Open follow-ons.** [#93](https://github.com/mbianchidev/moguri/issues/93)
+**Open follow-ons.** [#93](https://github.com/moguri-dev/moguri/issues/93)
 splits the SDK and the TUI into `moguri-dev/moguri-sdk` and
 `moguri-dev/moguri-tui` repositories with history (both public since
 2026-11-23), keeps the updater and
@@ -173,7 +173,7 @@ contract. Linux runtime qualification follows the macOS preview. The issue
 is open and not started as of the 2026-11-25 audit of desktop `main`
 ([`64e1938`](https://github.com/moguri-dev/moguri/commit/64e19382a12aeca02d4683e5f318fbfbc22c94e3),
 `0.32.0-alpha.1`; SDK `0.32.0-alpha.4`, protocol 122).
-[#96](https://github.com/mbianchidev/moguri/issues/96)
+[#96](https://github.com/moguri-dev/moguri/issues/96)
 (Google Gemini API and Vertex AI, Amazon Bedrock and more hosted providers,
 plus an Antigravity agent harness) is delivered by #105 with
 [moguri-dev/moguri-sdk#17](https://github.com/moguri-dev/moguri-sdk/pull/17)
@@ -188,7 +188,7 @@ Agent run the user's own `agy acp` and `gemini --acp` over one Moguri ACP
 client, without Moguri ever signing in or reading their credentials. An opt-in
 for ambient cloud credentials (Application Default Credentials, AWS profiles) is
 deferred by the owner.
-[#97](https://github.com/mbianchidev/moguri/issues/97) (desktop Delete branch
+[#97](https://github.com/moguri-dev/moguri/issues/97) (desktop Delete branch
 only for existing branches, live virtual disk bars and a sidebar profile
 switcher with per-profile onboarding) was delivered by #99 and is closed
 ([D76](architecture/decisions.md#d76-reviewed-profile-imports-and-live-disk-usage),
@@ -214,14 +214,14 @@ generated 25,000-revision history.
 
 Running the desktop suites on shared macOS runners for #99 found two desktop
 bugs, both fixed by #99 and closed:
-[#100](https://github.com/mbianchidev/moguri/issues/100) (a hidden test window
+[#100](https://github.com/moguri-dev/moguri/issues/100) (a hidden test window
 closed during an in-flight edit stayed open, so e2e teardown hung; automatic
 saves and loads in flight are now awaited like pending drafts) and
-[#101](https://github.com/mbianchidev/moguri/issues/101) (the composer was
+[#101](https://github.com/moguri-dev/moguri/issues/101) (the composer was
 offset from the message column by the scroll bar width when macOS always shows
 scroll bars; the transcript keeps a stable gutter and the composer column adds
 the measured width). A third,
-[#102](https://github.com/mbianchidev/moguri/issues/102), was also fixed by #99:
+[#102](https://github.com/moguri-dev/moguri/issues/102), was also fixed by #99:
 a Browser pane closed while its host was still attaching made every later pane
 fail, so agent control never came back after another chat's pane took the
 browser (`agent-browser.spec.ts:564` on shared runners).
@@ -285,7 +285,7 @@ At the 2026-11-22 read the repository is private and has no GitHub releases. It
 became public on 2026-11-23, which also lets Actions jobs start again. It is
 MIT-licensed, with a tag-triggered [release process](releasing.md) whose first
 run previously waited for GitHub Actions billing to be fixed (main CI
-[run 45005983722](https://github.com/mbianchidev/moguri/actions/runs/45005983722)
+[run 45005983722](https://github.com/moguri-dev/moguri/actions/runs/45005983722)
 started no job). Development macOS
 app/DMG/ZIP artifacts are ad-hoc signed, not notarized or public distribution. This audit opens no other-repository PR,
 changes no upstream dependency and makes no publication/installation decision.
