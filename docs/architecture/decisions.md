@@ -2835,3 +2835,23 @@ entrypoints is not executable by a standalone Node process.
 [LY7]: https://github.com/NandhaKishorM/laya/blob/b9fe351ce81e2d974bca2bf219c1e4030c0a05ea/LOCAL_SETUP.md
 [LY8]: https://pypi.org/pypi/laya/json
 [LY9]: https://github.com/NandhaKishorM/laya/blob/b9fe351ce81e2d974bca2bf219c1e4030c0a05ea/LICENSE
+
+## D84. Session group overview and Stop group
+
+**Decision, 2026-12-01.** Protocol 126. The SDK's D84 is authoritative for the
+service contract.
+
+- **One overview.** A session group shows each chat's status, running time,
+  tokens and estimated USD, group totals and wall-clock time, and the chats
+  waiting for approval. The service computes it once and desktop, TUI and CLI
+  show the same numbers through `sessionGroups.overview`.
+- **Membership windows.** A chat counts only while it is in the group. Moving
+  it out or deleting it stops counting; its history stays on the chat. Group
+  totals are the exact sum of the chats' numbers, and unknown usage is never
+  shown as zero.
+- **Stop group.** The user reviews the exact chats, then one command stops each
+  through the ordinary stop path and reports each chat's outcome. A changed set
+  is refused, a partial cancellation is reported as failed, and a restart never
+  replays a stop.
+- **Not included.** No orchestrator session, group budgets or caps, group-level
+  persona tagging, or groups across projects or repositories.

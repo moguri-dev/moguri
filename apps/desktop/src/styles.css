@@ -1647,7 +1647,17 @@ summary:hover { color: var(--text); }
 .session-row.drop-detach::after { content: "Detach"; padding-inline: var(--space-1-5); color: var(--accent); font-size: var(--font-size-xs); pointer-events: none; }
 .danger { color: var(--danger); }
 .session-group > h3, .project-folder > summary { color: var(--muted); font-size: var(--font-size-xs); font-weight: 550; overflow-wrap: anywhere; }
-.session-group > h3 { margin: var(--space-3-5) var(--space-2) var(--space-1); }
+.session-group > h3 { margin: var(--space-3-5) var(--space-2) var(--space-1); display: flex; align-items: center; justify-content: space-between; gap: var(--space-1-5); }
+.session-group > h3 .session-group-overview { width: 22px; height: 22px; padding: 0; }
+.group-overview { width: min(760px, calc(100vw - 24px)); }
+.group-overview-totals { color: var(--muted); font-size: var(--font-size-sm); margin-block: var(--space-1); }
+.group-overview-members { width: 100%; border-collapse: collapse; font-size: var(--font-size-xs); }
+.group-overview-members th, .group-overview-members td { padding: var(--space-1-5); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.group-overview-members caption { color: var(--muted); text-align: left; margin-block: var(--space-2); }
+.group-overview-members tfoot th, .group-overview-members tfoot td { font-weight: 600; border-bottom: 0; }
+.group-overview .link-button { border: 0; background: transparent; padding: 0; color: var(--accent); text-align: left; font: inherit; cursor: pointer; }
+.group-overview .link-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.group-overview-review pre { white-space: pre-wrap; font-size: var(--font-size-xs); }
 .project-folder > summary { display: flex; align-items: center; gap: var(--space-1-5); padding: var(--space-2); }
 .project-folder > summary svg { width: 14px; }
 .project-folder > .project-group { padding-inline-start: var(--space-1); }

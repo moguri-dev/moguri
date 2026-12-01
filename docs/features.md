@@ -564,7 +564,9 @@ Desktop embeds **Ghostty** through `ghostty-web`, alongside local diffs, plans,
 isolated browser previews, linked PRs and Insights. Double-click a session to
 rename it. Sessions support pin/group/
 attach/unread/archive/delete actions; project settings and optional archived
-retention share the same SDK. Permanent session deletion also deletes its
+retention share the same SDK. A session group's overview shows each chat's
+status, time, tokens and USD with group totals, and a reviewed **Stop group**
+stops every chat in it, reporting each outcome (D84). Permanent session deletion also deletes its
 originating candidates and generation proposals; archiving alone preserves them.
 Fresh verification of an exact linked PR's merge also cleans up its candidates.
 Ordinary artifacts, applied code, worktrees and external PRs survive. See
