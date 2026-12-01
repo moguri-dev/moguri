@@ -56,7 +56,8 @@ test("the model control opens cascading model, effort and context popups with ex
     const copilotModel = models.getByRole("menuitemradio", { name: /^Generated Copilot model/ });
     await expect(copilotModel).toHaveAttribute("aria-checked", "true");
     // Provider groups collapse and expand; Kupo stays pinned above them.
-    const providerGroup = models.getByRole("group").filter({ has: copilotModel });
+    // `has` is resolved inside each group, so it takes a page-rooted locator, not one scoped to the menu.
+    const providerGroup = models.getByRole("group").filter({ has: page.getByRole("menuitemradio", { name: /^Generated Copilot model/ }) });
     await providerGroup.getByRole("menuitem", { name: /^Collapse .+ models$/ }).click();
     await expect(models.getByRole("menuitemradio", { name: /^Generated Copilot model/ })).toHaveCount(0);
     await expect(models.getByRole("menuitemradio", { name: /^Kupo/ })).toBeVisible();
