@@ -10,3 +10,4 @@ playwright-report/
 *.tsbuildinfo
 .native/
 *.tgz
+PROMPTS.md
