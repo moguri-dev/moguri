@@ -274,7 +274,14 @@ test("held prompts, shared slash actions, nested sessions, real Ghostty and proj
     const input = page.getByRole("textbox", { name: "Ghostty terminal", exact: true });
     await expect(input).toBeAttached();
     await expect(page.locator(".ghostty-host canvas").first()).toBeVisible();
-    await input.focus(); await page.keyboard.type("GENERATED_GHOSTTY_INPUT"); await page.keyboard.press("Enter");
+    await input.focus();
+    // Ghostty draws its own cursor; the host's native caret and its input textarea must stay hidden inside the terminal.
+    expect(await input.evaluate((host) => {
+      const textarea = host.querySelector("textarea")!, outer = host.getBoundingClientRect(), inner = textarea.getBoundingClientRect();
+      return { host: getComputedStyle(host).caretColor, textarea: getComputedStyle(textarea).caretColor,
+        inside: inner.left >= outer.left && inner.top >= outer.top && inner.right <= outer.right && inner.bottom <= outer.bottom };
+    })).toEqual({ host: "rgba(0, 0, 0, 0)", textarea: "rgba(0, 0, 0, 0)", inside: true });
+    await page.keyboard.type("GENERATED_GHOSTTY_INPUT"); await page.keyboard.press("Enter");
     const terminal = fixture.service.controller.snapshot().terminals.find((terminal) => terminal.sessionId === child.id)!;
     await expect.poll(async () => (await sdk.terminal.read(terminal.id)).data).toContain("GENERATED_GHOSTTY_INPUT");
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1000, 760));

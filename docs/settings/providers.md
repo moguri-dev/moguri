@@ -10,6 +10,11 @@ this page keeps the full detail.
   (admissions) through it. Calls that already ran keep their actual outcome and charges.
 - Enabling a provider never signs in or starts inference. Refreshing the model list never signs in or starts
   inference either.
+- While an enabled agent harness reports that it is not signed in (or its executable is missing or
+  unsupported), the desktop refreshes model availability once when the window regains focus, when this
+  page opens and when the composer's Model menu opens, at most once every 15 seconds. This picks up a
+  `claude auth login`, `codex login`, `agy` or `gemini` sign-in made in a terminal without a manual
+  refresh. It reads the same sign-in status as **Refresh available models** and never signs in.
 - Until the profile's provider inventory loads, no default models are substituted.
 
 ## Enabled models and sources
@@ -71,8 +76,8 @@ its own model calls and runs its own tools after Moguri approves each call. Loca
 budget, text and pasted text.
 
 Both transports (Claude Agent SDK and the Claude Code stream-json protocol) launch the same executable.
-Moguri never runs a Claude binary bundled with the SDK. Refresh available models after changing the
-executable to recheck its version and sign-in.
+Moguri never runs a Claude binary bundled with the SDK. Changing the switch, transport or executable
+rechecks its version and sign-in automatically; a new sign-in is picked up when you return to Moguri.
 
 ## Codex Agent
 
@@ -81,8 +86,8 @@ key). Moguri never installs Codex or collects Codex credentials. Codex asks Mogu
 file changes; anything it runs without asking (its own exec-policy rules, or known-safe reads in older
 versions) is checked against your policy afterwards. Local only, Unlimited budget, text and pasted text.
 
-Codex models come from your login's `model/list`. Refresh available models after changing the
-executable to recheck its version and sign-in.
+Codex models come from your login's `model/list`. Changing the switch or executable rechecks its
+version and sign-in automatically; a new sign-in is picked up when you return to Moguri.
 
 ## Antigravity Agent and Gemini CLI Agent
 
@@ -94,8 +99,8 @@ passed to them. Each tool the agent asks permission for needs a Moguri approval,
 runs without asking are checked against your policy afterwards. Both are blocked while your default tool
 decision is deny. Local only, Unlimited budget, text and pasted text.
 
-Models come from the agent's own session setup. Refresh available models after changing the executable
-to recheck its version and sign-in.
+Models come from the agent's own session setup. Changing the switch or executable rechecks its version
+and sign-in automatically; a new sign-in is picked up when you return to Moguri.
 
 ## Chat names
 

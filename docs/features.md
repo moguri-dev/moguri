@@ -28,7 +28,8 @@ checking GitHub Status, and resolves base conflicts while keeping both sides' fe
 Optional [Claude Agent, Codex Agent, Antigravity Agent and Gemini CLI Agent](architecture/agent-harnesses.md)
 sessions run your own installed Claude Code, Codex, Antigravity CLI or Gemini CLI
 with your own sign-in, while Moguri approves their tool calls and keeps the
-transcript. All are off by default; see [setup](setup.md#claude-agent). Besides
+transcript. All are off by default; see [setup](setup.md#claude-agent). A sign-in
+made in a terminal is picked up automatically when you return to Moguri. Besides
 GitHub Copilot and custom OpenAI-compatible endpoints (with custom headers), Moguri
 connects [OpenRouter, the Anthropic API, the OpenAI API, a ChatGPT account, the
 Gemini API, Vertex AI, Amazon Bedrock, Azure OpenAI, xAI, Mistral, Groq and DeepSeek](architecture/hosted-providers.md).
@@ -689,7 +690,8 @@ model in one metered call and keeps going, with original history restorable.
 Type `/compact` to compact now. Built-in slash commands always win over a skill
 with the same name, and Moguri asks you to rename such skills.
 
-[**Kupo**](architecture/automatic-kupo.md) is always in the model picker.
+[**Kupo**](architecture/automatic-kupo.md) is always in the model picker,
+pinned above the other models, which are grouped under collapsible provider headers.
 Its automatic policy uses configured models: none blocks inference, one runs
 directly in Single, and multiple models support task-based Single, gated
 Cascade, read-only Critique by a model from a different AI lab, or a Council of

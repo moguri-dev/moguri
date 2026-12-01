@@ -11,6 +11,9 @@ import { estimatedCost } from "./ChatActivity.tsx";
 import { useDictation, useDictationTranscript } from "./useDictation.ts";
 import { DictationButton } from "./DictationButton.tsx";
 import { ModelSubmenu } from "./ModelSubmenu.tsx";
+import { recheckAgentSignIn } from "./agent-sign-in.ts";
+import { modelMenuGroups, readCollapsedProviders, saveCollapsedProviders } from "./model-menu-groups.ts";
+import { ProviderLogo, providerLogoId } from "./ProviderLogo.tsx";
 import { InfoTip } from "./Tooltip.tsx";
 import { PolicyHint } from "./PolicyHint.tsx";
 import { Alert } from "./Alert.tsx";
@@ -600,6 +603,8 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false), [queued, setQueued] = useState("");
   const [submenu, setSubmenu] = useState<"models" | "effort" | "context" | "mode" | null>(null);
+  useEffect(() => { recheckAgentSignIn(sdk, "model menu opened"); }, [sdk]);
+  const [collapsed, setCollapsed] = useState(() => readCollapsedProviders(globalThis.localStorage, sdk.profileId));
   const [modeChoices, setModeChoices] = useState<KupoModeAvailability[]>([]), [modeError, setModeError] = useState("");
   const [poolControls, setPoolControls] = useState<KupoOptionsReport | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -677,6 +682,31 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
     finally { setSaving(false); onSaving(false); }
   };
   const locked = saving || pending;
+  const listed = snapshot.provider.models.filter((model) => (model.synthetic || !model.environments || model.environments.includes(session.controls.env)) && model.name.toLowerCase().includes(search.toLowerCase()));
+  const menuGroups = modelMenuGroups(snapshot, listed);
+  const toggleProvider = (id: string) => setCollapsed((current) => {
+    const next = current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id];
+    saveCollapsedProviders(globalThis.localStorage, sdk.profileId, next);
+    return next;
+  });
+  const modelRow = (model: ModelInfo) => {
+    const unavailable = Boolean(model.environments && !model.environments.includes(session.controls.env));
+    const description = model.synthetic ? unavailable ? `Unavailable in ${envLabel(session.controls.env)}. ${snapshot.routingDiagnostics?.join(" ") ?? ""}` :
+      snapshot.settings.values.kupo.workflow === "auto" ? "Automatic Single / Cascade / Critique / Council using configured models; every role is metered" :
+        snapshot.settings.values.kupo.workflow === "compound" ? "Moguri / separately metered classifier, proposal and conditional roles" : "Moguri / separately metered router and solver" :
+      model.source === "claude-agent" ? "Runs your installed Claude Code / Local / every tool needs Moguri approval" :
+      model.source === "codex-agent" ? "Runs your installed Codex / Local / commands and edits need Moguri approval" :
+      model.source === "antigravity-agent" || model.source === "gemini-agent" ? `Runs your installed ${agentHarnessProduct(model.source)} / Local / tools it asks about need Moguri approval` :
+      model.source === "hosted" && model.providerId === "chatgpt" ? `Using ChatGPT plan / ${compact(model.contextWindow)} maximum context` :
+      `${model.source === "local" ? model.providerId : model.source === "hosted" ? hostedProvider(model.providerId ?? "")?.name ?? model.providerId : "GitHub Copilot"} / ${compact(model.contextWindow)} maximum context`;
+    const disabled = locked || dirty || unavailable || requiresImages && !model.imageInput;
+    return <div className="model-choice-row" key={model.id}><button type="button" role="menuitemradio" className="composer-menu-option" aria-checked={model.id === session.controls.modelId}
+      aria-disabled={disabled} onClick={() => { if (!disabled) { setSubmenu(null); void select(model); } }}>
+      <Icon name={modelIcon(model)} /><span>{model.name}<small>{unavailable ? "Unavailable" : description}</small></span>{model.id === session.controls.modelId && <Icon name="Check" />}</button>
+      {unavailable && (model.synthetic ? <PolicyHint label="Why Kupo is unavailable" target="kupo" navigationBlocked={dirty || saving || pending ? "Save or reload your model setting edit before opening Kupo settings." : undefined}>{description}</PolicyHint> :
+        <InfoTip label={`Why ${model.name} is unavailable`}>{description}</InfoTip>)}
+    </div>;
+  };
   const effortChoices: Array<ThinkingEffort | ""> = ["", ...thinkingLevels];
   return <>{isModelDiscoveryPending(snapshot.provider) ? <p role="status">Refreshing current model availability. Cached labels do not enable a model call.</p> :
     snapshot.provider.status !== "connected" && <><p>Connect GitHub Copilot or configure a local model to use Kupo.</p><button type="button" onClick={onConnect}>Connect Copilot</button></>}
@@ -687,24 +717,22 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
     <ModelSubmenu label="Choose model" text="Model" value={current?.name ?? "Select model"} open={submenu === "models"} disabled={locked}
       toggle={() => setSubmenu(submenu === "models" ? null : "models")} close={() => setSubmenu(null)}>
       <input className="composer-model-search" aria-label="Search models" placeholder="Search models" value={search} onChange={(event) => setSearch(event.target.value)} />
-      <div className="composer-model-list">{snapshot.provider.models.filter((model) => (model.synthetic || !model.environments || model.environments.includes(session.controls.env)) && model.name.toLowerCase().includes(search.toLowerCase())).sort((a, b) => Number(Boolean(b.synthetic)) - Number(Boolean(a.synthetic))).map((model) => {
-      const unavailable = Boolean(model.environments && !model.environments.includes(session.controls.env));
-      const description = model.synthetic ? unavailable ? `Unavailable in ${envLabel(session.controls.env)}. ${snapshot.routingDiagnostics?.join(" ") ?? ""}` :
-        snapshot.settings.values.kupo.workflow === "auto" ? "Automatic Single / Cascade / Critique / Council using configured models; every role is metered" :
-          snapshot.settings.values.kupo.workflow === "compound" ? "Moguri / separately metered classifier, proposal and conditional roles" : "Moguri / separately metered router and solver" :
-        model.source === "claude-agent" ? "Runs your installed Claude Code / Local / every tool needs Moguri approval" :
-        model.source === "codex-agent" ? "Runs your installed Codex / Local / commands and edits need Moguri approval" :
-        model.source === "antigravity-agent" || model.source === "gemini-agent" ? `Runs your installed ${agentHarnessProduct(model.source)} / Local / tools it asks about need Moguri approval` :
-        model.source === "hosted" && model.providerId === "chatgpt" ? `Using ChatGPT plan / ${compact(model.contextWindow)} maximum context` :
-        `${model.source === "local" ? model.providerId : model.source === "hosted" ? hostedProvider(model.providerId ?? "")?.name ?? model.providerId : "GitHub Copilot"} / ${compact(model.contextWindow)} maximum context`;
-      const disabled = locked || dirty || unavailable || requiresImages && !model.imageInput;
-      return <div className="model-choice-row" key={model.id}><button type="button" role="menuitemradio" className="composer-menu-option" aria-checked={model.id === session.controls.modelId}
-        aria-disabled={disabled} onClick={() => { if (!disabled) { setSubmenu(null); void select(model); } }}>
-        <Icon name={modelIcon(model)} /><span>{model.name}<small>{unavailable ? "Unavailable" : description}</small></span>{model.id === session.controls.modelId && <Icon name="Check" />}</button>
-        {unavailable && (model.synthetic ? <PolicyHint label="Why Kupo is unavailable" target="kupo" navigationBlocked={dirty || saving || pending ? "Save or reload your model setting edit before opening Kupo settings." : undefined}>{description}</PolicyHint> :
-          <InfoTip label={`Why ${model.name} is unavailable`}>{description}</InfoTip>)}
-      </div>;
-    })}</div>
+      <div className="composer-model-list">{menuGroups.pinned.map(modelRow)}
+        {menuGroups.groups.map((group) => {
+          const expanded = Boolean(search.trim()) || !collapsed.includes(group.id);
+          return <div className="composer-model-group" key={group.id} role="group" aria-label={`${group.name} models`}>
+            <button type="button" role="menuitem" className="model-group-toggle composer-model-group-toggle" aria-expanded={expanded}
+              aria-label={`${expanded ? "Collapse" : "Expand"} ${group.name} models`} disabled={Boolean(search.trim())}
+              onClick={() => toggleProvider(group.id)} onKeyDown={(event) => {
+                if (event.key === "ArrowRight" && !expanded || event.key === "ArrowLeft" && expanded) { event.preventDefault(); event.stopPropagation(); toggleProvider(group.id); }
+              }}>
+              <Icon name={expanded ? "Down" : "ChevronRight"} /><ProviderLogo logo={group.provider ? providerLogoId(group.provider) : null} fallback="House" /><strong>{group.name}</strong><small>{group.models.length}</small>
+            </button>
+            {expanded && group.models.map(modelRow)}
+          </div>;
+        })}
+        {!menuGroups.pinned.length && !menuGroups.groups.length && <p className="fine-print">{search.trim() ? "No models match this search." : "No models yet. Sign in or configure a provider."}</p>}
+      </div>
     </ModelSubmenu>
     {current?.synthetic ? <ModelSubmenu label="Kupo routing preference" text="Routing" value={snapshot.settings.values.kupo.workflow !== "auto" ? "Retained explicit policy" : session.controls.kupoMode ? kupoModes.find((mode) => mode.id === session.controls.kupoMode)!.name : "Legacy / choose a preference"}
       open={submenu === "mode"} disabled={locked || snapshot.settings.values.kupo.workflow !== "auto"} toggle={() => setSubmenu(submenu === "mode" ? null : "mode")} close={() => setSubmenu(null)}>

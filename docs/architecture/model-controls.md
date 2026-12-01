@@ -374,6 +374,21 @@ zero survivors), OpenTUI **1,049.69 ms**, hidden Electron **750.82 ms**
 in **83.75 ms**. Fixed historical unavailable-checkpoint diagnostics are not
 relabelled as current native/live qualification.
 
+The composer's **Choose model** menu pins Kupo first and groups every other
+model under its provider, in first-seen order. Each provider header is a menu
+item that collapses or expands its group (click, Enter/Space, or
+ArrowRight/ArrowLeft); arrow-key navigation includes the headers. Groups start
+expanded, a search shows every match regardless, and collapsed providers are a
+per-profile view preference in the renderer's local storage. Collapsing only
+hides rows: it never disables a model or changes a selection.
+
+Opening the Model menu, opening Providers settings or returning focus to the
+window refreshes model availability once (at most every 15 seconds) while an
+enabled agent harness reports that it is signed out. The service already
+re-probes a harness when its settings change; it cannot observe a sign-in made
+in a terminal, so this is the client's only automatic trigger. A failed refresh
+is logged and leaves the existing diagnostic visible.
+
 The desktop model list distinguishes GPT, Claude, Google and Grok using the
 existing inline icon mechanism. This is cosmetic identification from declared
 catalog labels, never evidence of model family, training independence, quality

@@ -530,7 +530,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
                       <button type="submit" className="primary" aria-label={`Save ${name} executable`} disabled={saving || path === savedPath}>Save</button>
                     </PathField>
                   </form>
-                  <p className="fine-print">{note} Refresh available models after a change.</p>
+                  <p className="fine-print">{note} Changes are checked automatically, and so is a new sign-in when you return to Moguri.</p>
                 </div>}
                 {active && entry?.diagnostic && <Alert as="p" className="inline-error" role="status">{entry.diagnostic}</Alert>}
               </ProviderCard>;

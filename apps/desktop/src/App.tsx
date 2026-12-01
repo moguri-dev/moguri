@@ -49,6 +49,7 @@ import { ArtifactsWorkspace } from "./ArtifactsWorkspace.tsx";
 import { createStartupView, isModelDiscoveryPending, readStartupView, saveStartupView, type StartupModel, type StartupView } from "./startup-cache.ts";
 import { StartupModelContext } from "./StartupModelContext.ts";
 import { CommandMessage } from "./CommandMessage.tsx";
+import { useAgentSignInRecheck } from "./agent-sign-in.ts";
 const SettingsPanel = lazy(() => import("./SettingsPanel.tsx").then((module) => ({ default: module.SettingsPanel })));
 const Onboarding = lazy(() => import("./Onboarding.tsx").then((module) => ({ default: module.Onboarding })));
 const StartDialog = lazy(() => import("./StartDialog.tsx").then((module) => ({ default: module.StartDialog })));
@@ -149,6 +150,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const [client, setClient] = useState(initialClient);
   const clients = useRef(new Set([initialClient]));
   const { snapshot, status, error: connectionError, events } = useMoguri(client);
+  useAgentSignInRecheck(client);
   const restoredSession = startupView && startupView.storeId === initialClient.connection.storeId && startupView.profileId === initialClient.profileId ?
     initialClient.getState().snapshot?.sessions.find((session) => session.id === startupView.session?.id) : undefined;
   const [selectedId, setSelectedId] = useState<string | null>(restoredSession?.id ?? null);
