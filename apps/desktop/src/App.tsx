@@ -39,6 +39,7 @@ import { RepositoryProposal } from "./RepositoryProposal.tsx";
 import { InstallerPreference } from "./InstallerPreference.tsx";
 import { AnsweredQuestion, ConversationNavigation } from "./ConversationNavigation.tsx";
 import { Alert } from "./Alert.tsx";
+import { UpdateReadyPrompt } from "./UpdateReadyPrompt.tsx";
 import { ProjectFolderActions, type ProjectFolderAction } from "./PanelFailure.tsx";
 import { GhostPrompts, ScheduledPromptsPanel } from "./ScheduledPrompts.tsx";
 import { AutomationsPanel } from "./Automations.tsx";
@@ -558,6 +559,12 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     if (!isGlobalPanel(target) && !resourceSettings(target) && !sessionPanels.includes(target)) throw new Error(panelUnavailable(target));
     await showPanel(target);
   };
+  /** Saves every draft before whole-store maintenance such as installing an update and restarting. */
+  const prepareMaintenance = async () => {
+    if (panelDirty || switchingProfile.current) throw new Error("Finish the actual panel edit or profile switch before whole-store maintenance.");
+    for (const editor of editors.current.values()) await editor.flush();
+    if ([...editors.current.values()].some((editor) => editor.getState().dirty || editor.getState().saving)) throw new Error("A saved draft is still pending. No application restart was requested.");
+  };
   const applySlash = async (result: SlashResult) => {
     if (result.kind === "github-view") throw new Error("This retained GitHub picker belongs to its actual TUI binding, not a replacement desktop view.");
     if (result.kind === "client-view") {
@@ -573,6 +580,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
         if (!canNavigate()) throw new Error("Save/discard the current edit before opening the roundup.");
         setInboxItemId(null); setInboxFilters(undefined); setRoundupFilters(parse(RoundupFiltersSchema, JSON.parse(result.argument))); openGlobal("Dashboard", null); return;
       }
+      if (result.name === "about") { openSettings("about"); return; }
       if (result.name === "sidebar") {
         if (result.argument && !["open", "close"].includes(result.argument)) throw new Error("Use /sidebar [open|close].");
         if (result.argument === "close" || !result.argument && panelVisible) hidePanel();
@@ -683,6 +691,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
           if (result.name === "session") return shell.dataset.sessionId === context.sessionId && !document.querySelector(".settings-layout, .global-page");
           if (result.name === "sessions") return shell.classList.contains("nav-open") && Boolean(document.querySelector('.nav-tabs button[aria-pressed="true"]')?.textContent?.includes("Sessions"));
           if (result.name === "sidebar") return shell.classList.contains("context-open") === sidebarOpen;
+          if (result.name === "about") return Boolean(document.querySelector('[data-settings-tab="about"]'));
           if (result.name === "my-work") {
             const inbox = document.querySelector<HTMLElement>(".my-work-inbox[data-ready='true']");
             return Boolean(inbox && inbox.dataset.filters === result.argument);
@@ -718,7 +727,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     void client.commands.attach("desktop", {
       panel: apply, session: apply, profiles: apply, profile: apply, copy: apply, export: apply, "artifact-editor": apply, "continue-work": apply,
       "client-view:session": apply, "client-view:sessions": apply, "client-view:work-items": apply, "client-view:code-requests": apply, "client-view:sidebar": apply, "client-view:archive": apply,
-      "client-view:my-work": apply,
+      "client-view:my-work": apply, "client-view:about": apply,
     }, { canApply: (execution) => !closed && (commandUi.current?.canApply(execution) ?? false), onError: (error) => setNotice(error.message) })
       .then((value) => { attached = value; if (closed) return value.dispose(); commandAttachment.current = value; })
       .catch((error: unknown) => setNotice(error instanceof Error ? error.message : "The original queued UI client could not attach."));
@@ -820,13 +829,10 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       </div>
     </nav>
     <main className="main-pane" inert={panelExpanded} style={panelExpanded ? { display: "none" } : undefined}>
+      <UpdateReadyPrompt sdk={client} prepareMaintenance={prepareMaintenance} />
       {(notice || connectionError) && <Alert className={`notice ${notice?.info && !connectionError ? "info" : "error"}`} role={notice?.info && !connectionError ? "status" : "alert"} onDismiss={() => setNotice(null)}>{connectionError ?? notice?.text}</Alert>}
       {boardOpen && snapshot && project ? <Suspense fallback={<div className="loading-state" role="status">Loading project Kanban...</div>}><ProjectBoard key={project.id} sdk={client} project={project} snapshot={snapshot} onBack={leaveSurface} onUnsavedChange={reportSettingsUnsaved} onSettings={() => projectSettings(project.id)} openSession={chooseSession}>{chatContent}</ProjectBoard></Suspense> :
-      settingsTab && snapshot ? <Suspense fallback={<div className="loading-state" role="status">Loading shared SDK settings...</div>}><SettingsPanel sdk={client} snapshot={snapshot} restartOnboarding={() => { if (leaveSettings()) setOnboardingOpen(true); }} session={(session?.projectId ?? null) === (project?.id ?? null) ? session : undefined} project={project} configurationProjectId={settingsProjectId} selectConfigurationProject={setSettingsProjectId} initialTab={settingsTab} policyFocus={policyFocus} artifactRequest={artifactRequest} onArtifactRequestHandled={() => setArtifactRequest(null)} onBack={leaveSettings} onUnsavedChange={reportSettingsUnsaved} onSwitchProfile={async (id) => { await openProfile(id); }} openSession={(id) => { void chooseSession(id); }} prepareMaintenance={async () => {
-        if (panelDirty || switchingProfile.current) throw new Error("Finish the actual panel edit or profile switch before whole-store maintenance.");
-        for (const editor of editors.current.values()) await editor.flush();
-        if ([...editors.current.values()].some((editor) => editor.getState().dirty || editor.getState().saving)) throw new Error("A saved draft is still pending. No application restart was requested.");
-      }} openTerminal={() => { setTerminalIntent({ panel: "Terminal", sessionId: session?.id ?? null }); setSettingsTab(null); reportSettingsUnsaved(false); setPanel("Terminal"); setPanelOpen(true); }} /></Suspense> :
+      settingsTab && snapshot ? <Suspense fallback={<div className="loading-state" role="status">Loading shared SDK settings...</div>}><SettingsPanel sdk={client} snapshot={snapshot} restartOnboarding={() => { if (leaveSettings()) setOnboardingOpen(true); }} session={(session?.projectId ?? null) === (project?.id ?? null) ? session : undefined} project={project} configurationProjectId={settingsProjectId} selectConfigurationProject={setSettingsProjectId} initialTab={settingsTab} policyFocus={policyFocus} artifactRequest={artifactRequest} onArtifactRequestHandled={() => setArtifactRequest(null)} onBack={leaveSettings} onUnsavedChange={reportSettingsUnsaved} onSwitchProfile={async (id) => { await openProfile(id); }} openSession={(id) => { void chooseSession(id); }} prepareMaintenance={prepareMaintenance} openTerminal={() => { setTerminalIntent({ panel: "Terminal", sessionId: session?.id ?? null }); setSettingsTab(null); reportSettingsUnsaved(false); setPanel("Terminal"); setPanelOpen(true); }} /></Suspense> :
       globalView && snapshot ? <section className="global-page" aria-label={`${globalLabel(globalView)} workspace`}>
         <header className="global-toolbar"><button className="icon-button" aria-label="Back to chat" onClick={() => { if (canNavigate()) beforeHidingTerminal(() => { leaveSurface(); }); }}><Icon name="Back" /></button><h1>{globalLabel(globalView)}</h1>
           {globalView === "Suggestions" && <label>Scope<select aria-label="Resource source chat" value={globalSessionId ?? ""} onChange={(event) => { if (canNavigate()) setGlobalSessionId(event.target.value || null); }}>

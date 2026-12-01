@@ -37,7 +37,11 @@ STAGE="starting"
 
 usage() {
   cat <<'EOF'
-Usage: scripts/release.sh [--dry-run | --local-only] VERSION
+Usage: scripts/release.sh [--dry-run | --local-only] VERSION|major|minor|patch
+
+major, minor or patch release the next such version after main's (a prerelease's
+patch step releases it as stable). Every merge already ships a patch release
+through scripts/release-watch.mjs; use this for minor, major or exact versions.
 
 Release Moguri VERSION (x.y.z or vx.y.z, optionally with a -prerelease such as
 -alpha.2 or -rc.1). Build metadata (+...) is rejected because npm and the
@@ -617,7 +621,14 @@ main() {
   parse_args "$@"
   require_tools
   verify_remote
-  local normalized
+  local normalized current_main
+  case "$INPUT" in
+    major|minor|patch)
+      git -C "$REPO_ROOT" fetch --quiet origin "$BASE_BRANCH" || die "Could not fetch origin/$BASE_BRANCH to compute the next $INPUT version."
+      current_main="$(git -C "$REPO_ROOT" show "origin/$BASE_BRANCH:package.json" | node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).version))')" || die "Could not read main's version."
+      INPUT="$(node "$HELPERS/version-policy.mjs" next "$INPUT" "$current_main")" || exit 2
+      note "main is $current_main; releasing $INPUT." ;;
+  esac
   normalized="$(node "$HELPERS/version-policy.mjs" normalize "$INPUT")" || exit 2
   IFS=$'\t' read -r VERSION TAG PRERELEASE <<< "$normalized"
   BRANCH="release/$TAG"

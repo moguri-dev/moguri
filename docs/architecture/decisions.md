@@ -2855,3 +2855,29 @@ service contract.
   replays a stop.
 - **Not included.** No orchestrator session, group budgets or caps, group-level
   persona tagging, or groups across projects or repositories.
+
+## D85. Every merge ships a stable release
+
+**Decision, 2026-12-02.** No protocol change. The SDK's D85 covers the SDK and
+TUI release workflows.
+
+- **Stable from 0.32.0.** Moguri is usable software, so releases are no longer
+  previews. The first automatic desktop release after `0.32.0-beta.3` is
+  `0.32.0`, marked latest.
+- **Patch per merge.** The SDK and TUI release from GitHub Actions: a merge
+  that does not change the version gets a `release: X.Y.Z` patch bump PR that
+  the Auto release workflow merges, tags and publishes. The desktop needs the
+  Sandbox worker image, which hosted runners cannot build, so a launchd
+  watcher on the maintainer's Mac runs `scripts/release.sh patch` for new
+  commits on `main`; CI still verifies and publishes the uploaded draft.
+- **Other bumps.** `scripts/release.sh minor|major|X.Y.Z` (desktop) and
+  `scripts/release.mjs` (SDK, TUI) cut them by hand with the full checks.
+- **Updates.** Background download stays on by default. When a download is
+  verified, the app offers **Restart now** or a snooze (an hour, or until
+  9:00 tomorrow) for that version. A bundled TUI defers to the app; a
+  standalone TUI downloads the npm tarball (or prefetches the Homebrew
+  formula) and installs it on restart.
+- **About.** **Settings / About**, `/about`, `moguri about` and
+  `moguri --version` show the exact version and full commit of the desktop,
+  TUI and SDK, stamped at build time.
+

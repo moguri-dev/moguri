@@ -16,6 +16,38 @@ scripts/release.sh --dry-run 0.33.0
 
 `scripts/release.sh --help` lists every option.
 
+## Every merge ships a release
+
+Moguri is stable software from 0.32.0 on
+([D85](architecture/decisions.md#d85-every-merge-ships-a-stable-release)).
+Each merge to `main` ships a patch release. GitHub-hosted runners cannot build
+the Sandbox worker image (see [Why releases build locally](#why-releases-build-locally)),
+so the release watcher runs on the maintainer's Mac:
+
+```sh
+node scripts/release-watch.mjs install     # launchd agent, every 15 minutes
+node scripts/release-watch.mjs status      # or tick (run once now), uninstall
+```
+
+Each tick fetches `origin/main`. When `main` has commits that no release tag
+covers, it runs `scripts/release.sh patch`, which does everything below with
+your GitHub login, from a fresh worktree, without touching your checkout. A
+merged `release: X.Y.Z` bump that is not tagged yet is resumed with
+`scripts/release.sh X.Y.Z` instead. One tick runs at a time; merges that land
+during a release ship together in the next patch. Results go to
+`~/Library/Logs/Moguri/release-watch.log`, and failures show a macOS
+notification. Install it from a checkout that stays on `main`, with `gh`,
+Node.js 26, Python and Apple `container` on the `PATH` you install it from.
+
+For a minor, major or exact version, run the script yourself:
+
+```sh
+scripts/release.sh minor          # or major, patch, or an exact 0.33.0
+```
+
+A prerelease's `patch` step releases it as stable, so `0.32.0-beta.3`
+becomes `0.32.0`.
+
 ## Release contract
 
 | Item | Decision |

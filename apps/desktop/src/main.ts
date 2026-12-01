@@ -615,6 +615,24 @@ else {
       const result = await dialog.showOpenDialog(mainWindow!, { title: kind === "folder" ? "Review a context folder" : kind === "file" ? "Attach any file" : "Attach explicit client context", properties: [kind === "folder" ? "openDirectory" : "openFile"], ...(kind === "image" ? { filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] }] } : kind === "document" ? { filters: [{ name: "Documents", extensions: ["pdf", "xlsx", "docx"] }] } : {}) });
       return result.canceled ? null : result.filePaths[0] ?? null;
     });
+    // About (D85): the build stamps of this app and of the TUI it bundles, plus the runtimes. The SDK build is in the renderer.
+    ipcMain.handle("moguri:about", async (event) => {
+      trusted(event);
+      const stamp = async (path: string, name: string) => {
+        try {
+          const value: unknown = JSON.parse(await readFile(path, "utf8"));
+          if (!value || typeof value !== "object" || !("version" in value) || typeof value.version !== "string") return null;
+          const commit = "commit" in value && typeof value.commit === "string" && /^[a-f0-9]{40}$/.test(value.commit) ? value.commit : null;
+          return { name, version: value.version, commit };
+        } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") console.error("About could not read a build stamp:", error instanceof Error ? error.message : "unknown"); return null; }
+      };
+      const root = app.getAppPath(), tui = join(root, "node_modules", "@moguri-dev", "tui");
+      return {
+        desktop: await stamp(join(root, "dist", "build-info.json"), "Moguri desktop") ?? { name: "Moguri desktop", version: app.getVersion(), commit: null },
+        tui: await stamp(join(tui, "dist", "build-info.json"), "@moguri-dev/tui") ?? await stamp(join(tui, "package.json"), "@moguri-dev/tui"),
+        runtimes: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node, platform: `${process.platform} ${process.arch}` },
+      };
+    });
     ipcMain.handle("moguri:open-external", async (event, input: unknown) => {
       trusted(event);
       if (typeof input !== "string") throw new Error("URL required.");
