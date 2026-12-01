@@ -21,8 +21,10 @@ tool call and records the conversation. See the
    switch. Its card then shows the transport (`Claude Agent SDK`, the default, or
    `Claude Code stream-json protocol`) and an optional absolute executable path if `claude`
    is not on `PATH` or in its standard install locations. The switch and transport
-   save immediately; a typed path needs its **Save** button. Then
-   **Refresh available models**.
+   save immediately; a typed path needs its **Save** button. Moguri rechecks
+   the executable and sign-in after each change, and again when you return to
+   the app after signing in, so **Refresh available models** is only a manual
+   fallback.
 4. Choose **Claude Agent / Sonnet**, **Opus** or **Haiku** in the composer's Model
    control, in a project or a Home-bound chat.
 
@@ -44,7 +46,8 @@ Moguri chat. See the [Codex Agent contract](architecture/agent-harnesses.md#code
    API key). Moguri never reads Codex credentials.
 3. In **Settings / Model providers / Agent harnesses**, turn on the **Codex Agent**
    switch (it saves immediately) and optionally save an absolute executable path in its card.
-   Then **Refresh available models**. Your login's
+   Moguri rechecks the sign-in automatically, including when you return after
+   `codex login`. Your login's
    Codex models appear as **Codex Agent / ...**.
 
 Codex asks Moguri before commands and file changes. Anything it runs without
@@ -70,7 +73,8 @@ These run your own installed Antigravity CLI (`agy acp`) or Gemini CLI
    variables to them.
 3. In **Settings / Model providers / Agent harnesses**, turn on **Antigravity
    Agent** or **Gemini CLI Agent** (it saves immediately) and optionally save an
-   absolute executable path. Then **Refresh available models**. The agent's models
+   absolute executable path. Moguri rechecks the sign-in automatically,
+   including when you return after signing in. The agent's models
    appear as **Antigravity Agent / ...** or **Gemini CLI Agent / ...**.
 
 Each tool the agent asks permission for needs a Moguri approval, answered once;

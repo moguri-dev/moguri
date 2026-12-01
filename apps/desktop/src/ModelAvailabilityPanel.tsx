@@ -4,6 +4,7 @@ import { SettingsHelp, SettingsInput } from "./SettingsFields.tsx";
 import { Alert } from "./Alert.tsx";
 import { ProviderLogo, providerLogoId } from "./ProviderLogo.tsx";
 import { GroupedModelList, modelPriceText } from "./GroupedModelList.tsx";
+import { recheckAgentSignIn } from "./agent-sign-in.ts";
 
 type AvailabilityChange = { kind: "provider" | "model"; id: string; enabled: boolean } | { kind: "source"; apiModelId: string; modelId: string } | { kind: "refresh" };
 export function ModelAvailabilityPanel({ sdk, snapshot, disabled, onBusy }: {
@@ -12,6 +13,7 @@ export function ModelAvailabilityPanel({ sdk, snapshot, disabled, onBusy }: {
   const [search, setSearch] = useState(""), [change, setChange] = useState<AvailabilityChange | null>(null), [error, setError] = useState("");
   const pending = useRef(false), catalogue = snapshot.provider.catalogue, busy = change !== null;
   useEffect(() => () => onBusy(false), [onBusy]);
+  useEffect(() => { recheckAgentSignIn(sdk, "providers settings opened"); }, [sdk]);
   const run = async (next: AvailabilityChange, action: () => Promise<unknown>) => {
     if (pending.current) return;
     pending.current = true; setChange(next); if (next.kind !== "refresh") onBusy(true); setError("");
@@ -30,7 +32,7 @@ export function ModelAvailabilityPanel({ sdk, snapshot, disabled, onBusy }: {
         {change?.kind === "refresh" ? "Refreshing models..." : "Refresh available models"}
       </button>
     </div>
-    <p className="fine-print">Models refresh when the app opens. Refresh again after changing an account or starting a local server.</p>
+    <p className="fine-print">Models refresh when the app opens. A signed-out agent harness is checked again when you return to Moguri, open this page or open a model list. Refresh again after changing an account or starting a local server.</p>
     <div className="model-provider-list">{catalogue.providers.map((provider) => <div className="model-provider-row" key={provider.id}>
       <ProviderLogo logo={providerLogoId(provider)} fallback={provider.scope === "remote" ? "Globe" : "House"} />
       <div><strong>{provider.name}</strong><small>{provider.scope === "copilot" ? "GitHub Copilot" : provider.scope === "remote" ? "Configured SSH endpoint" : provider.scope === "agent" ? `Your installed ${(AGENT_HARNESSES as readonly string[]).includes(provider.source) ? agentHarnessProduct(provider.source as AgentHarness) : provider.name}` : provider.scope === "hosted" ? "Your hosted account" : "Configured local endpoint"} / {provider.enabled ? provider.status : "disabled"}</small>

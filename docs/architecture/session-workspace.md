@@ -147,6 +147,13 @@ tab). Both desktop Ghostty views write `ESC[2J ESC[3J ESC[H` after every
 `open()` and `reset()`, before any real output. This is a local render step,
 not PTY input, and never reaches the shell or the model.
 
+`ghostty-web` also marks its host `contenteditable` and adds a 1-pixel input
+`textarea` at `left: 0; top: 0` of the nearest positioned ancestor. Ghostty
+draws its own cursor on the canvas, so `.ghostty-host` is `position: relative`
+(the textarea stays inside the terminal) and sets `caret-color: transparent`
+on the host and its textarea. Without this, Chromium blinked a native caret
+above the Terminal panel header.
+
 `node scripts/session-spikes.mjs` passed on macOS arm64: the real 423,045-byte
 Ghostty WASM loaded in a hidden sandboxed Electron window under
 `script-src 'self' 'wasm-unsafe-eval'`, rendered ANSI output, accepted input and

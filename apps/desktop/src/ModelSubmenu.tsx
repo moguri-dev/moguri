@@ -42,7 +42,8 @@ export function ModelSubmenu({ label, text, value, open, disabled, toggle, close
       if (["Escape", "ArrowLeft"].includes(event.key)) { event.preventDefault(); event.stopPropagation(); close(); return; }
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
       event.preventDefault(); event.stopPropagation();
-      const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitemradio"]:not([aria-disabled="true"])')];
+      // Provider headers in the model list are menu items too, so arrow keys reach collapsed groups.
+      const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitemradio"]:not([aria-disabled="true"]), [role="menuitem"]:not(:disabled)')];
       const index = items.findIndex((item) => item === document.activeElement), next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 :
         event.key === "ArrowDown" ? (index + 1) % items.length : (index - 1 + items.length) % items.length;
       items[next]?.focus();
