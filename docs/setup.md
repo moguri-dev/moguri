@@ -983,8 +983,9 @@ one unit of work ([contract](architecture/session-group-overview.md)).
 - **TUI and slash:** `/group` shows this chat's group, `/group show GROUP_ID`
   another one. `/group stop` prints the review and a token; `/group stop TOKEN`
   stops exactly that reviewed set.
-- **CLI:** `moguri group show GROUP_ID` and `moguri group stop GROUP_ID`
-  (review), then `moguri group stop GROUP_ID --confirm TOKEN`.
+- **CLI:** `moguri group list [--project ID]`, `moguri group show GROUP_ID
+  [--json]` and `moguri group stop GROUP_ID` (review), then
+  `moguri group stop GROUP_ID --digest TOKEN`.
 
 A chat counts toward the group only while it is in it: moving a chat in starts
 counting, moving it out or deleting it stops counting, and its own history stays
