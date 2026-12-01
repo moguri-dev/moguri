@@ -65,7 +65,7 @@
   },
   "main": "dist/desktop/main.mjs",
   "overrides": {
-    "glob": "14.0.3",
+    "glob": "14.0.6",
     "minimatch": "11.0.3",
     "encoding-sniffer": "1.0.2",
     "node-fetch": "npm:node-fetch-native@1.6.7"

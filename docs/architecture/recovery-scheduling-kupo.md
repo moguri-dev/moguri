@@ -32,7 +32,7 @@ through glob/minimatch, including the independent consumer's cache dependency.
 An override in the development root alone is not a consumer fix.
 The portable fix keeps cacache 21's API but builds its patched dependency closure
 into the distributed runtime, instead of asking consumers to inherit overrides.
-Cacache is ISC-licensed; glob 14.0.3 and minimatch 11.0.3 declare BlueOak-1.0.0.
+Cacache is ISC-licensed; glob 14.0.6 and minimatch 11.0.3 declare BlueOak-1.0.0.
 The build retains the exact installed dependency licenses/notices. Source dev
 uses the locked package; installed runtimes use the same built closure and
 must pass cache/native archive and independent-consumer checks.
