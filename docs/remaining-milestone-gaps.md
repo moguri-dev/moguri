@@ -312,8 +312,12 @@ retrospectively qualify older images/archives.
 
 Recurring schedules ([D50](architecture/decisions.md#d50-recurring-automations-and-declarative-workflows))
 and the Kupo workflows and personas that cover specialized modes (D56, D67)
-have since shipped as their own decisions. Broader session groups, multi-repo
-coordination, Porto/database plugins and managed cloud provisioning remain
-separate deferred work. Do not silently make them new first-milestone blockers.
+have since shipped as their own decisions, as has the session group overview
+with combined progress, usage and Stop group
+([D84](architecture/decisions.md#d84-session-group-overview-and-stop-group)).
+The rest of broader session groups (an orchestrator session, agent-assigned
+work, group budgets and group-level persona tagging), multi-repo coordination,
+Porto/database plugins and managed cloud provisioning remain separate deferred
+work. Do not silently make them new first-milestone blockers.
 The [cloud fleet on Agent Substrate analysis](architecture/cloud-fleet-substrate.md)
 records how hosted fleets could follow production SendBox; it is not roadmap work.

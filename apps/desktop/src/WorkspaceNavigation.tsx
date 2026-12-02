@@ -9,6 +9,7 @@ import { GitHubItemPicker, GitHubStateIcon, type GithubSelection } from "./GitHu
 import { PolicyNavigationContext } from "./PolicyHint.tsx";
 import { Alert } from "./Alert.tsx";
 import { BulkSessionActions } from "./BulkSessionActions.tsx";
+import { SessionGroupOverview } from "./SessionGroupOverview.tsx";
 import { MenuSeparator, WorkspaceContextMenu } from "./WorkspaceContextMenu.tsx";
 import { SessionNavigationControls } from "./SessionNavigationControls.tsx";
 import { LocationActions } from "./LocationActions.tsx";
@@ -84,6 +85,7 @@ export function WorkspaceNavigation({ sdk, snapshot, selectedId, archived, issue
   const [controlsOpen, setControlsOpen] = useState(false);
   const beforeSearch = useRef<{ folders: Set<string>; projects: Set<string> } | null>(null);
   const [selection, setSelection] = useState<{ projectId: string | null; ids: string[] } | null>(null);
+  const [groupOverview, setGroupOverview] = useState<string | null>(null);
   const [bulkRequest, setBulkRequest] = useState<{ action: BulkSessionAction; nonce: number } | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false), [creatingTarget, setCreatingTarget] = useState<string | null>(null);
   const bulkNonce = useRef(0), creating = useRef(false);
@@ -551,7 +553,9 @@ export function WorkspaceNavigation({ sdk, snapshot, selectedId, archived, issue
         aria-current={selectedId === boardChat?.id ? "page" : undefined} onClick={() => void openKanban(project.id)}><Icon name="Plan" /><span>Kanban</span><span className="queue-count">{snapshot.issues.filter((issue) => issue.projectId === project.id && !issue.archived && issue.phaseId !== board.mergedColumnId).length}</span></button>
         {boardChat && tree(boardChat.id, null, 1)}</>}
       {tree(null, null)}
-      {snapshot.sessionGroups.filter((group) => group.projectId === project.id).sort((a, b) => a.order - b.order).map((group) => <div className="session-group" key={group.id} onDragOver={(event) => dragHeader(event, project.id)} onDrop={(event) => detach(event, project.id, group.id)}><h3>{group.name}</h3>{tree(null, group.id)}</div>)}
+      {snapshot.sessionGroups.filter((group) => group.projectId === project.id).sort((a, b) => a.order - b.order).map((group) => <div className="session-group" key={group.id} onDragOver={(event) => dragHeader(event, project.id)} onDrop={(event) => detach(event, project.id, group.id)}><div className="session-group-header"><h3>{group.name}</h3>
+        {!archived && <button type="button" className="icon-button session-group-overview" aria-label={`Overview of group ${group.name}: progress, usage and Stop group`} title="Group overview"
+          aria-haspopup="dialog" onClick={() => setGroupOverview(group.id)}><Icon name="Dashboard" /></button>}</div>{tree(null, group.id)}</div>)}
       {more(`project:${project.id}`, roots.length, 5, `sessions in ${project.name}`)}
       {!matches && !pinned.length && !roots.length && !boardVisible && <p className="nav-empty nav-empty-nested">No sessions</p>}</>}
     </section>;
@@ -590,7 +594,9 @@ export function WorkspaceNavigation({ sdk, snapshot, selectedId, archived, issue
   const contextSelection = menuSession && selection?.ids.includes(menuSession.id) ? selection.ids.map((id) => snapshot.sessions.find((session) => session.id === id)) : [];
   const contextBulk = contextSelection.length > 1;
   const requestBulk = (action: BulkSessionAction) => { setBulkRequest({ action, nonce: ++bulkNonce.current }); closeMenu(); };
-  return <><div className="project-list" aria-busy={busy || actions.busy || ordering}>
+  const overviewGroup = groupOverview ? snapshot.sessionGroups.find((group) => group.id === groupOverview) : undefined;
+  return <>{overviewGroup && <SessionGroupOverview sdk={sdk} group={overviewGroup} sequence={snapshot.seq} chooseSession={chooseSession} modal={modal} close={() => setGroupOverview(null)} />}
+    <div className="project-list" aria-busy={busy || actions.busy || ordering}>
     <SessionNavigationControls key={sdk.profileId} search={search} changeSearch={updateSearch} filters={statusFilters} changeFilters={(values) => updateFiltering(search, values)}
       order={promptOrder} changeOrder={setPromptOrder} statusId={searchStatusId} menuChanged={setControlsOpen}>
       <button ref={projectsMenuButton} type="button" className="icon-button" aria-label="Projects menu" title="Projects menu" aria-haspopup="menu" aria-expanded={Boolean(foldersMenu)} onClick={(event) => {

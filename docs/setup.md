@@ -967,6 +967,36 @@ stop, intervene in or delete a persona's chat like any other. Mentions in code,
 emails and file paths don't count. To run a persona on a schedule, create an
 automation whose prompt tags it.
 
+## Session group overview
+
+A session group collects chats in one project. Its overview shows the group as
+one unit of work ([contract](architecture/session-group-overview.md)).
+
+- **Desktop:** in the sidebar, the **Group overview** button next to a session
+  group's name opens a dialog. It lists each chat with its status (Running,
+  Waiting for approval, Queued, Idle, Failed, Completed), time spent running,
+  tokens and estimated USD, plus group totals and wall-clock time. Chats waiting
+  for approval link to their chat; you approve each request there. **Stop
+  group...** shows the exact chats it will stop for review, then **Stop N
+  chats** stops them and lists each chat's outcome (Stopped, Already idle,
+  Failed to stop).
+- **TUI and slash:** `/group` shows this chat's group, `/group show GROUP_ID`
+  another one. `/group stop` prints the review and a token; `/group stop TOKEN`
+  stops exactly that reviewed set.
+- **CLI:** `moguri group list [--project ID]`, `moguri group show GROUP_ID
+  [--json]` and `moguri group stop GROUP_ID` (review), then
+  `moguri group stop GROUP_ID --digest TOKEN`.
+
+A chat counts toward the group only while it is in it: moving a chat in starts
+counting, moving it out or deleting it stops counting, and its own history stays
+on the chat. Group totals are the exact sum of the chats' numbers; calls with
+unreported tokens or no price are shown as such, never as zero. Stopping holds
+queued prompts rather than deleting them, and a chat whose cancellation is
+partial is reported as failed to stop. If any chat moves in or out after your
+review, the stop is refused and you review again. While a stop is settling,
+chats cannot be moved into or out of that group. Totals are shown, not enforced:
+groups have no budgets or caps.
+
 ## Interrupted chats after a restart
 
 When Moguri quits, restarts or crashes while a chat is working, it records the
