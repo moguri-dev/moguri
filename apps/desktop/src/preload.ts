@@ -23,6 +23,7 @@ const bridge: DesktopBridge = {
   automaticOnboarding: process.argv.includes("--moguri-onboarding=automatic"),
   loadNotificationSound: (profileId, path) => ipcRenderer.invoke("moguri:load-notification-sound", profileId, path),
   openExternal: (url) => ipcRenderer.invoke("moguri:open-external", url),
+  about: () => ipcRenderer.invoke("moguri:about"),
   projectLocation: (profileId, projectId, expectedPath, action) => ipcRenderer.invoke("moguri:project-location", profileId, projectId, expectedPath, action),
   sessionLocation: (profileId, sessionId, action) => ipcRenderer.invoke("moguri:session-location", profileId, sessionId, action),
   revealArtifact: (profileId, projectId, path) => ipcRenderer.invoke("moguri:reveal-artifact", profileId, projectId, path),

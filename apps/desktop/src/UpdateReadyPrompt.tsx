@@ -1,0 +1,70 @@
+import { useEffect, useRef, useState } from "react";
+import type { MoguriSdk } from "@moguri-dev/sdk";
+import { Alert } from "./Alert.tsx";
+
+const SNOOZE_KEY = "moguri.update.snooze";
+const POLL_MS = 2 * 60_000;
+interface Snooze { version: string; until: number }
+export const readSnooze = (storage: Pick<Storage, "getItem"> = localStorage): Snooze | null => {
+  try {
+    const value: unknown = JSON.parse(storage.getItem(SNOOZE_KEY) ?? "null");
+    return value && typeof value === "object" && "version" in value && "until" in value && typeof value.version === "string" && typeof value.until === "number" ? { version: value.version, until: value.until } : null;
+  } catch { return null; }
+};
+export const snoozedFor = (version: string, now = Date.now(), snooze = readSnooze()): boolean => snooze?.version === version && now < snooze.until;
+/** Tomorrow at 9:00 local time. */
+export const tomorrowMorning = (now = new Date()): Date => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9);
+
+/**
+ * When an automatic (or manual) check has downloaded and verified an update, offer to install it and restart
+ * (D85). Installing still stops running work and restarts Moguri, so it waits for the user; snoozing hides the prompt
+ * for that version until a time. A newer download replaces a snoozed one and is offered again.
+ */
+export function UpdateReadyPrompt({ sdk, prepareMaintenance }: { sdk: MoguriSdk; prepareMaintenance: () => Promise<void> }) {
+  const [ready, setReady] = useState<{ id: string; version: string } | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const notified = useRef<string | null>(null);
+  useEffect(() => {
+    let current = true;
+    const read = async () => {
+      const update = (await sdk.application.updates.status()).update, operation = update.operation, version = operation?.release?.manifest.version;
+      if (!current) return;
+      if (operation?.status === "ready" && version && update.installable && !snoozedFor(version)) {
+        setReady({ id: operation.id, version });
+        if (notified.current !== version && document.hidden) {
+          notified.current = version;
+          new Notification("Moguri update ready", { body: `Moguri ${version} is downloaded. Restart to install it.`, silent: true });
+        }
+      } else setReady(null);
+    };
+    const poll = () => { void read().catch(() => { /* Status is retried on the next poll; Settings > General shows the diagnostic. */ }); };
+    poll();
+    const timer = setInterval(poll, POLL_MS), focus = () => poll();
+    window.addEventListener("focus", focus);
+    return () => { current = false; clearInterval(timer); window.removeEventListener("focus", focus); };
+  }, [sdk]);
+  if (!ready) return null;
+  const snooze = (until: Date) => {
+    localStorage.setItem(SNOOZE_KEY, JSON.stringify({ version: ready.version, until: until.getTime() }));
+    setReady(null); setError("");
+  };
+  const restart = async () => {
+    setBusy(true); setError("");
+    try {
+      const review = (await sdk.application.updates.installPreview(ready.id)).review;
+      if (review.version !== ready.version) throw new Error("A different update was downloaded meanwhile. Review it in Settings > General.");
+      await prepareMaintenance();
+      await window.moguri.installUpdate(review.id, review.digest);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "The update did not install. Moguri was not restarted; review it in Settings > General.");
+    } finally { setBusy(false); }
+  };
+  return <section className="update-ready" aria-labelledby="update-ready-title">
+    <p id="update-ready-title"><strong>Moguri {ready.version} is ready.</strong> Restarting installs it, stops running work in every profile and keeps your terminals open. The current app is kept as a backup.</p>
+    <div className="button-row">
+      <button type="button" className="primary" disabled={busy} onClick={() => void restart()}>{busy ? "Installing…" : "Restart now"}</button>
+      <button type="button" disabled={busy} onClick={() => snooze(new Date(Date.now() + 60 * 60_000))}>Snooze for 1 hour</button>
+      <button type="button" disabled={busy} onClick={() => snooze(tomorrowMorning())}>Snooze until tomorrow</button>
+    </div>
+    {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
+  </section>;
+}

@@ -61,11 +61,18 @@ function main([command, input, ...rest]) {
     process.stdout.write(`${value.version}\t${value.tag}\t${value.prerelease}\n`);
     return;
   }
+  if (command === "next") {
+    if (!["major", "minor", "patch"].includes(input)) throw new VersionPolicyError("Use next major|minor|patch CURRENT.");
+    const next = semver.inc(normalizeVersion(rest[0]).version, input);
+    if (!next) throw new VersionPolicyError(`Could not compute the next ${input} version after ${rest[0]}.`);
+    process.stdout.write(`${next}\n`);
+    return;
+  }
   if (command === "compare") {
     process.stdout.write(`${semver.compare(normalizeVersion(input).version, normalizeVersion(rest[0]).version)}\n`);
     return;
   }
-  if (command !== "check") throw new VersionPolicyError("Usage: version-policy.mjs normalize VERSION | check VERSION [--published VERSION]... [--current VERSION] | compare A B");
+  if (command !== "check") throw new VersionPolicyError("Usage: version-policy.mjs normalize VERSION | next major|minor|patch CURRENT | check VERSION [--published VERSION]... [--current VERSION] | compare A B");
   const options = { published: [] };
   for (let index = 0; index < rest.length; index += 2) {
     if (rest[index] === "--published") options.published.push(rest[index + 1]);

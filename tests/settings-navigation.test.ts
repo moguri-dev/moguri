@@ -4,16 +4,16 @@ import { SETTINGS_GROUPS, searchSettings, settingsGroupOf, settingsRailEntries }
 
 test("settings have coherent unique groups and stable routable sections", () => {
   assert.deepEqual(SETTINGS_GROUPS.map((group) => group.label), [
-    "General", "Models", "Integrations", "Boundaries", "Sessions", "Instructions", "Interface",
+    "General", "Models", "Integrations", "Boundaries", "Sessions", "Instructions", "Interface", "About",
   ]);
   const ids = SETTINGS_GROUPS.flatMap((group) => group.items.map((item) => item.id));
   assert.equal(new Set(ids).size, ids.length);
   // #84: every pre-existing item id stays a deep-link target (now a section on its group's page); only the rail shrinks.
-  assert.deepEqual([...ids].sort(), ["accessibility", "appearance", "artifacts", "budgets", "cache", "candidates", "compaction", "decisions", "general", "github",
+  assert.deepEqual([...ids].sort(), ["about", "accessibility", "appearance", "artifacts", "budgets", "cache", "candidates", "compaction", "decisions", "general", "github",
     "hooks", "instructions", "interactions", "knowledge", "kupo", "linear", "localModels", "marketplace", "mcpServers", "memory", "notifications", "permissions",
     "plugins", "project", "providers", "remote", "repositories", "retention", "scripts", "sendbox", "skills", "sql", "stainless", "startup", "subagents",
     "systemPrompt", "voice"]);
-  // The rail lists only the seven pages; each page shows all of its items as sections, so no group is tabbed or nested.
+  // The rail lists only the eight pages; each page shows all of its items as sections, so no group is tabbed or nested.
   assert.deepEqual(settingsRailEntries(), SETTINGS_GROUPS.map((group) => group.label));
   assert.ok(SETTINGS_GROUPS.every((group) => !("tabbed" in group)));
   assert.equal(settingsGroupOf("mcpServers").label, "Integrations"); assert.equal(settingsGroupOf("project").label, "General");

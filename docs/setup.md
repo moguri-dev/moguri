@@ -915,6 +915,16 @@ or deleting it never answers, approves, stops or reruns anything, and your
 in-app and OS notification settings apply. The CLI and TUI show the same
 entries with `moguri inbox list` and `/inbox`.
 
+## About Moguri
+
+**Settings / About** lists the installed Moguri desktop, the bundled
+`@moguri-dev/tui` and the `@moguri-dev/sdk` it uses, each with its exact
+version and full Git commit, plus the protocol, Electron, Chromium, Node.js and
+platform versions. **Copy version details** copies the same text for bug
+reports. Type `/about` in any chat to open it. In the TUI, `/about` prints the
+same details, and `moguri about` or `moguri --version` prints them from the
+command line.
+
 ## Dependency update roundups
 
 A roundup groups open dependency and security update PRs from Dependabot,
@@ -4544,6 +4554,25 @@ hours, verifies and stages newer eligible releases, and announces availability.
 A saved token is always used; if it can't be read or is rejected, the check
 fails instead of retrying anonymously, and another account/provider is never
 tried. An anonymous check of a private repository fails and asks for a token.
+
+When a download is verified and staged, a **Moguri X is ready** bar appears
+at the top of the window, with a system notification if Moguri is in the
+background. **Restart now** saves drafts, installs the update and restarts
+Moguri (the same reviewed install as Settings, which stops running work in
+every profile and keeps terminals open). **Snooze for 1 hour** and **Snooze
+until tomorrow** (9:00 local time) hide the bar for that version; a newer
+download is offered again. Turn off **Check for and download updates
+automatically** in **Settings / General** to stop background downloads.
+
+The terminal UI updates with the app when it ships inside Moguri.app: it shows
+the same ready update and **F6** offers to open Moguri to install it, or to
+snooze. A standalone TUI (installed with npm or Homebrew) updates itself: it
+checks the public `moguri-dev/moguri-tui` releases at most every four hours,
+downloads and verifies the newer stable tarball (Homebrew prefetches the
+formula), then **F6** offers **Restart now** (installs it with npm or
+`brew upgrade moguri-tui` and reopens the TUI) or a snooze.
+`moguri update status|check|apply|snooze [--hours N]` does the same from the
+command line.
 
 Apple signing is not a prerequisite. Ad-hoc/unsigned integrity checks are not
 notarization or independent publisher signing: updates trust the exact configured

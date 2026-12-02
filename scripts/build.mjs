@@ -1,6 +1,7 @@
 import { build } from "esbuild";
 import { build as viteBuild } from "vite";
 import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
 import { buildIcons } from "./build-icons.mjs";
 import { bundledCliLauncher } from "../apps/desktop/src/cli-installation.ts";
 import { writeThirdPartyNotices } from "./third-party-notices.mjs";
@@ -11,6 +12,13 @@ await writeFile("dist/moguri", bundledCliLauncher(), { mode: 0o755 });
 await chmod("dist/moguri", 0o755);
 // The CLI and TUI ship in @moguri-dev/tui. The app's launcher and already installed moguri commands keep running dist/cli.mjs.
 await writeFile("dist/cli.mjs", 'import { run } from "@moguri-dev/tui/cli";\nawait run(process.argv.slice(2));\n');
+// About shows the exact desktop version and commit. Release builds set MOGURI_BUILD_COMMIT; a local build reads Git.
+const buildCommit = (() => {
+  if (process.env.MOGURI_BUILD_COMMIT) return process.env.MOGURI_BUILD_COMMIT;
+  try { return execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return ""; }
+})();
+if (buildCommit && !/^[a-f0-9]{40}$/.test(buildCommit)) throw new Error("MOGURI_BUILD_COMMIT must be a full 40-character Git commit.");
+await writeFile("dist/build-info.json", `${JSON.stringify({ name: "Moguri desktop", version: JSON.parse(await readFile("package.json", "utf8")).version, commit: buildCommit || null }, null, 2)}\n`);
 const version = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")).version;
 const define = { __MOGURI_BUILD_VERSION__: JSON.stringify(version) };
 const bundle = (options) => build({ ...options, metafile: true });

@@ -31,6 +31,7 @@ import { OtlpSettings } from "./OtlpSettings.tsx";
 import { StorageSettings } from "./StorageSettings.tsx";
 import { VirtualDiskSettings } from "./VirtualDiskSettings.tsx";
 import { UpdateSettings } from "./UpdateSettings.tsx";
+import { AboutSettings } from "./AboutSettings.tsx";
 import { SETTINGS_GROUPS, searchSettings, settingsGroupOf, type SettingsGroup, type SettingsTab } from "./settings-catalog.ts";
 import { SandboxSetupPanel } from "./SandboxSetupPanel.tsx";
 import { SandboxPanel } from "./SandboxPanel.tsx";
@@ -59,7 +60,7 @@ import { usePendingWork } from "./pending-work.ts";
 export type { SettingsTab } from "./settings-catalog.ts";
 const modelBoundary = (model: ModelInfo) => model.endpointBoundary === "loopback" ? "execution-host loopback" : "network/hosted";
 const GROUP_ICONS: Record<SettingsGroup["label"], string> = { General: "Settings", Models: "Thought", Integrations: "Extensions", Boundaries: "Traffic",
-  Sessions: "Clock", Instructions: "BookOpen", Interface: "Dashboard" };
+  Sessions: "Clock", Instructions: "BookOpen", Interface: "Dashboard", About: "Info" };
 const GROUP_SLUGS = Object.fromEntries(SETTINGS_GROUPS.map((group) => [group.label, group.label.toLowerCase().replace(/[^a-z]+/g, "-")])) as Record<SettingsGroup["label"], string>;
 /** Sections whose choices save as soon as they change. Written values (text, numbers, JSON) keep an explicit Save. */
 const harnessDefaults = (key: "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent") =>
@@ -863,6 +864,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
             <label className="setting-field">{label}<SettingsTextarea aria-label={label} maxLength={65536} value={draft.guidance?.[key] ?? ""} onChange={(event) => change("guidance", { ...draft.guidance, [key]: event.target.value })} /></label>
             <button type="button" className="primary" aria-label={`Save ${label}`} disabled={saving || (draft.guidance?.[key] ?? "") === (committed.guidance?.[key] ?? "")} onClick={() => saveGuidance(key)}>Save</button>
           </div>)}</section>)}</>}</>;
+      case "about": return <AboutSettings />;
       case "notifications": return <><NotificationSettings sdk={sdk} snapshot={snapshot} values={draft.notifications} disabled={saving} onChange={(patch) => automatic("notifications", patch)} onBusy={setSoundsBusy} onError={setError} onOutput={setOutput} /></>;
       case "project": return <>{<>
           <SettingsHelp label="About configuration projects" target={<label className="setting-field">Project<select ref={configurationSelect} aria-label="Configuration project"

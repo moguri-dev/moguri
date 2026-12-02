@@ -33,6 +33,9 @@ export interface DesktopBridge {
   readonly automaticOnboarding: boolean;
   loadNotificationSound(profileId: string, path: string): Promise<{ name: string; audio: string }>;
   openExternal(url: string): Promise<void>;
+  /** Build stamps of this app and its bundled TUI (version and full commit), and the runtime versions. */
+  about(): Promise<{ desktop: import("@moguri-dev/sdk").BuildInfo; tui: import("@moguri-dev/sdk").BuildInfo | null;
+    runtimes: { electron: string; chrome: string; node: string; platform: string } }>;
   projectLocation(profileId: string, projectId: string, expectedPath: string, action: "show-folder" | "open-remote"): Promise<{ opened: boolean; location: string }>;
   sessionLocation(profileId: string, sessionId: string, action: "show-folder" | "open-remote"): Promise<{ opened: boolean; location: string }>;
   /** Shows one file the service currently lists in the project's artifact library in Finder. Never opens or runs it. */

@@ -2224,3 +2224,9 @@ summary:hover { color: var(--text); }
 .pr-tour-line[data-kind="add"] .pr-tour-marker { color: var(--github-open); }
 .pr-tour-line[data-kind="remove"] { background: var(--error-bg); color: var(--error-text); }
 .pr-tour-line[data-kind="gap"] { background: var(--subtle); color: var(--muted); }
+.update-ready { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin: var(--space-2) var(--space-3); padding: var(--space-2-5) var(--space-3-5); border: 1px solid var(--accent); border-radius: var(--radius-md); background: var(--selected); }
+.update-ready p { margin: 0; font-size: var(--font-size-sm); }
+.update-ready .button-row { margin: 0; }
+.about-builds { width: 100%; border-collapse: collapse; font-size: var(--font-size-xs); }
+.about-builds th, .about-builds td { padding: var(--space-1-5); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.about-builds caption { color: var(--muted); text-align: left; margin-block: var(--space-2); }
