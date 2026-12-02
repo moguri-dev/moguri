@@ -553,9 +553,9 @@ export function WorkspaceNavigation({ sdk, snapshot, selectedId, archived, issue
         aria-current={selectedId === boardChat?.id ? "page" : undefined} onClick={() => void openKanban(project.id)}><Icon name="Plan" /><span>Kanban</span><span className="queue-count">{snapshot.issues.filter((issue) => issue.projectId === project.id && !issue.archived && issue.phaseId !== board.mergedColumnId).length}</span></button>
         {boardChat && tree(boardChat.id, null, 1)}</>}
       {tree(null, null)}
-      {snapshot.sessionGroups.filter((group) => group.projectId === project.id).sort((a, b) => a.order - b.order).map((group) => <div className="session-group" key={group.id} onDragOver={(event) => dragHeader(event, project.id)} onDrop={(event) => detach(event, project.id, group.id)}><h3>{group.name}
+      {snapshot.sessionGroups.filter((group) => group.projectId === project.id).sort((a, b) => a.order - b.order).map((group) => <div className="session-group" key={group.id} onDragOver={(event) => dragHeader(event, project.id)} onDrop={(event) => detach(event, project.id, group.id)}><div className="session-group-header"><h3>{group.name}</h3>
         {!archived && <button type="button" className="icon-button session-group-overview" aria-label={`Overview of group ${group.name}: progress, usage and Stop group`} title="Group overview"
-          aria-haspopup="dialog" onClick={() => setGroupOverview(group.id)}><Icon name="Dashboard" /></button>}</h3>{tree(null, group.id)}</div>)}
+          aria-haspopup="dialog" onClick={() => setGroupOverview(group.id)}><Icon name="Dashboard" /></button>}</div>{tree(null, group.id)}</div>)}
       {more(`project:${project.id}`, roots.length, 5, `sessions in ${project.name}`)}
       {!matches && !pinned.length && !roots.length && !boardVisible && <p className="nav-empty nav-empty-nested">No sessions</p>}</>}
     </section>;
