@@ -29,7 +29,15 @@ Optional [Claude Agent, Codex Agent, Antigravity Agent and Gemini CLI Agent](arc
 sessions run your own installed Claude Code, Codex, Antigravity CLI or Gemini CLI
 with your own sign-in, while Moguri approves their tool calls and keeps the
 transcript. All are off by default; see [setup](setup.md#claude-agent). A sign-in
-made in a terminal is picked up automatically when you return to Moguri. Besides
+made in a terminal is picked up automatically when you return to Moguri. A
+Claude Agent chat is named on its first turn by the model it runs, its commands
+appear read-only in the Agent terminal, its token and USD estimates feed
+analytics, and a steer stops the turn and resumes with your message first.
+A prompt like "work on" a GitHub, Linear or Jira item link links that item to
+the chat's Work item panel (Moguri asks when it is unsure). If a saved default
+model is retired, new chats use your latest chat's model and offer to make it
+the default. Background commands the agent waits on show in the chat and in
+Automations / Scheduled prompts until its follow-up turn starts. Besides
 GitHub Copilot and custom OpenAI-compatible endpoints (with custom headers), Moguri
 connects [OpenRouter, the Anthropic API, the OpenAI API, a ChatGPT account, the
 Gemini API, Vertex AI, Amazon Bedrock, Azure OpenAI, xAI, Mistral, Groq and DeepSeek](architecture/hosted-providers.md).

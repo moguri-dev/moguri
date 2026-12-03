@@ -2244,3 +2244,6 @@ summary:hover { color: var(--text); }
 .file-diff > .unified-diff { margin: 0; border-top: 1px solid var(--line); border-radius: 0 0 var(--radius-md) var(--radius-md); }
 .code-change-workspace > summary { cursor: pointer; font-weight: 600; margin-block: var(--space-2); }
 .side-chat-empty { display: grid; gap: var(--space-2); justify-items: start; padding: var(--space-2); }
+
+.composer-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.composer-offer button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
