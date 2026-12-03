@@ -746,19 +746,20 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
       })}
       <p className="fine-print">Modes are routing preferences, not effort levels. Dynamic picks Savings, Balanced or Performance for each request. Kupo's classifier chooses supported thinking for each role. Context, metered budgets and normal permissions still apply.</p>
       {modeError && <Alert as="p" className="inline-error" role="alert">{modeError}</Alert>}
-    </ModelSubmenu> : <ModelSubmenu label="Thinking effort" text="Effort" value={current?.thinkingLevels?.length || staleEffort ? effortLabel(effort) : "Provider controlled"}
+    </ModelSubmenu> : (current?.thinkingLevels?.length || staleEffort) ? <ModelSubmenu label="Thinking effort" text="Effort" value={current?.thinkingLevels?.length || staleEffort ? effortLabel(effort) : "Provider controlled"}
       open={submenu === "effort"} disabled={locked || !current?.thinkingLevels?.length && !staleEffort} toggle={() => setSubmenu(submenu === "effort" ? null : "effort")} close={() => setSubmenu(null)}>
       {effortChoices.map((value) => <button key={value} type="button" role="menuitemradio" aria-checked={effort === value}
         onClick={() => { if (turnActive) { void queue("effort", value || "default"); return; } setEffort(value); setSubmenu(null); void save({ ...(window ? { contextWindow: Number(window) } : {}), ...(value ? { thinkingEffort: value } : {}) }, true); }}>
         <span>{effortLabel(value)}</span>{effort === value && <Icon name="Check" />}</button>)}
-    </ModelSubmenu>}
+    </ModelSubmenu> : null}
     {current?.synthetic && <p className="fine-print">Thinking is automatic: Kupo's classifier selects each role's supported effort.</p>}
     {session.controls.preferredThinkingEffort !== undefined && <p className="fine-print" role="status">
       {effortLabel(session.controls.preferredThinkingEffort)} fixed-model preference retained. {current?.synthetic ? "Kupo's classifier manages each role's effort instead." :
         !current ? "Select a model to apply this preference." : effort ? `Using ${effortLabel(effort)} for this model; the original preference returns on a supporting model.` :
           "This model has no adjustable thinking; the preference returns on a supporting model."}
     </p>}
-    <ModelSubmenu label="Working context window" text="Context window" value={window ? compact(Number(window)) : windows?.values[0] ? current?.synthetic ? `Up to ${compact(windows.values[0])}` : compact(windows.values[0]) : current?.synthetic ? "Managed by Kupo" : "Not selected"}
+    {/* Models whose runtime owns its context (agent harnesses, fixed-window models) get no choice to make. */}
+    {(windows?.values.length || window) ? <ModelSubmenu label="Working context window" text="Context window" value={window ? compact(Number(window)) : windows?.values[0] ? current?.synthetic ? `Up to ${compact(windows.values[0])}` : compact(windows.values[0]) : current?.synthetic ? "Managed by Kupo" : "Not selected"}
       open={submenu === "context"} disabled={locked || !windows?.values.length} toggle={() => setSubmenu(submenu === "context" ? null : "context")} close={() => setSubmenu(null)}>
       {[null, ...contextChoices].map((value) => <button key={value ?? "default"} type="button" role="menuitemradio" aria-checked={window === (value?.toString() ?? "")}
         onClick={() => {
@@ -767,7 +768,7 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
         }}>
         <span>{value === null ? "Model default" : `${count(value)} tokens`}</span>{window === (value?.toString() ?? "") && <Icon name="Check" />}</button>)}
       {current?.synthetic && <p className="fine-print">Model default lets each request use any eligible model whose own qualified window fits it. A ceiling narrows Kupo to models that support it; history and attachments are never truncated.</p>}
-    </ModelSubmenu>
+    </ModelSubmenu> : null}
     {current?.synthetic && poolControls && !poolControls.available && <Alert as="p" className="inline-error" role="alert">{poolControls.diagnostic}
       {effort ? <button type="button" disabled={locked} onClick={() => {
         if (turnActive) { void queue("model-settings", JSON.stringify(window ? { contextWindow: Number(window) } : {})); return; }

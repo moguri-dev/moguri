@@ -123,10 +123,11 @@ export function ActivityRow({ sdk, entry, version }: { sdk: MoguriSdk; entry: Ac
     </div>}
   </details>;
 }
-export function CurrentActivity({ entries, hasMore = false }: { entries: ActivityEntry[]; hasMore?: boolean }) {
+export function CurrentActivity({ entries, hasMore = false, generating = false }: { entries: ActivityEntry[]; hasMore?: boolean; generating?: boolean }) {
   const running = entries.filter(active), current = running.at(-1);
   const elapsed = useElapsed(current?.startedAt ?? null, Boolean(current));
-  if (!current) return null;
+  if (!current) return generating ? <div className="current-activity" role="status" aria-label="Current operation"><span className="activity-spinner"><Icon name="Progress" /></span>
+    <span className="activity-label">Working...</span></div> : null;
   return <div className="current-activity" aria-label="Current operation"><span className={current.status === "waiting_input" ? "activity-waiting" : "activity-spinner"}><Icon name={current.status === "waiting_input" ? "Question" : "Progress"} /></span>
     <span><span className="activity-label">{current.status === "waiting_input" ? "Waiting for your answer" : current.label}</span>{current.subject && <span className="activity-subject" title={current.subject}>{current.subject}</span>}</span>
     {(running.length > 1 || hasMore) && <small>{running.length}{hasMore ? "+" : ""} concurrent</small>}<time role="timer" aria-live="off" aria-label="Elapsed operation time">{activityDuration(elapsed)}</time>

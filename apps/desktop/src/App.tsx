@@ -63,7 +63,9 @@ type MoguriClient = MoguriSdk;
 type Panel = SessionPanel;
 const panels: Panel[] = ["Terminal", "Browser", "Insights", "Code change", "Files", "Plan", "Side chat", "Work item"];
 const chatPanels: Panel[] = ["Terminal", "Browser", "Insights", "Plan", "Side chat"];
-const availablePanels = (session?: Session): Panel[] => session && !session.projectId && !session.repositories ? chatPanels : panels;
+// A side chat never opens its own side chat, so side sessions cannot chain into each other.
+const availablePanels = (session?: Session): Panel[] => (session && !session.projectId && !session.repositories ? chatPanels : panels)
+  .filter((panel) => panel !== "Side chat" || session?.kind !== "side");
 const panelUnavailable = (panel: Panel) => `${panel} needs a project or project group chat. Chats show Side chat, Plan, Insights, Browser and Terminal.`;
 const globalPanels = ["Suggestions", "Dashboard", "Attention"] as const;
 const savedPanels: Panel[] = [...panels, ...globalPanels, "Artifacts", "Candidates", "Sandbox", "PR", "Changes"];
@@ -87,7 +89,8 @@ function savedLayout(): SidebarLayout {
     if (isRecord(value) && panel && typeof value.open === "boolean") {
       const width = (input: unknown, min: number, max: number, fallback: number) =>
         typeof input === "number" && Number.isFinite(input) ? Math.max(min, Math.min(max, Math.round(input))) : fallback;
-      return { panel, open: value.open, maximized: value.maximized === true, leftWidth: width(value.leftWidth, 180, 400, defaults.leftWidth),
+      // A remembered Side chat panel would open (and chain) side chats on launch, so it falls back to Insights.
+      return { panel: panel === "Side chat" ? defaults.panel : panel, open: value.open, maximized: value.maximized === true, leftWidth: width(value.leftWidth, 180, 400, defaults.leftWidth),
         rightWidth: width(value.rightWidth, 240, 640, value.wide === true ? 360 : defaults.rightWidth) };
     }
     console.error("Invalid sidebar preference; using the default layout.");
@@ -746,7 +749,8 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     await editor?.flush();
     const result = await client.sessions.create(projectId);
     if (!result.id) throw new Error("The new chat was not acknowledged. Existing drafts are preserved.");
-    selectMainSession(result.id, projectId); setArchived(false); setNavOpen(false); setBoardOpen(false); setSideSessionId(null); closeStart();
+    // A new chat starts with the right sidebar closed instead of reopening the last panel (for example Side chat).
+    selectMainSession(result.id, projectId); setArchived(false); setNavOpen(false); setBoardOpen(false); setSideSessionId(null); setPanelOpen(false); closeStart();
   };
   useEffect(() => {
     const keyboard = (event: KeyboardEvent) => {
@@ -1005,8 +1009,8 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
         <section className="response-turn" aria-label="Assistant response">
           {parts.map((part) => part.operation ? <ActivityRow sdk={client} entry={part.operation} version={activity.activity?.sequence ?? 0} key={part.operation.id} /> : part.message ? renderMessage(part.message) : null)}
           {messages.some((message) => message.role === "tool") && activity.loading && <p className="fine-print" role="status">Loading retained operations...</p>}
-          {session.turnId === turnId && !activity.error && <CurrentActivity entries={(activity.activity?.current ?? []).filter((entry) => entry.turnId === turnId)} hasMore={(activity.activity?.currentCount ?? 0) > (activity.activity?.current.length ?? 0)} />}
-          {messages[0]?.turnId && <TurnActions sdk={client} sessionId={session.id} turnId={turnId} info={snapshot.sessionTelemetry?.[session.id]?.turns.find((info) => info.turnId === turnId)}
+          {session.turnId === turnId && !activity.error && <CurrentActivity generating entries={(activity.activity?.current ?? []).filter((entry) => entry.turnId === turnId)} hasMore={(activity.activity?.currentCount ?? 0) > (activity.activity?.current.length ?? 0)} />}
+          {messages[0]?.turnId && session.turnId !== turnId && <TurnActions sdk={client} sessionId={session.id} turnId={turnId} info={snapshot.sessionTelemetry?.[session.id]?.turns.find((info) => info.turnId === turnId)}
             canCopy={messages.some((message) => message.role === "assistant" && Boolean(message.text.trim()))} />}
         </section>
       </div>;
