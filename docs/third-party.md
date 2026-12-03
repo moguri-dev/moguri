@@ -39,6 +39,9 @@ dependency, bundled component or service Moguri connects to.
 - The native speech runtimes under the SDK's `dist/native` keep their upstream notices,
   and the packaged SendBox installer ships `SendBox.LICENSE` and
   `AppleContainerization.LICENSE` under `Contents/Resources/moguri-native`.
+- The phone gateway's static client under `Contents/Resources/moguri-phone`
+  is Moguri's own MIT `@moguri-dev/mobile-client` build. It bundles React and
+  the Moguri SDK and keeps their license comments in its JavaScript.
 
 Redistributing the proprietary SDK inside public releases was a maintainer
 decision on 2026-11-19, pending legal review. If that review rejects it,

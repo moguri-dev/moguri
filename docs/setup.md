@@ -1007,6 +1007,31 @@ review, the stop is refused and you review again. While a stop is settling,
 chats cannot be moved into or out of that group. Totals are shown, not enforced:
 groups have no budgets or caps.
 
+## Phone gateway
+
+The phone gateway lets a phone on your tailnet steer sessions through the
+bundled mobile web app ([contract](https://github.com/moguri-dev/moguri-sdk/blob/main/docs/architecture/phone-gateway.md),
+D86). It is off by default and listens only on `127.0.0.1`; Tailscale Serve
+publishes it to your tailnet over HTTPS.
+
+- **Desktop:** **Settings > Integrations > Phone**. Add the Tailscale login
+  allowed to connect (for example `you@example.com`), then tick **Let paired
+  phones reach Moguri**. Run the shown `tailscale serve` command once. **Pair a phone**
+  shows an 8-character code that works once, for 5 minutes. Open the gateway's
+  `https://<machine>.<tailnet>.ts.net` address on the phone, enter the code,
+  then add the app to the home screen. **Paired phones** lists each device;
+  **Unpair** revokes it immediately. Switches and list changes save at once;
+  **Local port** needs **Save**.
+- **TUI and slash:** `/phone`, `/phone allow LOGIN`, `/phone on|off`,
+  `/phone pair` and `/phone revoke DEVICE_ID`.
+
+A paired phone can only send the gateway's allowed command types (prompts,
+approvals, answers, stop), and every request must come through Tailscale Serve
+with the allowed login and the device's token. The installed app serves the
+client from `Contents/Resources/moguri-phone`; `npm run desktop` and
+`npm start` point the service at `node_modules/@moguri-dev/mobile-client/dist`
+through `MOGURI_PHONE_CLIENT_DIR`.
+
 ## Interrupted chats after a restart
 
 When Moguri quits, restarts or crashes while a chat is working, it records the

@@ -30,6 +30,7 @@ import { ApplicationSettings } from "./ApplicationSettings.tsx";
 import { OtlpSettings } from "./OtlpSettings.tsx";
 import { StorageSettings } from "./StorageSettings.tsx";
 import { VirtualDiskSettings } from "./VirtualDiskSettings.tsx";
+import { PhoneSettings } from "./PhoneSettings.tsx";
 import { UpdateSettings } from "./UpdateSettings.tsx";
 import { AboutSettings } from "./AboutSettings.tsx";
 import { SETTINGS_GROUPS, searchSettings, settingsGroupOf, type SettingsGroup, type SettingsTab } from "./settings-catalog.ts";
@@ -645,6 +646,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
           }} aria-label="Verify daemon connection">Verify</button>
           <button type="button" disabled={saving || sectionDirty("integrations") || !committed.integrations?.sql.enabled} onClick={() => void run(() => window.moguri.openExternal(committed.integrations!.sql.endpoint))} aria-label="Open interface for existing daemon">Open interface</button>
           <p role="status">{sql ? `${sql.healthy ? "Daemon reports healthy" : "Not connected"}${sql.version ? ` / ${sql.version}` : ""}. ${sql.diagnostic}` : "Connection not verified yet."}</p></>}</>;
+      case "phone": return <PhoneSettings sdk={sdk} />;
       case "stainless": return <><StainlessSettingsPanel sdk={sdk} revision={snapshot.settings.revision} settings={draft.integrations?.stainless} saving={saving}
           save={(stainless) => {
             setDraft((current) => ({ ...current, integrations: { ...(current.integrations ?? defaultSettings().integrations!), stainless } }));
