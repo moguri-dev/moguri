@@ -750,7 +750,8 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     const result = await client.sessions.create(projectId);
     if (!result.id) throw new Error("The new chat was not acknowledged. Existing drafts are preserved.");
     // A new chat starts with the right sidebar closed instead of reopening the last panel (for example Side chat).
-    selectMainSession(result.id, projectId); setArchived(false); setNavOpen(false); setBoardOpen(false); setSideSessionId(null); setPanelOpen(false); closeStart();
+    // An open Terminal stays: it is the user's live console, and the new chat gets its own.
+    selectMainSession(result.id, projectId); setArchived(false); setNavOpen(false); setBoardOpen(false); setSideSessionId(null); if (panel !== "Terminal") setPanelOpen(false); closeStart();
   };
   useEffect(() => {
     const keyboard = (event: KeyboardEvent) => {

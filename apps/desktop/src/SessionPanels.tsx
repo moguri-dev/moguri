@@ -289,24 +289,23 @@ export function SideChat({ sdk, parent, snapshot, selectedId, select, onSlash, e
   const [error, setError] = useState<PanelFailure | null>(null);
   const [answerDirty, setAnswerDirty] = useState(false);
   const [coordinationDirty, setCoordinationDirty] = useState(false), dirty = answerDirty || coordinationDirty;
-  const [creating, setCreating] = useState(false);
-  // Opening the panel never creates a side chat by itself; the user starts one explicitly.
-  const start = () => {
-    setCreating(true);
-    void sdk.sessions.side(parent.id).then((result) => select(result.id!))
-      .catch((error: unknown) => setError(panelFailure(error, "The original side chat could not be opened.")))
-      .finally(() => setCreating(false));
-  };
+  const creating = useRef(false);
+  // Opening the panel on a main chat starts its side chat; a side chat never starts another one, so side chats never chain.
+  useEffect(() => {
+    if (side || creating.current || parent.kind === "side") return;
+    creating.current = true; let current = true;
+    void sdk.sessions.side(parent.id).then((result) => { if (current) select(result.id!); })
+      .catch((error: unknown) => { if (current) setError(panelFailure(error, "The original side chat could not be opened.")); })
+      .finally(() => { creating.current = false; });
+    return () => { current = false; };
+  }, [sdk, parent.id, side?.id]);
   useEffect(() => { onDirty?.(dirty); return () => onDirty?.(false); }, [dirty, onDirty]);
   return <section className="side-chat-panel"><SessionCoordinationPanel key={`${sdk.profileId}:${parent.id}`} sdk={sdk} session={parent} snapshot={snapshot} onDirty={setCoordinationDirty} />
     <header className="panel-toolbar"><select aria-label="Question-only side session" value={side?.id ?? ""} disabled={dirty} onChange={(event) => select(event.target.value)}>{sides.map((session) => <option key={session.id} value={session.id}>{session.title}</option>)}{!side && <option value="">Question-only context</option>}</select>
     <button className="icon-button" aria-label="New side chat" title="New question-only side chat" disabled={dirty} onClick={() => void sdk.sessions.spawn(parent.id, "side").then((result) => select(result.id!)).catch((error: unknown) => setError(panelFailure(error, "Side chat could not be created.")))}><Icon name="Plus" /></button></header>
     <PanelError failure={error} projectId={parent.projectId} />
     {side ? <SideConversation key={side.id} sdk={sdk} session={side} snapshot={snapshot} onSlash={onSlash} editorFor={editorFor} onDirty={setAnswerDirty}
-      openSettings={openSettings} modal={modal} renderTranscript={renderTranscript} renderQueue={renderQueue} /> : <div className="side-chat-empty">
-      <p className="fine-print">Ask a question-only side chat about this conversation without changing it.</p>
-      <button type="button" disabled={creating} onClick={start}>{creating ? "Starting side chat..." : "Start side chat"}</button>
-    </div>}
+      openSettings={openSettings} modal={modal} renderTranscript={renderTranscript} renderQueue={renderQueue} /> : !error && <p className="fine-print" role="status">Opening the original read-only side chat...</p>}
   </section>;
 }
 function SideConversation({ sdk, session, snapshot, onSlash, editorFor, onDirty, openSettings, modal, renderTranscript, renderQueue }: {
