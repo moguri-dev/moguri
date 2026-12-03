@@ -89,8 +89,7 @@ function savedLayout(): SidebarLayout {
     if (isRecord(value) && panel && typeof value.open === "boolean") {
       const width = (input: unknown, min: number, max: number, fallback: number) =>
         typeof input === "number" && Number.isFinite(input) ? Math.max(min, Math.min(max, Math.round(input))) : fallback;
-      // A remembered Side chat panel would open (and chain) side chats on launch, so it falls back to Insights.
-      return { panel: panel === "Side chat" ? defaults.panel : panel, open: value.open, maximized: value.maximized === true, leftWidth: width(value.leftWidth, 180, 400, defaults.leftWidth),
+      return { panel, open: value.open, maximized: value.maximized === true, leftWidth: width(value.leftWidth, 180, 400, defaults.leftWidth),
         rightWidth: width(value.rightWidth, 240, 640, value.wide === true ? 360 : defaults.rightWidth) };
     }
     console.error("Invalid sidebar preference; using the default layout.");
