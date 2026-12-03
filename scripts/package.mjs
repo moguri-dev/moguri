@@ -1,7 +1,7 @@
 import { packager } from "@electron/packager";
 import { execFileSync } from "node:child_process";
 import { constants } from "node:fs";
-import { access, chmod, copyFile, lstat, mkdir, rm, writeFile } from "node:fs/promises";
+import { access, chmod, copyFile, cp, lstat, mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { parseArgs } from "node:util";
@@ -20,6 +20,8 @@ if (values.qualifier) {
 const require = createRequire(import.meta.url);
 const { prepareSandboxDistribution } = await import("@moguri-dev/sdk/sandbox-distribution");
 const native = await prepareSandboxDistribution();
+const phoneClient = resolve(require.resolve("@moguri-dev/mobile-client/package.json"), "../dist");
+await access(join(phoneClient, "index.html")).catch(() => { throw new Error(`The phone client build is missing at ${phoneClient}. Run npm ci to install @moguri-dev/mobile-client.`); });
 const electronVersion = require("electron/package.json").version;
 const version = require("../package.json").version;
 await access("dist/desktop/renderer/index.html");
@@ -47,6 +49,10 @@ for (const path of ["manifest.json", native.distribution.vendor.installer.path, 
   await copyFile(join(native.root, path), join(nativeRoot, path));
   await chmod(join(nativeRoot, path), 0o644);
 }
+// D86: the phone gateway serves this static mobile client from Contents/Resources/moguri-phone.
+const phoneRoot = join(app, "Contents", "Resources", "moguri-phone");
+await cp(phoneClient, phoneRoot, { recursive: true, dereference: true });
+await access(join(phoneRoot, "index.html"));
 execFileSync("codesign", ["--force", "--deep", "--sign", "-", "--entitlements", "scripts/entitlements.mac.plist", app], { stdio: "inherit" });
 const archive = join(output, `Moguri-${version}-macos-arm64.zip`);
 await rm(archive, { force: true });

@@ -20,6 +20,7 @@ export const SETTINGS_GROUPS = [
     { id: "mcpServers", label: "MCP gateway", keywords: "servers configs OAuth tools", aliases: ["tool preference order ranking", "MCP direct REST API CLI"] },
     { id: "sql", label: "sql-not-so-lite", keywords: "sqlnotsolite sqlite existing daemon connection health endpoint" },
     { id: "stainless", label: "Stainless", keywords: "browser preview headless playwright chromium" },
+    { id: "phone", label: "Phone", keywords: "iPhone Android Tailscale tailnet pairing unpair", aliases: ["phone gateway"] },
     { id: "plugins", label: "Plugins", keywords: "manifest import extensions" },
     { id: "marketplace", label: "Marketplace", keywords: "catalog extensions trusted sources" },
   ] },

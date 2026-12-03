@@ -791,3 +791,8 @@ Settings has one rail entry per page: General, Models, Integrations, Execution
 sections on one scrolling page instead of separate entries or tabs; search
 narrows the rail to the pages with a match. See
 [Settings rail structure](design.md#settings-rail-structure).
+
+The phone gateway (SDK D86) lets a paired phone on your tailnet send prompts,
+approvals, answers and stop through the bundled mobile web app, published by
+Tailscale Serve. Configure it in **Settings / Integrations / Phone** or with
+`/phone`; see [Phone gateway](setup.md#phone-gateway).
