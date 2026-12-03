@@ -138,7 +138,7 @@ test("the rail lists only Settings pages; each page shows all its sections and k
     await expect(categories.getByRole("button", { name: "Integrations", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(content.getByRole("heading", { name: "Integrations", exact: true, level: 2 })).toBeVisible();
     const sections = () => content.locator("[data-settings-section]").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-label")));
-    expect(await sections()).toEqual(["GitHub", "Linear", "MCP gateway", "sql-not-so-lite", "Stainless", "Plugins", "Marketplace"]);
+    expect(await sections()).toEqual(["GitHub", "Linear", "MCP gateway", "sql-not-so-lite", "Stainless", "Phone", "Plugins", "Marketplace"]);
     await expect(page.locator("#settings-section-marketplace")).toBeInViewport();
 
     // An unsaved integration edit blocks changing pages, never moving within the page, and is kept.
