@@ -27,6 +27,7 @@ page; see [Settings rail structure](../design.md#settings-rail-structure).
 - [MCP gateway](mcp-gateway.md)
 - [sql-not-so-lite](sql-not-so-lite.md)
 - [Stainless](stainless.md)
+- [Phone](phone.md)
 - [Plugins](plugins.md)
 - Marketplace: no additional detail beyond the on-screen text.
 

@@ -1007,6 +1007,71 @@ review, the stop is refused and you review again. While a stop is settling,
 chats cannot be moved into or out of that group. Totals are shown, not enforced:
 groups have no budgets or caps.
 
+## Phone gateway
+
+The phone gateway lets a phone on your tailnet steer sessions through the
+bundled mobile web app ([contract](https://github.com/moguri-dev/moguri-sdk/blob/main/docs/architecture/phone-gateway.md),
+D86). It is off by default and listens only on `127.0.0.1`; Tailscale Serve
+publishes it to your tailnet over HTTPS.
+
+- **Desktop:** **Settings > Integrations > Phone**. Add the Tailscale login
+  allowed to connect (for example `you@example.com`), then tick **Let paired
+  phones reach Moguri**. Run the shown `tailscale serve` command once. **Pair a phone**
+  shows an 8-character code that works once, for 5 minutes. Open the gateway's
+  `https://<machine>.<tailnet>.ts.net` address on the phone, enter the code,
+  then add the app to the home screen. **Paired phones** lists each device;
+  **Unpair** revokes it immediately. Switches and list changes save at once;
+  **Local port** needs **Save**.
+- **TUI and slash:** `/phone`, `/phone allow LOGIN`, `/phone on|off`,
+  `/phone pair` and `/phone revoke DEVICE_ID`.
+
+A paired phone can only send the gateway's allowed command types (prompts,
+approvals, answers, stop), and every request must come through Tailscale Serve
+with the allowed login and the device's token. The installed app serves the
+client from `Contents/Resources/moguri-phone`; `npm run desktop` and
+`npm start` point the service at `node_modules/@moguri-dev/mobile-client/dist`
+through `MOGURI_PHONE_CLIENT_DIR`.
+
+### Real phone checks on your tailnet
+
+To check a development build from a source checkout, start the service with
+`MOGURI_PHONE_CLIENT_DIR=<mobile-client>/dist`.
+
+1. **Mac:** install Tailscale and log in. In the Tailscale admin console under
+   DNS, check that MagicDNS and HTTPS certificates are on.
+2. **Moguri:** in **Settings > Integrations > Phone** (or with
+   `/phone allow you@example.com` and `/phone on`), add your login and turn the
+   gateway on.
+3. **Serve:** run `tailscale serve --bg --https=443 http://127.0.0.1:47821`.
+   `tailscale serve status` then shows the `https://<mac>.<tailnet>.ts.net`
+   address. Do not use Funnel: it would make the gateway public.
+4. **Phone:** install the Tailscale app, log in with the same account and
+   connect.
+5. **iOS:** open the address in Safari, select **Pair a phone** in Moguri and
+   type the code. Then use **Share > Add to Home Screen** and launch the app
+   from its icon.
+6. **Android:** do the same in Chrome, then use **menu > Install app**.
+7. **Checks:**
+   - Send a prompt.
+   - Approve a request from the phone.
+   - Stop a turn.
+   - Lock the phone for a minute, come back and confirm it reconnects.
+   - Unpair the phone in Settings and confirm it shows it was revoked
+     right away.
+   - Switch the phone from Wi-Fi to mobile data.
+8. **Latency:** do 20 sends on Wi-Fi and 20 on mobile data, and record p50 and
+   p95 for each.
+   - **Send to receipt:** the `/phone/v1/commands` timing in Safari Web
+     Inspector (Mac Safari > Develop > your iPhone) or `chrome://inspect` for
+     Android.
+   - **Event push:** send from the desktop and time the phone's WebSocket
+     frame.
+   - **Tailnet baseline:** `tailscale ping <phone>` shows whether the link is
+     direct or relayed through DERP. A relayed link adds latency.
+9. **Record** the numbers in the mobile client's `docs/phase-0-spike.md`.
+10. **Clean up:** unpair the phone, run `/phone off` and
+    `tailscale serve reset`.
+
 ## Interrupted chats after a restart
 
 When Moguri quits, restarts or crashes while a chat is working, it records the

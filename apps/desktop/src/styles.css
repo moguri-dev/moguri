@@ -1445,6 +1445,12 @@ summary:hover { color: var(--text); }
 .settings-help-row > fieldset > legend { min-height: 26px; padding-block: var(--space-0); line-height: 20px; }
 /* Integration marks (D62): the service's own logo before its section title. */
 .integration-title { display: inline-flex; align-items: center; gap: var(--space-2-5); }
+/* D86. Settings / Integrations / Phone. */
+.setting-list { list-style: none; margin: var(--space-2) 0; padding: 0; display: grid; gap: var(--space-2); max-width: 850px; }
+.setting-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); font-size: var(--font-size-sm); }
+.setting-command { font: var(--font-size-sm)/1.6 var(--font-mono); padding: var(--space-1) var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-md); overflow-wrap: anywhere; }
+.phone-pairing { margin: var(--space-3) 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-lg); max-width: 520px; }
+.phone-pairing-code { font: 600 2rem/1.2 var(--font-mono); letter-spacing: 0.12em; margin: var(--space-2) 0; user-select: all; }
 .integration-logo { display: inline-grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--text); }
 .integration-logo img { width: 20px; height: 20px; border-radius: var(--radius-xs); }
 .integration-logo svg { width: 16px; height: 16px; }
