@@ -72,7 +72,7 @@ export function ConversationNavigation({ entries, viewport, renderedFrom, label,
             if (expanded && selected === entry.id) { setExpanded(false); return; }
             setExpanded(true); onNavigate(entry); setPending(entry.id);
           }}><span className="turn-navigation-marker" aria-hidden="true">{expanded ? entry.kind === "answer" ? <Icon name="Question" /> : index + 1 : null}</span>
-          {expanded && <span className="turn-navigation-preview"><span>{entry.text}</span>{entry.kind === "answer" && <small>Your answer: {entry.answer}</small>}</span>}
+          {expanded && <span className="turn-navigation-preview" data-full={selected === entry.id || undefined}><span>{entry.text}</span>{entry.kind === "answer" && <small>Your answer: {entry.answer}</small>}</span>}
         </button>
       </Tooltip></li>;
     })}</ol>

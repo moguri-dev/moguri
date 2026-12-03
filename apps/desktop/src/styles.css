@@ -693,6 +693,8 @@ body:has(.opening-workspace), body:has(#root:empty) { background: var(--brand-ni
 .turn-navigation-preview { display: none; min-width: 0; font-size: var(--font-size-xs); line-height: 1.5; }
 .turn-navigation.expanded .turn-navigation-preview { display: grid; gap: var(--space-0); }
 .turn-navigation-preview > span { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Long prompts and steers show three lines until their entry is clicked. */
+.turn-navigation-preview:not([data-full]) > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .turn-navigation-preview small { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); font-size: var(--font-size-2xs); }
 .turn-navigation[data-compact="true"].expanded { position: absolute; z-index: 4; inset-block: 0; right: 0; width: 240px; box-shadow: var(--elevation-drawer-end); }
 .turn-navigation[data-compact="true"] { padding-block: var(--space-0); }
@@ -2230,3 +2232,15 @@ summary:hover { color: var(--text); }
 .about-builds { width: 100%; border-collapse: collapse; font-size: var(--font-size-xs); }
 .about-builds th, .about-builds td { padding: var(--space-1-5); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .about-builds caption { color: var(--muted); text-align: left; margin-block: var(--space-2); }
+
+/* Code change: one collapsible section per file. */
+.file-diffs { display: grid; gap: var(--space-2); }
+.file-diff { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); min-width: 0; }
+.file-diff > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-1-5) var(--space-2); cursor: pointer; font-size: var(--font-size-xs); }
+.file-diff > summary .file-diff-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); }
+.file-diff-counts { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.file-diff-counts .diff-added { color: var(--status-completed); }
+.file-diff-counts .diff-removed { color: var(--status-failed); }
+.file-diff > .unified-diff { margin: 0; border-top: 1px solid var(--line); border-radius: 0 0 var(--radius-md) var(--radius-md); }
+.code-change-workspace > summary { cursor: pointer; font-weight: 600; margin-block: var(--space-2); }
+.side-chat-empty { display: grid; gap: var(--space-2); justify-items: start; padding: var(--space-2); }
