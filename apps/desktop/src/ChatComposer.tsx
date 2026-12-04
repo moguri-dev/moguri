@@ -20,6 +20,8 @@ import { Alert } from "./Alert.tsx";
 import { SchedulePromptDialog } from "./ScheduledPrompts.tsx";
 import { StartupModelContext } from "./StartupModelContext.ts";
 import { isModelDiscoveryPending } from "./startup-cache.ts";
+import { workItemLinkDecision } from "./work-item-links.ts";
+import { defaultModelFallback } from "./default-model-fallback.ts";
 
 const SandboxSetupDialog = lazy(() => import("./SandboxSetupDialog.tsx").then((module) => ({ default: module.SandboxSetupDialog })));
 const ModelReadinessView = lazy(() => import("./ModelReadinessView.tsx").then((module) => ({ default: module.ModelReadinessView })));
@@ -47,13 +49,17 @@ export function chatSubmission(event: ReactKeyboardEvent<HTMLTextAreaElement>): 
   return (event.metaKey || event.ctrlKey) && !event.shiftKey ? "hold" : "send";
 }
 
-export function ChatComposer({ session, project, snapshot, client, editor, run, busy, connected, onConnect, onSlash, onTerminal, onMenuChange, onGuardrails, onLocalModels, onRemote, onSandbox, onRouting, onDecisions, onVoiceSettings, inputLabel = "Prompt", autoFocus = false, onPendingChange }: {
+export function ChatComposer({ session, project, snapshot, client, editor, run, busy, connected, onConnect, onSlash, onTerminal, onWorkItem, onStartupDefaults, onMenuChange, onGuardrails, onLocalModels, onRemote, onSandbox, onRouting, onDecisions, onVoiceSettings, inputLabel = "Prompt", autoFocus = false, onPendingChange }: {
   session: Session; project?: Project; snapshot: Snapshot; client: MoguriSdk; editor: DraftEditor; run: Run; busy: boolean; connected: boolean;
   onConnect: () => void; onMenuChange: (open: boolean) => void; onGuardrails: () => void;
   onLocalModels: () => void; onRemote: () => void; onSandbox: () => void; onRouting: () => void; onDecisions: () => void;
   onSlash: (session: Session, editor: DraftEditor, text: string, held?: boolean) => Promise<void>;
   /** Show this chat's Terminal panel after a `!command` ran in its user console. */
   onTerminal?: () => void;
+  /** Show this chat's Work item panel after a prompt linked its work item. */
+  onWorkItem?: () => void;
+  /** Open Settings / Startup defaults. */
+  onStartupDefaults?: () => void;
   inputLabel?: string; autoFocus?: boolean; onPendingChange?: (pending: boolean) => void; onVoiceSettings?: () => void;
 }) {
   const draft = useSyncExternalStore(editor.subscribe, editor.getState, editor.getState);
@@ -62,6 +68,18 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
   const [enlarged, setEnlarged] = useState(false);
   const [insertedTranscript, setInsertedTranscript] = useState<string | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
+  const [workItemOffer, setWorkItemOffer] = useState<string[] | null>(null);
+  const [fallbackDismissed, setFallbackDismissed] = useState(false);
+  const fallback = fallbackDismissed ? null : defaultModelFallback(session, snapshot);
+  const adoptFallbackDefault = async () => {
+    if (!fallback || fallback.scope === "project") return;
+    const values = snapshot.settings.values, scoped = values.startup[fallback.scope];
+    const { modelOptions: _, kupoMode: __, ...rest } = scoped;
+    const next = { ...rest, modelId: session.controls.modelId, ...(session.controls.modelOptions ? { modelOptions: session.controls.modelOptions } : {}),
+      ...(session.controls.kupoMode ? { kupoMode: session.controls.kupoMode } : {}) };
+    await client.settings.update({ ...values, startup: { ...values.startup, [fallback.scope]: next } }, snapshot.settings.revision);
+    setFallbackDismissed(true);
+  };
   const [sandboxSetup, setSandboxSetup] = useState<{ revision: number } | null>(null);
   const [slashCatalog, setSlashCatalog] = useState<{ scope: string; entries: SlashSuggestion[]; error: string }>({ scope: "", entries: [], error: "" });
   const [slashOption, setSlashOption] = useState(0), slashList = useRef<HTMLDivElement>(null), slashListId = useId();
@@ -268,6 +286,18 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
     const current = editor.getState();
     editor.edit(current.text, current.attachments.filter((value) => value.id !== id)); await editor.flush();
   };
+  const linkWorkItem = async (url: string) => {
+    await client.sessions.organize(session.id, { workItemUrl: url, workItemId: null });
+    setWorkItemOffer(null); onWorkItem?.();
+  };
+  const linkPromptWorkItem = async (text: string) => {
+    const decision = workItemLinkDecision(text, session.workItemUrl, session.workItemId);
+    if (decision.kind === "ask") { setWorkItemOffer(decision.urls); return; }
+    if (decision.kind !== "link") return;
+    // The prompt itself was already delivered; a failed link must not read as a failed send.
+    try { await linkWorkItem(decision.url); }
+    catch (error) { console.error("Linking the prompt's work item failed", error); setWorkItemOffer([decision.url]); }
+  };
   const submit = (event?: FormEvent, hold = held) => {
     event?.preventDefault();
     if (heldPending || resumePending.current || retryPending.current) return;
@@ -333,7 +363,9 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
         const slash = isSlash ? parseSlash(text) : null;
         if (slash && !isSharedSlash(slash.name)) return await sendSkill(text, slash.name, slash.argument, hold);
         if (isSlash) return await onSlash(session, editor, text, hold);
-        return await editor.send(hold ? "queue" : delivery, hold);
+        const sent = await editor.send(hold ? "queue" : delivery, hold);
+        await linkPromptWorkItem(text);
+        return sent;
       } finally { if (pendingHold) setHeldPending(false); }
     });
   };
@@ -402,6 +434,15 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
       failedRequest.status === "blocked" ? failedRequest.diagnostic : nextRecoveryAt ? `Automatic recovery round ${recoveryCycle!.round + 1} is scheduled for ${nextRecoveryAt.toLocaleTimeString()}. Retry now leaves that countdown unchanged unless the response succeeds.` : failedRequest.diagnostic} Your unsent draft and queued prompts are preserved.</Alert>}
     {documentCapture && <div className="document-capture"><p role="status">Extracting {documentCapture.name} locally. No model call; your draft is preserved.</p><progress aria-label="Local document extraction" /><button type="button" onClick={() => void client.attachments.cancelDocument(session.id, documentCapture.id).catch((error: unknown) => setDocumentError(error instanceof Error ? error.message : "Capture stop is unconfirmed. Inspect the saved draft."))}>Cancel extraction</button></div>}
     {documentError && <Alert as="p" className="inline-error" role="alert">{documentError}</Alert>}
+    {fallback && <div className="composer-context-warning composer-offer" role="group" aria-label="Default model unavailable">
+      <span>Your default model {fallback.retiredModelId} is no longer available, so this chat uses {session.controls.modelId} from your latest chat. Make it the new default?</span>
+      {fallback.scope !== "project" && <button type="button" disabled={busy} onClick={() => void run(adoptFallbackDefault)}>Make default</button>}
+      {onStartupDefaults && <button type="button" className="quiet" onClick={onStartupDefaults}>{fallback.scope === "project" ? "Project settings" : "Settings"}</button>}
+      <button type="button" className="quiet" onClick={() => setFallbackDismissed(true)}>Not now</button></div>}
+    {workItemOffer && <div className="composer-context-warning composer-offer" role="group" aria-label="Link work item">
+      <span>{session.workItemUrl || session.workItemId ? "This prompt names another work item. Link it instead of the current one?" : "Link the work item from this prompt to this chat?"}</span>
+      {workItemOffer.map((url) => <button key={url} type="button" disabled={busy} onClick={() => void run(() => linkWorkItem(url))}>{url.replace(/^https:\/\//, "")}</button>)}
+      <button type="button" className="quiet" onClick={() => setWorkItemOffer(null)}>Not now</button></div>}
     {diskPaused && <Alert as="p" className="composer-context-warning" role="status">{disk?.status === "resizing" ? "Moguri's virtual disk is being resized, so this chat waits before its next model call." :
       "Moguri's virtual disk is full, so this chat is paused before its next model call. Archive sessions (their clean, pushed worktrees are removed) or make the disk bigger in Settings / Retention; work resumes on its own."}</Alert>}
     {configuring && <Alert as="p" className="composer-context-warning" role="status">Saving model settings. Your draft is preserved until the change settles.</Alert>}
@@ -746,19 +787,20 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
       })}
       <p className="fine-print">Modes are routing preferences, not effort levels. Dynamic picks Savings, Balanced or Performance for each request. Kupo's classifier chooses supported thinking for each role. Context, metered budgets and normal permissions still apply.</p>
       {modeError && <Alert as="p" className="inline-error" role="alert">{modeError}</Alert>}
-    </ModelSubmenu> : <ModelSubmenu label="Thinking effort" text="Effort" value={current?.thinkingLevels?.length || staleEffort ? effortLabel(effort) : "Provider controlled"}
+    </ModelSubmenu> : (current?.thinkingLevels?.length || staleEffort) ? <ModelSubmenu label="Thinking effort" text="Effort" value={current?.thinkingLevels?.length || staleEffort ? effortLabel(effort) : "Provider controlled"}
       open={submenu === "effort"} disabled={locked || !current?.thinkingLevels?.length && !staleEffort} toggle={() => setSubmenu(submenu === "effort" ? null : "effort")} close={() => setSubmenu(null)}>
       {effortChoices.map((value) => <button key={value} type="button" role="menuitemradio" aria-checked={effort === value}
         onClick={() => { if (turnActive) { void queue("effort", value || "default"); return; } setEffort(value); setSubmenu(null); void save({ ...(window ? { contextWindow: Number(window) } : {}), ...(value ? { thinkingEffort: value } : {}) }, true); }}>
         <span>{effortLabel(value)}</span>{effort === value && <Icon name="Check" />}</button>)}
-    </ModelSubmenu>}
+    </ModelSubmenu> : null}
     {current?.synthetic && <p className="fine-print">Thinking is automatic: Kupo's classifier selects each role's supported effort.</p>}
     {session.controls.preferredThinkingEffort !== undefined && <p className="fine-print" role="status">
       {effortLabel(session.controls.preferredThinkingEffort)} fixed-model preference retained. {current?.synthetic ? "Kupo's classifier manages each role's effort instead." :
         !current ? "Select a model to apply this preference." : effort ? `Using ${effortLabel(effort)} for this model; the original preference returns on a supporting model.` :
           "This model has no adjustable thinking; the preference returns on a supporting model."}
     </p>}
-    <ModelSubmenu label="Working context window" text="Context window" value={window ? compact(Number(window)) : windows?.values[0] ? current?.synthetic ? `Up to ${compact(windows.values[0])}` : compact(windows.values[0]) : current?.synthetic ? "Managed by Kupo" : "Not selected"}
+    {/* Models whose runtime owns its context (agent harnesses, fixed-window models) get no choice to make. */}
+    {(windows?.values.length || window) ? <ModelSubmenu label="Working context window" text="Context window" value={window ? compact(Number(window)) : windows?.values[0] ? current?.synthetic ? `Up to ${compact(windows.values[0])}` : compact(windows.values[0]) : current?.synthetic ? "Managed by Kupo" : "Not selected"}
       open={submenu === "context"} disabled={locked || !windows?.values.length} toggle={() => setSubmenu(submenu === "context" ? null : "context")} close={() => setSubmenu(null)}>
       {[null, ...contextChoices].map((value) => <button key={value ?? "default"} type="button" role="menuitemradio" aria-checked={window === (value?.toString() ?? "")}
         onClick={() => {
@@ -767,7 +809,7 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
         }}>
         <span>{value === null ? "Model default" : `${count(value)} tokens`}</span>{window === (value?.toString() ?? "") && <Icon name="Check" />}</button>)}
       {current?.synthetic && <p className="fine-print">Model default lets each request use any eligible model whose own qualified window fits it. A ceiling narrows Kupo to models that support it; history and attachments are never truncated.</p>}
-    </ModelSubmenu>
+    </ModelSubmenu> : null}
     {current?.synthetic && poolControls && !poolControls.available && <Alert as="p" className="inline-error" role="alert">{poolControls.diagnostic}
       {effort ? <button type="button" disabled={locked} onClick={() => {
         if (turnActive) { void queue("model-settings", JSON.stringify(window ? { contextWindow: Number(window) } : {})); return; }

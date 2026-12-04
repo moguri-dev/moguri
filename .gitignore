@@ -5,6 +5,7 @@ coverage/
 test-results/
 playwright-report/
 .test-output/
+.linear-workflow-fixtures/
 .moguri/
 .DS_Store
 *.tsbuildinfo

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { scheduleLocalChoices, scheduleLocalTime, sessionTitle, TOOL_SUGGESTION_INTERVALS, type DraftEditor, type MoguriSdk, type ScheduledPrompt, type Session, type Snapshot, type ToolSuggestionAutomation } from "@moguri-dev/sdk";
+import { scheduleLocalChoices, scheduleLocalTime, sessionLifecycle, sessionTitle, TOOL_SUGGESTION_INTERVALS, type DraftEditor, type MoguriSdk, type ScheduledPrompt, type Session, type Snapshot, type ToolSuggestionAutomation } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { Icon } from "./Icon.tsx";
 
@@ -86,9 +86,22 @@ function ScheduledActions({ sdk, prompt, run }: { sdk: MoguriSdk; prompt: Schedu
     <button type="button" className="quiet" disabled={busy} onClick={() => act(() => sdk.scheduledPrompts.cancel(prompt.id, prompt.revision))}>Cancel</button>
   </div>;
 }
+/** Background commands the agent is waiting on: when one finishes while the chat is idle, Moguri starts a follow-up turn so the agent continues. */
+export function pendingCommandFollowUps(snapshot: Pick<Snapshot, "jobs" | "settings">, sessionId?: string) {
+  if (!sessionLifecycle(snapshot.settings.values).followUps) return [];
+  return snapshot.jobs.filter((job) => job.kind === "command.watch" && job.commandJob && !job.commandJob.inspected && job.parentTurnId &&
+    ["running", "waiting_input"].includes(job.status) && (sessionId === undefined || job.sessionId === sessionId));
+}
+function FollowUpRow({ job }: { job: ReturnType<typeof pendingCommandFollowUps>[number] }) {
+  return <><header><Icon name="Clock" /><strong>Continues after this command finishes</strong></header>
+    <code className="scheduled-prompt-text">{job.commandJob!.command}</code>
+    <p className="fine-print">The agent gets a follow-up turn with the result. Stop the command in Terminal to cancel it.</p></>;
+}
 export function GhostPrompts({ sdk, session, snapshot, run }: { sdk: MoguriSdk; session: Session; snapshot: Snapshot; run: Run }) {
   const prompts = snapshot.scheduledPrompts.filter((prompt) => prompt.sessionId === session.id && ["scheduled", "blocked"].includes(prompt.status));
-  return <>{prompts.map((prompt) => <article className="scheduled-ghost" aria-label="Unsent scheduled prompt" key={prompt.id} data-scheduled-id={prompt.id}>
+  const followUps = session.turnId ? [] : pendingCommandFollowUps(snapshot, session.id);
+  return <>{followUps.map((job) => <article className="scheduled-ghost" aria-label="Pending follow-up" key={job.id}><FollowUpRow job={job} /></article>)}
+  {prompts.map((prompt) => <article className="scheduled-ghost" aria-label="Unsent scheduled prompt" key={prompt.id} data-scheduled-id={prompt.id}>
     <header><Icon name="Clock" /><strong>{prompt.status === "blocked" ? "Scheduled prompt paused" : "Scheduled, not sent"}</strong>
       <time dateTime={prompt.dueAt}>{new Date(prompt.dueAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time></header>
     <p className="scheduled-prompt-text">{prompt.text || `${prompt.attachments.length} attached items`}</p>
@@ -124,10 +137,17 @@ function ToolSuggestionAutomationSettings({ sdk, snapshot, openTools }: { sdk: M
 export function ScheduledPromptsPanel({ sdk, snapshot, run, openSession, openTools }: { sdk: MoguriSdk; snapshot: Snapshot; run: Run; openSession: (id: string) => void; openTools?: () => void }) {
   const prompts = snapshot.scheduledPrompts.filter((prompt) => ["scheduled", "blocked", "queued"].includes(prompt.status))
     .sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt) || a.id.localeCompare(b.id));
+  const followUps = pendingCommandFollowUps(snapshot);
   return <><ToolSuggestionAutomationSettings sdk={sdk} snapshot={snapshot} openTools={openTools} />
   <section className="scheduled-prompts-panel" aria-label="Scheduled prompts"><header><Icon name="Clock" /><h2>Scheduled prompts</h2></header>
-    <p className="fine-print">Unsent prompts in an existing chat. Timers belong to Moguri, not this window.</p>
-    {!prompts.length && <p>No scheduled prompts. Use Cmd/Ctrl+Enter in an idle chat to schedule one.</p>}
+    <p className="fine-print">Unsent prompts and agent follow-ups in an existing chat. Timers belong to Moguri, not this window.</p>
+    {!prompts.length && !followUps.length && <p>No scheduled prompts. Use Cmd/Ctrl+Enter in an idle chat to schedule one.</p>}
+    {followUps.map((job) => {
+      const session = snapshot.sessions.find((session) => session.id === job.sessionId);
+      return <article className="scheduled-prompt-row" key={job.id}><div>
+        {session && <button type="button" className="quiet" onClick={() => openSession(session.id)}>{sessionTitle(session)}</button>}
+        <FollowUpRow job={job} /></div></article>;
+    })}
     {prompts.map((prompt) => {
       const session = snapshot.sessions.find((session) => session.id === prompt.sessionId)!;
       return <article className="scheduled-prompt-row" key={prompt.id}><div>

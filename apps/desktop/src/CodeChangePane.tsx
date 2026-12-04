@@ -31,6 +31,7 @@ export function CodeChangePane({ sdk, session, snapshot, onDirty, chooseSession,
     <LinkedPullRequest key={`${sdk.profileId}:${actual}`} sdk={sdk} session={session} snapshot={snapshot} url={actual} onDirty={onDirty} openSettings={openSettings}
       observed={(item) => { const state = item.state; if (item.number && item.url && (state === "open" || state === "closed" || state === "merged")) setLive((values) => ({ ...values,
         [actual]: { url: actual, repo: item.url!.split("/").slice(3, 5).join("/"), number: item.number!, state, draft: item.draft ?? false, checkedAt: new Date().toISOString(), diagnostic: null } })); }} />
+    <details className="code-change-workspace" open><summary>Current workspace changes</summary>{changes}</details>
     <div className="code-change-follow-up">
       <PullRequestActions sdk={sdk} session={session} url={actual} />
       <PrAutomationPanel sdk={sdk} session={session} snapshot={snapshot} url={actual} />

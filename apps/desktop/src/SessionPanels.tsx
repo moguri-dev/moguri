@@ -12,7 +12,7 @@ import { RepositoryPicker } from "./RepositoryPicker.tsx";
 import { Alert } from "./Alert.tsx";
 import { StainlessBrowserRow } from "./StainlessPanel.tsx";
 import { PanelError, panelFailure, type PanelFailure } from "./PanelFailure.tsx";
-import { UnifiedDiff } from "./UnifiedDiff.tsx";
+import { FileDiffs } from "./UnifiedDiff.tsx";
 import { usePendingWork } from "./pending-work.ts";
 const CodeView = lazy(() => import("./CodeView.tsx").then((module) => ({ default: module.CodeView })));
 
@@ -45,6 +45,12 @@ export function ChangesPanel({ sdk, session }: { sdk: MoguriSdk; session: Sessio
   const [repository, setRepository] = useState(""), generation = useRef(0);
   const [data, setData] = useState<{ branch: string; status: string; diff: string } | null>(null);
   const [error, setError] = useState<PanelFailure | null>(null), [loading, setLoading] = useState(false);
+  const refresh = async () => {
+    if (session.repositories && !repository || !session.projectId && !session.repositories) return;
+    const current = ++generation.current;
+    try { const next = await sdk.workspaces.git(session.id, true, repository || undefined); if (generation.current === current) { setData(next); setError(null); } }
+    catch (error) { console.error("Live workspace change refresh failed; the last result stays shown:", error instanceof Error ? error.message : error); }
+  };
   const load = async () => {
     setError(null);
     const current = ++generation.current; setData(null); setLoading(true);
@@ -55,11 +61,17 @@ export function ChangesPanel({ sdk, session }: { sdk: MoguriSdk; session: Sessio
     finally { if (generation.current === current) setLoading(false); }
   };
   useEffect(() => { void load(); return () => { generation.current++; }; }, [session.id, session.workspaceId, session.turnId, repository]);
+  // While a turn runs, follow the files it is changing instead of waiting for the turn to end.
+  useEffect(() => {
+    if (!session.turnId) return;
+    const timer = setInterval(() => { if (!document.hidden) void refresh(); }, 5000);
+    return () => clearInterval(timer);
+  }, [session.id, session.turnId, repository]);
   return <section className="changes-panel" aria-label="Bound workspace changes" aria-busy={loading}><RepositoryPicker session={session} value={repository} change={(value) => { generation.current++; setData(null); setRepository(value); }} label="Changes" /><header className="panel-toolbar"><strong>{data?.branch ?? "File changes"}</strong><button className="icon-button" title="Refresh diff" aria-label="Refresh diff" disabled={loading || Boolean(session.repositories && !repository)} onClick={() => void load()}><Icon name="Refresh" /></button></header>
     {loading && <p className="fine-print" role="status">Loading changes from the bound workspace...</p>}
     <PanelError failure={error} projectId={session.projectId} />
     {data && <>{data.status ? <pre className="git-status" tabIndex={0} role="region" aria-label="Changed files">{data.status}</pre> : <p className="panel-empty-text" role="status">Working tree is clean.</p>}
-      {data.diff ? <UnifiedDiff text={data.diff} label="Tracked changes" /> : data.status && <p className="panel-empty-text">No tracked diff. Untracked files are listed above.</p>}</>}
+      {data.diff ? <FileDiffs text={data.diff} label="Tracked changes" /> : data.status && <p className="panel-empty-text">No tracked diff. Untracked files are listed above.</p>}</>}
     {session.controls.env === "Remote" && <p className="fine-print">Read-only Git state from the approved SSH workspace. No Local checkout was used.</p>}
   </section>;
 }
@@ -278,8 +290,9 @@ export function SideChat({ sdk, parent, snapshot, selectedId, select, onSlash, e
   const [answerDirty, setAnswerDirty] = useState(false);
   const [coordinationDirty, setCoordinationDirty] = useState(false), dirty = answerDirty || coordinationDirty;
   const creating = useRef(false);
+  // Opening the panel on a main chat starts its side chat; a side chat never starts another one, so side chats never chain.
   useEffect(() => {
-    if (side || creating.current) return;
+    if (side || creating.current || parent.kind === "side") return;
     creating.current = true; let current = true;
     void sdk.sessions.side(parent.id).then((result) => { if (current) select(result.id!); })
       .catch((error: unknown) => { if (current) setError(panelFailure(error, "The original side chat could not be opened.")); })
