@@ -2881,3 +2881,24 @@ TUI release workflows.
   `moguri --version` show the exact version and full commit of the desktop,
   TUI and SDK, stamped at build time.
 
+## D87. Missing project folders, update steps and chat actions
+
+**Decision, 2026-12-04.** Owner request. Desktop only; no protocol change.
+
+- **Missing projects.** Workspace-folder checks already report projects whose
+  folder is gone. The sidebar marks each with a warning icon and
+  **Settings / Repositories / Missing project folders** lists them all with
+  Remove and Remove all, behind one confirmation. Removal uses the existing
+  reviewed `project.remove` and keeps documents as profile documents.
+- **Optional automatic removal.** A per-profile desktop preference, off by
+  default, removes newly missing idle projects the same way. It never stops
+  running work and never retries a failed removal; it reports what it removed
+  and kept. Sync itself still never removes projects. The preference is a
+  desktop-local choice until the SDK settings gain a shared field.
+- **Updates.** General and About share three explicit steps: **Check for
+  updates**, **Install update** (re-verifies the staged download and shows the
+  review) and **Restart to install**. The restart prompt from D85 is unchanged.
+- **Chat actions.** The open chat's header offers Archive (or Unarchive) and
+  Delete for every chat, and the Kanban chat row gets the same context menu as
+  other chats, so no chat is left without these actions.
+

@@ -38,7 +38,7 @@ test("automatic-check flags save without a pending PAT, and an explicit hidden c
     await focusByKeyboard(page.getByRole("button", { name: "About source-runtime update limits", exact: true }));
     await expect(page.getByRole("tooltip")).toContainText("This development build can check for and download updates, but it can't install them.");
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("button", { name: "Install and restart with verified update", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Restart to install verified update", exact: true })).toHaveCount(0);
     expect(fixture.requests.length).toBe(0); expect(failures).toEqual([]);
   } finally { await app.close(); sdk.disconnect(); await service.close(); await fixture.close(); }
 });

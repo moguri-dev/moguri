@@ -80,7 +80,7 @@ test("contextual settings actions use short captions while retaining their preci
     const actions = [
       ["General", "Store release access token", "Store"],
       ["General", "Inspect updater credential", "Inspect"],
-      ["General", "Check for updates now", "Check"],
+      ["General", "Check for updates now", "Check for updates"],
       ["GitHub", "Verify GitHub CLI account", "Verify"],
       ["Local models", "Refresh models", "Refresh"],
       ["MCP gateway", "List configured servers", "List"],

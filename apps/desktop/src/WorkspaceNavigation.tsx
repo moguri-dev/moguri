@@ -15,6 +15,7 @@ import { SessionNavigationControls } from "./SessionNavigationControls.tsx";
 import { LocationActions } from "./LocationActions.tsx";
 import { readCollapsedNavigation, saveCollapsedNavigation } from "./navigation-collapse.ts";
 import { usePullRequestPrefetch } from "./pull-request-cache.ts";
+import { useMissingProjects } from "./missing-projects.ts";
 const RichMessage = lazy(() => import("./RichMessage.tsx"));
 
 type EditKind = "attach" | "group" | "new-group" | "folder" | "new-folder" | "merge-projects" | "color" | "folder-color" | "pr" | "work" | "relocate" | "remove-project";
@@ -64,7 +65,7 @@ export function WorkspaceNavigation({ sdk, snapshot, selectedId, archived, issue
   openKanban: (projectId: string) => Promise<void>;
   modal: (open: boolean) => void; allow: () => boolean; terminal?: (projectId: string) => void;
   prepareSession?: (id: string) => Promise<void>;
-  sessionActionRequest?: { sessionId: string; action: "archive"; nonce: number; owner?: SessionActionOwner } | null; onSessionActionRequestHandled?: (nonce: number) => void;
+  sessionActionRequest?: { sessionId: string; action: "archive" | "delete"; nonce: number; owner?: SessionActionOwner } | null; onSessionActionRequestHandled?: (nonce: number) => void;
   projectActionRequest?: { projectId: string; action: "relocate" | "remove-project"; nonce: number } | null; onProjectActionRequestHandled?: (nonce: number) => void;
   setupSandbox?: () => void;
 }) {
@@ -181,6 +182,7 @@ export function WorkspaceNavigation({ sdk, snapshot, selectedId, archived, issue
   const projectDrag = useRef<ProjectDragIntent | null>(null);
   const [ordering, setOrdering] = useState(false), orderPending = useRef(false);
   const actions = useSessionActions(sdk, snapshot, { prepare: prepareSession, inspect: chooseSession });
+  const { missing: missingFolders, notice: missingNotice } = useMissingProjects(sdk, snapshot);
   const handledSessionAction = useRef<number | null>(null);
   useEffect(() => {
     const request = sessionActionRequest;
@@ -540,7 +542,8 @@ export function WorkspaceNavigation({ sdk, snapshot, selectedId, archived, issue
           if (event.key === "ContextMenu" || event.shiftKey && event.key === "F10") {
             event.preventDefault(); const bounds = event.currentTarget.getBoundingClientRect(); openMenu("project", project.id, event.currentTarget, bounds.right, bounds.top);
           }
-        }}><span className="project-color" style={{ color: configuration.color }}><Icon name={collapsedProjects.has(project.id) ? "Files" : "FolderOpen"} /></span><span className="project-label">{project.name}</span></button>
+        }}><span className="project-color" style={{ color: configuration.color }}><Icon name={collapsedProjects.has(project.id) ? "Files" : "FolderOpen"} /></span><span className="project-label">{project.name}</span>
+        {missingFolders.has(project.id) && <span className="project-missing" role="img" aria-label="Folder not found" title="This project's folder can't be found. Review it in Settings > Repositories."><Icon name="Attention" /></span>}</button>
       {!archived && <button type="button" className="icon-button project-new-session" aria-label={`New session in ${project.name}`} title="New session" aria-busy={creatingTarget === project.id}
         aria-haspopup="menu" aria-expanded={startMenu?.id === project.id} disabled={!canCreate} onClick={(event) => {
           if (startMenu?.id === project.id) { setStartMenu(null); return; }
@@ -550,7 +553,8 @@ export function WorkspaceNavigation({ sdk, snapshot, selectedId, archived, issue
       {!collapsedProjects.has(project.id) && <>{bulk(project.id)}{pinned.length > 0 && <div className="pinned-sessions" aria-label={`Pinned sessions in ${project.name}`}>
         {pinned.map((session) => <div key={session.id}>{renderSession(session, 0)}{tree(session.id, session.groupId, 1)}</div>)}</div>}
         {boardVisible && <><button className={`session-link kanban-link ${selectedId === boardChat?.id ? "selected" : ""}`} aria-label={`Kanban for ${project.name}`}
-        aria-current={selectedId === boardChat?.id ? "page" : undefined} onClick={() => void openKanban(project.id)}><Icon name="Plan" /><span>Kanban</span><span className="queue-count">{snapshot.issues.filter((issue) => issue.projectId === project.id && !issue.archived && issue.phaseId !== board.mergedColumnId).length}</span></button>
+        aria-current={selectedId === boardChat?.id ? "page" : undefined} onClick={() => void openKanban(project.id)}
+        onContextMenu={(event) => { if (!boardChat) return; event.preventDefault(); openMenu("session", boardChat.id, event.currentTarget, event.clientX, event.clientY); }}><Icon name="Plan" /><span>Kanban</span><span className="queue-count">{snapshot.issues.filter((issue) => issue.projectId === project.id && !issue.archived && issue.phaseId !== board.mergedColumnId).length}</span></button>
         {boardChat && tree(boardChat.id, null, 1)}</>}
       {tree(null, null)}
       {snapshot.sessionGroups.filter((group) => group.projectId === project.id).sort((a, b) => a.order - b.order).map((group) => <div className="session-group" key={group.id} onDragOver={(event) => dragHeader(event, project.id)} onDrop={(event) => detach(event, project.id, group.id)}><div className="session-group-header"><h3>{group.name}</h3>
@@ -608,6 +612,7 @@ export function WorkspaceNavigation({ sdk, snapshot, selectedId, archived, issue
       {searchResults && (searchResults.count || projects.length ? `${searchResults.count} chat${searchResults.count === 1 ? "" : "s"} / ${projects.length} project${projects.length === 1 ? "" : "s"}` : "No matches")}
     </p>
     {(error || actions.error) && <Alert as="p" className="inline-error" role="alert">{error || actions.error}</Alert>}
+    {missingNotice && <p className="fine-print" role="status">{missingNotice}</p>}
     <p className="sr-only" role="status" aria-label="Workspace navigation updates" aria-atomic="true">{navigationStatus}</p>
     {flat ? <section className="project-group prompt-ordered-sessions" aria-label={`Sessions by ${promptOrder} prompt`}>{selection && bulk(selection.projectId)}
       {page("prompt-ordered", flatSessions, 20).map((session) => <div key={session.id}>{renderSession(session, 0, sessionLocation(session))}</div>)}

@@ -88,6 +88,9 @@ registered projects; project-group menus fold only their member folders.
 [workspace folders](setup.md#adding-a-workspace-folder): trust a folder such as
 `~/workspace` and Moguri adds its Git repositories as read-only projects, optionally
 kept in sync. Their sessions always work in Moguri-owned worktrees, never the original checkout.
+Projects whose folder is gone get a sidebar warning icon and a list under
+**Missing project folders**, with confirmed Remove/Remove all and an optional
+automatic removal that keeps documents and skips running work (D87).
 Project settings also reviews [remote URL changes](setup.md#importing-repositories-and-changing-a-remote)
 across the actual shared-worktree boundary, without fetching or rewriting old PR sources.
 Built-in work-item views remove hidden Markdown comments.

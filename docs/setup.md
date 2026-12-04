@@ -4642,7 +4642,10 @@ command line.
 Apple signing is not a prerequisite. Ad-hoc/unsigned integrity checks are not
 notarization or independent publisher signing: updates trust the exact configured
 GitHub release repository and verified manifest/asset/bundle digests. Quarantine
-and OS warnings remain. **Review install and restart** binds the actual old/new
+and OS warnings remain. **Settings / General** and **Settings / About** share the
+same three steps: **Check for updates**, then **Install update** (re-verifies the
+staged download and shows the version, destination, backup and digests), then
+**Restart to install**. The install review binds the actual old/new
 bundle bytes, owned destination and retained previous-app backup. Only a real
 packaged application can install; an unpackaged development build may check/
 stage but cannot replace the checkout. Confirmation saves client drafts, stops

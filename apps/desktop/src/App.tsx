@@ -220,7 +220,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const [sideSessionId, setSideSessionId] = useState<string | null>(null);
   const [continueChoice, setContinueChoice] = useState<{ review: ContinueWorkReview; editor: DraftEditor;
     queued?: { context: CommandViewContext; settle(outcome: CommandViewOutcome): void } } | null>(null);
-  const [sessionActionRequest, setSessionActionRequest] = useState<{ sessionId: string; action: "archive"; nonce: number; owner?: SessionActionOwner } | null>(null);
+  const [sessionActionRequest, setSessionActionRequest] = useState<{ sessionId: string; action: "archive" | "delete"; nonce: number; owner?: SessionActionOwner } | null>(null);
   const sessionActionRequestNonce = useRef(0);
   const [projectActionRequest, setProjectActionRequest] = useState<{ projectId: string; action: "relocate" | "remove-project"; nonce: number } | null>(null);
   const projectActionRequestNonce = useRef(0);
@@ -857,6 +857,11 @@ export function App({ client: initialClient, startupScope = null, startupView = 
         <button className="icon-button nav-toggle" aria-label="Toggle projects" onClick={() => setNavOpen((value) => !value)}><Icon name="Files" /></button>
         {session?.parentSessionId && <button className="icon-button" aria-label="Open parent session" title="Parent session" onClick={() => void chooseSession(session.parentSessionId!)}><Icon name="Back" /></button>}
         <div className="session-heading"><h1 tabIndex={-1}>{session ? title(session, 64, "New chat") : "Your workspace"}</h1>{!session && <span>Start a chat, with or without a project.</span>}</div>
+        {session && <div className="session-header-actions">
+          {session.status === "archived" ? <button className="icon-button" aria-label="Unarchive this chat" title="Unarchive" onClick={() => void run(() => client.command({ type: "session.restore", sessionId: session.id }))}><Icon name="Up" /></button> :
+            <button className="icon-button" aria-label="Archive this chat" title="Archive" onClick={() => setSessionActionRequest({ sessionId: session.id, action: "archive", nonce: ++sessionActionRequestNonce.current })}><Icon name="Artifacts" /></button>}
+          <button className="icon-button danger" aria-label="Delete this chat" title="Delete" onClick={() => setSessionActionRequest({ sessionId: session.id, action: "delete", nonce: ++sessionActionRequestNonce.current })}><Icon name="Trash" /></button>
+        </div>}
       </header>
       {!snapshot ? <div className="loading-state" role="status"><div className="skeleton" /><div className="skeleton short" /><p>Connecting to your local workspace...</p></div> :
         !session ? <div className="welcome">
