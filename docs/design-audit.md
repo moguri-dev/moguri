@@ -273,3 +273,16 @@ box and in Ctrl+V.
 - Provider failure text stays verbatim (O22).
 - This pass does not change service, SDK capability or permission behavior and
   does not prove first-release readiness.
+
+## Dashboard rework (#136), 2026-12-05
+
+Captured with `tests/e2e/design-captures.spec.ts` ("supporting dashboard" test)
+on generated fixtures. These four were rendered on Linux under Xvfb, so fonts
+differ slightly from the macOS rows above. The before image is the old Cost
+page; Usage and Cost are now one page, and Overview and Tools & MCP are new.
+
+| Screen | Before | After |
+| --- | --- | --- |
+| Dashboard / Usage & cost | ![](assets/design/dashboard-136-before-cost-1280.png) | ![](assets/design/dashboard-136-after-usage-cost-1280.png) |
+| Dashboard / Overview | (new) | ![](assets/design/dashboard-136-after-overview-1280.png) |
+| Dashboard / Tools & MCP | (new) | ![](assets/design/dashboard-136-after-tools-1280.png) |

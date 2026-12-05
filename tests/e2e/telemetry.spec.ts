@@ -29,7 +29,7 @@ test("desktop UTC windows, captured prices, stream observations and retained cal
     expect(fixture.requests.length).toBe(1);
     await openUsageDetails(page);
     const dashboard = page.getByRole("region", { name: "Profile usage dashboard", exact: true });
-    await dashboard.getByText("Date range and buckets", { exact: true }).click();
+    await dashboard.getByText("More filters", { exact: true }).click();
     await dashboard.getByLabel("Usage date range", { exact: true }).selectOption("7");
     await dashboard.getByLabel("Usage calendar buckets", { exact: true }).selectOption("day");
     await expect(dashboard).toContainText("42");
@@ -61,11 +61,9 @@ test("desktop UTC windows, captured prices, stream observations and retained cal
     const calls = dashboard.getByLabel("Accounted model calls", { exact: true });
     await expect(calls).toContainText("42 reported tokens"); await expect(calls).toContainText("first output"); await expect(calls).toContainText("user-estimate");
     await calls.getByRole("button", { name: "Filter this owning turn", exact: true }).click();
-    await dashboard.getByText("Filters", { exact: true }).click();
     await expect(dashboard.getByLabel("Usage turn filter", { exact: true })).toHaveValue(fixture.service.controller.snapshot().budgetEntries[0]!.turnId!);
-    await dashboard.getByText("Filters", { exact: true }).click();
     await dashboard.getByText("Observed streaming", { exact: true }).click();
-    await dashboard.getByText("Date range and buckets", { exact: true }).click();
+    await dashboard.getByText("More filters", { exact: true }).click();
     await dashboard.getByRole("heading", { name: "Usage dashboard", exact: true }).scrollIntoViewIfNeeded();
     await mkdir(resolve(".moguri/artifacts"), { recursive: true });
     await page.screenshot({ path: resolve(".moguri/artifacts/dated-telemetry-desktop.png") });
@@ -168,7 +166,7 @@ test("desktop explicitly reviews repository lookup and filters immutable owner/v
     await dashboard.getByText("Repository attribution", { exact: true }).click();
     await repository.getByLabel("Repository scope session", { exact: true }).selectOption(fixture.sessionId);
     await repository.getByRole("button", { name: "Review repository binding", exact: true }).click();
-    await dashboard.getByText("Filters", { exact: true }).click();
+    await dashboard.getByText("More filters", { exact: true }).click();
     await dashboard.getByLabel("Usage repository filter", { exact: true }).selectOption("42");
     await dashboard.getByLabel("Usage organization filter", { exact: true }).selectOption("generated");
     await dashboard.getByLabel("Usage visibility filter", { exact: true }).selectOption("open-source");

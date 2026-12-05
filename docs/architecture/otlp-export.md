@@ -9,6 +9,9 @@ failure outcomes, correction handling, measured overhead and the process/Env
 coverage matrix below. The service, shared SDK, CLI/TUI and desktop review
 path are implemented. Final frozen release qualification remains separate.
 
+To view this export in agento11y or Grafana Cloud Agent Observability, see
+[agento11y.md](agento11y.md) for the format gap and a loopback Collector recipe.
+
 ## Authority and privacy contract
 
 The existing append-only execution, budget and operation records remain

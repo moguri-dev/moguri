@@ -50,7 +50,7 @@ test("a held planned-budget response cannot populate another selected session sc
     const page = await app.firstWindow();
     await openUsageDetails(page);
     const dashboard = page.getByRole("region", { name: "Profile usage dashboard", exact: true });
-    await dashboard.getByText("Filters", { exact: true }).click();
+    await dashboard.getByText("More filters", { exact: true }).click();
     await dashboard.getByLabel("Usage session filter", { exact: true }).selectOption(f.sessionId);
     await dashboard.getByText("Planned model reservations", { exact: true }).click(); await expect.poll(() => held).toBe(true);
     await dashboard.getByLabel("Usage session filter", { exact: true }).selectOption(other.id!); release();

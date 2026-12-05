@@ -1882,8 +1882,15 @@ actual-user decision. `/suggestions` defaults to the current project's scope;
 `/suggestions session` preserves the explicit alias and `/suggestions all`
 requests the wider review.
 
-**Dashboard** has My work, Usage, Cost and Velocity pages, project/model
-breakdowns and detailed accounting behind a disclosure. **My work / Active
+**Dashboard** has My work and Dependencies queues and Overview, Usage & cost,
+Tools & MCP, Velocity and Live insight pages that share one range and project
+filter. **Overview** shows cost, tokens, sessions, tool failure rate, cache hit
+ratio and merged work with changes against the previous equal range, a cost
+trend and the most expensive sessions, projects and models, failing tools and
+MCP servers and slowest first-output models. **Usage & cost** keeps project/model
+breakdowns and detailed accounting behind a disclosure; **Tools & MCP** lists
+tool and MCP outcomes by failures. Each page has one "About these numbers"
+button for accuracy notes. **My work / Active
 sessions** puts current running, waiting and stopping sessions first, with
 questions/approvals ahead of other work. Each session shows its actual project
 or project-free scope and Env. Click or keyboard-activate a session to open that
@@ -1901,7 +1908,7 @@ unpriced calls and invoices stay distinct. CLI/TUI share
 `/dashboard work|usage|cost|velocity` and `moguri dashboard` projections; F7
 includes the shared overview.
 
-**Dashboard / Analytics** is a live timeline of running and recent sessions:
+**Dashboard / Live** is a live timeline of running and recent sessions:
 prompts, answers, thinking, commands, files, web, tools and context on separate
 lanes, with zoom, pan, search and per-event detail. It is kept only in the
 service's memory for the last 60 minutes, pruned every 30 seconds and cleared
