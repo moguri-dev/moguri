@@ -29,11 +29,14 @@ tool call and records the conversation. See the
    control, in a project or a Home-bound chat.
 
 Limits in this release: Local only, Unlimited budget with no profile or global
-cap, ordinary single-root chats, text and pasted text only, Queue or Interrupt delivery
+cap, ordinary single-root chats, text, pasted text and images, Queue or Interrupt delivery
 (no Steer), and Manual, Guided or Autonomous. Each tool approval applies once.
-Read-only chats run Claude in plan mode and deny edits and commands. The usage
-notice after each turn shows Claude Code's cumulative session totals and its own
-cost estimate, which is not a bill and never counts toward Moguri budgets.
+Read-only chats run Claude in plan mode and deny edits and commands. Thinking effort
+and context window show as **Provider defined**: Claude Code uses its own settings.
+A new chat is named before Claude starts on the first request. Claude Code's
+reported tokens, cache and cost estimate appear in the composer's usage panel and
+each turn's **Turn information**, marked `~` as estimates; they are not a bill and
+never count toward Moguri budgets.
 
 ## Codex Agent
 
