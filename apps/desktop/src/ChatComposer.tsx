@@ -1,13 +1,13 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { useVirtualDisk } from "./VirtualDiskSettings.tsx";
-import { agentHarnessProduct, autonomyLabel, autonomyValues, envLabel, hostedProvider, configuredReadinessModels, continueWorkInput, parseShellCommand, resolveSessionReference, sessionReferences, DraftEditor, isRecord, KUPO_MODEL_ID, kupoModes, RECOVERY_DELAYS_MS, retryFailure, modelContextWindows, supportsModelContextWindow, pasteLineCount, sentPromptHistory, sessionTitle, slashCommands, isSharedSlash, parseSlash, attachmentTriggers, parseAttachmentTrigger, shortcutLabel, voiceShortcutMode, type DraftDictation, type Controls, type ModelInfo, type ModelOptions, type MoguriSdk, type Project, type Session, type Snapshot, type SlashSuggestion, type GatewaySkill, type ThinkingEffort, type KupoMode, type KupoModeAvailability, type KupoOptionsReport, type QueueableControlCommand } from "@moguri-dev/sdk";
+import { agentHarnessOf, agentHarnessProduct, autonomyLabel, autonomyValues, envLabel, hostedProvider, configuredReadinessModels, continueWorkInput, parseShellCommand, resolveSessionReference, sessionReferences, DraftEditor, isRecord, KUPO_MODEL_ID, kupoModes, RECOVERY_DELAYS_MS, retryFailure, modelContextWindows, supportsModelContextWindow, pasteLineCount, sentPromptHistory, sessionTitle, slashCommands, isSharedSlash, parseSlash, attachmentTriggers, parseAttachmentTrigger, shortcutLabel, voiceShortcutMode, type DraftDictation, type Controls, type ModelInfo, type ModelOptions, type MoguriSdk, type Project, type Session, type Snapshot, type SlashSuggestion, type GatewaySkill, type ThinkingEffort, type KupoMode, type KupoModeAvailability, type KupoOptionsReport, type QueueableControlCommand } from "@moguri-dev/sdk";
 import { Icon, modelIcon } from "./Icon.tsx";
 import { AttachmentChip, AttachmentMenu, AttachmentReview, captureReviewed, matchingContextSessions, SESSION_DRAG_TYPE, clipboardImage, type AttachmentReviewRequest } from "./ContextAttachments.tsx";
 import { BudgetLimitEditor, BudgetSummary, useBudgetStatus } from "./BudgetControls.tsx";
 import { ContextCompactionReview } from "./ContextCompaction.tsx";
 import { ModelEvidencePanel } from "./ModelEvidencePanel.tsx";
 import { useDecisionStatus } from "./DecisionPanel.tsx";
-import { estimatedCost } from "./ChatActivity.tsx";
+import { cacheTokens, estimatedCost, harnessUsage, usageTokens } from "./ChatActivity.tsx";
 import { useDictation, useDictationTranscript } from "./useDictation.ts";
 import { DictationButton } from "./DictationButton.tsx";
 import { ModelSubmenu } from "./ModelSubmenu.tsx";
@@ -676,6 +676,7 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
     setWindow(session.controls.modelOptions?.contextWindow?.toString() ?? "");
     setEffort(session.controls.modelOptions?.thinkingEffort ?? "");
   }, [session.revision, saving]);
+  const harness = agentHarnessOf(current?.id);
   const windows = current?.synthetic ? poolControls?.available ? poolControls.windows : null : current ? modelContextWindows(current) : null;
   const staleWindow = Boolean(window && (current?.synthetic ? poolControls?.available && !poolControls.windows.values.includes(Number(window)) :
     !current || !supportsModelContextWindow(current, Number(window))));
@@ -787,7 +788,11 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
       })}
       <p className="fine-print">Modes are routing preferences, not effort levels. Dynamic picks Savings, Balanced or Performance for each request. Kupo's classifier chooses supported thinking for each role. Context, metered budgets and normal permissions still apply.</p>
       {modeError && <Alert as="p" className="inline-error" role="alert">{modeError}</Alert>}
-    </ModelSubmenu> : (current?.thinkingLevels?.length || staleEffort) ? <ModelSubmenu label="Thinking effort" text="Effort" value={current?.thinkingLevels?.length || staleEffort ? effortLabel(effort) : "Provider controlled"}
+    </ModelSubmenu> : harness ? <>
+      <ModelSubmenu label="Thinking effort" text="Effort" value="Provider defined" open={false} disabled toggle={() => {}} close={() => {}}>{null}</ModelSubmenu>
+      <ModelSubmenu label="Working context window" text="Context window" value="Provider defined" open={false} disabled toggle={() => {}} close={() => {}}>{null}</ModelSubmenu>
+      <p className="fine-print">{agentHarnessProduct(harness)} uses its own thinking and context settings. Change them in {agentHarnessProduct(harness)} itself.</p>
+    </> : (current?.thinkingLevels?.length || staleEffort) ? <ModelSubmenu label="Thinking effort" text="Effort" value={current?.thinkingLevels?.length || staleEffort ? effortLabel(effort) : "Provider controlled"}
       open={submenu === "effort"} disabled={locked || !current?.thinkingLevels?.length && !staleEffort} toggle={() => setSubmenu(submenu === "effort" ? null : "effort")} close={() => setSubmenu(null)}>
       {effortChoices.map((value) => <button key={value} type="button" role="menuitemradio" aria-checked={effort === value}
         onClick={() => { if (turnActive) { void queue("effort", value || "default"); return; } setEffort(value); setSubmenu(null); void save({ ...(window ? { contextWindow: Number(window) } : {}), ...(value ? { thinkingEffort: value } : {}) }, true); }}>
@@ -800,7 +805,7 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
           "This model has no adjustable thinking; the preference returns on a supporting model."}
     </p>}
     {/* Models whose runtime owns its context (agent harnesses, fixed-window models) get no choice to make. */}
-    {(windows?.values.length || window) ? <ModelSubmenu label="Working context window" text="Context window" value={window ? compact(Number(window)) : windows?.values[0] ? current?.synthetic ? `Up to ${compact(windows.values[0])}` : compact(windows.values[0]) : current?.synthetic ? "Managed by Kupo" : "Not selected"}
+    {!harness && (windows?.values.length || window) ? <ModelSubmenu label="Working context window" text="Context window" value={window ? compact(Number(window)) : windows?.values[0] ? current?.synthetic ? `Up to ${compact(windows.values[0])}` : compact(windows.values[0]) : current?.synthetic ? "Managed by Kupo" : "Not selected"}
       open={submenu === "context"} disabled={locked || !windows?.values.length} toggle={() => setSubmenu(submenu === "context" ? null : "context")} close={() => setSubmenu(null)}>
       {[null, ...contextChoices].map((value) => <button key={value ?? "default"} type="button" role="menuitemradio" aria-checked={window === (value?.toString() ?? "")}
         onClick={() => {
@@ -852,8 +857,7 @@ function UsageMenu({ sdk, session, snapshot }: { sdk: MoguriSdk; session: Sessio
   const context = snapshot.sessionTelemetry?.[session.id]?.context;
   const estimate = snapshot.sessionTelemetry?.[session.id]?.estimate;
   const totals = accounting.status?.totals;
-  const tokens = (value: number | null | undefined, known = 0, estimated?: number | null) => value === null || value === undefined ?
-    estimated !== null && estimated !== undefined ? `~${count(estimated)}` : known > 0 ? `${count(known)} known + unknown` : "Not reported" : count(value);
+  const harness = harnessUsage(estimate);
   const plan = session.controls.budget.kind === "unlimited" ? snapshot.budgetPolicy.limit || snapshot.globalBudgetPolicy?.limit ? "Unlimited preference; hard policy applies" : "Unlimited" : "Estimate-based limits";
   const selectedModel = snapshot.provider.models.find((model) => model.id === session.controls.modelId);
   const used = context?.estimatedTokens, window = session.controls.modelOptions?.contextWindow ??
@@ -867,10 +871,10 @@ function UsageMenu({ sdk, session, snapshot }: { sdk: MoguriSdk; session: Sessio
           {snapshot.budgetPolicy.limit && <PolicyHint label="About profile budget policy" target="profile-budget" navigationBlocked={policyNavigationBlocked}>This profile's hard cap applies even when the session preference is Unlimited. Opening policy does not clear usage, held work or a cap.</PolicyHint>}
           {snapshot.globalBudgetPolicy?.limit && <PolicyHint label="About global budget policy" target="global-budget" navigationBlocked={policyNavigationBlocked}>The global hard cap applies across profiles. Navigation cannot refund accounting or change policy.</PolicyHint>}
         </dd></div>
-        <div><dt>Session</dt><dd>{totals ? `${count(totals.calls)} model call${totals.calls === 1 ? "" : "s"}` : "Not recorded"}{accounting.status && accounting.status.ownerSessionId !== session.id && <small>Charged to the owning session</small>}</dd></div>
+        <div><dt>Session</dt><dd>{totals || harness ? (() => { const calls = (totals?.calls ?? 0) + (harness?.harnessCalls ?? 0); return `${count(calls)} model call${calls === 1 ? "" : "s"}`; })() : "Not recorded"}{accounting.status && accounting.status.ownerSessionId !== session.id && <small>Charged to the owning session</small>}</dd></div>
         <div><dt>Tokens</dt><dd className="compact-token-lines">
-          <span><Icon name="Up" /><span><span className="sr-only">Input tokens </span>{tokens(totals?.inputTokens, totals?.knownInputTokens, estimate?.inputTokens)}<small> ({tokens(totals?.cacheReadTokens, totals?.knownCacheReadTokens)} cached)</small></span></span>
-          <span><Icon name="Down" /><span><span className="sr-only">Output tokens </span>{tokens(totals?.outputTokens, totals?.knownOutputTokens, estimate?.outputTokens)}</span></span>
+          <span><Icon name="Up" /><span><span className="sr-only">Input tokens </span>{usageTokens(totals?.inputTokens, totals?.knownInputTokens, estimate?.inputTokens, harness, estimate?.knownInputTokens)}<small> ({cacheTokens(totals?.cacheReadTokens, totals?.knownCacheReadTokens, harness?.cacheReadTokens, harness)} cached)</small></span></span>
+          <span><Icon name="Down" /><span><span className="sr-only">Output tokens </span>{usageTokens(totals?.outputTokens, totals?.knownOutputTokens, estimate?.outputTokens, harness, estimate?.knownOutputTokens)}</span></span>
         </dd></div>
         <div><dt>Context</dt><dd>
           {percent !== null && used !== undefined && window ? <meter className="compact-context-meter" aria-label="Estimated context window" min={0} max={window} value={Math.min(used, window)}

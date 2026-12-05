@@ -25,6 +25,28 @@ export function activityStarted(value: string | null): string {
 export const estimatedCost = (totals: BudgetTotals, estimate?: UsageEstimate | null): string => estimate?.estimatedCalls && estimate.estimatedUsd !== null ? `~${dollars(estimate.estimatedUsd)}` :
   estimate?.estimatedCalls && estimate.knownEstimatedUsd > 0 ? `~${dollars(estimate.knownEstimatedUsd)} known + unknown` : totals.estimatedUsd !== null ? dollars(totals.estimatedUsd) :
   totals.knownEstimatedUsd > 0 ? `${dollars(totals.knownEstimatedUsd)} known + unknown` : "Not estimated";
+type HarnessEstimate = UsageEstimate & { cacheReadTokens?: number | null; cacheWriteTokens?: number | null; harnessCalls?: number };
+/** Usage an agent harness (Claude Code, Codex, ACP agents) reported; it reaches Moguri only as a labelled estimate. Null without harness usage. */
+export const harnessUsage = (estimate?: UsageEstimate | null): HarnessEstimate | null => {
+  const value = estimate as HarnessEstimate | null | undefined;
+  return value && value.harnessCalls !== undefined ? value : null;
+};
+const formatCount = (value: number) => value.toLocaleString();
+/**
+ * Token text for Moguri totals and their estimate. With harness usage the estimate already holds Moguri's own calls too, so it wins
+ * (prefixed ~, as with cost); otherwise Moguri's provider totals win and the estimate only fills an unknown total.
+ */
+export function usageTokens(value: number | null | undefined, known: number | undefined, estimated: number | null | undefined, harness: HarnessEstimate | null, estimatedKnown?: number): string {
+  if (harness) return estimated !== null && estimated !== undefined ? `~${formatCount(estimated)}` : estimatedKnown ? `~${formatCount(estimatedKnown)} known + unknown` : "Not reported";
+  if (value !== null && value !== undefined) return formatCount(value);
+  return estimated !== null && estimated !== undefined ? `~${formatCount(estimated)}` : known ? `${formatCount(known)} known + unknown` : "Not reported";
+}
+/** Cache tokens: Moguri's own provider counts plus the harness-reported part. */
+export function cacheTokens(value: number | null | undefined, known: number | undefined, reported: number | null | undefined, harness: HarnessEstimate | null): string {
+  if (!harness) return usageTokens(value, known, undefined, null);
+  if (reported === null || reported === undefined || value === null || value === undefined) return reported ? `~${formatCount(reported + (known ?? 0))} known + unknown` : "Not reported";
+  return `~${formatCount(value + reported)}`;
+}
 const active = (entry: ActivityEntry) => ["running", "waiting_input"].includes(entry.status);
 function useElapsed(startedAt: string | null, ticking: boolean) {
   const [now, setNow] = useState(Date.now);
@@ -149,8 +171,7 @@ export function TurnActions({ sdk, sessionId, turnId, info, canCopy }: {
       if (anchor.isConnected && (element.contains(document.activeElement) || document.activeElement === document.body)) anchor.focus({ preventScroll: true });
     };
   }, [open]);
-  const tokens = (value: number | null, known = 0, estimate?: number | null) => value === null ?
-    estimate !== null && estimate !== undefined ? `~${estimate.toLocaleString()}` : known > 0 ? `${known.toLocaleString()} known + unknown` : "Not reported" : value.toLocaleString();
+  const harness = harnessUsage(info?.estimate);
   return <><footer className="turn-actions" aria-label="Response actions">
     <CopyButton label="Copy response" disabled={!canCopy} source={`${sdk.profileId}:${sessionId}:${turnId}`} text={() => sdk.activity.response(sessionId, turnId)} />
     <button ref={button} className="icon-button" type="button" title="Turn information" aria-label="Turn information" aria-controls={open ? panelId : undefined} aria-expanded={open} onClick={() => setOpen((value) => !value)}><Icon name="Info" /></button>
@@ -161,9 +182,10 @@ export function TurnActions({ sdk, sessionId, turnId, info, canCopy }: {
       {error ? <Alert as="p" className="inline-error" role="alert">{error}</Alert> : !info ? <p role="status">No original telemetry was recorded for this turn.</p> : <>
         <dl><dt>{info.models.length > 1 ? "Models" : "Model"}</dt><dd>{info.models.length ? [...new Set(info.models.map((model) => model.modelId))].join(", ") : "Not observed"}</dd>
           <dt>Est. USD</dt><dd>{estimatedCost(info.usage, info.estimate)}</dd>
-          <dt>Tokens</dt><dd>{tokens(info.usage.inputTokens, info.usage.knownInputTokens, info.estimate?.inputTokens)} in / {tokens(info.usage.outputTokens, info.usage.knownOutputTokens, info.estimate?.outputTokens)} out</dd>
-          <dt>Cache</dt><dd>{tokens(info.usage.cacheReadTokens, info.usage.knownCacheReadTokens)} read / {tokens(info.usage.cacheWriteTokens, info.usage.knownCacheWriteTokens)} write
-            {info.usage.inputTokens !== null && info.usage.inputTokens > 0 && info.usage.cacheReadTokens !== null && <small> ({Math.round(info.usage.cacheReadTokens / info.usage.inputTokens * 100)}% cached input)</small>}</dd>
+          <dt>Tokens</dt><dd>{usageTokens(info.usage.inputTokens, info.usage.knownInputTokens, info.estimate?.inputTokens, harness, info.estimate?.knownInputTokens)} in / {usageTokens(info.usage.outputTokens, info.usage.knownOutputTokens, info.estimate?.outputTokens, harness, info.estimate?.knownOutputTokens)} out</dd>
+          <dt>Cache</dt><dd>{cacheTokens(info.usage.cacheReadTokens, info.usage.knownCacheReadTokens, harness?.cacheReadTokens, harness)} read / {cacheTokens(info.usage.cacheWriteTokens, info.usage.knownCacheWriteTokens, harness?.cacheWriteTokens, harness)} write
+            {!harness && info.usage.inputTokens !== null && info.usage.inputTokens > 0 && info.usage.cacheReadTokens !== null && <small> ({Math.round(info.usage.cacheReadTokens / info.usage.inputTokens * 100)}% cached input)</small>}
+            {harness && harness.inputTokens && harness.cacheReadTokens !== null && harness.cacheReadTokens !== undefined && <small> ({Math.round(harness.cacheReadTokens / harness.inputTokens * 100)}% cached input)</small>}</dd>
           <dt>Context</dt><dd>{info.context?.estimatedTokens !== null && info.context?.estimatedTokens !== undefined ? `~${info.context.estimatedTokens.toLocaleString()}${info.context.window ? ` / ${info.context.window.toLocaleString()}` : ""} tokens` : "Not recorded"}</dd>
         </dl>
         <details><summary>Original turn details</summary><dl><dt>Started</dt><dd>{activityStarted(info.startedAt)}</dd><dt>Duration</dt><dd>{activityDuration(info.durationMs)}</dd>

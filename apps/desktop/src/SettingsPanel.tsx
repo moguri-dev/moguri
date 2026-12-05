@@ -496,7 +496,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
             <ProviderConnect provider={snapshot.provider} client={sdk} run={run} />
             <HostedProviderConnect provider={snapshot.provider} options={snapshot.settings.values.hostedProviderOptions} client={sdk} run={run} disabled={dirty || saving || projectDirty || lineageBusy} />
           </div>
-          <SettingsHelp label="About agent harnesses" target={<h3>Agent harnesses</h3>}>Each harness runs your own installed command-line agent with your own sign-in; Moguri never installs it or reads its credentials. Harnesses run Local only, with an Unlimited budget and text input.</SettingsHelp>
+          <SettingsHelp label="About agent harnesses" target={<h3>Agent harnesses</h3>}>Each harness runs your own installed command-line agent with your own sign-in; Moguri never installs it or reads its credentials. Harnesses run Local only, with an Unlimited budget and text input; Claude Agent also takes images.</SettingsHelp>
           <div className="provider-list">
             {([["claudeAgent", CLAUDE_AGENT_PROVIDER_ID, "Claude Agent", "claude-code", "Your installed Claude Code, with every tool call approved in Moguri.", "Claude Code executable",
               "Sign in with `claude auth login` in your terminal. Claude Code makes its own model calls and runs its tools after Moguri approves each call.", "Both transports run this executable."],

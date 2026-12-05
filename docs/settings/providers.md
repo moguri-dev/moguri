@@ -65,7 +65,7 @@ not offered because Anthropic does not permit it for third-party apps.
 
 Agent harnesses are off by default. Each harness runs your own installed command-line agent with your
 own sign-in; Moguri never installs it or collects its credentials. Harnesses support Local only, the
-Unlimited budget, and text and pasted text input. Switches save immediately; refresh available models
+Unlimited budget, and text and pasted text input (Claude Agent also takes images). Switches save immediately; refresh available models
 afterwards to recheck the harness version and sign-in.
 
 ## Claude Agent
