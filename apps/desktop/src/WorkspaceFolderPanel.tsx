@@ -4,6 +4,8 @@ import { SettingsAction, SettingsHelp, SettingsInput } from "./SettingsFields.ts
 import { Alert } from "./Alert.tsx";
 import { PathField, localPath } from "./PathField.tsx";
 import { usePendingWork } from "./pending-work.ts";
+import { Icon } from "./Icon.tsx";
+import { removeMissingProject, useMissingProjects } from "./missing-projects.ts";
 
 const plural = (count: number, word: string, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
 const checkedLabel = (status: WorkspaceFolderObservation | undefined) => {
@@ -117,8 +119,60 @@ export function WorkspaceFolderPanel({ sdk, snapshot, onDirty }: { sdk: MoguriSd
         {entry?.diagnostic && <Alert as="p" tone="warning">{entry.diagnostic}</Alert>}
         {entry && entry.available > 0 && <div className="workspace-folder-available"><p className="fine-print">{plural(entry.available, "new repository", "new repositories")} found.</p>
           <button type="button" disabled={busy || Boolean(preview)} onClick={() => void run((owned) => load(folder.root.root, owned))}>Review new repositories</button></div>}
-        {entry && entry.missing.length > 0 && <Alert as="p" tone="warning">{plural(entry.missing.length, "project")} from this folder can't be found. Remove {entry.missing.length === 1 ? "it" : "them"} in Project settings if {entry.missing.length === 1 ? "it was" : "they were"} deleted.</Alert>}
+        {entry && entry.missing.length > 0 && <Alert as="p" tone="warning">{plural(entry.missing.length, "project")} from this folder can't be found. They're listed under Missing project folders below.</Alert>}
       </li>;
     })}</ul>}
+    {folders.length > 0 && <MissingProjects sdk={sdk} snapshot={snapshot} />}
+  </section>;
+}
+
+/** Every project whose folder a check couldn't find, with explicit and optional automatic removal (documents are kept). */
+function MissingProjects({ sdk, snapshot }: { sdk: MoguriSdk; snapshot: Snapshot }) {
+  const { missing, autoRemove, setAutoRemove, notice: automaticNotice } = useMissingProjects(sdk, snapshot, false);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
+  const [confirming, setConfirming] = useState<string[] | null>(null);
+  const projects = snapshot.projects.filter((project) => missing.has(project.id)).sort((a, b) => a.name.localeCompare(b.name));
+  const pendingNames = confirming?.map((id) => snapshot.projects.find((project) => project.id === id)?.name ?? id) ?? [];
+  const pendingChats = confirming ? snapshot.sessions.filter((session) => session.projectId && confirming.includes(session.projectId)).length : 0;
+  const remove = async (ids: string[]) => {
+    setConfirming(null); setBusy(true); setError(""); setNotice("");
+    const removed: string[] = [], failed: string[] = [];
+    for (const id of ids) {
+      const project = snapshot.projects.find((value) => value.id === id);
+      try {
+        const current = sdk.getState().snapshot;
+        if (!current) throw new Error("The service is disconnected.");
+        await removeMissingProject(sdk, current, id, true);
+        removed.push(project?.name ?? id);
+      } catch (failure) { failed.push(`${project?.name ?? id}: ${failure instanceof Error ? failure.message : "removal failed"}`); }
+    }
+    if (removed.length) setNotice(`Removed ${plural(removed.length, "project")}. Their documents were kept as profile documents.`);
+    if (failed.length) setError(`Not removed: ${failed.join("; ")}`);
+    setBusy(false);
+  };
+  return <section aria-label="Missing project folders" className="missing-projects">
+    <SettingsHelp label="About missing project folders" target={<h3>Missing project folders</h3>}>Projects whose folder a workspace-folder check couldn't find. Removing one deletes its chats and settings from Moguri and keeps its documents as profile documents. Nothing on disk is touched.</SettingsHelp>
+    <label className="check-setting"><SettingsInput type="checkbox" checked={autoRemove} onChange={(event) => setAutoRemove(event.target.checked)} />
+      Automatically remove projects whose folder is gone</label>
+    <p className="fine-print">Off by default. Projects with running work are kept until you remove them.</p>
+    {automaticNotice && <p role="status" className="fine-print">{automaticNotice}</p>}
+    {projects.length ? <>
+      <ul className="missing-project-list" aria-label="Projects with missing folders">{projects.map((project) => {
+        const chats = snapshot.sessions.filter((session) => session.projectId === project.id).length;
+        return <li key={project.id} className="workspace-folder-row">
+          <div className="workspace-folder-summary"><strong><Icon name="Attention" /> {project.name}</strong>
+            <code className="path">{project.path}</code><small>{plural(chats, "chat")}</small></div>
+          <SettingsAction label={`Remove project ${project.name}`} icon="Trash" disabled={busy} onClick={() => setConfirming([project.id])} />
+        </li>;
+      })}</ul>
+      {projects.length > 1 && <button type="button" className="danger" disabled={busy} onClick={() => setConfirming(projects.map((project) => project.id))}>Remove all {projects.length} missing projects</button>}
+    </> : <p className="fine-print">Every project folder was found.</p>}
+    {confirming && <div role="group" aria-label="Confirm missing project removal" className="github-write-review">
+      <p>Remove {pendingNames.join(", ")} and {plural(pendingChats, "chat")}? Running work in them stops. Documents are kept as profile documents.</p>
+      <div className="button-row"><button type="button" className="danger" disabled={busy} onClick={() => void remove(confirming)}>Remove {plural(confirming.length, "project")}</button>
+        <button type="button" disabled={busy} onClick={() => setConfirming(null)}>Cancel</button></div>
+    </div>}
+    {notice && <p role="status" className="fine-print">{notice}</p>}
+    {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
   </section>;
 }

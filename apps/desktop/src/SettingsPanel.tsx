@@ -866,7 +866,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
             <label className="setting-field">{label}<SettingsTextarea aria-label={label} maxLength={65536} value={draft.guidance?.[key] ?? ""} onChange={(event) => change("guidance", { ...draft.guidance, [key]: event.target.value })} /></label>
             <button type="button" className="primary" aria-label={`Save ${label}`} disabled={saving || (draft.guidance?.[key] ?? "") === (committed.guidance?.[key] ?? "")} onClick={() => saveGuidance(key)}>Save</button>
           </div>)}</section>)}</>}</>;
-      case "about": return <AboutSettings />;
+      case "about": return <AboutSettings sdk={sdk} disabled={dirty || saving || otherNestedDirty || storageBusy} prepareMaintenance={prepareMaintenance} />;
       case "notifications": return <><NotificationSettings sdk={sdk} snapshot={snapshot} values={draft.notifications} disabled={saving} onChange={(patch) => automatic("notifications", patch)} onBusy={setSoundsBusy} onError={setError} onOutput={setOutput} /></>;
       case "project": return <>{<>
           <SettingsHelp label="About configuration projects" target={<label className="setting-field">Project<select ref={configurationSelect} aria-label="Configuration project"

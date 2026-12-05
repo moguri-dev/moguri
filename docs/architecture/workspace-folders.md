@@ -89,6 +89,13 @@ available for review.
 
 Sync never removes projects. A project whose directory disappeared is reported
 as missing, because project removal needs its own reviewed artifact choice.
+The desktop marks each missing project with a warning icon in the sidebar and
+lists them all under **Settings / Repositories / Missing project folders**,
+where the user can remove one or all of them after a confirmation. That
+removal keeps independent documents as profile documents (`retain`). An
+opt-in, per-profile desktop preference (off by default) removes newly missing
+idle projects the same way after a check; it never stops running work, never
+retries a failed removal and reports what it removed or kept (D87).
 A missing folder pauses sync until it is back; a replaced (re-created) folder
 pauses sync until the user stops tracking it and adds it again. Each reports
 its own diagnostic. Observations
