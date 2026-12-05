@@ -4,6 +4,10 @@
 
 # Moguri
 
+> [!NOTE]
+> Moguri is **beta** for macOS on Apple silicon. Builds are ad-hoc signed
+> and not notarized. See [what is not available yet](docs/remaining-milestone-gaps.md).
+
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
 ![Platform: macOS arm64](https://img.shields.io/badge/platform-macOS%20arm64-lightgrey.svg)
 ![Status: alpha](https://img.shields.io/badge/status-alpha-orange.svg)
@@ -22,10 +26,6 @@ It is for developers who want an agent they can inspect and stop, with
 approvals, budgets and execution boundaries that are enforced by the service
 rather than promised by a prompt. Moguri is original code built on maintained
 open-source libraries. It is not a fork of another agent.
-
-> [!NOTE]
-> Moguri is an **alpha** for macOS on Apple silicon. Builds are ad-hoc signed
-> and not notarized. See [what is not available yet](docs/remaining-milestone-gaps.md).
 
 ## Contents
 
