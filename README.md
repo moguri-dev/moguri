@@ -2,19 +2,11 @@
   <img src="assets/moguri.svg" alt="Moguri mascot: a round purple face with bat wings and a red antenna pom-pom" width="140">
 </p>
 
-# Moguri
-
-> [!NOTE]
-> Moguri is **beta** for macOS on Apple silicon. Builds are ad-hoc signed
-> and not notarized. See [what is not available yet](docs/remaining-milestone-gaps.md).
-
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
 ![Platform: macOS arm64](https://img.shields.io/badge/platform-macOS%20arm64-lightgrey.svg)
-![Status: alpha](https://img.shields.io/badge/status-alpha-orange.svg)
+![Status: beta](https://img.shields.io/badge/status-beta-blue.svg)
 
-[Documentation](docs/README.md) · [Installation](docs/installation.md) · [Roadmap](docs/remaining-milestone-gaps.md) · [Issues](https://github.com/moguri-dev/moguri/issues) · [Releases](https://github.com/moguri-dev/moguri/releases)
-
-![Moguri desktop: the session list on the left, a conversation with a formatted reply in the center, and the Insights panel showing the session's environment, model, autonomy level, budget and usage on the right](docs/assets/design/after-conversation-1280.png)
+# Moguri
 
 Moguri is a model-agnostic AI harness for serious engineering work. It runs
 coding agents on your terms: you pick the model, where it executes, how much
@@ -26,6 +18,14 @@ It is for developers who want an agent they can inspect and stop, with
 approvals, budgets and execution boundaries that are enforced by the service
 rather than promised by a prompt. Moguri is original code built on maintained
 open-source libraries. It is not a fork of another agent.
+
+> [!NOTE]
+> Moguri is **beta** for macOS on Apple silicon. Builds are ad-hoc signed
+> and not notarized. See [what is not available yet](docs/remaining-milestone-gaps.md).
+
+[Documentation](docs/README.md) · [Installation](docs/installation.md) · [Roadmap](docs/remaining-milestone-gaps.md) · [Issues](https://github.com/moguri-dev/moguri/issues) · [Releases](https://github.com/moguri-dev/moguri/releases)
+
+![Moguri desktop: the session list on the left, a conversation with a formatted reply in the center, and the Insights panel showing the session's environment, model, autonomy level, budget and usage on the right](docs/assets/design/after-conversation-1280.png)
 
 ## Contents
 
