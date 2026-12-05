@@ -292,7 +292,23 @@ without creating a hidden chat or calling a model. Selecting a chat narrows the
 scope. Sending excerpts still requires review of the exact source digest.
 Generated advice cannot apply configuration or authenticate anything.
 
-Dashboard pages are My work, Usage, Cost and Velocity. My work prioritizes
+Dashboard pages are two work queues, My work and Dependencies, then the
+insight pages Overview, Usage & cost, Tools & MCP, Velocity and Live (#136).
+Overview, Usage & cost, Tools & MCP, Velocity and My work share one range and
+project filter; Live and Dependencies keep their own controls. Overview answers
+"where did my cost and tokens go, and did it produce merged work?": six KPI tiles
+(estimated cost, reported tokens, sessions, tool failure rate, cache hit ratio
+and merged work) with deltas against the previous equal UTC range, a cost trend
+and top-five lists of the most expensive sessions, projects and models, the most
+failing tools and MCP servers, and the slowest first output. Deltas come from a
+second authoritative `dashboard.overview` / `telemetry.operations` query for
+the previous range; a missing or zero baseline reads "No baseline", never 0%.
+Merged work counts only sessions with a linked PR, by its last observed state.
+Tools & MCP lists every tool/MCP group from `telemetry.operations` ordered by
+failures. Accuracy notes sit behind one "About these numbers" button per view;
+excluded, unpriced and unreported records are compact warning badges. The
+detailed usage view keeps range, project and model up front and moves the other
+filters and calendar buckets into "More filters". My work prioritizes
 current active sessions using SDK snapshot/events and shared status labels.
 Waiting input, running and stopping remain distinct; held-only queues are not
 active work. Exact-session navigation flushes drafts through the existing

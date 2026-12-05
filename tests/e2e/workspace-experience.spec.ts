@@ -38,7 +38,7 @@ test("compact navigation, global suggestions and the four graphic dashboard page
     }
     await resources.getByRole("button", { name: "Dashboard", exact: true }).click();
     const pages = page.getByRole("navigation", { name: "Dashboard pages", exact: true });
-    for (const name of ["My work", "Usage", "Cost", "Velocity"]) {
+    for (const name of ["My work", "Overview", "Usage & cost", "Tools & MCP", "Velocity"]) {
       await pages.getByRole("button", { name, exact: true }).click();
       await expect(page.getByRole("region", { name: `${name} dashboard`, exact: true })).toBeVisible();
     }
@@ -160,19 +160,20 @@ test("small real cost estimates remain graphically visible and saved skill folde
     const page = await app.firstWindow(), resources = page.getByRole("navigation", { name: "Profile resources", exact: true });
     await resources.getByRole("button", { name: "Dashboard", exact: true }).click();
     const pages = page.getByRole("navigation", { name: "Dashboard pages", exact: true });
-    await pages.getByRole("button", { name: "Cost", exact: true }).click();
+    await pages.getByRole("button", { name: "Usage & cost", exact: true }).click();
     const chart = page.getByRole("region", { name: "Estimated cost (USD)", exact: true });
-    await expect(chart.locator("circle")).toHaveCount(7);
-    expect(await chart.locator("circle").evaluateAll((points) => Math.min(...points.map((point) => Number(point.getAttribute("cy")))))).toBeLessThan(40);
+    await expect(chart.locator("circle.chart-point")).toHaveCount(7);
+    expect(await chart.locator("circle.chart-point").evaluateAll((points) => Math.min(...points.map((point) => Number(point.getAttribute("cy")))))).toBeLessThan(40);
     await chart.getByText("Chart data", { exact: true }).click();
     await expect(chart.getByRole("table")).toContainText("0.000054");
     await chart.getByText("Chart data", { exact: true }).click();
     await page.getByLabel("Dashboard date range", { exact: true }).selectOption("30");
-    await expect(chart.locator("circle")).toHaveCount(30);
+    await expect(chart.locator("circle.chart-point")).toHaveCount(30);
     await mkdir(".moguri/artifacts", { recursive: true });
     await page.screenshot({ path: ".moguri/artifacts/workspace-cost-dashboard.png", animations: "disabled" });
-    await pages.getByRole("button", { name: "Usage", exact: true }).click();
-    await page.screenshot({ path: ".moguri/artifacts/workspace-usage-dashboard.png", animations: "disabled" });
+    await pages.getByRole("button", { name: "Overview", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Overview dashboard", exact: true })).toContainText("Estimated cost");
+    await page.screenshot({ path: ".moguri/artifacts/workspace-overview-dashboard.png", animations: "disabled" });
     await pages.getByRole("button", { name: "My work", exact: true }).click();
     await page.screenshot({ path: ".moguri/artifacts/workspace-my-work-dashboard.png", animations: "disabled" });
     await page.getByRole("button", { name: "Settings", exact: true }).click();

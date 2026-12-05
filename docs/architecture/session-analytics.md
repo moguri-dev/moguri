@@ -1,8 +1,14 @@
 # Live session analytics
 
-**Dashboard / Analytics** shows what running and recent sessions are doing,
+**Dashboard / Live** (named Analytics before #136) shows what running and recent sessions are doing,
 turn by turn, on a zoomable timeline. It is a live monitor, not history: the
 data lives only in the local service's memory and is short-lived by design.
+
+Live does not use the shared dashboard range and project filter.
+Historical questions (cost, tokens, tool failures, merged work) belong to
+Overview, Usage & cost and Tools & MCP, which read the retained ledgers through
+`dashboard.overview`, `budgets.dashboard` and `telemetry.operations`; see
+[workspace-experience.md](workspace-experience.md).
 
 ## What it shows
 

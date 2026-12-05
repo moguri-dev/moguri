@@ -60,10 +60,10 @@ test("desktop applies warned estimate-based caps, preserves hard policy through 
     expect(fixture.service.controller.snapshot().artifacts.some((artifact) => artifact.origin === "checkpoint")).toBe(true);
     await openUsageDetails(page);
     await expect(dashboard).toContainText("Profile hard policy");
-    await dashboard.getByText("Filters", { exact: true }).click();
+    await dashboard.getByText("More filters", { exact: true }).click();
     await dashboard.getByLabel("Usage role filter", { exact: true }).selectOption("solver");
     await expect(dashboard).toContainText("42");
-    await dashboard.getByText("Filters", { exact: true }).click();
+    await dashboard.getByText("More filters", { exact: true }).click();
     await dashboard.getByRole("heading", { name: "Usage dashboard", exact: true }).scrollIntoViewIfNeeded();
     await page.setViewportSize({ width: 900, height: 740 });
     await page.screenshot({ path: resolve(".moguri/artifacts/budget-dashboard-compact.png") });

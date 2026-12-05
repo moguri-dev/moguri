@@ -25,8 +25,8 @@ test("Analytics shows a recent generated turn on lanes, filters lanes, finds eve
     const tabs = page.getByRole("navigation", { name: "Dashboard pages", exact: true }), dashboard = page.getByRole("region", { name: "Profile dashboard", exact: true });
     await expect(tabs.getByRole("button", { name: "My work", exact: true })).toHaveAttribute("aria-current", "page");
     const before = [await tabs.boundingBox(), await dashboard.boundingBox()];
-    await tabs.getByRole("button", { name: "Analytics", exact: true }).click();
-    await expect(tabs.getByRole("button", { name: "Analytics", exact: true })).toHaveAttribute("aria-current", "page");
+    await tabs.getByRole("button", { name: "Live", exact: true }).click();
+    await expect(tabs.getByRole("button", { name: "Live", exact: true })).toHaveAttribute("aria-current", "page");
     expect([await tabs.boundingBox(), await dashboard.boundingBox()].map((box) => [box?.x, box?.width])).toEqual(before.map((box) => [box?.x, box?.width]));
     const analytics = page.getByRole("region", { name: "Analytics", exact: true });
     await expect(analytics.getByText("In memory only.", { exact: false })).toBeVisible();

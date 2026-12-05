@@ -169,9 +169,13 @@ test("captures the supporting dashboard, automation, suggestion and budget pages
     await resize(app, page, 1280, 800);
     await openResource(page, "Dashboard");
     const pages = page.getByRole("navigation", { name: "Dashboard pages", exact: true });
-    await pages.getByRole("button", { name: "Analytics", exact: true }).click(); await page.waitForTimeout(600);
+    await pages.getByRole("button", { name: "Live", exact: true }).click(); await page.waitForTimeout(600);
     await capture(page, "analytics-1280");
-    await pages.getByRole("button", { name: "Cost", exact: true }).click(); await page.waitForTimeout(600);
+    await pages.getByRole("button", { name: "Overview", exact: true }).click(); await page.waitForTimeout(600);
+    await capture(page, "overview-1280");
+    await pages.getByRole("button", { name: "Tools & MCP", exact: true }).click(); await page.waitForTimeout(600);
+    await capture(page, "tools-1280");
+    await pages.getByRole("button", { name: "Usage & cost", exact: true }).click(); await page.waitForTimeout(600);
     await capture(page, "cost-1280");
     await openResource(page, "Automations"); await capture(page, "automations-1280");
     await openResource(page, "Suggestions"); await capture(page, "suggestions-1280");

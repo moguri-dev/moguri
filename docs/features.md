@@ -81,7 +81,8 @@ session/settings search and compact settings controls share the
 [session reliability contract](architecture/session-reliability.md).
 The [Dashboard](setup.md#workspace-experience-and-skill-gateway) follows
 active sessions and opens their exact conversations. Its
-[Analytics](architecture/session-analytics.md) page draws running and
+Overview page answers where cost and tokens went and whether work merged; its
+[Live](architecture/session-analytics.md) page draws running and
 recent turns on a zoomable lane timeline, kept in memory for an hour only. Project settings select
 registered projects; project-group menus fold only their member folders.
 **Settings / Repositories** accepts reviewed URL/bullet lists for bulk import, and
