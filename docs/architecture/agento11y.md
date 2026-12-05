@@ -110,30 +110,28 @@ conversation, and tool/MCP spans stay ordinary spans. This recipe follows
 agento11y's documented ingest rules; it has not been run end to end against a
 live agento11y daemon in Moguri CI.
 
-## Follow-up in the SDK
+## Native export (SDK protocol 129)
 
-A native preset needs exporter changes in `moguri-sdk`, which is a protocol and
-review-disclosure change (new disclosure version, migration of the
-`telemetry.export_configured` history):
-
-- an opt-in "GenAI semantic conventions / agento11y" disclosure that adds
-  `gen_ai.operation.name`, `gen_ai.agent.name="moguri"`, an opaque per-epoch
-  `gen_ai.conversation.id` alias for the session, and the
-  `agento11y.record` marker on model spans;
-- OTLP protobuf encoding next to JSON;
-- an allowed collector path prefix, so Grafana Cloud's `/otlp` gateway works
-  without a collector;
-- `gen_ai.provider.name` for every provider whose identifier is public, not
-  only GitHub Copilot.
+The Collector above is no longer required. Since moguri-sdk protocol 129
+(D88 there), Settings / General / OpenTelemetry export can add GenAI semantic
+conventions and choose Protobuf encoding, and the collector URL may carry a
+path prefix. For the agento11y local daemon, use
+`http://127.0.0.1:8765/otlp`, turn on "Add GenAI semantic conventions" and pick
+Protobuf. Model spans then carry `gen_ai.operation.name=chat`,
+`gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.agent.name=moguri`, a
+pseudonymous `gen_ai.conversation.id` and `agento11y.record=true`, but only for
+public catalogue models. The same settings work with Grafana Cloud's `/otlp`
+gateway and a credential header.
 
 ## Dashboards
 
 Part 2 of #136 borrows agento11y's analytics model where Moguri has the data:
 cost by session, project and model, tool and MCP failures, and whether work
 merged (linked PR state). See the Overview and Tools & MCP pages in
-[workspace-experience.md](workspace-experience.md). Languages touched and
-per-workspace cost need new SDK aggregates and are not shown yet; skill usage
-is not recorded separately from tool calls.
+[workspace-experience.md](workspace-experience.md). Since protocol 129 the
+service also returns per-session and per-workspace cost, languages edited (by
+file extension), skill loads and PR outcomes in `dashboard.overview`
+`insights`, and Overview shows them.
 
 ## Guards
 
@@ -145,6 +143,7 @@ service-enforced tool rules (`ask`/`allow`/`deny` by tool and path prefix),
 remembered command families, a website allowlist and environment policy, and
 hard denies win over Autonomous/Autopilot. The models differ: agento11y
 matches text patterns, Moguri binds actual tool identities and approvals.
-Importing packs is not planned. A "test a command against policy" dry run for
-Moguri's own rules is a reasonable follow-up and needs an SDK query; it is
-tracked separately rather than in this change.
+Importing packs is not planned. The SDK's `permissions.check` query is the
+equivalent of `guards test`: it dry-runs Moguri's actual rules for one session
+without recording or approving anything. The CLI/TUI expose it as
+`/dashboard policy TOOL [ARGUMENTS_JSON]`; a desktop form is not built yet.

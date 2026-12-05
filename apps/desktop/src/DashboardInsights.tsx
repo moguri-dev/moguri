@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
-import { sessionIndicator, sessionTitle, type BudgetRange, type BudgetWindow, type MoguriSdk, type Snapshot, type TelemetryResponse, type WorkspaceDashboard } from "@moguri-dev/sdk";
+import type { BudgetRange, BudgetWindow, DashboardResponse, MoguriSdk, Snapshot, TelemetryResponse } from "@moguri-dev/sdk";
+
+/** The dashboard projection, including the service-computed insights (protocol 129). */
+export type WorkspaceDashboard = DashboardResponse["dashboard"];
 import { dollars } from "./BudgetControls.tsx";
 import { Alert } from "./Alert.tsx";
 import { AboutNumbers, Breakdown, callCount, Metric, Trend, WarningBadge, count, costRow, duration, percent, pointDelta, relativeDelta, type BreakdownRow } from "./DashboardCharts.tsx";
@@ -14,42 +17,6 @@ export function previousRange(window: Pick<BudgetWindow, "from" | "to">): Extrac
   if (!Number.isFinite(from) || !Number.isFinite(to) || to < from) return null;
   const days = Math.round((to - from) / DAY) + 1;
   return { kind: "custom", from: iso(from - days * DAY), to: iso(from - DAY) };
-}
-
-/** Rows summed from the authoritative retained ledger entries; calls with unverified times are excluded, as in dated totals. */
-export function sessionCostRows(snapshot: Snapshot, window: Pick<BudgetWindow, "from" | "to">, projectId: string): { rows: Omit<BreakdownRow, "action" | "actionLabel">[]; unpriced: number } {
-  const totals = new Map<string, { usd: number; unpriced: number }>();
-  for (const entry of snapshot.budgetEntries) {
-    const owner = entry.ownerSessionId ?? entry.sessionId, day = entry.createdAt.slice(0, 10);
-    if (!owner || projectId && entry.projectId !== projectId || entry.timeBasis === "unknown" || entry.imported && entry.timeBasis !== "model-start") continue;
-    if (window.from && day < window.from || window.to && day > window.to) continue;
-    const value = totals.get(owner) ?? { usd: 0, unpriced: 0 };
-    if (entry.estimatedUsdMicros === null) value.unpriced++; else value.usd += entry.estimatedUsdMicros / 1_000_000;
-    totals.set(owner, value);
-  }
-  let unpriced = 0;
-  const rows = [...totals].map(([id, value]) => {
-    unpriced += value.unpriced;
-    const session = snapshot.sessions.find((candidate) => candidate.id === id);
-    return { id, name: session ? sessionTitle(session) : "Deleted session", value: value.usd, ...(value.unpriced ? { note: `${value.unpriced} unpriced calls; known estimate only` } : {}) };
-  });
-  return { rows, unpriced };
-}
-
-/** Linked-PR outcomes for sessions the dashboard lists in this range. Sessions without a linked PR are not counted as unmerged. */
-export function workOutcomes(snapshot: Snapshot, sessionIds: string[]) {
-  const outcome = { sessions: 0, linked: 0, merged: 0, open: 0, closed: 0, unknown: 0 };
-  for (const id of new Set(sessionIds)) {
-    const session = snapshot.sessions.find((candidate) => candidate.id === id);
-    if (!session) continue;
-    outcome.sessions++;
-    const indicator = sessionIndicator(session, snapshot);
-    if (!indicator.prCount) continue;
-    outcome.linked++;
-    if (indicator.prState === "merged") outcome.merged++; else if (indicator.prState === "open" || indicator.prState === "draft") outcome.open++;
-    else if (indicator.prState === "closed") outcome.closed++; else outcome.unknown++;
-  }
-  return outcome;
 }
 
 /** Cached input / known input. Unknown when no input is reported or no call reported cache detail. */
@@ -73,7 +40,7 @@ const failingRows = (operations: Operations): BreakdownRow[] => operations.group
   note: group.totals.failureRate === null ? undefined : `${percent(group.totals.failureRate)} of ${group.totals.knownResults} definitive results`,
 }));
 
-export function Overview({ sdk, snapshot, data, projectId, stamp, navigate, openPage }: {
+export function Overview({ sdk, data, projectId, stamp, navigate, openPage }: {
   sdk: MoguriSdk; snapshot: Snapshot; data: WorkspaceDashboard; projectId: string; stamp: string; navigate: (id: string) => void; openPage: (page: "Usage & cost" | "Tools & MCP") => void;
 }) {
   const previous = previousRange(data.window), current: BudgetRange | null = data.window.from && data.window.to ? { kind: "custom", from: data.window.from, to: data.window.to } : null;
@@ -82,8 +49,7 @@ export function Overview({ sdk, snapshot, data, projectId, stamp, navigate, open
   const operations = useAuthoritative(sdk, JSON.stringify(["operations", current, projectId, stamp]), current ? () => sdk.telemetry.operations({ range: current, ...scope, limit: 1 }) : null);
   const priorOperations = useAuthoritative(sdk, JSON.stringify(["operations", previous, projectId, stamp]), previous ? () => sdk.telemetry.operations({ range: previous, ...scope, limit: 1 }) : null);
   const prior = before?.value, ops = operations?.value, baseline = previous ? `${previous.from} to ${previous.to}` : undefined;
-  const outcomes = workOutcomes(snapshot, data.projects.flatMap((project) => project.sessionIds));
-  const sessions = sessionCostRows(snapshot, data.window, projectId);
+  const { outcomes, sessions, workspaces, languages, skills } = data.insights, linked = outcomes.sessions - outcomes.withoutPullRequest;
   const ratio = cacheRatio(data.totals), priorRatio = prior ? cacheRatio(prior.totals) : null;
   const failure = ops?.totals.failureRate ?? null;
   const empty = data.totals.calls === 0 && !data.totals.plannedHolds && !(ops?.totals.attempts);
@@ -99,8 +65,8 @@ export function Overview({ sdk, snapshot, data, projectId, stamp, navigate, open
         delta={ops && priorOperations?.value ? pointDelta(failure, priorOperations.value.totals.failureRate) : null} baseline={baseline} />
       <Metric label="Cache hit ratio" value={ratio === null ? "Not reported" : percent(ratio)} detail={data.totals.unknownCacheReadCalls ? `${callCount(data.totals.unknownCacheReadCalls)} without cache detail` : "Cached input / known input"}
         delta={prior ? pointDelta(ratio, priorRatio) : null} baseline={baseline} />
-      <Metric label="Merged work" value={outcomes.linked ? `${outcomes.merged} of ${outcomes.linked}` : "No linked PRs"}
-        detail={outcomes.linked ? `Sessions with a linked PR; ${outcomes.open} open, ${outcomes.closed} closed` : "Link a PR to a session to track outcomes"} />
+      <Metric label="Merged work" value={linked ? `${outcomes.merged} of ${linked}` : "No linked PRs"}
+        detail={linked ? `Sessions with a linked PR; ${outcomes.open + outcomes.draft} open, ${outcomes.closed} closed${outcomes.unknown ? `, ${outcomes.unknown} not observed` : ""}` : "Link a PR to a session to track outcomes"} />
     </div>
     <div className="dashboard-badges">
       {data.window.excludedUncertainTimeCalls > 0 && <WarningBadge>{callCount(data.window.excludedUncertainTimeCalls)} without a verified date excluded</WarningBadge>}
@@ -113,11 +79,18 @@ export function Overview({ sdk, snapshot, data, projectId, stamp, navigate, open
       <Trend title="Estimated cost (USD)" money values={data.days.map((value) => ({ date: value.date, value: value.totals.estimatedUsd }))} />
       <div className="dashboard-breakdowns">
         <Breakdown title="Most expensive sessions" limit={5} format={dollars} empty="No priced session calls in this range."
-          rows={sessions.rows.map((row) => snapshot.sessions.some((session) => session.id === row.id) ? { ...row, action: () => navigate(row.id), actionLabel: `Open session ${row.name}` } : row)} />
-        <Breakdown title="Most expensive projects" limit={5} format={dollars} empty="No priced calls in this range." rows={data.projects.map((value) => costRow(value.projectId ?? "chats", value.name, value.totals))} />
+          rows={sessions.map((value) => {
+            const row = costRow(value.sessionId, value.deleted ? "Deleted session" : value.title, value.totals);
+            return value.deleted ? row : { ...row, action: () => navigate(value.sessionId), actionLabel: `Open session ${row.name}` };
+          })} />
+        <Breakdown title="Most expensive workspaces" limit={5} format={dollars} empty="No priced calls in this range." rows={workspaces.map((value) => costRow(value.key, value.name, value.totals))} />
         <Breakdown title="Most expensive models" limit={5} format={dollars} empty="No priced calls in this range." rows={data.models.map((value) => costRow(value.modelId, value.name, value.totals))} />
         {operations?.error ? <Alert as="p" className="inline-error" role="alert">{operations.error}</Alert> :
           <Breakdown title="Most failing tools and MCP servers" limit={5} format={count} empty={ops ? "No failed tool or MCP calls in this range." : "Reading tool outcomes..."} rows={ops ? failingRows(ops) : []} />}
+        <Breakdown title="Languages edited" limit={5} format={count} empty="No file edits in this range."
+          rows={languages.map((value) => ({ id: value.language, name: value.language, value: value.edits, note: `${value.extensions.join(", ")}${value.failed ? ` · ${value.failed} failed` : ""}` }))} />
+        <Breakdown title="Skills used" limit={5} format={count} empty="No skills loaded in this range."
+          rows={skills.map((value) => ({ id: value.name, name: value.name, value: value.loads, note: `${value.sessions} sessions · ${value.modelLoads} by the agent` }))} />
         <Breakdown title="Slowest first output" limit={5} format={(value) => duration(value)} empty="No measured first-output delays in this range."
           rows={data.models.flatMap((value) => value.totals.meanFirstOutputMs === null ? [] : [{ id: value.modelId, name: value.name, value: value.totals.meanFirstOutputMs, note: `${value.totals.firstOutputSamples} measured calls` }])} />
       </div>
