@@ -1034,6 +1034,12 @@ client from `Contents/Resources/moguri-phone`; `npm run desktop` and
 `npm start` point the service at `node_modules/@moguri-dev/mobile-client/dist`
 through `MOGURI_PHONE_CLIENT_DIR`.
 
+The client and the SDK must use the same protocol, or the phone refuses to pair.
+When bumping the `@moguri-dev/sdk` pin to a new protocol, also bump
+`@moguri-dev/mobile-client` to a release built for it.
+`tests/e2e/phone-client.spec.ts` drives the installed client against the pinned
+SDK's real gateway: pair, send, approve, stop and unpair.
+
 ### Real phone checks on your tailnet
 
 To check a development build from a source checkout, start the service with
