@@ -1,34 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { useSessionActivity } from "@moguri-dev/sdk/react";
-import { agentHarnessProduct, envLabel, isRecord, sessionBackgroundWork, sessionTitle, type ActivityResponse, type MoguriSdk, type Session, type Snapshot, type ToolCall } from "@moguri-dev/sdk";
+import { agentHarnessProduct, envLabel, sessionBackgroundWork, sessionTitle, type ActivityResponse, type MoguriSdk, type Session, type Snapshot } from "@moguri-dev/sdk";
 import { activityDuration, activityStarted, CurrentActivity } from "./ChatActivity.tsx";
 import { GhosttyOutput } from "./GhosttyTerminal.tsx";
+import { harnessCommands, type HarnessCommand } from "./harness-commands.ts";
 import { CommandJobs } from "./CommandJobs.tsx";
 import { CopyButton } from "./CopyButton.tsx";
 import { Alert } from "./Alert.tsx";
 
 type Read = Extract<ActivityResponse, { type: "activity.read" }>;
-/** The shell command an external harness (Claude Code, Codex, ACP agents) ran through its own tool, if the call is one. */
-function harnessCommand(call: ToolCall): string | null {
-  const input = call.arguments, raw = isRecord(input.rawInput) ? input.rawInput : null;
-  const value = typeof input.command === "string" ? input.command : Array.isArray(input.command) ? input.command.join(" ") :
-    raw && typeof raw.command === "string" ? raw.command : raw && Array.isArray(raw.command) ? raw.command.join(" ") : null;
-  return call.harness && value?.trim() ? value : null;
-}
 /**
  * Commands an agent harness runs inside its own process (for example Claude Code's Bash tool). Moguri does not own their PTY, so the
  * user can follow each one read-only: its exact command, live status and the output the harness reported back.
  */
-function HarnessCommands({ sdk, session, active }: { sdk: MoguriSdk; session: Session; active: boolean }) {
-  const commands = session.messages.flatMap((message) => message.role === "assistant" ? (message.toolCalls ?? []).flatMap((call) => {
-    const command = harnessCommand(call);
-    if (!command) return [];
-    const result = session.messages.find((entry) => entry.role === "tool" && entry.id === call.id);
-    const status = result ? result.outcome ?? "completed" : session.turnId === message.turnId ? "running" : "not reported";
-    return [{ id: call.id, harness: call.harness!, command, status, output: result?.text ?? "", timestamp: message.timestamp }];
-  }) : []);
+function HarnessCommands({ sdk, session, commands, active }: { sdk: MoguriSdk; session: Session; commands: HarnessCommand[]; active: boolean }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  if (!commands.length) return null;
   const selected = commands.find((entry) => entry.id === selectedId) ?? commands.at(-1)!;
   return <section className="harness-commands" aria-label="Agent harness commands">
     <header className="terminal-tabs">
@@ -39,13 +25,13 @@ function HarnessCommands({ sdk, session, active }: { sdk: MoguriSdk; session: Se
     </header>
     <code className="agent-command-line" tabIndex={0}>{selected.command}</code>
     <p className="agent-command-meta"><strong>{selected.status}</strong><span>Run by {agentHarnessProduct(selected.harness)}</span><span>{activityStarted(selected.timestamp)}</span></p>
-    <GhosttyOutput text={selected.output} active={active} scope={JSON.stringify([sdk.profileId, session.id, selected.id, selected.status])} />
-    {!selected.output && <p className="fine-print" role="status">{selected.status === "running" ? `${agentHarnessProduct(selected.harness)} is running this command. Its output appears here when the harness reports it.` : "No output was reported."}</p>}
+    {selected.output ? <GhosttyOutput text={selected.output} active={active} scope={JSON.stringify([sdk.profileId, session.id, selected.id, selected.status])} /> : <p className="fine-print" role="status">{selected.status === "running" ? `${agentHarnessProduct(selected.harness)} is running this command. Its output appears here when the harness reports it.` : "No output was reported."}</p>}
     <p className="terminal-boundary">Read-only. {agentHarnessProduct(selected.harness)} runs these commands in its own process after Moguri's approval; there is no keyboard input here.</p>
   </section>;
 }
 export function AgentTerminal({ sdk, session, snapshot, active, openAgent }: { sdk: MoguriSdk; session: Session; snapshot: Snapshot; active: boolean; openAgent?: (id: string) => Promise<void> }) {
   const activity = useSessionActivity(sdk, session, snapshot, "run_command"), commands = activity.activity?.entries ?? [];
+  const reported = harnessCommands(session), showNative = !reported.length || commands.length > 0 || Boolean(activity.error);
   const agents = sessionBackgroundWork(session, snapshot, null).agentSessions;
   const scripts = snapshot.operationEntries.filter((entry) => entry.sessionId === session.id && entry.turnId === session.turnId &&
     entry.name === "run_script" && entry.started && entry.outcome === "running");
@@ -86,8 +72,8 @@ export function AgentTerminal({ sdk, session, snapshot, active, openAgent }: { s
       <p className="fine-print">Inspect the exact script review and original result in the conversation. No private console output is read here.</p>
     </section>}
     <CommandJobs sdk={sdk} session={session} snapshot={snapshot} active={active} />
-    <HarnessCommands sdk={sdk} session={session} active={active} />
-    <header className="terminal-tabs">
+    {reported.length > 0 && <HarnessCommands key={scope} sdk={sdk} session={session} commands={reported} active={active} />}
+    {showNative && <><header className="terminal-tabs">
       <select aria-label="Selected agent command" value={selected?.id ?? ""} onChange={(event) => setSelection({ scope, id: event.target.value })}>
         {commands.map((command, index) => <option value={command.id} key={command.id}>{index + 1}. {command.subject?.slice(0, 65) ?? "Recorded command"} / {command.status}</option>)}
         {!commands.length && <option value="">{activity.error ? "History unavailable" : activity.loading ? "Loading commands..." : "No approved command"}</option>}
@@ -110,6 +96,6 @@ export function AgentTerminal({ sdk, session, snapshot, active, openAgent }: { s
       </div> : !loading && <p className="fine-print">{readError ? "Agent output is unavailable. Reopen this tab to retry; no empty result was assumed." : selected.status === "pending" ? "Waiting for command approval; no PTY has started." : "No output has been observed for this command."}</p>}
       {result?.entry.outputBasis === "retained-tail" && <p className="fine-print">Captured live tail, not complete process output. No final result has been retained.</p>}
     </> : <p className="fine-print" role="status">{activity.loading ? "Reading Agent command history..." : activity.error ? "Agent history is unavailable. Reopen this tab to retry; no empty history was assumed." : "No approved agent commands yet. Moguri uses run_command here after approval; opening this tab never runs a command."}</p>}
-    <p className="terminal-boundary">Agent command results are shared with the model. Each command owns a separate PTY; there is no shared interactive shell or keyboard input here. Use Stop in chat to cancel active work. Your User and Global consoles stay private.</p>
+    <p className="terminal-boundary">Agent command results are shared with the model. Each command owns a separate PTY; there is no shared interactive shell or keyboard input here. Use Stop in chat to cancel active work. Your User and Global consoles stay private.</p></>}
   </section>;
 }

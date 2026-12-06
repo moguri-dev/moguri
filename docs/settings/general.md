@@ -52,6 +52,9 @@ this page keeps the full detail.
   user terminals running. Reopening the desktop reconnects to that same service.
 - An explicit Quit always stops the service and its known terminal groups. Turning this setting off also
   stops them when the last window closes.
+- After an app update, opening the app restarts a service left running by the older version. Running agent
+  work stops with its actual partial outcome; user terminals stay open. Reopening the same version never
+  restarts the service.
 - Keeping the service running does not send drafts, resume held queues or grant permissions.
 
 ## Automatic update checks
@@ -61,8 +64,8 @@ this page keeps the full detail.
   hours".
 - Checks read the public Moguri GitHub Releases (`moguri-dev/moguri`, formerly `mbianchidev/moguri`)
   without a token. They contact only
-  `api.github.com` and GitHub's release download host, and send no account, project or usage data. When an
-  optional update token is saved, checks use it instead. Checks never use a provider login.
+  `api.github.com` and GitHub's release download host, and send no account, project or usage data. Checks never
+  use a provider login.
 - Installation and restart always require explicit user confirmation.
 - Turning automatic checks off affects future checks only; a download that is already in progress continues
   under its existing operation.
@@ -125,29 +128,16 @@ Previously titled "Private GitHub updates".
 - The update source is fixed to the upstream Moguri release repository, also for builds from a fork. Checks
   start at `moguri-dev/moguri`. If GitHub redirects that path once to the repository's own ID, the updater
   follows it. Any other redirect or repository name
-  fails the check without forwarding the token.
+  fails the check.
 - Homebrew: when Homebrew manages the app (a `Caskroom/moguri` directory exists under `HOMEBREW_PREFIX`,
   `/opt/homebrew` or `/usr/local`), checks report a newer release without downloading it, and the app never
   replaces itself. Update with `brew upgrade --cask moguri`.
-- No token is needed for public releases: without one, the updater reads releases anonymously and applies the
-  same manifest, size, SHA-512 and bundle checks.
-- **Release access token (optional)**, previously "Private release PAT": needed only while the repository is
-  private, or to raise GitHub's anonymous rate limit of 60 requests an hour (one check uses four). It is
-  stored in the secure updater credential backend and owned by the whole store (shared by all profiles). It
-  never uses Copilot sign-in or the GitHub CLI account, and no credential read is inferred from a provider
-  login.
-- A saved token is always used. If it can't be read, or GitHub rejects it, the check fails rather than
-  silently retrying without it. Remove the token to go back to public releases.
-- Anonymous checks of a private repository fail with "Public Moguri releases aren't reachable without a
-  token"; a rate-limited check says so and downloads nothing.
-- Prefer a fine-grained token limited to this repository with Contents read-only access.
-- "Set up read-only update access" opens GitHub only when clicked. The link prefills Contents: Read-only and
-  a 30-day expiration. It does not preselect the resource owner, so the same link works before and after the
-  move: choose `mbianchidev` (or `moguri-dev` after the move), then Only select repositories and the release
-  repository. You review repository access and generate the token yourself.
-  Never select or grant access to all repositories for updates.
-- Status line: "Running build" is the current app version; "Update token" is the credential state
-  (`unobserved`, `configured`, `missing` or `failed`). `missing` is shown as "none, using public releases".
+- Moguri reads public releases anonymously and checks the manifest, size, SHA-512 and bundle. The app has no
+  update token setting. GitHub allows 60 anonymous requests an hour and one check uses four; a rate-limited
+  check says so and downloads nothing.
+- A token saved by an earlier version is still used by the service until it is removed. Remove it with
+  `moguri updates clear-token`.
+- Status line: "Version" is the version the running service started with.
 - macOS trust: updates do not require Apple signing. The integrity and repository checks Moguri performs are
   not notarization and not an independent signing trust root. Moguri keeps the quarantine attribute and never
   bypasses Gatekeeper or other OS warnings. Downloading and staging an update does not execute new code.

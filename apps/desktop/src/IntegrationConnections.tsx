@@ -14,7 +14,7 @@ export function GitHubConnectionPanel({ sdk, openTerminal }: { sdk: MoguriSdk; o
       .finally(() => { if (current) setBusy(false); });
     return () => { current = false; };
   }, [sdk]);
-  return <section aria-label="GitHub integration connection"><SettingsHelp label="About GitHub integration" target={<h2><IntegrationTitle id="github">GitHub integration</IntegrationTitle></h2>}>Moguri uses your GitHub CLI (gh) account on this Mac for repositories, issues and pull requests. It's separate from your Copilot sign-in and the update token.</SettingsHelp>
+  return <section aria-label="GitHub integration connection"><SettingsHelp label="About GitHub integration" target={<h2><IntegrationTitle id="github">GitHub integration</IntegrationTitle></h2>}>Moguri uses your GitHub CLI (gh) account on this Mac for repositories, issues and pull requests. It's separate from your Copilot sign-in.</SettingsHelp>
     <button type="button" disabled={busy} onClick={() => {
       setBusy(true); setError(""); setConnection(null);
       void sdk.integrations.githubConnection().then((value) => { setConnection(value.connection); })

@@ -2902,3 +2902,24 @@ TUI release workflows.
   Delete for every chat, and the Kanban chat row gets the same context menu as
   other chats, so no chat is left without these actions.
 
+## D89. Service restart after an update and updates without a token
+
+**Decision, 2026-12-06.** Owner request. Desktop only; no protocol change.
+D88 is the SDK's GenAI export decision.
+
+- **Restart on open.** The packaged app compares its version with the version
+  the running service started with. An older service is restarted through the
+  SDK's exact-owner, terminal-preserving restart. An older protocol is restarted
+  the same way, replacing the earlier **Restart service** question. The same or a
+  newer version is left alone, so reopening the window never stops background
+  agents. Running agent work in an older service stops with its partial outcome.
+- **No update token.** Releases are public, so the desktop no longer offers token
+  setup, storage or inspection. The SDK and CLI token APIs still exist until they
+  are removed there.
+- **Microphone requests queue.** Overlapping requests from quick focus changes wait
+  for the earlier one instead of failing. A microphone still in use after two
+  seconds is never taken over.
+- **Agent harness output.** A running harness command shows its status instead of a
+  terminal holding only the tool's name. Read-only output treats a bare line feed
+  as a new line and has no cursor. The native command list is hidden when a chat
+  has only harness commands.

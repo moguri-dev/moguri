@@ -714,9 +714,8 @@ or changed-owner diagnostics still require inspection rather than a fallback.
 
 Before quitting or updating an older opening window, copy any still-unsaved
 local text to a safe location you choose. That RAM-only draft cannot survive
-closing the old window. Installing the new client does not authorize replacing
-an older running service: its existing exact-owner **Restart service** review
-remains required. The installed protocol-94 report's approximately 90-second
+closing the old window. Opening the new client restarts an older running service
+after authenticating its exact owner (D89). The installed protocol-94 report's approximately 90-second
 initialization remains unreproduced; the repaired failure is its permanently
 rejected readiness/reconnect path, not a claimed generic cold-start cause.
 See the [frozen protocol-96 qualification](architecture/startup-responsiveness.md#frozen-protocol-96-delivery-qualification)
@@ -1778,25 +1777,16 @@ tool caches, install a CLI or copy credentials. An explicitly supplied program
 unchanged. Git and GitHub CLI must still be installed by the user, and GitHub
 authentication remains explicit. After installing a build containing this fix,
 quit and reopen Moguri so its original background service restarts with the
-corrected environment; existing healthy services are not silently replaced.
+corrected environment. Opening an updated app restarts a service left by an older version.
 
 **Settings / General / GitHub updates** reads the public Moguri releases
 (`moguri-dev/moguri`, formerly `mbianchidev/moguri`)
-without a token. A token is optional: it is needed only while the
-repository is private, or to raise GitHub's anonymous rate limit.
-**Set up read-only update access**
-opens a prefilled fine-grained-token link only when clicked. **Create a token
-with the right permissions** contains the complete steps:
-the release repository's owner, **Only select repositories** and that repository,
-**Contents / Read-only**, included Metadata read access, and a short expiration.
-GitHub's supported URL parameters cannot preselect the owner or repository:
-choose them explicitly and finish authorization yourself. The update source stays
-the Moguri release repository, not the project currently being viewed. A
-Homebrew-managed app reports new releases but updates only through
-`brew upgrade --cask moguri`.
-The updater needs no write, Workflows, Actions or administration permissions. Paste the token only
-into **Release access token**, never chat. `/updates token-help` exposes the same
-guidance in TUI/CLI. See the [workflow contract](architecture/session-github-workflows.md).
+anonymously. No account or token is needed, and the app has no token setting.
+The update source stays the Moguri release repository, not the project currently
+being viewed. A Homebrew-managed app reports new releases but updates only through
+`brew upgrade --cask moguri`. If an earlier version saved an update token, remove
+it with `moguri updates clear-token`. See the
+[workflow contract](architecture/session-github-workflows.md).
 
 ## Automatic Kupo
 
@@ -2072,10 +2062,10 @@ capabilities and refuses missing, corrupt or ambiguous provenance.
 An older `connection.json` is not necessarily corrupt. A stale unreachable
 connection can start the current service through its normal writer-lock/recovery
 path without deleting stored history. If an older service is actually running
-and its private token, PID and protocol are confirmed, desktop asks before
-restarting that exact owner. **Restart service** stops in-flight agent work,
-preserves authenticated user terminals, then opens the current client. **Cancel**
-leaves the original service unchanged.
+and its private token, PID and protocol are confirmed, opening the desktop app
+restarts that exact owner without asking (D89). The packaged app does the same
+when the protocol is unchanged but the service was started by an older app version.
+The restart stops in-flight agent work and preserves authenticated user terminals.
 
 Newer protocols, changed owners, malformed/private-file violations and
 unresponsive health checks are not force-restarted or silently replaced. Close
