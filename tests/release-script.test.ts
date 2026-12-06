@@ -110,8 +110,10 @@ test("transient gh failures are told apart from permanent ones", () => {
     "read tcp 192.168.0.3:55503->140.82.121.6:443: read: operation timed out",
     "HTTP 502: Bad Gateway (https://api.github.com/graphql)",
     "error connecting to api.github.com",
+    "ssh: connect to host github.com port 22: Connection timed out",
+    "fatal: the remote end hung up unexpectedly",
   ]) assert.equal(isTransientGhError(transient), true, transient);
-  for (const permanent of ["HTTP 404: Not Found", "HTTP 401: Bad credentials", "a pull request for branch already exists", ""]) {
+  for (const permanent of ["HTTP 404: Not Found", "HTTP 401: Bad credentials", "a pull request for branch already exists", "! [rejected] main -> main (non-fast-forward)", ""]) {
     assert.equal(isTransientGhError(permanent), false, permanent);
   }
 });

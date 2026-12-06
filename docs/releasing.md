@@ -158,20 +158,26 @@ Ctrl+C.
 
 ## Network failures
 
-GitHub calls retry on their own when the network or GitHub fails briefly: TLS
-handshake and read timeouts, dropped or refused connections, and HTTP 500, 502,
-503 and 504 answers. Each call is tried up to 5 times, waiting 5 s, then 10 s,
+GitHub calls (`gh` and the git fetches, `ls-remote` and pushes of the exact
+release commit and tag) retry on their own when the network or GitHub fails
+briefly: TLS handshake, read and SSH connection timeouts, dropped or refused
+connections, and HTTP 500, 502, 503 and 504 answers. Each call is tried up to 5 times, waiting 5 s, then 10 s,
 20 s and 40 s (at most 60 s). Any other error, such as a 404, missing auth or a
 rejected merge, stops at once. `release.sh` and the Node helpers (including
 `publish.mjs` in the Release workflow) share one list of transient errors in
 `scripts/release/github.mjs`. Only calls that are safe to repeat are retried. A
 write whose first attempt already landed fails its retry with a permanent
-GitHub error, and a rerun then resumes from the state on GitHub.
+GitHub error, and a rerun then resumes from the state on GitHub. Creates that
+could duplicate something run once: a failed `gh pr create` looks for the PR
+GitHub may have opened anyway, a failed draft creation checks what GitHub
+recorded, and asset uploads repeat in passes that send only the assets GitHub
+does not list yet.
 
 A `gh run watch` that loses the network also exits with an error. The script
 then asks GitHub for the run's status and keeps watching until the run
 completes or its timeout passes. A dropped connection therefore no longer
-reads as a failed CI run.
+reads as a failed CI run. `gh pr checks --watch` works the same way: a failed
+check stops the release, pending checks are watched again.
 
 `MOGURI_RELEASE_GH_ATTEMPTS` (default 5) and `MOGURI_RELEASE_GH_RETRY_DELAY`
 (first wait in seconds, default 5) tune this.
@@ -212,8 +218,10 @@ can be raised with `MOGURI_RELEASE_CI_TIMEOUT`,
 
 ## Tests
 
-`tests/release-version-policy.test.ts`, `tests/release-assets.test.ts` and
-`tests/release-script.test.ts` cover version policy, asset verification,
+`tests/release-version-policy.test.ts`, `tests/release-assets.test.ts`,
+`tests/release-retry.test.ts` and `tests/release-script.test.ts` cover version
+policy, asset verification, dropped run and check watches, the release PR
+lookup after a failed create,
 dry-run state handling, `--local-only` cleanup and retries of transient
 `gh` failures. They check that owned
 worktrees, temporary directories and the lock are removed on success, on

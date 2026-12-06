@@ -14,7 +14,7 @@ import { normalizeVersion } from "./version-policy.mjs";
 const run = promisify(execFile);
 
 // Network failures and GitHub 5xx answers that are worth retrying; anything else (auth, 404, validation) fails at once.
-const TRANSIENT = /TLS handshake timeout|i\/o timeout|operation timed out|Client\.Timeout exceeded|connection reset|connection refused|broken pipe|unexpected EOF|\bEOF$|no such host|network is (?:down|unreachable)|error connecting to|HTTP 50[0234]\b|50[0234] (?:Internal Server Error|Bad Gateway|Service Unavailable|Gateway Timeout)|secondary rate limit/im;
+const TRANSIENT = /TLS handshake timeout|i\/o timeout|operation timed out|Client\.Timeout exceeded|connection reset|connection refused|broken pipe|unexpected EOF|\bEOF$|no such host|network is (?:down|unreachable)|error connecting to|HTTP 50[0234]\b|50[0234] (?:Internal Server Error|Bad Gateway|Service Unavailable|Gateway Timeout)|secondary rate limit|Connection timed out|Connection closed by|kex_exchange_identification|Could not resolve host|early EOF|RPC failed|remote end hung up unexpectedly/im;
 export const isTransientGhError = (text) => TRANSIENT.test(String(text ?? ""));
 
 const retryAttempts = () => Math.max(1, Number(process.env.MOGURI_RELEASE_GH_ATTEMPTS ?? 5) || 1);

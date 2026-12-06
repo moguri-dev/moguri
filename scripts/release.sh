@@ -10,7 +10,10 @@ readonly BASE_BRANCH="main"
 readonly REMOTE="origin"
 readonly CI_WORKFLOW="ci.yml"
 readonly RELEASE_WORKFLOW="release.yml"
-readonly POLL_INTERVAL=10
+readonly POLL_INTERVAL="${MOGURI_RELEASE_POLL_INTERVAL:-10}"
+# jq over a PR's statusCheckRollup (check runs carry status/conclusion, commit statuses carry state).
+readonly PENDING_CHECKS='[.statusCheckRollup[] | select((.status // "COMPLETED") != "COMPLETED" or (.state // "") == "PENDING" or (.state // "") == "EXPECTED")] | length'
+readonly FAILED_CHECKS='[.statusCheckRollup[] | select(((.conclusion // "") | test("^(FAILURE|CANCELLED|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE)$")) or (.state // "") == "FAILURE" or (.state // "") == "ERROR")] | length'
 GH_ATTEMPTS="${MOGURI_RELEASE_GH_ATTEMPTS:-5}"
 GH_RETRY_DELAY="${MOGURI_RELEASE_GH_RETRY_DELAY:-5}"
 DISCOVERY_TIMEOUT="${MOGURI_RELEASE_DISCOVERY_TIMEOUT:-600}"
@@ -87,18 +90,18 @@ warn() { printf 'WARNING: %s\n' "$*" >&2; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 now() { date +%s; }
 
-# Runs one gh call, retrying transient network and GitHub 5xx failures (as github.mjs classifies them) with exponential
-# backoff. Output is held until the call ends, so a retried call never prints a partial answer twice. Every call
-# wrapped here is safe to repeat: a write that already landed fails its retry with a non-transient GitHub error.
-gh_retry() {
+# Runs one gh or git network call, retrying transient network and GitHub 5xx failures (as github.mjs classifies them)
+# with exponential backoff. Output is held until the call ends, so a retried call never prints a partial answer twice.
+# Only calls that are safe to repeat are wrapped; creates that could duplicate a PR or release are not.
+net_retry() {
   local attempt=1 delay="$GH_RETRY_DELAY" rc out err
   # $$ is this script's pid even inside $(...), so cleanup can remove these after an interrupt.
   out="$(mktemp "$TMP_ROOT/moguri-gh.$$.XXXXXX")" || die "Could not create a temporary file for gh."
   err="$(mktemp "$TMP_ROOT/moguri-gh.$$.XXXXXX")" || die "Could not create a temporary file for gh."
   while :; do
-    if gh "$@" >"$out" 2>"$err"; then rc=0; else rc=$?; fi
+    if "$@" >"$out" 2>"$err"; then rc=0; else rc=$?; fi
     if [ "$rc" -eq 0 ] || [ "$attempt" -ge "$GH_ATTEMPTS" ] || ! node "$HELPERS/github.mjs" transient < "$err"; then break; fi
-    warn "gh $1 $2 failed (attempt $attempt/$GH_ATTEMPTS): $(tail -n 1 "$err"); retrying in ${delay}s."
+    warn "$1 $2 ${3:-} failed (attempt $attempt/$GH_ATTEMPTS): $(tail -n 1 "$err"); retrying in ${delay}s."
     sleep "$delay"
     attempt=$((attempt + 1)); delay=$((delay * 2 > 60 ? 60 : delay * 2))
   done
@@ -106,6 +109,8 @@ gh_retry() {
   rm -f "$out" "$err"
   return "$rc"
 }
+gh_retry() { net_retry gh "$@"; }
+git_retry() { net_retry git -C "$REPO_ROOT" "$@"; }
 
 journal_set() {
   local key="$1" value="$2" tmp="$JOURNAL.tmp.$$"
@@ -245,7 +250,7 @@ base_ref() { printf 'refs/remotes/%s/%s\n' "$REMOTE" "$BASE_BRANCH"; }
 
 fetch_base() {
   say "Fetching $REMOTE/$BASE_BRANCH"
-  git -C "$REPO_ROOT" fetch --quiet --no-tags "$REMOTE" "+refs/heads/$BASE_BRANCH:$(base_ref)" || die "Could not fetch $REMOTE/$BASE_BRANCH. Nothing was changed."
+  git_retry fetch --quiet --no-tags "$REMOTE" "+refs/heads/$BASE_BRANCH:$(base_ref)" || die "Could not fetch $REMOTE/$BASE_BRANCH. Nothing was changed."
   BASE_SHA="$(git -C "$REPO_ROOT" rev-parse "$(base_ref)")"
 }
 
@@ -267,7 +272,7 @@ is_ancestor() {
 
 remote_tag_commit() {
   local lines
-  lines="$(git -C "$REPO_ROOT" ls-remote "$REMOTE" "refs/tags/$TAG" "refs/tags/$TAG^{}")" || die "Could not list remote tags."
+  lines="$(git_retry ls-remote "$REMOTE" "refs/tags/$TAG" "refs/tags/$TAG^{}")" || die "Could not list remote tags."
   if [ -z "$lines" ]; then printf 'none\n'; return; fi
   printf '%s\n' "$lines" | awk -v peeled="refs/tags/$TAG^{}" -v plain="refs/tags/$TAG" '$2==peeled{p=$1} $2==plain{t=$1} END{print (p!="" ? p : t)}'
 }
@@ -291,7 +296,7 @@ inspect_state() {
     [ "$cross" = false ] || die "The $BRANCH pull request comes from a fork."
     [ "$PR_STATE" != CLOSED ] || die "$PR_URL was closed without merging. Reopen it or choose a new version."
   fi
-  BRANCH_SHA="$(git -C "$REPO_ROOT" ls-remote --heads "$REMOTE" "refs/heads/$BRANCH" | cut -f1)"
+  BRANCH_SHA="$(git_retry ls-remote --heads "$REMOTE" "refs/heads/$BRANCH" | cut -f1)"
 
   if [ "$RELEASE_ID" != none ] && [ "$RELEASE_DRAFT" = false ]; then STATE=published
   elif [ "$TAG_COMMIT" != none ]; then
@@ -394,7 +399,7 @@ prepare_bump() {
 
 validate_existing_bump() {
   local parent
-  [ "$(git -C "$REPO_ROOT" cat-file -t "$BUMP_SHA" 2>/dev/null)" = commit ] || git -C "$REPO_ROOT" fetch --quiet --no-tags "$REMOTE" "refs/heads/$BRANCH" || die "Could not fetch $BRANCH."
+  [ "$(git -C "$REPO_ROOT" cat-file -t "$BUMP_SHA" 2>/dev/null)" = commit ] || git_retry fetch --quiet --no-tags "$REMOTE" "refs/heads/$BRANCH" || die "Could not fetch $BRANCH."
   [ "$(git -C "$REPO_ROOT" log -1 --format=%s "$BUMP_SHA")" = "release: $VERSION" ] || die "$BRANCH head is not a \"release: $VERSION\" commit."
   parent="$(git -C "$REPO_ROOT" rev-parse "$BUMP_SHA^")"
   is_ancestor "$parent" "$BASE_SHA" || die "$BRANCH is not based on $BASE_BRANCH. Close it or choose a new version."
@@ -412,8 +417,8 @@ validate_existing_bump() {
 
 push_branch() {
   stage "pushing $BRANCH"
-  if ! git -C "$REPO_ROOT" push --quiet "$REMOTE" "$BUMP_SHA:refs/heads/$BRANCH"; then
-    [ "$(git -C "$REPO_ROOT" ls-remote --heads "$REMOTE" "refs/heads/$BRANCH" | cut -f1)" = "$BUMP_SHA" ] || die "Pushing $BRANCH failed."
+  if ! git_retry push --quiet "$REMOTE" "$BUMP_SHA:refs/heads/$BRANCH"; then
+    [ "$(git_retry ls-remote --heads "$REMOTE" "refs/heads/$BRANCH" | cut -f1)" = "$BUMP_SHA" ] || die "Pushing $BRANCH failed."
     note "The push reported an error, but $REMOTE has $BRANCH at $BUMP_SHA."
   fi
 }
@@ -426,7 +431,12 @@ open_pr() {
 Local validation on macOS arm64 passed for this exact tree: \`npm ci\`, \`npm audit --audit-level=moderate\`, \`npm run typecheck\`, \`npm run build\`, \`npm test\`, \`npm run test:e2e\`, packaging and \`npm run verify:update\`.
 
 After merge, the script waits for main CI on the merge commit, uploads a draft release built from it, pushes the annotated \`$TAG\` tag and watches the Release workflow, which verifies and publishes the draft."
-  PR_URL="$(gh_retry pr create --repo "$REPOSITORY" --base "$BASE_BRANCH" --head "$BRANCH" --title "release: $VERSION" --body "$body")" || die "Could not open the release PR."
+  if ! PR_URL="$(gh pr create --repo "$REPOSITORY" --base "$BASE_BRANCH" --head "$BRANCH" --title "release: $VERSION" --body "$body")"; then
+    # Not retried: a dropped response can hide a PR GitHub did create, so look for it instead.
+    PR_URL="$(gh_retry pr list --repo "$REPOSITORY" --head "$BRANCH" --base "$BASE_BRANCH" --state open --json url --jq '.[0].url // empty')" || PR_URL=""
+    [ -n "$PR_URL" ] || die "Could not open the release PR."
+    note "gh reported an error, but GitHub has the release PR."
+  fi
   journal_set pr_url "$PR_URL"
   note "Opened $PR_URL"
 }
@@ -447,7 +457,17 @@ gate_pr_checks() {
     fi
     sleep "$POLL_INTERVAL"
   done
-  with_deadline "$CI_TIMEOUT" gh pr checks "$PR_URL" --repo "$REPOSITORY" --watch --fail-fast --interval "$POLL_INTERVAL" || die "PR checks failed for $PR_URL."
+  # gh pr checks --watch exits non-zero both for a failed check and a dropped connection; only pending checks are watched again.
+  local pending
+  deadline=$(( $(now) + CI_TIMEOUT ))
+  until with_deadline "$(( deadline - $(now) > 1 ? deadline - $(now) : 1 ))" gh pr checks "$PR_URL" --repo "$REPOSITORY" --watch --fail-fast --interval "$POLL_INTERVAL"; do
+    [ "$(gh_retry pr view "$PR_URL" --repo "$REPOSITORY" --json statusCheckRollup --jq "$FAILED_CHECKS")" = 0 ] || die "PR checks failed for $PR_URL."
+    pending="$(gh_retry pr view "$PR_URL" --repo "$REPOSITORY" --json statusCheckRollup --jq "$PENDING_CHECKS")"
+    [ "$pending" != 0 ] || break
+    [ "$(now)" -lt "$deadline" ] || die "PR checks for $PR_URL did not finish within ${CI_TIMEOUT}s."
+    warn "Lost the watch on the PR checks ($pending pending); watching them again."
+    sleep "$POLL_INTERVAL"
+  done
   bad="$(gh_retry pr checks "$PR_URL" --repo "$REPOSITORY" --json name,bucket --jq '[.[] | select(.bucket != "pass") | .name] | join(", ")')"
   [ -z "$bad" ] || die "PR checks did not all pass: $bad."
 }
@@ -589,7 +609,8 @@ upload_draft() {
     set -- release create "$TAG" --repo "$REPOSITORY" --draft --target "$MERGE_SHA" --title "Moguri $VERSION" --notes-file "$notes"
     [ "$PRERELEASE" = false ] || set -- "$@" --prerelease
     while IFS= read -r name; do set -- "$@" "$ASSETS/$name"; done <<< "$(node "$HELPERS/assets.mjs" names --version "$VERSION")"
-    gh_retry "$@" >/dev/null || note "gh reported an error creating the draft; checking what GitHub recorded."
+    # Not retried: a dropped response after GitHub created the draft would make a second one.
+    gh "$@" >/dev/null || note "gh reported an error creating the draft; checking what GitHub recorded."
   else
     local draft target
     IFS=$'\t' read -r _ draft _ target _ <<< "$release"
@@ -598,14 +619,19 @@ upload_draft() {
     note "Reusing the existing $TAG draft"
   fi
   missing="$(node "$HELPERS/github.mjs" assets "$TAG" "$ASSETS")" || die "The $TAG draft does not match the staged assets."
-  if [ -n "$missing" ]; then
+  # Each pass uploads only what GitHub does not list yet, so an upload cut off by the network resumes without
+  # re-sending (and failing on) assets that already landed.
+  local uploads=0
+  while [ -n "$missing" ]; do
+    [ "$uploads" -lt "$GH_ATTEMPTS" ] || die "The $TAG draft is still missing: $missing. Rerun to resume."
+    [ "$uploads" = 0 ] || sleep "$GH_RETRY_DELAY"
+    uploads=$((uploads + 1))
     set -- release upload "$TAG" --repo "$REPOSITORY"
     while IFS= read -r name; do [ -z "$name" ] || set -- "$@" "$ASSETS/$name"; done <<< "$missing"
     say "Uploading missing assets"
-    gh_retry "$@" || die "Uploading assets to the $TAG draft failed. Rerun to resume."
+    gh "$@" || warn "Uploading assets to the $TAG draft failed (pass $uploads/$GH_ATTEMPTS); checking what GitHub recorded."
     missing="$(node "$HELPERS/github.mjs" assets "$TAG" "$ASSETS")" || die "The $TAG draft does not match the staged assets."
-    [ -z "$missing" ] || die "The $TAG draft is still missing: $missing"
-  fi
+  done
   note "Draft release has every asset with matching SHA-256 digests."
 }
 
@@ -619,7 +645,7 @@ push_tag() {
   else
     git -C "$REPO_ROOT" -c tag.gpgSign=false tag -a "$TAG" "$MERGE_SHA" -m "Moguri $VERSION"
   fi
-  if ! git -C "$REPO_ROOT" push --quiet "$REMOTE" "refs/tags/$TAG:refs/tags/$TAG"; then
+  if ! git_retry push --quiet "$REMOTE" "refs/tags/$TAG:refs/tags/$TAG"; then
     [ "$(remote_tag_commit)" = "$MERGE_SHA" ] || die "Pushing $TAG failed and $REMOTE does not have it."
     note "The push reported an error, but $REMOTE has $TAG on $MERGE_SHA."
   fi
@@ -653,7 +679,7 @@ main() {
   local normalized current_main
   case "$INPUT" in
     major|minor|patch)
-      git -C "$REPO_ROOT" fetch --quiet origin "$BASE_BRANCH" || die "Could not fetch origin/$BASE_BRANCH to compute the next $INPUT version."
+      git_retry fetch --quiet origin "$BASE_BRANCH" || die "Could not fetch origin/$BASE_BRANCH to compute the next $INPUT version."
       current_main="$(git -C "$REPO_ROOT" show "origin/$BASE_BRANCH:package.json" | node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).version))')" || die "Could not read main's version."
       INPUT="$(node "$HELPERS/version-policy.mjs" next "$INPUT" "$current_main")" || exit 2
       note "main is $current_main; releasing $INPUT." ;;
