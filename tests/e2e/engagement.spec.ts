@@ -8,7 +8,7 @@ import { generatedOAuthServer } from "../fixtures/oauth.ts";
 import { openModelChoices, openSettingsSection } from "./navigation.ts";
 
 const require = createRequire(import.meta.url), artifacts = resolve(".moguri/artifacts");
-test.skip(process.platform !== "darwin", "The desktop alpha is qualified on macOS.");
+test.skip(process.platform !== "darwin", "The desktop beta is qualified on macOS.");
 const launch = (stateDir: string) => electron.launch({
   executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
   env: { ...process.env, MOGURI_STATE_DIR: stateDir, MOGURI_TEST_WINDOW: "hidden" },

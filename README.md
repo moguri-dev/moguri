@@ -85,7 +85,7 @@ read IDE login files.
   model call. Unknown usage is shown as unknown, never as zero cost.
 - **Nothing is lost.** Drafts, queues, sessions and artifacts survive
   restarts and crashes. Stopping work records exactly what was cancelled.
-- **Tradeoffs.** macOS on Apple silicon only, alpha quality, and many
+- **Tradeoffs.** macOS on Apple silicon only, beta quality, and many
   advanced workflows are not built yet (see the [roadmap record](docs/remaining-milestone-gaps.md)).
 
 ## How it works

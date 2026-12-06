@@ -130,7 +130,7 @@ source changes only while their retained digests still match local text;
 explicit local overrides and archive choices survive.
 
 Imports page through complete staged collections and atomically publish within
-the existing 500-retained-card alpha bound. Exceeding it publishes no partial
+the existing 500-retained-card beta bound. Exceeding it publishes no partial
 prefix. Automatic import scans are at most every five minutes; linked reads
 remain periodic while the service runs. Failed reads leave retained facts
 unchanged and show job diagnostics. Restart preserves source ownership and

@@ -1653,7 +1653,7 @@ Imported source text updates only fields that have not been edited locally.
 
 Linked statuses are checked periodically while Moguri runs; repository import
 pages are refreshed at most every five minutes automatically. The 500-card
-alpha bound is explicit. Partial/error responses keep existing cards and show
+beta bound is explicit. Partial/error responses keep existing cards and show
 a sync diagnostic; no prefix is falsely reported as a complete import.
 Draft PR publication places a synchronized card in In progress, not Review.
 Competing requests cannot claim the same source. Stop/cancellation and restart

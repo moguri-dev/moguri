@@ -1,6 +1,6 @@
 # Searchable settings and desktop runtime preferences
 
-This contract extends the executable alpha. Requested controls are not evidence
+This contract extends the executable beta. Requested controls are not evidence
 that their native capability is installed or qualified. `docs/setup.md` remains
 the inventory of available behavior.
 

@@ -327,7 +327,7 @@ svg { flex-shrink: 0; }
 .wordmark { display: flex; align-items: center; gap: var(--space-1-5); min-width: 144px; }
 .wordmark strong { font-size: var(--font-size-lg); letter-spacing: -.4px; }
 .brand-mascot { width: 34px; height: 29px; object-fit: contain; }
-.alpha { color: var(--muted); font-size: var(--font-size-2xs); border: 1px solid var(--line); padding: 1px var(--space-1); border-radius: var(--radius-xs); }
+.release-stage { color: var(--muted); font-size: var(--font-size-2xs); border: 1px solid var(--line); padding: 1px var(--space-1); border-radius: var(--radius-xs); }
 .titlebar-project { color: var(--muted); font-size: var(--font-size-sm); flex: 1; }
 .palette-trigger { font-size: var(--font-size-sm); }
 kbd { font: var(--font-size-2xs) var(--font-mono); padding: var(--space-0) var(--space-1); border: 1px solid var(--line); border-radius: var(--radius-xs); margin-left: var(--space-5); }

@@ -1,6 +1,6 @@
 # Implemented capabilities
 
-This page records what the current Moguri alpha actually implements, release by
+This page records what the current Moguri beta actually implements, release by
 release. It moved here from the README so the README stays a short landing page.
 For the broader product vision, which is not a list of implemented features, see
 [product vision](vision.md). Milestone 1 acceptance, the roadmap closure and
@@ -364,7 +364,7 @@ add visible stable IDs, reviewed ID context, success-only dependencies,
 same-project bulk actions and pinning, multiple verified PRs with an
 Actions/reviews pane, real JS/TS definitions/references, typed array helpers,
 isolated interactive HTML and owned Local Playwright/browser screenshots
-attached to chat. These are bounded alpha capabilities, not native OS control
+attached to chat. These are bounded beta capabilities, not native OS control
 or a general-purpose automation engine.
 
 [Chat activity](setup.md#chat-activity-and-usage) uses small operation
@@ -522,8 +522,8 @@ source, hidden desktop, SDK and package runs pass. Regression runs now use a
 [acceptance record and roadmap](remaining-milestone-gaps.md) maps every
 milestone criterion to its evidence, records the user-directed replacement of
 account-blocked hosted CI with local evidence, and records how every issue of
-the closed [#39](https://github.com/moguri-dev/moguri/issues/39) roadmap ended. It is still a
-development alpha: not signed, notarized or publicly distributed.
+the closed [#39](https://github.com/moguri-dev/moguri/issues/39) roadmap ended. It is now a
+beta: ad-hoc signed, not notarized.
 
 The earlier issue-17 checkpoint used **protocol 37** for shared model windows, scoped
 long-paste files and reviewed SendBox execution. SDK, CLI/TUI and hidden
@@ -666,7 +666,7 @@ scripts and hooks, use private staging and keep mutable trees worktree-local.
 This is not a malware-free guarantee; script execution stays unavailable until
 a real SendBox boundary is qualified.
 
-This is a **macOS development alpha** that completes Milestone 1; it is not a signed, notarized public release.
+This is a **macOS beta** that completes Milestone 1; it is not a signed, notarized public release.
 Explicit **estimate-based token/USD caps** and separate profile/global hard
 policies now share cumulative role-aware reservations. Unknown completion holds
 capacity; deletion, defaults and restart do not refund it. Named Copilot/reseller
