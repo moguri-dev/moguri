@@ -11,6 +11,8 @@ readonly REMOTE="origin"
 readonly CI_WORKFLOW="ci.yml"
 readonly RELEASE_WORKFLOW="release.yml"
 readonly POLL_INTERVAL=10
+GH_ATTEMPTS="${MOGURI_RELEASE_GH_ATTEMPTS:-5}"
+GH_RETRY_DELAY="${MOGURI_RELEASE_GH_RETRY_DELAY:-5}"
 DISCOVERY_TIMEOUT="${MOGURI_RELEASE_DISCOVERY_TIMEOUT:-600}"
 CHECKS_TIMEOUT="${MOGURI_RELEASE_CHECKS_TIMEOUT:-60}"
 MERGE_TIMEOUT="${MOGURI_RELEASE_MERGE_TIMEOUT:-1800}"
@@ -85,6 +87,26 @@ warn() { printf 'WARNING: %s\n' "$*" >&2; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 now() { date +%s; }
 
+# Runs one gh call, retrying transient network and GitHub 5xx failures (as github.mjs classifies them) with exponential
+# backoff. Output is held until the call ends, so a retried call never prints a partial answer twice. Every call
+# wrapped here is safe to repeat: a write that already landed fails its retry with a non-transient GitHub error.
+gh_retry() {
+  local attempt=1 delay="$GH_RETRY_DELAY" rc out err
+  # $$ is this script's pid even inside $(...), so cleanup can remove these after an interrupt.
+  out="$(mktemp "$TMP_ROOT/moguri-gh.$$.XXXXXX")" || die "Could not create a temporary file for gh."
+  err="$(mktemp "$TMP_ROOT/moguri-gh.$$.XXXXXX")" || die "Could not create a temporary file for gh."
+  while :; do
+    if gh "$@" >"$out" 2>"$err"; then rc=0; else rc=$?; fi
+    if [ "$rc" -eq 0 ] || [ "$attempt" -ge "$GH_ATTEMPTS" ] || ! node "$HELPERS/github.mjs" transient < "$err"; then break; fi
+    warn "gh $1 $2 failed (attempt $attempt/$GH_ATTEMPTS): $(tail -n 1 "$err"); retrying in ${delay}s."
+    sleep "$delay"
+    attempt=$((attempt + 1)); delay=$((delay * 2 > 60 ? 60 : delay * 2))
+  done
+  cat "$out"; cat "$err" >&2
+  rm -f "$out" "$err"
+  return "$rc"
+}
+
 journal_set() {
   local key="$1" value="$2" tmp="$JOURNAL.tmp.$$"
   { if [ -f "$JOURNAL" ]; then grep -v "^$key=" "$JOURNAL" || true; fi; printf '%s=%s\n' "$key" "$value"; } > "$tmp"
@@ -103,6 +125,7 @@ cleanup() {
     if [ -d "$dir/src" ]; then git -C "$REPO_ROOT" worktree remove --force "$dir/src" || warn "Could not remove the owned worktree $dir/src."; fi
     case "$dir" in "$TMP_ROOT"/moguri-release.*) rm -rf "$dir" || warn "Could not remove $dir." ;; esac
   done
+  rm -f "$TMP_ROOT"/moguri-gh.$$.*
   if [ "$LOCK_HELD" = 1 ]; then rm -rf "$LOCK" || warn "Could not remove the release lock $LOCK."; fi
   if [ "$rc" -ne 0 ]; then
     printf '\nRelease stopped during: %s (exit %s).\n' "$STAGE" "$rc" >&2
@@ -176,7 +199,7 @@ require_tools() {
   [ -z "$missing" ] || die "Missing required tools:$missing."
   [ "$(uname -s)" = Darwin ] && [ "$(uname -m)" = arm64 ] || die "Releases build the macOS arm64 app and must run on macOS on Apple silicon."
   case "$(node --version)" in v26.*) ;; *) die "Node.js 26 is required (see .node-version); found $(node --version)." ;; esac
-  gh auth status --hostname github.com >/dev/null 2>&1 || die "gh is not logged in to github.com. Run: gh auth login --hostname github.com"
+  gh_retry auth status --hostname github.com >/dev/null 2>&1 || die "gh is not logged in to github.com. Run: gh auth login --hostname github.com"
 }
 
 remote_repository() {
@@ -256,7 +279,7 @@ inspect_state() {
   RELEASE_ID=none; RELEASE_DRAFT=none
   if [ "$release" != none ]; then IFS=$'\t' read -r RELEASE_ID RELEASE_DRAFT _ _ _ <<< "$release"; fi
   TAG_COMMIT="$(remote_tag_commit)"
-  prs="$(gh pr list --repo "$REPOSITORY" --head "$BRANCH" --base "$BASE_BRANCH" --state all \
+  prs="$(gh_retry pr list --repo "$REPOSITORY" --head "$BRANCH" --base "$BASE_BRANCH" --state all \
     --json number,state,url,headRefOid,mergeCommit,isCrossRepository \
     --jq '.[] | [.state, .url, .headRefOid, (.mergeCommit.oid // "none"), .isCrossRepository] | @tsv')" || die "Could not list pull requests."
   count="$(printf '%s' "$prs" | grep -c . || true)"
@@ -403,19 +426,19 @@ open_pr() {
 Local validation on macOS arm64 passed for this exact tree: \`npm ci\`, \`npm audit --audit-level=moderate\`, \`npm run typecheck\`, \`npm run build\`, \`npm test\`, \`npm run test:e2e\`, packaging and \`npm run verify:update\`.
 
 After merge, the script waits for main CI on the merge commit, uploads a draft release built from it, pushes the annotated \`$TAG\` tag and watches the Release workflow, which verifies and publishes the draft."
-  PR_URL="$(gh pr create --repo "$REPOSITORY" --base "$BASE_BRANCH" --head "$BRANCH" --title "release: $VERSION" --body "$body")" || die "Could not open the release PR."
+  PR_URL="$(gh_retry pr create --repo "$REPOSITORY" --base "$BASE_BRANCH" --head "$BRANCH" --title "release: $VERSION" --body "$body")" || die "Could not open the release PR."
   journal_set pr_url "$PR_URL"
   note "Opened $PR_URL"
 }
 
-pr_head() { gh pr view "$PR_URL" --repo "$REPOSITORY" --json headRefOid --jq .headRefOid; }
+pr_head() { gh_retry pr view "$PR_URL" --repo "$REPOSITORY" --json headRefOid --jq .headRefOid; }
 
 gate_pr_checks() {
   stage "watching PR checks"
   local deadline count bad
   deadline=$(( $(now) + CHECKS_TIMEOUT ))
   while :; do
-    count="$(gh pr view "$PR_URL" --repo "$REPOSITORY" --json statusCheckRollup --jq '.statusCheckRollup | length')"
+    count="$(gh_retry pr view "$PR_URL" --repo "$REPOSITORY" --json statusCheckRollup --jq '.statusCheckRollup | length')"
     [ "$count" -gt 0 ] && break
     if [ "$(now)" -ge "$deadline" ]; then
       note "No PR checks reported: CI skips release/** branches."
@@ -425,7 +448,7 @@ gate_pr_checks() {
     sleep "$POLL_INTERVAL"
   done
   with_deadline "$CI_TIMEOUT" gh pr checks "$PR_URL" --repo "$REPOSITORY" --watch --fail-fast --interval "$POLL_INTERVAL" || die "PR checks failed for $PR_URL."
-  bad="$(gh pr checks "$PR_URL" --repo "$REPOSITORY" --json name,bucket --jq '[.[] | select(.bucket != "pass") | .name] | join(", ")')"
+  bad="$(gh_retry pr checks "$PR_URL" --repo "$REPOSITORY" --json name,bucket --jq '[.[] | select(.bucket != "pass") | .name] | join(", ")')"
   [ -z "$bad" ] || die "PR checks did not all pass: $bad."
 }
 
@@ -435,7 +458,7 @@ merge_pr() {
   local deadline mergeable
   deadline=$(( $(now) + DISCOVERY_TIMEOUT ))
   while :; do
-    mergeable="$(gh pr view "$PR_URL" --repo "$REPOSITORY" --json mergeStateStatus --jq .mergeStateStatus)"
+    mergeable="$(gh_retry pr view "$PR_URL" --repo "$REPOSITORY" --json mergeStateStatus --jq .mergeStateStatus)"
     case "$mergeable" in
       CLEAN|HAS_HOOKS|UNSTABLE) break ;;
       DIRTY) die "$PR_URL conflicts with $BASE_BRANCH. Close it and rerun with a new attempt after resolving." ;;
@@ -445,12 +468,12 @@ merge_pr() {
     [ "$(now)" -lt "$deadline" ] || die "GitHub did not compute mergeability for $PR_URL within ${DISCOVERY_TIMEOUT}s."
     sleep "$POLL_INTERVAL"
   done
-  gh pr merge "$PR_URL" --repo "$REPOSITORY" --squash --auto --match-head-commit "$BUMP_SHA" --subject "release: $VERSION" --body "" \
+  gh_retry pr merge "$PR_URL" --repo "$REPOSITORY" --squash --auto --match-head-commit "$BUMP_SHA" --subject "release: $VERSION" --body "" \
     || die "GitHub refused to merge $PR_URL. It was left open; no admin merge or direct push was attempted."
   local state
   deadline=$(( $(now) + MERGE_TIMEOUT ))
   while :; do
-    IFS=$'\t' read -r state MERGE_SHA <<< "$(gh pr view "$PR_URL" --repo "$REPOSITORY" --json state,mergeCommit --jq '[.state, (.mergeCommit.oid // "none")] | @tsv')"
+    IFS=$'\t' read -r state MERGE_SHA <<< "$(gh_retry pr view "$PR_URL" --repo "$REPOSITORY" --json state,mergeCommit --jq '[.state, (.mergeCommit.oid // "none")] | @tsv')"
     [ "$state" = MERGED ] && [ "$MERGE_SHA" != none ] && break
     [ "$state" != CLOSED ] || die "$PR_URL was closed without merging."
     [ "$(now)" -lt "$deadline" ] || die "$PR_URL did not merge within ${MERGE_TIMEOUT}s. It is still recoverable; rerun later."
@@ -486,7 +509,7 @@ find_run() {
   local workflow="$1" event="$2" branch="$3" sha="$4" deadline line
   deadline=$(( $(now) + DISCOVERY_TIMEOUT ))
   while :; do
-    line="$(gh run list --repo "$REPOSITORY" --workflow "$workflow" --event "$event" --branch "$branch" --commit "$sha" --limit 1 \
+    line="$(gh_retry run list --repo "$REPOSITORY" --workflow "$workflow" --event "$event" --branch "$branch" --commit "$sha" --limit 1 \
       --json databaseId --jq '.[0].databaseId // empty')" || die "Could not list $workflow runs."
     if [ -n "$line" ]; then printf '%s\n' "$line"; return; fi
     [ "$(now)" -lt "$deadline" ] || die "No $workflow run for $sha appeared within ${DISCOVERY_TIMEOUT}s."
@@ -494,13 +517,13 @@ find_run() {
   done
 }
 
-run_field() { gh run view "$1" --repo "$REPOSITORY" --json "$2" --jq ".$2 // \"none\""; }
+run_field() { gh_retry run view "$1" --repo "$REPOSITORY" --json "$2" --jq ".$2 // \"none\""; }
 
 report_run_failure() {
   local run="$1"
   printf '\nFailed jobs in run %s:\n' "$run" >&2
-  gh run view "$run" --repo "$REPOSITORY" --json jobs --jq '.jobs[] | select(.conclusion != "success") | "  \(.name): \(.conclusion // .status) \(.url)"' >&2 || true
-  gh run view "$run" --repo "$REPOSITORY" --log-failed 2>/dev/null | tail -n 60 >&2 || note "Failed-job logs are not accessible."
+  gh_retry run view "$run" --repo "$REPOSITORY" --json jobs --jq '.jobs[] | select(.conclusion != "success") | "  \(.name): \(.conclusion // .status) \(.url)"' >&2 || true
+  gh_retry run view "$run" --repo "$REPOSITORY" --log-failed 2>/dev/null | tail -n 60 >&2 || note "Failed-job logs are not accessible."
   printf 'Logs: %s\n' "$(run_field "$run" url)" >&2
 }
 
@@ -511,7 +534,7 @@ watch_run() {
   if [ "$status" = completed ] && [ "$conclusion" != success ]; then
     attempt="$(run_field "$run" attempt)"
     say "$label run $run previously ended $conclusion; rerunning its failed jobs once"
-    gh run rerun "$run" --repo "$REPOSITORY" --failed || die "Could not rerun $label run $run."
+    gh_retry run rerun "$run" --repo "$REPOSITORY" --failed || die "Could not rerun $label run $run."
     deadline=$(( $(now) + DISCOVERY_TIMEOUT ))
     until [ "$(run_field "$run" attempt)" -gt "$attempt" ]; do
       [ "$(now)" -lt "$deadline" ] || die "The $label rerun did not start within ${DISCOVERY_TIMEOUT}s."
@@ -519,11 +542,17 @@ watch_run() {
     done
   fi
   say "Watching $label run $(run_field "$run" url)"
-  if ! with_deadline "$timeout" gh run watch "$run" --repo "$REPOSITORY" --exit-status --interval "$POLL_INTERVAL"; then
-    report_run_failure "$run"; die "$label run $run failed or exceeded ${timeout}s."
-  fi
+  # gh run watch also exits non-zero when the network drops, so a stop counts only once GitHub reports the run completed.
+  deadline=$(( $(now) + timeout ))
+  until with_deadline "$(( deadline - $(now) ))" gh run watch "$run" --repo "$REPOSITORY" --exit-status --interval "$POLL_INTERVAL"; do
+    status="$(run_field "$run" status)" || status="unknown"
+    [ "$status" != completed ] || break
+    if [ "$(now)" -ge "$deadline" ]; then report_run_failure "$run"; die "$label run $run did not complete within ${timeout}s."; fi
+    warn "Stopped watching $label run $run while it is $status; resuming the watch."
+    sleep "$POLL_INTERVAL"
+  done
   conclusion="$(run_field "$run" conclusion)"
-  if [ "$conclusion" != success ] || [ -n "$(gh run view "$run" --repo "$REPOSITORY" --json jobs --jq '[.jobs[] | select(.conclusion != "success")] | .[].name')" ]; then
+  if [ "$conclusion" != success ] || [ -n "$(gh_retry run view "$run" --repo "$REPOSITORY" --json jobs --jq '[.jobs[] | select(.conclusion != "success")] | .[].name')" ]; then
     report_run_failure "$run"; die "$label run $run concluded $conclusion."
   fi
 }
@@ -555,12 +584,12 @@ upload_draft() {
     changes="$ATTEMPT_DIR/changes.md"; notes="$ATTEMPT_DIR/notes.md"
     set -- api "repos/$REPOSITORY/releases/generate-notes" -f "tag_name=$TAG" -f "target_commitish=$MERGE_SHA"
     [ "$PREVIOUS" = none ] || set -- "$@" -f "previous_tag_name=v$PREVIOUS"
-    gh "$@" --jq .body > "$changes" || die "Could not generate the change list."
+    gh_retry "$@" --jq .body > "$changes" || die "Could not generate the change list."
     node "$HELPERS/notes.mjs" --version "$VERSION" --previous "$PREVIOUS" --commit "$MERGE_SHA" --changes "$changes" > "$notes"
     set -- release create "$TAG" --repo "$REPOSITORY" --draft --target "$MERGE_SHA" --title "Moguri $VERSION" --notes-file "$notes"
     [ "$PRERELEASE" = false ] || set -- "$@" --prerelease
     while IFS= read -r name; do set -- "$@" "$ASSETS/$name"; done <<< "$(node "$HELPERS/assets.mjs" names --version "$VERSION")"
-    gh "$@" >/dev/null || note "gh reported an error creating the draft; checking what GitHub recorded."
+    gh_retry "$@" >/dev/null || note "gh reported an error creating the draft; checking what GitHub recorded."
   else
     local draft target
     IFS=$'\t' read -r _ draft _ target _ <<< "$release"
@@ -573,7 +602,7 @@ upload_draft() {
     set -- release upload "$TAG" --repo "$REPOSITORY"
     while IFS= read -r name; do [ -z "$name" ] || set -- "$@" "$ASSETS/$name"; done <<< "$missing"
     say "Uploading missing assets"
-    gh "$@" || die "Uploading assets to the $TAG draft failed. Rerun to resume."
+    gh_retry "$@" || die "Uploading assets to the $TAG draft failed. Rerun to resume."
     missing="$(node "$HELPERS/github.mjs" assets "$TAG" "$ASSETS")" || die "The $TAG draft does not match the staged assets."
     [ -z "$missing" ] || die "The $TAG draft is still missing: $missing"
   fi

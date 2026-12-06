@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
+import { isTransientGhError, withGhRetry } from "../scripts/release/github.mjs";
 import { ciTime } from "./fixtures/time-scale.ts";
 
 const run = promisify(execFile);
@@ -18,6 +19,7 @@ async function generatedRelease(repository = "moguri-dev/moguri") {
     PATH: `${bin}:${process.env.PATH}`, HOME: join(root, "home"), XDG_CONFIG_HOME: join(root, "config"), TMPDIR: join(root, "tmp"),
     GIT_CONFIG_GLOBAL: join(root, "gitconfig"), GIT_CONFIG_NOSYSTEM: "1", GIT_SSH_VARIANT: "ssh", GIT_SSH_COMMAND: join(bin, "ssh-shim"),
     FAKE_BARE: bare, FAKE_GH_LOG: join(root, "gh.log"), FAKE_GH_RELEASES: join(root, "releases.json"), FAKE_GH_PRS: join(root, "prs.tsv"),
+    MOGURI_RELEASE_GH_RETRY_DELAY: "0", FAKE_GH_FLAKY_DIR: join(root, "flaky"),
     REAL_NPM: execFileSync("/bin/sh", ["-c", "command -v npm"], { encoding: "utf8" }).trim(), FAKE_NPM_LOG: join(root, "npm.log"),
   };
   for (const directory of [bin, env.HOME!, env.XDG_CONFIG_HOME!, env.TMPDIR!, work]) await mkdir(directory, { recursive: true });
@@ -33,6 +35,12 @@ esac
   // Answers only the read-only queries a dry run needs; anything else is logged and fails.
   await writeFile(join(bin, "gh"), `#!/bin/bash
 printf '%s\\n' "$*" >> "$FAKE_GH_LOG"
+# FAKE_GH_FLAKY: each distinct call first fails with a network error. FAKE_GH_FAIL: the releases query always fails with it.
+if [ -n "\${FAKE_GH_FLAKY:-}" ]; then
+  mkdir -p "$FAKE_GH_FLAKY_DIR"; marker="$FAKE_GH_FLAKY_DIR/$(printf '%s' "$*" | shasum | cut -c1-40)"
+  if [ ! -e "$marker" ]; then : > "$marker"; echo 'Post "https://api.github.com/graphql": net/http: TLS handshake timeout' >&2; exit 1; fi
+fi
+if [ -n "\${FAKE_GH_FAIL:-}" ] && [[ "$*" == "api --paginate --slurp "* ]]; then echo "$FAKE_GH_FAIL" >&2; exit 1; fi
 case "$*" in
   "auth status --hostname github.com") exit 0 ;;
   "api --paginate --slurp repos/${repository}/releases?per_page=100") if [ -f "$FAKE_GH_RELEASES" ]; then cat "$FAKE_GH_RELEASES"; else echo '[[]]'; fi ;;
@@ -95,6 +103,69 @@ for (const suffix of ["dmg", "zip", "manifest.json"]) await writeFile(\`release/
   const ghCalls = async () => (await readFile(env.FAKE_GH_LOG!, "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
   return { root, bare, work, env, git, release, snapshot, ghCalls, owned };
 }
+
+test("transient gh failures are told apart from permanent ones", () => {
+  for (const transient of [
+    'Post "https://api.github.com/graphql": net/http: TLS handshake timeout',
+    "read tcp 192.168.0.3:55503->140.82.121.6:443: read: operation timed out",
+    "HTTP 502: Bad Gateway (https://api.github.com/graphql)",
+    "error connecting to api.github.com",
+  ]) assert.equal(isTransientGhError(transient), true, transient);
+  for (const permanent of ["HTTP 404: Not Found", "HTTP 401: Bad credentials", "a pull request for branch already exists", ""]) {
+    assert.equal(isTransientGhError(permanent), false, permanent);
+  }
+});
+
+test("gh helper calls retry transient failures and stop at once on permanent ones", async () => {
+  const previous = process.env.MOGURI_RELEASE_GH_RETRY_DELAY;
+  process.env.MOGURI_RELEASE_GH_RETRY_DELAY = "0";
+  try {
+    let calls = 0;
+    const flaky = await withGhRetry("generated", async () => {
+      calls += 1;
+      if (calls < 3) throw Object.assign(new Error("Command failed"), { stderr: "net/http: TLS handshake timeout" });
+      return "ok";
+    });
+    assert.deepEqual([flaky, calls], ["ok", 3]);
+    calls = 0;
+    await assert.rejects(withGhRetry("generated", async () => {
+      calls += 1;
+      throw Object.assign(new Error("Command failed"), { stderr: "HTTP 404: Not Found" });
+    }), /Command failed/);
+    assert.equal(calls, 1);
+  } finally {
+    if (previous === undefined) delete process.env.MOGURI_RELEASE_GH_RETRY_DELAY;
+    else process.env.MOGURI_RELEASE_GH_RETRY_DELAY = previous;
+  }
+});
+
+test("a dry run retries transient GitHub failures in the script and its helpers, but not permanent ones", { skip: !supported, timeout: ciTime(120_000) }, async () => {
+  const fixture = await generatedRelease();
+  try {
+    fixture.env.FAKE_GH_FLAKY = "1";
+    const flaky = await fixture.release("--dry-run", "v0.33.0");
+    assert.equal(flaky.code, 0, flaky.stderr);
+    assert.match(flaky.stdout, /Dry run: nothing was changed/);
+    assert.match(flaky.stderr, /WARNING: gh pr list failed \(attempt 1\/5\): .*TLS handshake timeout; retrying/);
+    assert.match(flaky.stderr, /WARNING: gh api --paginate failed \(attempt 1\/5\)/);
+    const calls = await fixture.ghCalls();
+    for (const call of ["auth status --hostname github.com", "api --paginate --slurp repos/moguri-dev/moguri/releases?per_page=100"]) {
+      assert.equal(calls.filter((entry) => entry === call).length >= 2, true, call);
+    }
+    assert.deepEqual((await readdir(fixture.env.TMPDIR!)).filter((name) => name.startsWith("moguri-gh.")), []);
+
+    delete fixture.env.FAKE_GH_FLAKY;
+    await writeFile(fixture.env.FAKE_GH_LOG!, "");
+    fixture.env.FAKE_GH_FAIL = "HTTP 404: Not Found";
+    const permanent = await fixture.release("--dry-run", "v0.33.0");
+    assert.notEqual(permanent.code, 0);
+    assert.match(permanent.stderr, /HTTP 404: Not Found/);
+    assert.doesNotMatch(permanent.stderr, /retrying/);
+    assert.equal((await fixture.ghCalls()).filter((call) => call.startsWith("api --paginate")).length, 1);
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true });
+  }
+});
 
 test("a dry run previews a first release without commits, refs, worktrees, journals or GitHub writes", { skip: !supported, timeout: ciTime(120_000) }, async () => {
   const fixture = await generatedRelease();

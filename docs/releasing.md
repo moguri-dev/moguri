@@ -156,6 +156,26 @@ artifacts are kept beside it so a rerun can reuse them after checking their
 checksums. Owned worktrees and the lock are removed on success, failure and
 Ctrl+C.
 
+## Network failures
+
+GitHub calls retry on their own when the network or GitHub fails briefly: TLS
+handshake and read timeouts, dropped or refused connections, and HTTP 500, 502,
+503 and 504 answers. Each call is tried up to 5 times, waiting 5 s, then 10 s,
+20 s and 40 s (at most 60 s). Any other error, such as a 404, missing auth or a
+rejected merge, stops at once. `release.sh` and the Node helpers (including
+`publish.mjs` in the Release workflow) share one list of transient errors in
+`scripts/release/github.mjs`. Only calls that are safe to repeat are retried. A
+write whose first attempt already landed fails its retry with a permanent
+GitHub error, and a rerun then resumes from the state on GitHub.
+
+A `gh run watch` that loses the network also exits with an error. The script
+then asks GitHub for the run's status and keeps watching until the run
+completes or its timeout passes. A dropped connection therefore no longer
+reads as a failed CI run.
+
+`MOGURI_RELEASE_GH_ATTEMPTS` (default 5) and `MOGURI_RELEASE_GH_RETRY_DELAY`
+(first wait in seconds, default 5) tune this.
+
 ## Rerunning after a failure
 
 Rerun the same command. The script resumes from GitHub's live state and never
@@ -194,7 +214,8 @@ can be raised with `MOGURI_RELEASE_CI_TIMEOUT`,
 
 `tests/release-version-policy.test.ts`, `tests/release-assets.test.ts` and
 `tests/release-script.test.ts` cover version policy, asset verification,
-dry-run state handling and `--local-only` cleanup. They check that owned
+dry-run state handling, `--local-only` cleanup and retries of transient
+`gh` failures. They check that owned
 worktrees, temporary directories and the lock are removed on success, on
 failure and on SIGTERM. The script test uses a real
 `git@github.com:mbianchidev/moguri.git` remote served through an SSH shim, a
