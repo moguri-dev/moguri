@@ -90,9 +90,15 @@ this page keeps the full detail.
   diagnostics, paths or private names are exported.
 - No credentials or `OTEL_*` environment settings are borrowed from the environment.
 - Collector URL: an HTTPS origin, or plain HTTP only on a literal loopback address (`127.0.0.1` or `[::1]`;
-  the hostname `localhost` is not accepted). Moguri posts OTLP/HTTP JSON to `/v1/traces`, `/v1/metrics` and,
-  with logs on, `/v1/logs`. The origin may not contain a custom path, query, fragment or credentials;
+  the hostname `localhost` is not accepted). Moguri posts OTLP/HTTP to `/v1/traces`, `/v1/metrics` and,
+  with logs on, `/v1/logs`. An optional path prefix of up to four segments (for example `/otlp`) goes before
+  those signal paths. The URL may not contain a query, fragment, credentials, `..` segments or a signal path;
   redirects are not followed.
+- Add GenAI semantic conventions: adds OpenTelemetry `gen_ai.*` attributes and the agento11y
+  `agento11y.record` marker to model spans, so GenAI-aware tools (agento11y, Grafana) can read them. Only
+  models in a provider's public catalogue get them; the conversation ID is a pseudonymous alias.
+- Encoding: JSON (default) or Protobuf. agento11y's local daemon (`http://127.0.0.1:8765/otlp`) needs
+  Protobuf.
 - Credential headers: list header names (for example `authorization, x-api-key`), review and apply, then
   enter each value in its password field and choose **Save NAME value**. Values live in the keychain for this
   profile and this exact collector; changing the collector needs them again. Transport headers such as
@@ -102,7 +108,8 @@ this page keeps the full detail.
   gauge (metrics) export. Logs are not sampled; each says whether its trace was. Sampled traces are never
   billing data or complete execution totals.
 - Review step: shows the profile, collector, signals, credential header names, enabled state and trace
-  ratio, plus the metadata-only disclosure version (1 for traces and metrics only, 2 when logs or credential headers are included). The export
+  ratio, plus the metadata-only disclosure version (1 for traces and metrics only, 2 when logs or credential headers are included, 3 with GenAI attributes,
+  Protobuf or a path prefix). The export
   is best effort and bounded, with no retries and no history backfill. Metadata already sent cannot be unsent.
 - Status line fields: "sent" is the number of spans the receiver acknowledged. Receiver acceptance does not
   prove the backend ingested the data. "dropped" counts dropped or unconfirmed spans; "sampled out" counts

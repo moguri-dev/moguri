@@ -7,6 +7,7 @@ import { usePendingWork } from "./pending-work.ts";
 const formFor = (configuration: OtlpConfiguration) => ({
   enabled: configuration.enabled, endpoint: configuration.endpoint ?? "", sampling: String(configuration.samplingRatio),
   logs: configuration.logs ?? false, headers: (configuration.headers ?? []).join(", "),
+  genai: configuration.genai ?? false, encoding: configuration.encoding ?? "json",
 });
 const headerNames = (text: string) => text.split(",").map((name) => name.trim()).filter(Boolean);
 export function OtlpSettings({ sdk, configuration, disabled, onDirty }: {
@@ -60,25 +61,32 @@ export function OtlpSettings({ sdk, configuration, disabled, onDirty }: {
       <label className="setting-toggle"><SettingsInput type="checkbox" checked={form.enabled} onChange={(event) => change({ ...form, enabled: event.target.checked })} />Enable metadata-only OTLP export</label>
       <label className="setting-field">Collector URL<SettingsInput aria-label="OTLP collector origin" type="url" value={form.endpoint}
         placeholder="http://127.0.0.1:4318" onChange={(event) => change({ ...form, endpoint: event.target.value })} /></label>
-      <p className="fine-print">An HTTPS URL, or http:// on 127.0.0.1 or [::1]. Enter the origin only, without a path.</p>
+      <p className="fine-print">An HTTPS URL, or http:// on 127.0.0.1 or [::1]. A path prefix such as /otlp is allowed; /v1/traces and the other signal paths are added after it.</p>
       <label className="setting-field">Trace sampling ratio<SettingsInput aria-label="OTLP trace sampling ratio" type="number" min="0" max="1" step="0.01"
         value={form.sampling} onChange={(event) => change({ ...form, sampling: event.target.value })} /></label>
       <p className="fine-print">From 0 to 1. At 0, no traces are sent; metrics still are.</p>
       <label className="setting-toggle"><SettingsInput type="checkbox" checked={form.logs} onChange={(event) => change({ ...form, logs: event.target.checked })} />Also send diagnostic logs</label>
       <p className="fine-print">Fixed-text records for failed, stopped or denied work, linked to their trace. They never include prompts, output, paths or error text.</p>
+      <label className="setting-toggle"><SettingsInput type="checkbox" checked={form.genai} onChange={(event) => change({ ...form, genai: event.target.checked })} />Add GenAI semantic conventions</label>
+      <p className="fine-print">Marks model spans with OpenTelemetry gen_ai attributes (provider, model, a pseudonymous conversation ID) so GenAI-aware tools such as agento11y can read them. Only public catalogue model names are sent.</p>
+      <label className="setting-field">Encoding<select aria-label="OTLP encoding" value={form.encoding}
+        onChange={(event) => change({ ...form, encoding: event.target.value === "protobuf" ? "protobuf" : "json" })}>
+        <option value="json">JSON</option><option value="protobuf">Protobuf</option></select></label>
+      <p className="fine-print">Use Protobuf for agento11y's local daemon (http://127.0.0.1:8765/otlp).</p>
       <label className="setting-field">Credential headers<SettingsInput aria-label="OTLP credential header names" value={form.headers}
         placeholder="authorization, x-api-key" onChange={(event) => change({ ...form, headers: event.target.value })} /></label>
       <p className="fine-print">Header names only, comma-separated. You enter each value below after applying; values stay in the keychain for this collector.</p>
       <button type="button" disabled={stale} onClick={() => void run(async () => {
         if (!form.sampling.trim()) throw new Error("Enter a trace sampling ratio between 0 and 1.");
         const result = await sdk.telemetry.export.review({ enabled: form.enabled, endpoint: form.endpoint || null, samplingRatio: Number(form.sampling),
-          logs: form.logs, headers: headerNames(form.headers) });
+          logs: form.logs, headers: headerNames(form.headers), genai: form.genai, encoding: form.encoding });
         if (alive.current) { setReview(result.review); setConfirmed(false); }
       })}>Review metadata export</button>
       {(dirty || review || stale) && <button type="button" onClick={reload}>Reload saved export settings</button>}
       {review && <div>
         <p>Profile: {review.profileId}. Collector: {review.endpoint ?? "None"}. Sends {review.signals.join(", ")}. Export {review.enabled ? "on" : "off"}; trace ratio {review.samplingRatio}.
-          {review.headers.length > 0 && ` Credential headers: ${review.headers.join(", ")}.`}</p>
+          {review.headers.length > 0 && ` Credential headers: ${review.headers.join(", ")}.`}
+          {` Encoding ${review.encoding === "protobuf" ? "Protobuf" : "JSON"}.`}{review.genai && " Adds GenAI attributes to model spans."}</p>
         <p className="fine-print">Disclosure version {review.disclosureVersion}. Export is best effort with no retries or backfill, and data already sent can't be recalled.</p>
         <label className="setting-toggle"><SettingsInput type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />I reviewed this collector and want to send this profile's metadata to it</label>
         <button type="button" disabled={!confirmed || stale} onClick={() => void run(async () => {

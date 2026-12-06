@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { envLabel, sessionIndicator, sessionTitle, type BudgetRange, type MoguriSdk, type MyWorkFilters, type RoundupFilters, type Snapshot, type WorkspaceDashboard } from "@moguri-dev/sdk";
+import { envLabel, sessionIndicator, sessionTitle, type BudgetRange, type MoguriSdk, type MyWorkFilters, type RoundupFilters, type Snapshot } from "@moguri-dev/sdk";
 import { useMoguri } from "@moguri-dev/sdk/react";
 import { UsageDashboard } from "./UsageDashboard.tsx";
 import { callEstimate, dollars } from "./BudgetControls.tsx";
@@ -8,7 +8,7 @@ import { MyWorkInbox } from "./MyWorkInbox.tsx";
 import { DependencyRoundup } from "./DependencyRoundup.tsx";
 import { AnalyticsView } from "./AnalyticsView.tsx";
 import { AboutNumbers, Breakdown, callCount, Metric, Trend, WarningBadge, count, costRow, duration, knownTokens, tokenRow } from "./DashboardCharts.tsx";
-import { Overview, ToolsPage } from "./DashboardInsights.tsx";
+import { Overview, ToolsPage, type WorkspaceDashboard } from "./DashboardInsights.tsx";
 
 // "My work" and "Dependencies" are work queues; the remaining pages are insights that share one range and project filter.
 const pages = ["My work", "Dependencies", "Overview", "Usage & cost", "Tools & MCP", "Velocity", "Live"] as const;

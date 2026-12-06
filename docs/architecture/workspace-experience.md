@@ -299,8 +299,11 @@ project filter; Live and Dependencies keep their own controls. Overview answers
 "where did my cost and tokens go, and did it produce merged work?": six KPI tiles
 (estimated cost, reported tokens, sessions, tool failure rate, cache hit ratio
 and merged work) with deltas against the previous equal UTC range, a cost trend
-and top-five lists of the most expensive sessions, projects and models, the most
-failing tools and MCP servers, and the slowest first output. Deltas come from a
+and top-five lists of the most expensive sessions, workspaces (worktree,
+project, project-free or unattributed) and models, the most failing tools and
+MCP servers, languages edited, skills used and the slowest first output. The
+session, workspace, language, skill and PR-outcome lists come from the
+service's `dashboard.overview` `insights` (SDK protocol 129). Deltas come from a
 second authoritative `dashboard.overview` / `telemetry.operations` query for
 the previous range; a missing or zero baseline reads "No baseline", never 0%.
 Merged work counts only sessions with a linked PR, by its last observed state.
