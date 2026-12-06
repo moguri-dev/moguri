@@ -12,7 +12,30 @@ import { assetNames, fileDigest, REPOSITORY } from "./assets.mjs";
 import { normalizeVersion } from "./version-policy.mjs";
 
 const run = promisify(execFile);
-export const gh = async (...args) => (await run("gh", args, { maxBuffer: 64 * 1024 * 1024 })).stdout;
+
+// Network failures and GitHub 5xx answers that are worth retrying; anything else (auth, 404, validation) fails at once.
+const TRANSIENT = /TLS handshake timeout|i\/o timeout|operation timed out|Client\.Timeout exceeded|connection reset|connection refused|broken pipe|unexpected EOF|\bEOF$|no such host|network is (?:down|unreachable)|error connecting to|HTTP 50[0234]\b|50[0234] (?:Internal Server Error|Bad Gateway|Service Unavailable|Gateway Timeout)|secondary rate limit|Connection timed out|Connection closed by|kex_exchange_identification|Could not resolve host|early EOF|RPC failed|remote end hung up unexpectedly/im;
+export const isTransientGhError = (text) => TRANSIENT.test(String(text ?? ""));
+
+const retryAttempts = () => Math.max(1, Number(process.env.MOGURI_RELEASE_GH_ATTEMPTS ?? 5) || 1);
+const retryDelayMs = (attempt) => Math.min(60, Number(process.env.MOGURI_RELEASE_GH_RETRY_DELAY ?? 5) * 2 ** (attempt - 1)) * 1000;
+
+// Runs a gh call that is safe to repeat, retrying transient network failures with exponential backoff.
+export async function withGhRetry(label, call) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await call();
+    } catch (error) {
+      const detail = `${error?.stderr ?? ""}\n${error?.message ?? ""}`;
+      if (attempt >= retryAttempts() || !isTransientGhError(detail)) throw error;
+      const delay = retryDelayMs(attempt), last = String(error?.stderr || error?.message || "").trim().split("\n").pop();
+      process.stderr.write(`WARNING: ${label} failed (attempt ${attempt}/${retryAttempts()}): ${last}; retrying in ${delay / 1000}s.\n`);
+      await new Promise((done) => setTimeout(done, delay));
+    }
+  }
+}
+
+export const gh = (...args) => withGhRetry(`gh ${args.slice(0, 2).join(" ")}`, async () => (await run("gh", args, { maxBuffer: 64 * 1024 * 1024 })).stdout);
 
 export async function releaseFor(tag) {
   const pages = JSON.parse(await gh("api", "--paginate", "--slurp", `repos/${REPOSITORY}/releases?per_page=100`));
@@ -28,11 +51,15 @@ export async function publishedVersions() {
   });
 }
 
-export async function downloadAsset(asset, path) {
-  const child = spawn("gh", ["api", "-H", "Accept: application/octet-stream", `repos/${REPOSITORY}/releases/assets/${asset.id}`], { stdio: ["ignore", "pipe", "inherit"] });
-  const exited = new Promise((done, reject) => child.on("error", reject).on("exit", done));
-  await pipeline(child.stdout, createWriteStream(path, { mode: 0o644 }));
-  if (await exited !== 0) throw new Error(`Downloading ${asset.name} failed.`);
+export function downloadAsset(asset, path) {
+  return withGhRetry(`Downloading ${asset.name}`, async () => {
+    const child = spawn("gh", ["api", "-H", "Accept: application/octet-stream", `repos/${REPOSITORY}/releases/assets/${asset.id}`], { stdio: ["ignore", "pipe", "pipe"] });
+    let stderr = "";
+    child.stderr.on("data", (chunk) => { stderr += chunk; });
+    const exited = new Promise((done, reject) => child.on("error", reject).on("close", done));
+    await pipeline(child.stdout, createWriteStream(path, { mode: 0o644 }));
+    if (await exited !== 0) throw Object.assign(new Error(`Downloading ${asset.name} failed: ${stderr.trim()}`), { stderr });
+  });
 }
 
 // Compares a release's assets with the expected names and local SHA-256 values. Missing assets may be uploaded; anything else blocks.
@@ -95,11 +122,16 @@ async function main([command, ...args]) {
     const { problems, missing } = compareAssets(release, version, await localAssetDigests(version, dir));
     if (problems.length) throw new Error(`The existing ${tag} release does not match this attempt: ${problems.join("; ")}. Review it on GitHub; nothing was replaced.`);
     for (const name of missing) process.stdout.write(`${name}\n`);
+  } else if (command === "transient") {
+    // transient < STDERR: exits 0 when a failed gh call's output is a transient network or GitHub 5xx error.
+    let text = "";
+    for await (const chunk of process.stdin) text += chunk;
+    process.exit(isTransientGhError(text) ? 0 : 1);
   } else if (command === "verify-published") {
     const release = await verifyPublished(args[0], args[1], args[2]);
     process.stdout.write(`${release.html_url}\n`);
   } else {
-    throw new Error("Usage: github.mjs release TAG | published | assets TAG DIR | verify-published TAG COMMIT [ASSET_DIR]");
+    throw new Error("Usage: github.mjs release TAG | published | assets TAG DIR | verify-published TAG COMMIT [ASSET_DIR] | transient < STDERR");
   }
 }
 
