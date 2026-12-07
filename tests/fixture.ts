@@ -1,7 +1,7 @@
 import { createServer, type ServerResponse } from "node:http";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { githubCopilotProvider } from "@earendil-works/pi-ai/providers/github-copilot";
 import type { PreparedModel, ProviderAdapter } from "@moguri-dev/sdk/testing";
 import { startService } from "@moguri-dev/sdk/testing";
@@ -318,7 +318,9 @@ export async function setupFixture(options: GeneratedProviderOptions & { workerP
       return runProgram(executable, args, request);
     }) }, terminal: { ...program, defaultRoot: home, ...options.platform?.terminal, vault: options.platform?.terminal?.vault ?? terminalVault },
       telemetry: { vault: options.platform?.telemetry?.vault ?? { read: async (id: string) => telemetrySecrets.get(id) ?? null,
-        write: async (id: string, value: string) => { telemetrySecrets.set(id, value); }, remove: async (id: string) => { telemetrySecrets.delete(id); } } } };
+        write: async (id: string, value: string) => { telemetrySecrets.set(id, value); }, remove: async (id: string) => { telemetrySecrets.delete(id); } } },
+      // D90: ask Moguri reads the docs and code the tested build bundles.
+      reference: options.platform?.reference ?? (process.env.MOGURI_TEST_APP ? resolve(dirname(process.env.MOGURI_TEST_APP), "..", "Resources", "moguri-reference") : resolve("dist", "moguri-reference")) };
     // A generated virtual disk stays mounted after the service stops (by design), so the fixture unmounts it before removing its folder.
     resources.push(async () => {
       const mount = join(directory, "state", "virtual-disk", "volume");
