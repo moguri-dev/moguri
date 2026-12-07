@@ -97,9 +97,9 @@ test("Archived lists only projects with archived chats, and ask Moguri opens its
     await page.locator(".nav-tabs").getByRole("button", { name: "Sessions", exact: true }).click();
     const before = new Set(sdk.getState().snapshot!.sessions.map((session) => session.id));
     await page.getByRole("button", { name: "ask Moguri", exact: true }).click();
-    await expect.poll(() => sdk.getState().snapshot!.sessions.find((session) => !before.has(session.id))?.kind).toBe("metachat");
+    await expect.poll(() => sdk.getState().snapshot!.sessions.find((session) => !before.has(session.id))?.title).toBe("ask Moguri");
     const created = sdk.getState().snapshot!.sessions.find((session) => !before.has(session.id))!;
-    expect(created.parentSessionId).toBeUndefined();
+    expect([created.parentSessionId, created.projectId, created.homeRoot?.root.includes("moguri-reference")]).toEqual([undefined, null, true]);
     expect(fixture.requests).toHaveLength(0);
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });

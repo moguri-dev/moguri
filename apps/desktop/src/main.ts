@@ -214,6 +214,8 @@ else {
       else shutdown("quit");
     });
     app.on("window-all-closed", () => shutdown(explicitQuitRequested ? "quit" : "window"));
+    // D89: an unpackaged app serves ask Moguri from its build's copy; a packaged one from Contents/Resources/moguri-reference.
+    if (!app.isPackaged && !process.env.MOGURI_REFERENCE_DIR) process.env.MOGURI_REFERENCE_DIR = join(app.getAppPath(), "dist", "moguri-reference");
     const serviceOptions = () => ({
       stateDir: selectedDirectory(), explicitStateDir: Boolean(process.env.MOGURI_STATE_DIR && process.env.MOGURI_STATE_DIR_EXPLICIT !== "0"),
       runtime: require.resolve("node/bin/node"), servicePath: sdkServicePath(),

@@ -4495,7 +4495,14 @@ Changing sources requires fresh review. Control/subagent conversations are
 excluded; content is bounded to 12 sessions, eight prompts each, 4,000 Unicode
 characters per prompt and 32 KiB of actual UTF-8 text in total.
 
-**ask Moguri**, `/meta [REQUEST]` and `/metachat [REQUEST]` let you discuss
+**ask Moguri** (the mascot button in the sidebar footer) opens a project-free
+chat that works in a private copy of the Moguri docs and code bundled with the
+app, copied once per version into the state directory. It works with every
+harness, including Claude Agent, and never sees your projects. Development
+builds use `dist/moguri-reference` from `npm run build`; set
+`MOGURI_REFERENCE_DIR` to point somewhere else.
+
+`/meta [REQUEST]` and `/metachat [REQUEST]` let you discuss
 Moguri configuration. Each opens its own top-level chat, not a child of the
 chat you were in. The model can read non-secret settings and propose
 changes, never authenticate, execute workspace tools or approve/apply its own

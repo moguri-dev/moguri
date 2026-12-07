@@ -538,7 +538,14 @@ Chats can have **no project**, without inheriting any workspace root or coding
 tools. One desktop **Start** chooser offers a new chat, an existing project,
 local-folder import or explicit repository clone. General conversations live
 under **Chats**. `/suggestions` previews scoped prior prompts before model analysis;
-**ask Moguri** and `/meta` open a settings chat whose changes require exact human review.
+**ask Moguri** opens a chat about Moguri itself, working in a private copy of
+the docs and code bundled with the app (no project folder, any harness).
+`/meta` opens a settings chat whose changes require exact human review.
+The session header's **play button** runs the project's run script in a
+terminal; project settings suggest one from package.json, Makefile, Python,
+Cargo, Go or Docker Compose files. A **cleanup script** runs before a session
+is deleted. `/project-session PROJECT TASK` starts a linked session in another
+project that the current session can message and wait for.
 MCP HTTP servers support explicit **OAuth with PKCE**, resource-bound keychain
 credentials and refresh. Shared question, approval and done indicators appear
 in both clients. Desktop OS banners are off by default and use generic content

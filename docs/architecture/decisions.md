@@ -2914,8 +2914,8 @@ D88 is the SDK's GenAI export decision.
   newer version is left alone, so reopening the window never stops background
   agents. Running agent work in an older service stops with its partial outcome.
 - **No update token.** Releases are public, so the desktop no longer offers token
-  setup, storage or inspection. The SDK and CLI token APIs still exist until they
-  are removed there.
+  setup, storage or inspection. SDK protocol 130 removed the token APIs and
+  deletes a saved token (D90).
 - **Microphone requests queue.** Overlapping requests from quick focus changes wait
   for the earlier one instead of failing. A microphone still in use after two
   seconds is never taken over.
@@ -2923,3 +2923,26 @@ D88 is the SDK's GenAI export decision.
   terminal holding only the tool's name. Read-only output treats a bare line feed
   as a new line and has no cursor. The native command list is hidden when a chat
   has only harness commands.
+
+## D90. Ask Moguri chat, play button and sessions in other projects
+
+**Decision, 2026-12-07.** Owner request. Needs SDK protocol 130 (SDK D89).
+
+- **Ask Moguri** starts a project-free chat (`sessions.askMoguri`) instead of
+  the settings metachat, so it works with every harness, Claude Agent
+  included. The build writes `dist/moguri-reference` (desktop README, docs and
+  renderer code, SDK and TUI READMEs, docs and SDK types, plus `AGENTS.md` and
+  `CLAUDE.md` that describe the role) and packaging copies it to
+  `Contents/Resources/moguri-reference`. The service copies it once per
+  `VERSION` into its state directory, and the chat works in that copy.
+  `/meta` still opens the settings chat.
+- **Play button.** The session header runs the project's run script in a
+  terminal, or opens project settings when none is set. Project settings
+  choose the run and cleanup scripts and offer detected run commands; using one
+  adds it as a script. Deleting a session runs the cleanup script first; when it
+  fails, the dialog shows its output and offers **Delete without cleanup**.
+- **Sessions in other projects.** `/project-session PROJECT TASK` (and the
+  agent tool, which always asks) starts a linked child session in another
+  project, group-level when both share a group.
+- **Reconcile** is enabled for partial worktrees and for ready worktrees with a
+  diagnostic, such as a branch change made inside the worktree.

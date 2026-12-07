@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { buildIcons } from "./build-icons.mjs";
 import { bundledCliLauncher } from "../apps/desktop/src/cli-installation.ts";
 import { writeThirdPartyNotices } from "./third-party-notices.mjs";
+import { writeMoguriReference } from "./moguri-reference.mjs";
 
 await rm("dist", { recursive: true, force: true });
 await mkdir("dist/desktop", { recursive: true });
@@ -24,6 +25,8 @@ const define = { __MOGURI_BUILD_VERSION__: JSON.stringify(version) };
 const bundle = (options) => build({ ...options, metafile: true });
 // The service, runtime and workers ship inside the installed @moguri-dev/sdk package; the desktop bundles only its own code.
 const nodeBuild = { bundle: true, platform: "node", format: "esm", target: "node26", packages: "external", define };
+// D89: ask Moguri reads this copy of the docs and code; the commit keeps each local build's copy distinct.
+await writeMoguriReference("dist/moguri-reference", buildCommit ? `${version}+${buildCommit.slice(0, 12)}` : version);
 const bundled = await Promise.all([
   bundle({ ...nodeBuild, entryPoints: ["apps/desktop/src/main.ts"], outfile: "dist/desktop/main.mjs" }),
   bundle({ entryPoints: ["apps/desktop/src/preload.ts"], outfile: "dist/desktop/preload.cjs", bundle: true, platform: "node", format: "cjs", target: "node26", external: ["electron"] }),
