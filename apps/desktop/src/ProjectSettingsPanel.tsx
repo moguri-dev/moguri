@@ -1,6 +1,6 @@
 import { SettingsHelp, SettingsInput, SettingsTextarea } from "./SettingsFields.tsx";
 import { useEffect, useRef, useState } from "react";
-import { defaultProjectConfiguration, defaultProjectSettings, effectivePrTourPrompt, parse, ProjectSettingsSchema, ProjectWorkspaceModeSchema, ProjectPullRequestModeSchema, ProjectScreenshotModeSchema, ProjectInstallerModeSchema, WORKFLOW_GUIDANCE_FIELDS, type InstallerCandidate, type ProjectRepositoryLayout, type WorkflowGuidance, type MoguriSdk, type Project, type ProjectSettings, type Session, type Snapshot } from "@moguri-dev/sdk";
+import { defaultProjectConfiguration, defaultProjectSettings, effectivePrTourPrompt, parse, ProjectSettingsSchema, ProjectWorkspaceModeSchema, ProjectPullRequestModeSchema, ProjectScreenshotModeSchema, ProjectInstallerModeSchema, WORKFLOW_GUIDANCE_FIELDS, type InstallerCandidate, type RunnerCandidate, type ProjectRepositoryLayout, type WorkflowGuidance, type MoguriSdk, type Project, type ProjectSettings, type Session, type Snapshot } from "@moguri-dev/sdk";
 import { Icon } from "./Icon.tsx";
 import { ManagedWorkspacePanel } from "./ManagedWorkspacePanel.tsx";
 import { BoardSettings } from "./BoardSettings.tsx";
@@ -18,9 +18,11 @@ export function ProjectSettingsPanel({ sdk, project, session, snapshot, onDirty,
 }) {
   const [values, setValues] = useState<ProjectSettings>(defaultProjectSettings);
   const [installers, setInstallers] = useState<InstallerCandidate[] | null>(null);
+  const [runners, setRunners] = useState<RunnerCandidate[] | null>(null);
   useEffect(() => {
-    let current = true; setInstallers(null);
+    let current = true; setInstallers(null); setRunners(null);
     void sdk.projects.installers(project.id).then((value) => { if (current) setInstallers(value); }, () => { if (current) setInstallers([]); });
+    void sdk.projects.runners(project.id).then((value) => { if (current) setRunners(value); }, () => { if (current) setRunners([]); });
     return () => { current = false; };
   }, [sdk, project.id, project.path]);
   const sourceFolder = project.workspaceFolderId ? snapshot.workspaceFolders.find((folder) => folder.id === project.workspaceFolderId)?.root.root ?? "a workspace folder" : null;
@@ -99,6 +101,36 @@ export function ProjectSettingsPanel({ sdk, project, session, snapshot, onDirty,
       try {
         const result = await sdk.projects.configure(project.id, settings, revision);
         committedValues.current = settings; setCommitted(structuredClone(settings)); setRevision(result.revision!);
+      } finally { ownSave.current = false; }
+    });
+  };
+  /** D89: the play button runs repo.runScript; removing a session runs repo.cleanupScript first. Both name saved scripts. */
+  const chooseScript = (field: "runScript" | "cleanupScript", scriptId: string) => {
+    if (ownSave.current || busy) { setError("Wait for the current project settings save to finish. Your edits are preserved."); return; }
+    void run(async () => {
+      const { [field]: _, ...repo } = committedValues.current.repo;
+      const settings = parse(ProjectSettingsSchema, { ...committedValues.current, repo: scriptId ? { ...repo, [field]: scriptId } : repo });
+      ownSave.current = true;
+      try {
+        const result = await sdk.projects.configure(project.id, settings, revision);
+        committedValues.current = settings; setCommitted(structuredClone(settings)); setRevision(result.revision!);
+        setValues((current) => ({ ...current, repo: structuredClone(settings.repo) }));
+      } finally { ownSave.current = false; }
+    });
+  };
+  const adoptRunner = (candidate: RunnerCandidate) => {
+    if (ownSave.current || busy) { setError("Wait for the current project settings save to finish. Your edits are preserved."); return; }
+    void run(async () => {
+      const base = committedValues.current, existing = base.scripts.find((script) => script.command === candidate.run);
+      const id = existing?.id ?? (["run", ...Array.from({ length: 30 }, (_, index) => `run-${index + 2}`)].find((value) => !base.scripts.some((script) => script.id === value)) ?? crypto.randomUUID());
+      const scripts = existing ? base.scripts : [...base.scripts, { id, name: `Run (${candidate.name})`.slice(0, 80), command: candidate.run }];
+      const settings = parse(ProjectSettingsSchema, { ...base, scripts, repo: { ...base.repo, runScript: id } });
+      ownSave.current = true;
+      try {
+        const result = await sdk.projects.configure(project.id, settings, revision);
+        committedValues.current = settings; setCommitted(structuredClone(settings)); setRevision(result.revision!);
+        setValues((current) => ({ ...current, scripts: structuredClone(settings.scripts), repo: structuredClone(settings.repo) }));
+        setRaw((current) => { const { scripts: _, ...rest } = current; return rest; });
       } finally { ownSave.current = false; }
     });
   };
@@ -219,6 +251,13 @@ export function ProjectSettingsPanel({ sdk, project, session, snapshot, onDirty,
 
     <div className="button-row">{values.scripts.map((script) => <button key={script.id} disabled={!canRun} onClick={() => void run(async () => { await sdk.terminal.open(session!.id, 80, 24, script.id); openTerminal(); })}><Icon name="Play" />{script.name}</button>)}</div>
     {values.scripts.length > 0 && !session && <p className="fine-print">Open a session in this project to run these scripts.</p>}
+    <h3>Run and cleanup</h3>
+    <SettingsHelp label="More about this setting" target={<label className="setting-field">Play button runs<select aria-label="Play button script" value={committed.repo.runScript ?? ""} disabled={!loaded || busy || dirty} onChange={(event) => chooseScript("runScript", event.target.value)}>
+      <option value="">Not set</option>{committed.scripts.map((script) => <option key={script.id} value={script.id}>{script.name}</option>)}</select></label>}>The play button in a session's header runs this script in a terminal in that session's folder.</SettingsHelp>
+    {runners && runners.length > 0 && <div className="button-row" aria-label="Detected run commands">{runners.map((candidate) => <button key={candidate.run} disabled={!loaded || busy || dirty} title={`From ${candidate.source}`} onClick={() => adoptRunner(candidate)}><Icon name="Play" />Use {candidate.run}</button>)}</div>}
+    {runners && !runners.length && <p className="fine-print">No run command found in package.json, Makefile, Python, Cargo, Go or Docker Compose files. Add a script above.</p>}
+    <SettingsHelp label="More about this setting" target={<label className="setting-field">Cleanup before removing a session<select aria-label="Cleanup script" value={committed.repo.cleanupScript ?? ""} disabled={!loaded || busy || dirty} onChange={(event) => chooseScript("cleanupScript", event.target.value)}>
+      <option value="">None</option>{committed.scripts.map((script) => <option key={script.id} value={script.id}>{script.name}</option>)}</select></label>}>Deleting a session runs this script in its folder first, for up to 5 minutes. If it fails, the session is kept so you can fix it or delete it without cleanup.</SettingsHelp>
     <h3>Preview port and Porto</h3>
     <label className="setting-field">Preview port<SettingsInput type="number" min={1} max={65535} value={values.port ?? ""} onChange={(event) => change("port", event.target.value ? Number(event.target.value) : null)} /></label>
     {saveButton("port", "Save preview port")}

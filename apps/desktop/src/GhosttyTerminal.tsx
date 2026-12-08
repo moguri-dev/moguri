@@ -15,6 +15,8 @@ let ghostty: Promise<Ghostty> | undefined;
 const ERASE_STALE_CELLS = "\x1b[2J\x1b[3J\x1b[H";
 function openEmulator(terminal: Terminal, host: HTMLElement): void { terminal.open(host); terminal.write(ERASE_STALE_CELLS); }
 function resetEmulator(terminal: Terminal): void { terminal.reset(); terminal.write(ERASE_STALE_CELLS); }
+/** Read-only output has no input position, so it shows no cursor. Emulator reset restores the cursor. */
+const HIDE_CURSOR = "\x1b[?25l";
 function observeTerminalFit(terminal: Terminal, container: HTMLElement): () => void {
   const fit = new FitAddon(); terminal.loadAddon(fit);
   let disposed = false, timer: ReturnType<typeof setTimeout> | undefined;
@@ -68,9 +70,9 @@ export function GhosttyOutput({ text, active, scope }: { text: string; active: b
         ghostty ??= Ghostty.load(wasmUrl);
         const runtime = await ghostty;
         if (disposed || !host.current) return;
-        current = new Terminal({ ghostty: runtime, cols: 120, rows: 30, fontSize: 12, scrollback: 1500, disableStdin: true,
+        current = new Terminal({ ghostty: runtime, cols: 120, rows: 30, fontSize: 12, scrollback: 1500, disableStdin: true, convertEol: true,
           theme: { background: "#0e0e10", foreground: "#ececef", cursor: "#a8d7bc" } });
-        openEmulator(current, host.current); emulator.current = current;
+        openEmulator(current, host.current); current.write(HIDE_CURSOR); emulator.current = current;
         host.current.setAttribute("aria-label", "Agent terminal output");
         host.current.setAttribute("aria-readonly", "true");
         host.current.contentEditable = "false";
@@ -86,7 +88,7 @@ export function GhosttyOutput({ text, active, scope }: { text: string; active: b
   useEffect(() => {
     const current = emulator.current;
     if (!current) return;
-    resetEmulator(current); if (text) current.write(text);
+    resetEmulator(current); current.write(HIDE_CURSOR); if (text) current.write(text);
   }, [text]);
   return <>{error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}<div ref={host} className="ghostty-host agent-ghostty-host" aria-label="Agent terminal output" aria-readonly="true" />
     <pre className="sr-only" aria-label="Agent command transcript" aria-live="off">{text}</pre></>;

@@ -1,6 +1,6 @@
 # Installing, upgrading and removing Moguri
 
-Moguri is a macOS alpha for Apple silicon (arm64). Release builds are ad-hoc
+Moguri is a macOS beta for Apple silicon (arm64). Release builds are ad-hoc
 signed and **not notarized**: they are not Developer ID signed production
 releases. To build from source instead, see [development](development.md).
 
@@ -55,7 +55,7 @@ the exact source commit, and the updater's integrity manifest. The
 
 If macOS reports the app as damaged instead of offering **Open Anyway**, the
 download quarantine is usually the cause for these ad-hoc-signed builds.
-Moguri provides ad-hoc-signed macOS alpha builds, not notarized production
+Moguri provides ad-hoc-signed macOS beta builds, not notarized production
 releases. These steps apply only to a trusted `.app` whose source and
 integrity you have verified with `SHA256SUMS`, if Gatekeeper blocks its first
 launch because of download quarantine.

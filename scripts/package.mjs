@@ -33,7 +33,7 @@ const paths = await packager({
   extendInfo: { NSMicrophoneUsageDescription: "Moguri records speech only when you start dictation. Audio is transcribed locally and is never sent to an ASR cloud." },
   platform: "darwin", arch: "arm64", electronVersion, overwrite: true, prune: true,
   asar: false,
-  ignore: [/^\/(?:\.git|\.github|\.moguri|\.native|\.impeccable|\.copilot|\.test-output|release|tests|test-results|playwright-report|apps|packages|scripts|docs)(?:\/|$)/, /^\/(?:README|AGENTS|CONTRIBUTING|SECURITY|CODE_OF_CONDUCT|ACCESSIBILITY)\.md$/, /^\/\.gitleaksignore$/],
+  ignore: [/^\/(?:\.git|\.github|\.moguri|\.native|\.impeccable|\.copilot|\.test-output|release|tests|test-results|playwright-report|apps|packages|scripts|docs)(?:\/|$)/, /^\/(?:README|AGENTS|CONTRIBUTING|SECURITY|CODE_OF_CONDUCT|ACCESSIBILITY)\.md$/, /^\/\.gitleaksignore$/, /^\/dist\/moguri-reference(?:\/|$)/],
 });
 const app = resolve(paths[0], "Moguri.app");
 await access(join(app, "Contents", "Resources", "app", "dist", "moguri"), constants.X_OK);
@@ -53,6 +53,10 @@ for (const path of ["manifest.json", native.distribution.vendor.installer.path, 
 const phoneRoot = join(app, "Contents", "Resources", "moguri-phone");
 await cp(phoneClient, phoneRoot, { recursive: true, dereference: true });
 await access(join(phoneRoot, "index.html"));
+// D89: ask Moguri chats read the bundled docs and code from Contents/Resources/moguri-reference.
+const referenceRoot = join(app, "Contents", "Resources", "moguri-reference");
+await cp("dist/moguri-reference", referenceRoot, { recursive: true, dereference: true });
+await access(join(referenceRoot, "VERSION"));
 execFileSync("codesign", ["--force", "--deep", "--sign", "-", "--entitlements", "scripts/entitlements.mac.plist", app], { stdio: "inherit" });
 const archive = join(output, `Moguri-${version}-macos-arm64.zip`);
 await rm(archive, { force: true });

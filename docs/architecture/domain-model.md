@@ -317,4 +317,4 @@ Missing old settings project the disabled defaults; all schema-15 profile
 ciphertexts, receipts, blob grants and keys remain unchanged. Interrupted
 routes become partial without replay and keep unknown reservations held.
 An injected marker failure reopens the unchanged schema-15 state. See the
-[routing contract](routing.md) for the alpha's deliberately blocked paths.
+[routing contract](routing.md) for the deliberately blocked paths.

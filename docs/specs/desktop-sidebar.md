@@ -4,7 +4,7 @@
 
 Product specification for the full Moguri desktop sidebar. The initial executable
 checkpoint implements the persistent shell, main-session binding, collapse/width
-preferences and basic Insights/event trace. The session-workspace alpha adds
+preferences and basic Insights/event trace. The session workspace adds
 actual Ghostty terminals, read-only diffs/files, retained editable Local plans,
 linked PR access, isolated native previews and parallel question-only side
 sessions. Protocol 17 adds Files, Changes and read-only Plan views from the
@@ -123,7 +123,7 @@ Remote files resolve through the authenticated worker and remote workspace ident
 ### Browser
 
 Browser hosts private development previews through the optional [`stainless`](https://github.com/mbianchidev/stainless) integration. It can associate a preview, page, console output, network diagnostics, screenshots, and Playwright activity with the main session.
-The alpha's native isolated preview supports optional
+The beta's native isolated preview supports optional
 [Local agent browser control](../architecture/agent-browser.md), independent of
 Stainless. A top **Agent control** switch starts off and permits immediate
 revocation/re-enabling. Once on, it stays on for that chat until the user turns

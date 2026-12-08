@@ -4,7 +4,7 @@ Releases publish a macOS arm64 DMG, an updater ZIP and its integrity manifest
 to GitHub Releases. One command drives the whole process:
 
 ```sh
-scripts/release.sh 0.33.0          # or v0.33.0, 0.33.0-alpha.1, 1.0.0-rc.1
+scripts/release.sh 0.33.0          # or v0.33.0, 0.33.0-beta.1, 1.0.0-rc.1
 ```
 
 Preview first. A dry run fetches `origin/main` and reads GitHub state, and

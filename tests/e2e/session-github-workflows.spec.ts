@@ -220,7 +220,7 @@ test("Code change lists open PRs first with state icons, Show closed adds merged
   } finally { await close(app); await fixture.close(); }
 });
 
-test("approval scopes persist across turns, Autopilot explicitly enables unattended approvals and update token help stays read-only", async () => {
+test("approval scopes persist across turns, Autopilot explicitly enables unattended approvals and opening Settings keeps the tool policy", async () => {
   const fixture = await setupFixture(); await fixture.configure();
   await reviewNativeTools(fixture, ["read_file"]);
   const policy = structuredClone(fixture.service.controller.snapshot().settings.values.permissions.tools);
@@ -239,9 +239,7 @@ test("approval scopes persist across turns, Autopilot explicitly enables unatten
     await page.getByRole("dialog", { name: "Autonomy level", exact: true }).getByRole("button", { name: /^Autonomous Automatically approve/ }).click();
     await expect.poll(() => fixture.session().controls.automaticApprovals).toBe(true);
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByText("Create a token with the right permissions", { exact: true }).click();
-    await expect(page.getByRole("region", { name: "Application updates", exact: true })).toContainText("Contents, Read-only");
-    await expect(page.getByRole("button", { name: "Set up read-only update access", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Application updates", exact: true })).toBeVisible();
     expect(fixture.service.controller.snapshot().settings.values.permissions.tools).toEqual(policy);
   } finally { await close(app); await fixture.close(); }
 });

@@ -2,10 +2,10 @@ import { _electron as electron, expect, test, type ElectronApplication } from "@
 import { createRequire } from "node:module";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { isRecord, MoguriError, MoguriSdk, UPDATE_TOKEN_CREATION_URL } from "@moguri-dev/sdk";
+import { isRecord, MoguriError, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { profileFixture } from "../fixtures/profiles.ts";
-import { focusByKeyboard, openSettingsSection, waitForWorkspace } from "./navigation.ts";
+import { focusByKeyboard, openSettingsSection } from "./navigation.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(process.platform !== "darwin", "Settings and Dashboard use generated hidden macOS windows.");
@@ -233,33 +233,6 @@ test("project-group menu collapses and expands only its actual member projects w
     await expect(page.getByLabel("Prompt", { exact: true })).toHaveValue("Generated draft preserved by group folding.");
     expect(fixture.session().draft.text).toBe("Generated draft preserved by group folding."); expect(fixture.requests).toHaveLength(0);
   } finally { await close(app); sdk.disconnect(); await fixture.close(); }
-});
-
-test("private update setup exposes supported owner/Contents prefill and discloses manual repository selection without authenticating", async () => {
-  const fixture = await setupFixture(), app = await launch(join(fixture.directory, "state"));
-  try {
-    const page = await app.firstWindow();
-    await waitForWorkspace(page);
-    await app.evaluate(({ ipcMain }) => {
-      ipcMain.removeHandler("moguri:open-external");
-      ipcMain.handle("moguri:open-external", (_event, url: string) => { process.env.MOGURI_GENERATED_UPDATE_URL = url; });
-    });
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
-    const update = page.getByRole("region", { name: "Application updates", exact: true });
-    const setup = update.getByRole("button", { name: "Set up read-only update access", exact: true });
-    await expect(setup).toBeVisible();
-    await expect(update.getByText(/Opens GitHub with read-only Contents access prefilled/)).toBeVisible();
-    await expect(update.getByText(/Only select repositories/).first()).toBeVisible();
-    await focusByKeyboard(setup); await page.keyboard.press("Enter");
-    const opened = await app.evaluate(() => process.env.MOGURI_GENERATED_UPDATE_URL);
-    expect(opened).toBe(UPDATE_TOKEN_CREATION_URL);
-    const url = new URL(opened!);
-    expect(url.origin).toBe("https://github.com"); expect(url.pathname).toBe("/settings/personal-access-tokens/new");
-    expect(Object.fromEntries(url.searchParams)).toEqual({ name: "Moguri updates", description: "Read Moguri release assets", expires_in: "30", contents: "read" });
-    await expect(update.getByLabel("Release access token", { exact: true })).toHaveValue("");
-    expect(fixture.service.store.events().some((event) => event.event_type === "application.update_recorded")).toBe(false);
-    expect(fixture.requests).toHaveLength(0);
-  } finally { await close(app); await fixture.close(); }
 });
 
 test("Dashboard active sessions follow actual waiting/running/stopping events and navigate exactly without losing drafts or consuming held prompts", async ({}, info) => {

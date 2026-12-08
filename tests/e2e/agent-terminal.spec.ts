@@ -168,3 +168,54 @@ test("an unavailable Agent source is an explicit error, not an empty command his
     expect(fixture.requests.length).toBe(0);
   } finally { fixture.service.controller.platform.query = query; await app.close(); await fixture.close(); }
 });
+
+test("a harness command shows its status while running, then its output from the left edge without a cursor or an empty native command list", async () => {
+  const fixture = await setupFixture({ platform: { terminal: { executable: "/bin/sh", args: ["-c", "exec cat"] } } });
+  const controller = fixture.service.controller, snapshot = controller.snapshot.bind(controller);
+  const call = { id: "generated-harness-call", name: "Bash", arguments: { command: "printf generated-harness" }, harness: "claude-agent" as const };
+  const shared = { timestamp: new Date().toISOString(), turnId: "generated-harness-turn" };
+  let outcome: "running" | "completed" = "running", text = "Bash\n";
+  controller.snapshot = (...args) => {
+    const value = structuredClone(snapshot(...args));
+    for (const session of value.sessions) if (session.id === fixture.sessionId) session.messages.push(
+      { ...shared, id: "generated-harness-message", role: "assistant", text: "", toolCalls: [call] }, { ...shared, id: call.id, role: "tool", text, outcome });
+    return value;
+  };
+  const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
+    env: { ...process.env, MOGURI_STATE_DIR: join(fixture.directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
+  try {
+    const page = await app.firstWindow();
+    await page.getByRole("navigation", { name: "Sidebar panels", exact: true }).getByRole("button", { name: "Terminal", exact: true }).click();
+    await page.getByRole("tab", { name: "Agent", exact: true }).click();
+    const agent = page.getByRole("region", { name: "Agent terminal", exact: true });
+    await expect(agent).toContainText("is running this command");
+    await expect(agent.locator(".agent-ghostty-host")).toHaveCount(0);
+    await expect(agent.getByLabel("Selected agent command", { exact: true })).toHaveCount(0);
+    await expect(agent).not.toContainText("No approved");
+    outcome = "completed"; text = "AAAAAAAAAAAAAAAAAAAA\nB\n";
+    await page.reload();
+    await page.getByRole("tab", { name: "Agent", exact: true }).click();
+    await expect(agent.getByLabel("Agent command transcript", { exact: true })).toContainText("AAAAAAAAAAAAAAAAAAAA");
+    // Each text row's first and last painted pixel: a bare LF must return to column one, and the row after the text must stay empty.
+    const rows = () => agent.locator(".agent-ghostty-host canvas").evaluate((canvas: HTMLCanvasElement) => {
+      const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height), result: { left: number; right: number }[] = [];
+      let current: { left: number; right: number } | null = null;
+      for (let y = 0; y < canvas.height; y++) {
+        let left = -1, right = -1;
+        for (let x = 0; x < canvas.width; x++) {
+          const index = (y * canvas.width + x) * 4;
+          if (data[index] !== 0x0e || data[index + 1] !== 0x0e || data[index + 2] !== 0x10) { if (left < 0) left = x; right = x; }
+        }
+        if (left < 0) { current = null; continue; }
+        if (!current) result.push(current = { left, right });
+        else { current.left = Math.min(current.left, left); current.right = Math.max(current.right, right); }
+      }
+      return result;
+    });
+    await expect.poll(async () => (await rows()).length).toBe(2);
+    const [first, second] = await rows();
+    expect(second!.right).toBeLessThan(first!.right / 4);
+    await mkdir(resolve(".moguri/artifacts"), { recursive: true });
+    await page.screenshot({ path: resolve(".moguri/artifacts/agent-harness-command.png") });
+  } finally { await app.close(); controller.snapshot = snapshot; await fixture.close(); }
+});

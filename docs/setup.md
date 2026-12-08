@@ -714,9 +714,8 @@ or changed-owner diagnostics still require inspection rather than a fallback.
 
 Before quitting or updating an older opening window, copy any still-unsaved
 local text to a safe location you choose. That RAM-only draft cannot survive
-closing the old window. Installing the new client does not authorize replacing
-an older running service: its existing exact-owner **Restart service** review
-remains required. The installed protocol-94 report's approximately 90-second
+closing the old window. Opening the new client restarts an older running service
+after authenticating its exact owner (D89). The installed protocol-94 report's approximately 90-second
 initialization remains unreproduced; the repaired failure is its permanently
 rejected readiness/reconnect path, not a claimed generic cold-start cause.
 See the [frozen protocol-96 qualification](architecture/startup-responsiveness.md#frozen-protocol-96-delivery-qualification)
@@ -1034,6 +1033,12 @@ with the allowed login and the device's token. The installed app serves the
 client from `Contents/Resources/moguri-phone`; `npm run desktop` and
 `npm start` point the service at `node_modules/@moguri-dev/mobile-client/dist`
 through `MOGURI_PHONE_CLIENT_DIR`.
+
+The client and the SDK must use the same protocol, or the phone refuses to pair.
+When bumping the `@moguri-dev/sdk` pin to a new protocol, also bump
+`@moguri-dev/mobile-client` to a release built for it.
+`tests/e2e/phone-client.spec.ts` drives the installed client against the pinned
+SDK's real gateway: pair, send, approve, stop and unpair.
 
 ### Real phone checks on your tailnet
 
@@ -1654,7 +1659,7 @@ Imported source text updates only fields that have not been edited locally.
 
 Linked statuses are checked periodically while Moguri runs; repository import
 pages are refreshed at most every five minutes automatically. The 500-card
-alpha bound is explicit. Partial/error responses keep existing cards and show
+beta bound is explicit. Partial/error responses keep existing cards and show
 a sync diagnostic; no prefix is falsely reported as a complete import.
 Draft PR publication places a synchronized card in In progress, not Review.
 Competing requests cannot claim the same source. Stop/cancellation and restart
@@ -1778,25 +1783,16 @@ tool caches, install a CLI or copy credentials. An explicitly supplied program
 unchanged. Git and GitHub CLI must still be installed by the user, and GitHub
 authentication remains explicit. After installing a build containing this fix,
 quit and reopen Moguri so its original background service restarts with the
-corrected environment; existing healthy services are not silently replaced.
+corrected environment. Opening an updated app restarts a service left by an older version.
 
 **Settings / General / GitHub updates** reads the public Moguri releases
 (`moguri-dev/moguri`, formerly `mbianchidev/moguri`)
-without a token. A token is optional: it is needed only while the
-repository is private, or to raise GitHub's anonymous rate limit.
-**Set up read-only update access**
-opens a prefilled fine-grained-token link only when clicked. **Create a token
-with the right permissions** contains the complete steps:
-the release repository's owner, **Only select repositories** and that repository,
-**Contents / Read-only**, included Metadata read access, and a short expiration.
-GitHub's supported URL parameters cannot preselect the owner or repository:
-choose them explicitly and finish authorization yourself. The update source stays
-the Moguri release repository, not the project currently being viewed. A
-Homebrew-managed app reports new releases but updates only through
-`brew upgrade --cask moguri`.
-The updater needs no write, Workflows, Actions or administration permissions. Paste the token only
-into **Release access token**, never chat. `/updates token-help` exposes the same
-guidance in TUI/CLI. See the [workflow contract](architecture/session-github-workflows.md).
+anonymously. No account or token is needed, and the app has no token setting.
+The update source stays the Moguri release repository, not the project currently
+being viewed. A Homebrew-managed app reports new releases but updates only through
+`brew upgrade --cask moguri`. If an earlier version saved an update token, remove
+it with `moguri updates clear-token`. See the
+[workflow contract](architecture/session-github-workflows.md).
 
 ## Automatic Kupo
 
@@ -2072,10 +2068,10 @@ capabilities and refuses missing, corrupt or ambiguous provenance.
 An older `connection.json` is not necessarily corrupt. A stale unreachable
 connection can start the current service through its normal writer-lock/recovery
 path without deleting stored history. If an older service is actually running
-and its private token, PID and protocol are confirmed, desktop asks before
-restarting that exact owner. **Restart service** stops in-flight agent work,
-preserves authenticated user terminals, then opens the current client. **Cancel**
-leaves the original service unchanged.
+and its private token, PID and protocol are confirmed, opening the desktop app
+restarts that exact owner without asking (D89). The packaged app does the same
+when the protocol is unchanged but the service was started by an older app version.
+The restart stops in-flight agent work and preserves authenticated user terminals.
 
 Newer protocols, changed owners, malformed/private-file violations and
 unresponsive health checks are not force-restarted or silently replaced. Close
@@ -4499,7 +4495,14 @@ Changing sources requires fresh review. Control/subagent conversations are
 excluded; content is bounded to 12 sessions, eight prompts each, 4,000 Unicode
 characters per prompt and 32 KiB of actual UTF-8 text in total.
 
-**ask Moguri**, `/meta [REQUEST]` and `/metachat [REQUEST]` let you discuss
+**ask Moguri** (the mascot button in the sidebar footer) opens a project-free
+chat that works in a private copy of the Moguri docs and code bundled with the
+app, copied once per version into the state directory. It works with every
+harness, including Claude Agent, and never sees your projects. Development
+builds use `dist/moguri-reference` from `npm run build`; set
+`MOGURI_REFERENCE_DIR` to point somewhere else.
+
+`/meta [REQUEST]` and `/metachat [REQUEST]` let you discuss
 Moguri configuration. Each opens its own top-level chat, not a child of the
 chat you were in. The model can read non-secret settings and propose
 changes, never authenticate, execute workspace tools or approve/apply its own

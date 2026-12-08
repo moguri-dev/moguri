@@ -1,6 +1,6 @@
 # Searchable settings and desktop runtime preferences
 
-This contract extends the executable alpha. Requested controls are not evidence
+This contract extends the executable beta. Requested controls are not evidence
 that their native capability is installed or qualified. `docs/setup.md` remains
 the inventory of available behavior.
 
@@ -359,9 +359,7 @@ not manual sleep, lid closure or the remote host's power policy.
 ## General and integrations
 
 Automatic update discovery runs on desktop startup and every four hours.
-Private release access uses an explicitly supplied PAT in a purpose-specific
-secure secret namespace, never settings, event payloads, argv or model context.
-This credential is not the Copilot account or the GitHub CLI account.
+Checks read public releases anonymously; the desktop has no token setting (D89).
 Restart/install requires actual user confirmation of the exact staged release.
 
 The user explicitly selected updates without Apple signing. Ad-hoc builds are

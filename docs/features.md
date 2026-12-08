@@ -1,6 +1,6 @@
 # Implemented capabilities
 
-This page records what the current Moguri alpha actually implements, release by
+This page records what the current Moguri beta actually implements, release by
 release. It moved here from the README so the README stays a short landing page.
 For the broader product vision, which is not a list of implemented features, see
 [product vision](vision.md). Milestone 1 acceptance, the roadmap closure and
@@ -364,7 +364,7 @@ add visible stable IDs, reviewed ID context, success-only dependencies,
 same-project bulk actions and pinning, multiple verified PRs with an
 Actions/reviews pane, real JS/TS definitions/references, typed array helpers,
 isolated interactive HTML and owned Local Playwright/browser screenshots
-attached to chat. These are bounded alpha capabilities, not native OS control
+attached to chat. These are bounded beta capabilities, not native OS control
 or a general-purpose automation engine.
 
 [Chat activity](setup.md#chat-activity-and-usage) uses small operation
@@ -522,8 +522,8 @@ source, hidden desktop, SDK and package runs pass. Regression runs now use a
 [acceptance record and roadmap](remaining-milestone-gaps.md) maps every
 milestone criterion to its evidence, records the user-directed replacement of
 account-blocked hosted CI with local evidence, and records how every issue of
-the closed [#39](https://github.com/moguri-dev/moguri/issues/39) roadmap ended. It is still a
-development alpha: not signed, notarized or publicly distributed.
+the closed [#39](https://github.com/moguri-dev/moguri/issues/39) roadmap ended. It is now a
+beta: ad-hoc signed, not notarized.
 
 The earlier issue-17 checkpoint used **protocol 37** for shared model windows, scoped
 long-paste files and reviewed SendBox execution. SDK, CLI/TUI and hidden
@@ -538,7 +538,14 @@ Chats can have **no project**, without inheriting any workspace root or coding
 tools. One desktop **Start** chooser offers a new chat, an existing project,
 local-folder import or explicit repository clone. General conversations live
 under **Chats**. `/suggestions` previews scoped prior prompts before model analysis;
-**ask Moguri** and `/meta` open a settings chat whose changes require exact human review.
+**ask Moguri** opens a chat about Moguri itself, working in a private copy of
+the docs and code bundled with the app (no project folder, any harness).
+`/meta` opens a settings chat whose changes require exact human review.
+The session header's **play button** runs the project's run script in a
+terminal; project settings suggest one from package.json, Makefile, Python,
+Cargo, Go or Docker Compose files. A **cleanup script** runs before a session
+is deleted. `/project-session PROJECT TASK` starts a linked session in another
+project that the current session can message and wait for.
 MCP HTTP servers support explicit **OAuth with PKCE**, resource-bound keychain
 credentials and refresh. Shared question, approval and done indicators appear
 in both clients. Desktop OS banners are off by default and use generic content
@@ -666,7 +673,7 @@ scripts and hooks, use private staging and keep mutable trees worktree-local.
 This is not a malware-free guarantee; script execution stays unavailable until
 a real SendBox boundary is qualified.
 
-This is a **macOS development alpha** that completes Milestone 1; it is not a signed, notarized public release.
+This is a **macOS beta** that completes Milestone 1; it is not a signed, notarized public release.
 Explicit **estimate-based token/USD caps** and separate profile/global hard
 policies now share cumulative role-aware reservations. Unknown completion holds
 capacity; deletion, defaults and restart do not refund it. Named Copilot/reseller

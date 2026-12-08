@@ -250,7 +250,7 @@ what must be saved or reloaded, rather than losing a hidden draft.
 
 ## Change contract
 
-This slice simplifies the existing macOS alpha, not the wider release roadmap.
+This slice simplifies the existing macOS beta, not the wider release roadmap.
 The control plane remains authoritative for skill discovery, suggestion sources,
 accounting and work observations. Clients share typed SDK queries and slash
 commands. Automations is an empty left-sidebar destination. Code change and

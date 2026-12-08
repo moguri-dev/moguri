@@ -7,7 +7,7 @@ import { homedir } from "node:os";
 import { lstat, mkdir, readFile, realpath, rename } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createGlobalSkillFolder, ensureConnection, sdkServicePath, globalSkillSources, loadNotificationSoundFile, readConnection, reviewServiceStartup, saveArtifactExport, ServiceUpgradeCancelled, stateDirectory, stopMoguriService, waitForStartupService, waitForStorageRelocation, waitForUpdateInstallArm, LoopDelay } from "@moguri-dev/sdk/node";
+import { createGlobalSkillFolder, ensureConnection, sdkServicePath, globalSkillSources, loadNotificationSoundFile, readConnection, restartMoguriService, reviewServiceStartup, saveArtifactExport, ServiceUpgradeCancelled, stateDirectory, stopMoguriService, waitForStartupService, waitForStorageRelocation, waitForUpdateInstallArm, LoopDelay } from "@moguri-dev/sdk/node";
 import {
   audioBase64, browserUrl, ClientError, defaultNotificationWav, GLOBAL_PROFILE_ID, HtmlPreviewInputSchema, isRecord, MoguriSdk, parse, PROFILE_ID,
   QUERY_TIMEOUT_MS, QUERY_REPLY_GRACE_MS, sessionLocalFolder, shortcutLabel, type Connection, type NotificationToneKind,
@@ -16,9 +16,11 @@ import { AttentionNotifier, notificationToneAllowed, type NotificationTone } fro
 import { BrowserAttachmentCleanupError, SessionBrowserHost } from "./agent-browser.ts";
 import { CliInstallation } from "./cli-installation.ts";
 import { HtmlPreviewHost } from "./html-preview.ts";
+import { AudioRequestQueue } from "./audio-requests.ts";
 import { microphonePermission } from "./microphone-permission.ts";
 import type { DesktopStartupPhase, DesktopStartupStatus } from "./bridge.d.ts";
 import { DesktopServiceStartup } from "./service-startup.ts";
+import { restartOutdatedService } from "./service-version.ts";
 
 protocol.registerSchemesAsPrivileged([{ scheme: "moguri", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 const require = createRequire(import.meta.url);
@@ -29,7 +31,7 @@ let activeProfileId = process.env.MOGURI_PROFILE_ID ?? PROFILE_ID;
 let profileEpoch = 0;
 const htmlPreview = new HtmlPreviewHost();
 let audioGrant: { id: string; profileId: string; epoch: number; expires: number; sessionId: string | null; jobId: string | null; purpose: "capture" | "devices" | "standby" } | null = null;
-let audioPending = false;
+const audioRequests = new AudioRequestQueue();
 let tray: Tray | null = null;
 let trayMenuKey = "", trayRefresh: ReturnType<typeof setTimeout> | null = null;
 let openShortcut: { value: string; accelerator: string | null } | null = null;
@@ -212,24 +214,30 @@ else {
       else shutdown("quit");
     });
     app.on("window-all-closed", () => shutdown(explicitQuitRequested ? "quit" : "window"));
-    serviceStartup = new DesktopServiceStartup((startupReview) => ensureConnection({
+    // D89: an unpackaged app serves ask Moguri from its build's copy; a packaged one from Contents/Resources/moguri-reference.
+    if (!app.isPackaged && !process.env.MOGURI_REFERENCE_DIR) process.env.MOGURI_REFERENCE_DIR = join(app.getAppPath(), "dist", "moguri-reference");
+    const serviceOptions = () => ({
       stateDir: selectedDirectory(), explicitStateDir: Boolean(process.env.MOGURI_STATE_DIR && process.env.MOGURI_STATE_DIR_EXPLICIT !== "0"),
       runtime: require.resolve("node/bin/node"), servicePath: sdkServicePath(),
-      ...(startupReview ? { startupReview } : {}),
-      confirmUpgrade: async (review) => {
-        if (process.env.MOGURI_TEST_WINDOW === "hidden") {
-          if (!["confirm", "cancel"].includes(process.env.MOGURI_TEST_SERVICE_UPGRADE ?? "")) throw new Error("Hidden service upgrades require an explicit generated confirmation response. No personal service or native dialog was opened.");
-          return process.env.MOGURI_TEST_SERVICE_UPGRADE === "confirm";
-        }
-        const choice = await dialog.showMessageBox({
-          type: "question", title: "Update the Moguri background service",
-          message: `This app needs protocol ${review.requiredProtocol}, but the running service uses ${review.observedProtocol}.`,
-          detail: "Restart the exact authenticated background service to finish the upgrade. Running agent/tool work will stop with its actual partial outcome. History, profiles, budgets and independent artifacts are kept. User terminals are preserved without replaying input. Cancel leaves the old service unchanged.",
-          buttons: ["Restart service", "Cancel"], defaultId: 1, cancelId: 1, noLink: true,
-        });
-        return choice.response === 0;
-      },
-    }), waitForStartupService);
+    });
+    // Opening an updated app restarts the service an older build left running (D89).
+    const replacesOlderService = app.isPackaged && process.env.MOGURI_TEST_WINDOW !== "hidden";
+    serviceStartup = new DesktopServiceStartup(async (startupReview) => {
+      const current = await ensureConnection({
+        ...serviceOptions(),
+        ...(startupReview ? { startupReview } : {}),
+        confirmUpgrade: async (review) => {
+          if (process.env.MOGURI_TEST_WINDOW === "hidden") {
+            if (!["confirm", "cancel"].includes(process.env.MOGURI_TEST_SERVICE_UPGRADE ?? "")) throw new Error("Hidden service upgrades require an explicit generated confirmation response. No personal service or native dialog was opened.");
+            return process.env.MOGURI_TEST_SERVICE_UPGRADE === "confirm";
+          }
+          console.log(`Restarting the older Moguri service: protocol ${review.observedProtocol}, this app needs ${review.requiredProtocol}. User terminals are kept.`);
+          return true;
+        },
+      });
+      if (!replacesOlderService) return current;
+      return restartOutdatedService(current, app.getVersion(), (expectedConnection) => restartMoguriService({ ...serviceOptions(), expectedConnection }));
+    }, waitForStartupService);
     const connect = async () => {
       if (maintenancePending || closeRequested) throw new Error("App shutdown or original store maintenance is pending. No stale root, automatic service start or profile rebind was attempted.");
       connecting ??= (async () => {
@@ -901,36 +909,34 @@ else {
         input.purpose === "devices" && (input.sessionId !== undefined || input.jobId !== undefined) ||
         input.purpose === "standby" && input.jobId !== undefined) throw new Error("Choose an explicit audio-only action in the active profile.");
       const purpose = input.purpose;
-      if (audioPending) throw new Error("Another explicitly owned audio permission request is still pending.");
-      audioPending = true;
-      try {
       const scoped = attentionClient, epoch = profileEpoch;
-      if (!scoped) throw new Error("The actual profile is not connected.");
-      await scoped.refresh();
-      const generated = generatedAudio();
-      const validCapture = () => purpose === "devices" || purpose === "standby" ?
-        purpose === "devices" || typeof input.sessionId === "string" && (generated || mainWindow?.isFocused()) &&
-          scoped.getState().snapshot?.settings.values.voice.enabled !== false && scoped.getState().snapshot?.settings.values.voice.standby === true &&
-          scoped.getState().snapshot?.sessions.some((session) => session.id === input.sessionId && session.status !== "archived") :
-        typeof input.sessionId === "string" && typeof input.jobId === "string" &&
-        scoped.getState().snapshot?.sessions.some((session) => session.id === input.sessionId && session.status !== "archived") &&
-        scoped.getState().snapshot?.jobs.some((job) => job.id === input.jobId && job.sessionId === input.sessionId && job.kind === "voice.capture" && job.status === "running");
-      if (attentionClient !== scoped || epoch !== profileEpoch || !validCapture()) throw new Error("The original audio owner changed. No microphone access was granted.");
-      if (audioGranted()) throw new Error("Another explicit microphone permission request is still owned. Finish or cancel it first.");
-      if (process.env.MOGURI_TEST_WINDOW === "hidden" && !generated) throw new Error("Hidden audio checks require Chromium's generated media device. No real microphone permission was requested.");
-      const permission = !generated && process.platform === "darwin" ? await microphonePermission(purpose, systemPreferences) :
-        { allowed: generated || purpose !== "standby", prompted: false };
-      if (!permission.allowed) {
-        if (purpose === "standby") return null;
-        throw new Error("Microphone access was denied. The saved draft was not changed.");
-      }
-      if (permission.prompted) await scoped.refresh();
-      if (event.sender !== mainWindow?.webContents || attentionClient !== scoped || epoch !== profileEpoch || !validCapture()) throw new Error("Audio permission finished for a stale owner. No late microphone was opened.");
-      const id = randomUUID();
-      audioGrant = { id, profileId: activeProfileId, epoch, expires: Date.now() + 30_000,
-        sessionId: purpose === "devices" ? null : String(input.sessionId), jobId: purpose === "capture" ? String(input.jobId) : null, purpose };
-      return id;
-      } finally { audioPending = false; }
+      return audioRequests.run(async () => {
+        if (!scoped) throw new Error("The actual profile is not connected.");
+        await scoped.refresh();
+        const generated = generatedAudio();
+        const validCapture = () => purpose === "devices" || purpose === "standby" ?
+          purpose === "devices" || typeof input.sessionId === "string" && (generated || mainWindow?.isFocused()) &&
+            scoped.getState().snapshot?.settings.values.voice.enabled !== false && scoped.getState().snapshot?.settings.values.voice.standby === true &&
+            scoped.getState().snapshot?.sessions.some((session) => session.id === input.sessionId && session.status !== "archived") :
+          typeof input.sessionId === "string" && typeof input.jobId === "string" &&
+          scoped.getState().snapshot?.sessions.some((session) => session.id === input.sessionId && session.status !== "archived") &&
+          scoped.getState().snapshot?.jobs.some((job) => job.id === input.jobId && job.sessionId === input.sessionId && job.kind === "voice.capture" && job.status === "running");
+        if (attentionClient !== scoped || epoch !== profileEpoch || !validCapture()) throw new Error("The original audio owner changed. No microphone access was granted.");
+        if (!await audioRequests.released(audioGranted)) throw new Error("Another explicit microphone permission request is still owned. Finish or cancel it first.");
+        if (process.env.MOGURI_TEST_WINDOW === "hidden" && !generated) throw new Error("Hidden audio checks require Chromium's generated media device. No real microphone permission was requested.");
+        const permission = !generated && process.platform === "darwin" ? await microphonePermission(purpose, systemPreferences) :
+          { allowed: generated || purpose !== "standby", prompted: false };
+        if (!permission.allowed) {
+          if (purpose === "standby") return null;
+          throw new Error("Microphone access was denied. The saved draft was not changed.");
+        }
+        if (permission.prompted) await scoped.refresh();
+        if (event.sender !== mainWindow?.webContents || attentionClient !== scoped || epoch !== profileEpoch || !validCapture()) throw new Error("Audio permission finished for a stale owner. No late microphone was opened.");
+        const id = randomUUID();
+        audioGrant = { id, profileId: activeProfileId, epoch, expires: Date.now() + 30_000,
+          sessionId: purpose === "devices" ? null : String(input.sessionId), jobId: purpose === "capture" ? String(input.jobId) : null, purpose };
+        return id;
+      });
     });
     ipcMain.handle("moguri:audio-release", (event, id: unknown) => {
       trusted(event);

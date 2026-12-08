@@ -9,9 +9,9 @@ import { focusByKeyboard } from "./navigation.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(process.platform !== "darwin", "Native desktop update qualification is macOS-only.");
-test("automatic-check flags save without a pending PAT, and an explicit hidden check stages but never replaces or opens an app", async () => {
+test("the automatic-check flag saves, and an explicit hidden check stages a public release without a token but never replaces or opens an app", async () => {
   const fixture = await setupFixture(); await fixture.service.close();
-  const generated = await generatedApplication(join(fixture.directory, "release")), feed = generatedUpdateFeed(generated), values = new Map<string, string>();
+  const generated = await generatedApplication(join(fixture.directory, "release")), feed = generatedUpdateFeed(generated, "public"), values = new Map<string, string>();
   const vault = { read: async (id: string) => values.get(id) ?? null, write: async (id: string, value: string) => { values.set(id, value); }, remove: async (id: string) => { values.delete(id); } };
   const service = await startService({ stateDir: join(fixture.directory, "state"), provider: fixture.provider, retentionKey: fixture.retentionKey,
     updates: { version: "0.30.0-alpha.1", arch: "arm64", fetch: feed.fetcher, vault, quarantine: async () => {} } });
@@ -23,15 +23,10 @@ test("automatic-check flags save without a pending PAT, and an explicit hidden c
     const page = await app.firstWindow(), failures: string[] = [];
     page.on("pageerror", (error) => failures.push(error.message));
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    const token = `ghp_${"g".repeat(30)}`;
-    await page.getByLabel("Release access token", { exact: true }).fill(token);
+    await expect(page.getByRole("region", { name: "Application updates", exact: true })).not.toContainText(/access token/i);
     await page.getByLabel("Check for and download updates automatically", { exact: true }).uncheck();
     await expect.poll(async () => (await sdk.application.status()).configuration.values.automaticUpdates).toBe(false);
     expect(values.size).toBe(0); expect(feed.requests.length).toBe(0);
-    await expect(page.getByLabel("Release access token", { exact: true })).toHaveValue(token);
-    await page.getByRole("button", { name: "Store release access token", exact: true }).click();
-    await expect.poll(() => values.get("private-github-release")).toBe(token);
-    await expect(page.getByLabel("Release access token", { exact: true })).toHaveValue("");
     await page.getByRole("button", { name: "Check for updates now", exact: true }).click();
     await expect.poll(async () => (await sdk.application.updates.status()).update.operation?.status).toBe("ready");
     await expect(page.getByText("Installing updates requires Moguri's packaged app.", { exact: true })).toBeVisible();
@@ -39,6 +34,7 @@ test("automatic-check flags save without a pending PAT, and an explicit hidden c
     await expect(page.getByRole("tooltip")).toContainText("This development build can check for and download updates, but it can't install them.");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: "Restart to install verified update", exact: true })).toHaveCount(0);
+    expect(values.size).toBe(0); expect(feed.requests.every((request) => request.authorization === null)).toBe(true);
     expect(fixture.requests.length).toBe(0); expect(failures).toEqual([]);
   } finally { await app.close(); sdk.disconnect(); await service.close(); await fixture.close(); }
 });

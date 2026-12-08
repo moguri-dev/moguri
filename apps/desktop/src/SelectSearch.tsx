@@ -48,8 +48,17 @@ export function SelectSearch() {
   }, []);
   return open && <SelectSearchList key={open.key} select={open.select} initialQuery={open.query} close={(restore) => {
     setOpen((value) => value?.key === open.key ? null : value);
-    if (restore && open.select.isConnected) open.select.focus({ preventScroll: true });
+    if (restore) restoreFocus(open.select);
   }} />;
+}
+
+/** A disabled select can't take focus, and a form may briefly disable it while it reloads, so retry for up to 2 seconds unless focus moved on. */
+function restoreFocus(select: HTMLSelectElement, deadline?: number) {
+  const active = document.activeElement;
+  if (!select.isConnected || deadline !== undefined && active && active !== document.body && active !== select) return;
+  if (!select.disabled) { select.focus({ preventScroll: true }); if (document.activeElement === select) return; }
+  const until = deadline ?? performance.now() + 2000;
+  if (performance.now() < until) requestAnimationFrame(() => restoreFocus(select, until));
 }
 
 function SelectSearchList({ select, initialQuery, close }: { select: HTMLSelectElement; initialQuery: string; close: (restore: boolean) => void }) {

@@ -11,6 +11,8 @@ type Review = ({
   childrenAction: SessionChildrenAction | null; canDetachChildren: boolean; showChildChoice: boolean; confirmAction: boolean;
   /** Sessions in the tree whose work this stops. They always get an explicit warning, whatever "don't ask again" preference is saved. */
   running: Pick<Session, "id" | "title">[];
+  /** Set after the project's cleanup script failed: the next delete skips it. */
+  skipCleanup?: boolean;
 } | {
   action: "detach"; session: ReviewedSession;
   destination: { groupId: string | null; revision: number | null; name: string; parent: string };
@@ -103,7 +105,7 @@ export function useSessionActions(sdk: MoguriSdk, snapshot: Snapshot, options: {
         action: value.childrenAction, expected: sessionChildBindings(value.tree, value.session.id),
       } : undefined;
       const confirmRunning = value.action !== "detach" && value.running.length > 0;
-      if (value.action === "delete") await sdk.sessions.delete(value.session.id, true, value.session.revision, children, confirmRunning ? { confirmRunning: true } : {});
+      if (value.action === "delete") await sdk.sessions.delete(value.session.id, true, value.session.revision, children, { ...(confirmRunning ? { confirmRunning: true } : {}), ...(value.skipCleanup ? { skipCleanup: true } : {}) });
       else if (value.action === "detach") await sdk.sessions.organize(value.session.id, { parentSessionId: null, groupId: value.destination.groupId }, value.session.revision, confirmDetach);
       else await sdk.command({ type: "session.archive", sessionId: value.session.id, expectedRevision: value.session.revision, ...(children ? { children } : {}), ...(confirmRunning ? { confirmRunning: true as const } : {}) });
       setReview(null); options.done?.(value.action, value.session.id);
@@ -115,6 +117,9 @@ export function useSessionActions(sdk: MoguriSdk, snapshot: Snapshot, options: {
         // Work started after the review: show the running warning and ask again instead of failing.
         if (value.action === "delete") setConfirmed(false);
         setReview({ ...value, running: runningIn(state, value.session.id) }); setError("");
+      } else if (value.action === "delete" && error instanceof Error && "code" in error && error.code === "cleanup_failed") {
+        // The session is kept; offer to delete it without the cleanup script.
+        setConfirmed(false); setReview({ ...value, skipCleanup: true }); setError(`${error.message}\nConfirm again to delete it without cleanup.`);
       } else setError(error instanceof Error ? error.message : "The session action failed. Unconfirmed work and retained artifacts were preserved.");
     } finally { pending.current = false; setBusy(false); }
   };
@@ -211,7 +216,7 @@ export function useSessionActions(sdk: MoguriSdk, snapshot: Snapshot, options: {
       <div className="button-row"><button ref={cancel} type="button" disabled={busy} onClick={close}>{review.action === "delete" ? "Cancel deletion" : "Cancel"}</button>
         {inspectionRequired && <button type="button" disabled={busy || !options.inspect} onClick={inspect}>Open session to inspect</button>}
         <button type="submit" className={review.action === "delete" || running.length ? "danger" : "primary"} disabled={busy || stale ||
-          confirmDelete && !confirmed || childrenReviewRequired && "childrenAction" in review && review.childrenAction === null}>{running.length ? `Stop work and ${review.action === "archive" ? "archive" : "delete"}` : title}</button></div>
+          confirmDelete && !confirmed || childrenReviewRequired && "childrenAction" in review && review.childrenAction === null}>{running.length ? `Stop work and ${review.action === "archive" ? "archive" : "delete"}` : "skipCleanup" in review && review.skipCleanup ? "Delete without cleanup" : title}</button></div>
     </form>
   </dialog> };
 }

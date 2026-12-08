@@ -10,7 +10,7 @@ the [README](../README.md) only summarizes.
 | [Installation](installation.md) | Requirements, installing a release, first launch, the `moguri` command, upgrades, data location and removal |
 | [Setup and usage](setup.md) | Every workflow in depth: providers, sessions, approvals, environments, Git and GitHub, automations, troubleshooting |
 | [Settings reference](settings/README.md) | What each desktop Settings page does, its defaults and safeguards |
-| [Implemented capabilities](features.md) | What the current alpha implements, by protocol checkpoint |
+| [Implemented capabilities](features.md) | What the current beta implements, by protocol checkpoint |
 | [Remaining milestone gaps](remaining-milestone-gaps.md) | Milestone 1 acceptance, the roadmap closure and what is not available yet |
 | [Product vision](vision.md) | The broader feature inventory, which is not a list of implemented features |
 

@@ -174,7 +174,7 @@ group headings or tabs.
   hairline border and a subtle fill; the stronger control line appears on hover.
 
 JSON editors expose exact
-permissions/MCP configuration during this alpha. Model-weight download requires
+permissions/MCP configuration during this beta. Model-weight download requires
 its own user acceptance, separate from recording or transcript insertion.
 
 Supporting views show explicit loading, empty and failed states rather than a

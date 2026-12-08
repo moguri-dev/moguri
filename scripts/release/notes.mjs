@@ -13,7 +13,7 @@ export function releaseNotes({ version, previous, commit, changes }) {
   return [
     `Moguri ${version} for macOS on Apple silicon (arm64).`,
     "",
-    prerelease ? "> [!WARNING]\n> This is an alpha prerelease. Expect breaking changes, and keep backups of work you care about.\n" : "",
+    prerelease ? "> [!WARNING]\n> This is a beta prerelease. Expect breaking changes, and keep backups of work you care about.\n" : "",
     "## Changes",
     "",
     changes.trim() || (previous ? `See the commits since ${previous}.` : "First published release."),

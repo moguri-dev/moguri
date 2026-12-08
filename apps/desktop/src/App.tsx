@@ -801,7 +801,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     data-profile-id={client.profileId} data-session-id={selectedId ?? ""} data-side-session-id={sideSessionId ?? ""}
     className={`app-shell ${navOpen ? "nav-open" : ""} ${panelVisible ? "context-open" : ""} ${panelExpanded ? "context-maximized" : ""}`}>
     <header className="titlebar">
-      <div className="wordmark"><img className="brand-mascot" src={mascot} alt="" /><strong>moguri</strong><span className="alpha">alpha</span></div>
+      <div className="wordmark"><img className="brand-mascot" src={mascot} alt="" /><strong>moguri</strong><span className="release-stage">beta</span></div>
       <span className="titlebar-project">{globalView ? globalLabel(globalView) : project?.name ?? "Chats"}</span>
     </header>
     <nav id="project-navigation" className="project-nav" aria-label="Projects and sessions">
@@ -826,7 +826,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
             try { await openProfile(id); }
             catch (error) { setNotice(`The new profile was created. ${error instanceof Error ? error.message : "Switch to it from the sidebar."}`); }
           }} />}
-        <Tooltip content="Ask Moguri"><button className="icon-button" aria-label="ask Moguri" onClick={() => void run(async () => { if (!canNavigate()) return; const result = await client.metachat.create(session ? session.projectId : projectId); await chooseSession(result.id!); })}><img className="ask-mascot" src={mascot} alt="" /></button></Tooltip>
+        <Tooltip content="Ask Moguri"><button className="icon-button" aria-label="ask Moguri" onClick={() => void run(async () => { if (!canNavigate()) return; const result = await client.sessions.askMoguri(); await chooseSession(result.id!); })}><img className="ask-mascot" src={mascot} alt="" /></button></Tooltip>
         <Tooltip content="Settings"><button className="icon-button" aria-label="Settings" aria-pressed={settingsTab !== null} onClick={() => { if (settingsTab) leaveSettings(); else openSettings("general"); }}><Icon name="Settings" /></button></Tooltip>
         </div>
         <SidebarDisk sdk={client} open={() => openSettings("retention")} />
@@ -858,6 +858,15 @@ export function App({ client: initialClient, startupScope = null, startupView = 
         {session?.parentSessionId && <button className="icon-button" aria-label="Open parent session" title="Parent session" onClick={() => void chooseSession(session.parentSessionId!)}><Icon name="Back" /></button>}
         <div className="session-heading"><h1 tabIndex={-1}>{session ? title(session, 64, "New chat") : "Your workspace"}</h1>{!session && <span>Start a chat, with or without a project.</span>}</div>
         {session && <div className="session-header-actions">
+          {session.projectId && session.status !== "archived" && (() => {
+            const configuration = snapshot?.projectConfigurations.find((entry) => entry.projectId === session.projectId)?.values;
+            const script = configuration?.scripts.find((entry) => entry.id === configuration.repo.runScript);
+            return <button className="icon-button" aria-label={script ? `Run ${script.name}` : "Choose how to run this project"} title={script ? `Run: ${script.command}` : "Run: choose a command in project settings"}
+              onClick={() => {
+                if (!script) { projectSettings(session.projectId!); return; }
+                void run(async () => { await client.terminal.open(session.id, 80, 24, script.id); setPanel("Terminal"); setPanelOpen(true); });
+              }}><Icon name="Play" /></button>;
+          })()}
           {session.status === "archived" ? <button className="icon-button" aria-label="Unarchive this chat" title="Unarchive" onClick={() => void run(() => client.command({ type: "session.restore", sessionId: session.id }))}><Icon name="Up" /></button> :
             <button className="icon-button" aria-label="Archive this chat" title="Archive" onClick={() => setSessionActionRequest({ sessionId: session.id, action: "archive", nonce: ++sessionActionRequestNonce.current })}><Icon name="Artifacts" /></button>}
           <button className="icon-button danger" aria-label="Delete this chat" title="Delete" onClick={() => setSessionActionRequest({ sessionId: session.id, action: "delete", nonce: ++sessionActionRequestNonce.current })}><Icon name="Trash" /></button>

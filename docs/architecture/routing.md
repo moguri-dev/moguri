@@ -58,7 +58,7 @@ eligible candidate metadata and canonical task history, not endpoint credentials
 No synthetic model may route recursively. Saving policy does not select `kupo`,
 start work, authenticate or change autonomy.
 
-Only Local and the qualified core Remote transport can offer this alpha.
+Only Local and the qualified core Remote transport can offer this beta.
 Sandbox remains unavailable. Images, per-model context/thinking overrides and
 any finite session, owning-session, profile or global cap block selection or
 further admission. Unlimited never lifts inherited policy. Finite routing stays
