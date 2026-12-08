@@ -79,8 +79,8 @@ Options:
   -h, --help    Show this help.
 
 Requires macOS on Apple silicon, Node.js 26, npm, git, gh (logged in to
-github.com with push access), Python 3.10+, Apple container, and the macOS
-hdiutil, codesign, ditto and shasum tools.
+github.com with push access), Python 3.11+, Apple container, and the macOS
+diskutil, codesign, ditto and shasum tools.
 EOF
 }
 
@@ -198,7 +198,7 @@ parse_args() {
 
 require_tools() {
   local missing="" tool
-  for tool in git gh node npm python3 container hdiutil codesign ditto shasum; do
+  for tool in git gh node npm python3 container diskutil codesign ditto shasum; do
     command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
   done
   [ -z "$missing" ] || die "Missing required tools:$missing."
