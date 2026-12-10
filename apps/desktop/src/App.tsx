@@ -402,14 +402,27 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const chooseSession = (id: string, ownership?: "agent") => run(async () => {
     if (!canNavigate() || (globalView || id !== session?.id) && !await confirmTerminalNavigation()) return;
     if (!leaveSurface()) return;
-    await editor?.flush();
+    // A draft that cannot be saved right now (for example while reconnecting) stays in its chat's editor and saves later.
+    await editor?.flush().catch((error: unknown) => console.error("The previous chat's draft will be saved after reconnecting:", error instanceof Error ? error.message : error));
     const target = client.getState().snapshot?.sessions.find((session) => session.id === id);
     if (!target) throw new Error("This session was removed.");
     selectMainSession(id, target.projectId, ownership); setBoardOpen(target.purpose === "kanban"); setNavOpen(false); setSideSessionId(null);
-    if (target.unread) await client.sessions.organize(id, { unread: false });
-    const attention = client.getState().snapshot?.attention.filter((entry) => entry.sessionId === id && !entry.deleted && !entry.acknowledged && entry.reason !== "ci" && entry.reason !== "my-work").map((entry) => entry.id) ?? [];
-    if (attention.length) await client.attention.acknowledge(attention.slice(-100));
   });
+  // Opening a chat marks it read and clears its attention once the service is reachable, without blocking or failing the switch.
+  const markingRead = useRef<string | null>(null);
+  useEffect(() => { markingRead.current = null; }, [selectedId]);
+  useEffect(() => {
+    if (status !== "connected") { markingRead.current = null; return; }
+    if (!snapshot || !selectedId || markingRead.current === selectedId) return;
+    const target = snapshot.sessions.find((entry) => entry.id === selectedId);
+    const attention = snapshot.attention.filter((entry) => entry.sessionId === selectedId && !entry.deleted && !entry.acknowledged && entry.reason !== "ci" && entry.reason !== "my-work").map((entry) => entry.id);
+    if (!target || !target.unread && !attention.length) return;
+    markingRead.current = selectedId;
+    void (async () => {
+      if (target.unread) await client.sessions.organize(selectedId, { unread: false });
+      if (attention.length) await client.attention.acknowledge(attention.slice(-100));
+    })().catch((error: unknown) => console.error("Marking the chat as read failed; it is retried after the next reconnect:", error instanceof Error ? error.message : error));
+  }, [client, status, snapshot, selectedId]);
   const openKanban = (id: string) => run(async () => {
     if (!canNavigate() || !await confirmTerminalNavigation()) return;
     await editor?.flush();
@@ -861,15 +874,19 @@ export function App({ client: initialClient, startupScope = null, startupView = 
           {session.projectId && session.status !== "archived" && (() => {
             const configuration = snapshot?.projectConfigurations.find((entry) => entry.projectId === session.projectId)?.values;
             const script = configuration?.scripts.find((entry) => entry.id === configuration.repo.runScript);
-            return <button className="icon-button" aria-label={script ? `Run ${script.name}` : "Choose how to run this project"} title={script ? `Run: ${script.command}` : "Run: choose a command in project settings"}
-              onClick={() => {
-                if (!script) { projectSettings(session.projectId!); return; }
-                void run(async () => { await client.terminal.open(session.id, 80, 24, script.id); setPanel("Terminal"); setPanelOpen(true); });
-              }}><Icon name="Play" /></button>;
+            const projectName = snapshot?.projects.find((entry) => entry.id === session.projectId)?.name ?? "this project";
+            // Archive and delete live in the sidebar menu; hovering or focusing Run reveals a shortcut to the project's settings.
+            return <div className="run-control">
+              <button className="icon-button" aria-label={script ? `Run ${script.name}` : "Choose how to run this project"} title={script ? `Run: ${script.command}` : "Run: choose a command in project settings"}
+                onClick={() => {
+                  if (!script) { projectSettings(session.projectId!); return; }
+                  void run(async () => { await client.terminal.open(session.id, 80, 24, script.id); setPanel("Terminal"); setPanelOpen(true); });
+                }}><Icon name="Play" /></button>
+              <button className="icon-button run-control-settings" aria-label={`Project settings for ${projectName}`} title="Project settings"
+                onClick={() => projectSettings(session.projectId!)}><Icon name="Settings" /></button>
+            </div>;
           })()}
-          {session.status === "archived" ? <button className="icon-button" aria-label="Unarchive this chat" title="Unarchive" onClick={() => void run(() => client.command({ type: "session.restore", sessionId: session.id }))}><Icon name="Up" /></button> :
-            <button className="icon-button" aria-label="Archive this chat" title="Archive" onClick={() => setSessionActionRequest({ sessionId: session.id, action: "archive", nonce: ++sessionActionRequestNonce.current })}><Icon name="Artifacts" /></button>}
-          <button className="icon-button danger" aria-label="Delete this chat" title="Delete" onClick={() => setSessionActionRequest({ sessionId: session.id, action: "delete", nonce: ++sessionActionRequestNonce.current })}><Icon name="Trash" /></button>
+          {session.status === "archived" && <button className="icon-button" aria-label="Unarchive this chat" title="Unarchive" onClick={() => void run(() => client.command({ type: "session.restore", sessionId: session.id }))}><Icon name="Up" /></button>}
         </div>}
       </header>
       {!snapshot ? <div className="loading-state" role="status"><div className="skeleton" /><div className="skeleton short" /><p>Connecting to your local workspace...</p></div> :
