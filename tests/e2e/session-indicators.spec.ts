@@ -139,7 +139,7 @@ test("completed rows show checks plus green open or gray draft PRs, while only a
     const project = fixture.service.controller.snapshot().projects.find((project) => project.id === projectId)!;
     await navigation.getByRole("button", { name: `Show more sessions in ${project.name}`, exact: true }).click();
     const unverified = link(unknown.id!).getByRole("img", { name: /^Attached pull request status is not verified:/ });
-    await expect(unverified).toBeVisible(); await expect(unverified).toHaveAttribute("title", /HTTP 403/);
+    await expect(unverified).toBeVisible(); await expect(unverified).toHaveAttribute("title", /could not read this reference/);
     await expect(link(unknown.id!).locator('[data-icon="PRMerged"]')).toHaveCount(0);
     await mkdir(".moguri/artifacts", { recursive: true });
     await page.screenshot({ path: ".moguri/artifacts/desktop-session-status-indicators.png", animations: "disabled" });
