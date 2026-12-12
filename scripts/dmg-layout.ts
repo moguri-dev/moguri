@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { access, lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,14 +18,26 @@ export const DMG_LAYOUT = Object.freeze({
 });
 const volumeName = (version: string) => `Moguri ${version}-arm64`;
 
+/** Mounts read-only at the caller's own directory, hidden from Finder. Refuses when the image is already mounted elsewhere. */
+export async function mountDmg(image: string, mountpoint: string) {
+  const attachment = await run("/usr/sbin/diskutil", ["image", "attach", "--readOnly", "--nobrowse", "--mountPoint", mountpoint, "--plist", image], { timeout: 120_000, maxBuffer: 64 * 1024 });
+  const details: unknown = JSON.parse(execFileSync("/usr/bin/plutil", ["-convert", "json", "-o", "-", "-"], { input: attachment.stdout, encoding: "utf8" }));
+  const entities = isRecord(details) && Array.isArray(details["system-entities"]) ? details["system-entities"] : [];
+  assert.ok(entities.some((entity) => isRecord(entity) && entity["mount-point"] === mountpoint), "Verification requires its own mount; an already-open user volume will not be detached.");
+}
+
+export async function unmountDmg(mountpoint: string) {
+  await run("/usr/sbin/diskutil", ["eject", mountpoint], { timeout: 30_000, maxBuffer: 4096 });
+}
+
 export async function prepareDmgTools() {
   const requirements = join(root, "scripts/requirements-dmg.txt"), text = await readFile(requirements, "utf8");
   const expected = Object.fromEntries([...text.matchAll(/^([\w-]+)==([^\s]+) --hash=sha256:[a-f0-9]{64}$/gm)].map((match) => [match[1], match[2]]));
   assert.equal(Object.keys(expected).length, 3, "DMG build requirements must pin all three wheels and their hashes.");
   let host: unknown;
   try { host = JSON.parse((await run("python3", ["-c", "import json,sys; print(json.dumps(list(sys.version_info[:2])))"], { timeout: 15_000 })).stdout); }
-  catch (error) { throw new Error("macOS DMG packaging requires Python 3.10+ for its private, hash-locked build tools. No system packages were changed.", { cause: error }); }
-  assert.ok(Array.isArray(host) && host[0] === 3 && typeof host[1] === "number" && host[1] >= 10, "macOS DMG packaging requires Python 3.10 or newer.");
+  catch (error) { throw new Error("macOS DMG packaging requires Python 3.11+ for its private, hash-locked build tools. No system packages were changed.", { cause: error }); }
+  assert.ok(Array.isArray(host) && host[0] === 3 && typeof host[1] === "number" && host[1] >= 11, "macOS DMG packaging requires Python 3.11 or newer.");
   const digest = createHash("sha256").update(text).digest("hex").slice(0, 16);
   const directory = join(root, ".native", `dmgbuild-py${host.join(".")}-${digest}`), python = join(directory, "bin/python");
   let missing = false;

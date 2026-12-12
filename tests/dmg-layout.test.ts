@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { execFile, execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import sharp from "sharp";
-import { buildDmg, dmgBackground, DMG_LAYOUT, prepareDmgTools, verifyDmgLayout } from "../scripts/dmg-layout.ts";
+import { buildDmg, dmgBackground, DMG_LAYOUT, mountDmg, prepareDmgTools, unmountDmg, verifyDmgLayout } from "../scripts/dmg-layout.ts";
 import { ciTime } from "./fixtures/time-scale.ts";
 
 const run = promisify(execFile);
@@ -39,10 +39,7 @@ test("a real headless DMG retains exact Finder geometry and portable retina artw
     await copyFile(resolve("dist/branding/moguri.icns"), join(app, "Contents", "Resources", "electron.icns"));
     await buildDmg(app, image, version);
     await mkdir(mountpoint);
-    const attachment = await run("/usr/bin/hdiutil", ["attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mountpoint, "-plist", image], { timeout: 60_000, maxBuffer: 64 * 1024 });
-    const details: unknown = JSON.parse(execFileSync("/usr/bin/plutil", ["-convert", "json", "-o", "-", "-"], { input: attachment.stdout, encoding: "utf8" }));
-    assert.ok(typeof details === "object" && details !== null && "system-entities" in details && Array.isArray(details["system-entities"]));
-    assert.ok(details["system-entities"].some((entity) => typeof entity === "object" && entity !== null && "mount-point" in entity && entity["mount-point"] === mountpoint));
+    await mountDmg(image, mountpoint);
     mounted = true;
     const layout = await verifyDmgLayout(mountpoint, version);
     assert.equal(layout.backgroundVolume, "Moguri 0.0.0-fixture-arm64");
@@ -53,7 +50,7 @@ test("a real headless DMG retains exact Finder geometry and portable retina artw
     await run(python, ["-c", "from ds_store import DSStore; import sys\nwith DSStore.open(sys.argv[1], 'r+') as store:\n window=store['.']['bwsp']; window['WindowBounds']='{{100, 100}, {1080, 760}}'; store['.']['bwsp']=window\n", join(corrupt, ".DS_Store")], { timeout: 15_000 });
     await assert.rejects(() => verifyDmgLayout(corrupt, version), /540x380-point bounds/);
   } finally {
-    if (mounted) await run("/usr/bin/hdiutil", ["detach", mountpoint], { timeout: 30_000, maxBuffer: 4096 });
+    if (mounted) await unmountDmg(mountpoint);
     let safe = true;
     try { safe = (await stat(mountpoint)).dev === (await stat(directory)).dev; }
     catch (error) { if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error; }

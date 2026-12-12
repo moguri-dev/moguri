@@ -1,5 +1,5 @@
 import { packager } from "@electron/packager";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { constants } from "node:fs";
 import { access, chmod, copyFile, cp, lstat, mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -29,13 +29,17 @@ await access("dist/moguri", constants.X_OK);
 await mkdir(output, { recursive: true });
 const paths = await packager({
   dir: ".", out: join(output, "builds.noindex", version), name: "Moguri", executableName: "Moguri", appBundleId: "dev.moguri.app",
-  icon: "dist/branding/moguri.icns",
   extendInfo: { NSMicrophoneUsageDescription: "Moguri records speech only when you start dictation. Audio is transcribed locally and is never sent to an ASR cloud." },
   platform: "darwin", arch: "arm64", electronVersion, overwrite: true, prune: true,
   asar: false,
   ignore: [/^\/(?:\.git|\.github|\.moguri|\.native|\.impeccable|\.copilot|\.test-output|release|tests|test-results|playwright-report|apps|packages|scripts|docs)(?:\/|$)/, /^\/(?:README|AGENTS|CONTRIBUTING|SECURITY|CODE_OF_CONDUCT|ACCESSIBILITY)\.md$/, /^\/\.gitleaksignore$/, /^\/dist\/moguri-reference(?:\/|$)/],
 });
 const app = resolve(paths[0], "Moguri.app");
+// Packager's icon option always looks for an Icon Composer .icon too and warns without one, so replace the bundled icon directly.
+const iconFile = execFileSync("plutil", ["-extract", "CFBundleIconFile", "raw", join(app, "Contents", "Info.plist")], { encoding: "utf8" }).trim();
+const bundledIcon = join(app, "Contents", "Resources", iconFile);
+await access(bundledIcon);
+await copyFile("dist/branding/moguri.icns", bundledIcon);
 await access(join(app, "Contents", "Resources", "app", "dist", "moguri"), constants.X_OK);
 for (const path of ["LICENSE.md", "dist/THIRD_PARTY_NOTICES.md"]) await access(join(app, "Contents", "Resources", "app", path));
 // Updaters before the SDK split (protocol 121 and older) require these files in a staged bundle; the service now ships in
@@ -57,7 +61,11 @@ await access(join(phoneRoot, "index.html"));
 const referenceRoot = join(app, "Contents", "Resources", "moguri-reference");
 await cp("dist/moguri-reference", referenceRoot, { recursive: true, dereference: true });
 await access(join(referenceRoot, "VERSION"));
-execFileSync("codesign", ["--force", "--deep", "--sign", "-", "--entitlements", "scripts/entitlements.mac.plist", app], { stdio: "inherit" });
+// Electron ships signed, so codesign always reports the replacement that --force asks for. Anything else it prints is kept.
+const signing = spawnSync("codesign", ["--force", "--deep", "--sign", "-", "--entitlements", "scripts/entitlements.mac.plist", app], { encoding: "utf8" });
+const signingOutput = `${signing.stdout ?? ""}${signing.stderr ?? ""}`.split("\n").filter((line) => line && line !== `${app}: replacing existing signature`).join("\n");
+if (signingOutput) console.error(signingOutput);
+if (signing.error || signing.status !== 0) throw new Error(`Signing ${app} failed (${signing.signal ?? `exit ${signing.status}`}).`, { cause: signing.error });
 const archive = join(output, `Moguri-${version}-macos-arm64.zip`);
 await rm(archive, { force: true });
 execFileSync("ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", app, archive]);

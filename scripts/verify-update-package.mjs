@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { lstat, mkdir, mkdtemp, readFile, readlink, rm, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import { execFile, execFileSync } from "node:child_process";
-import { parseArgs, promisify } from "node:util";
+import { parseArgs } from "node:util";
 import { stageUpdateArchive } from "@moguri-dev/sdk/testing";
 import { parse, UpdateManifestSchema } from "@moguri-dev/sdk";
 
 const { bundleTreeSha512, verifyBundleIdentity } = await import(new URL("dist/update-tools.mjs", import.meta.resolve("@moguri-dev/sdk/package.json")).href);
-import { verifyDmgLayout } from "./dmg-layout.ts";
+import { mountDmg, unmountDmg, verifyDmgLayout } from "./dmg-layout.ts";
 
 if (process.platform !== "darwin") throw new Error("Actual macOS update-package roundtrip is not Linux release qualification.");
 const version = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")).version;
@@ -18,7 +17,7 @@ assert.equal(basename(manifest.archive.name), manifest.archive.name);
 const archive = join(dirname(manifestPath), manifest.archive.name);
 const parent = resolve(".moguri"); await mkdir(parent, { recursive: true });
 const directory = await mkdtemp(join(parent, "update-roundtrip-")), started = performance.now();
-const mountpoint = join(directory, "volume"), run = promisify(execFile);
+const mountpoint = join(directory, "volume");
 let mounted = false;
 try {
   if (!values["dmg-only"]) {
@@ -29,9 +28,7 @@ try {
   }
   await mkdir(mountpoint);
   const image = join(dirname(manifestPath), manifest.archive.name.replace(/\.zip$/, ".dmg"));
-  const attachment = await run("/usr/bin/hdiutil", ["attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mountpoint, "-plist", image], { timeout: 120_000, maxBuffer: 64 * 1024 });
-  const details = JSON.parse(execFileSync("/usr/bin/plutil", ["-convert", "json", "-o", "-", "-"], { input: attachment.stdout, encoding: "utf8" }));
-  assert.ok(details["system-entities"]?.some((entity) => entity["mount-point"] === mountpoint), "Verification requires its own mount; an already-open user volume will not be detached.");
+  await mountDmg(image, mountpoint);
   mounted = true;
   const application = await lstat(join(mountpoint, "Moguri.app"));
   assert.ok(application.isDirectory() && !application.isSymbolicLink(), "The DMG must contain the actual Moguri.app bundle, not a link to the build workspace.");
@@ -44,7 +41,7 @@ try {
   console.log(JSON.stringify({ status: "PASS", primitive: "Actual DMG Finder geometry, native icons, 1x/2x background and unchanged signed application",
     version: manifest.version, window: layout.window.WindowBounds, iconSize: layout.iconSize, positions: layout.positions, applicationExecuted: false, finderOpened: false }));
 } finally {
-  if (mounted) await run("/usr/bin/hdiutil", ["detach", mountpoint], { timeout: 30_000, maxBuffer: 4096 });
+  if (mounted) await unmountDmg(mountpoint);
   let safe = true;
   try { safe = (await stat(mountpoint)).dev === (await stat(directory)).dev; } catch (error) { if (error.code !== "ENOENT") throw error; }
   if (!safe) throw new Error("DMG detach was not confirmed. Its exact verification directory was retained, not recursively removed.");

@@ -12,7 +12,7 @@ test.skip(process.platform !== "darwin", "Desktop navigation uses generated hidd
 test("model lists group by provider and AI lab, order by price and filter; Settings links sections; Capabilities installs MCP servers", async () => {
   test.setTimeout(ciTime(90_000));
   const fixture = await setupFixture(), original = fixture.provider.state.models[0]!;
-  const generated = [["gpt-6-astra", "Generated GPT Astra"], ["gpt-6-luna", "Generated GPT Luna"], ["gpt-5-nano", "Generated GPT Nano"], ["gpt-generated-beta", "Generated GPT Beta"],
+  const generated = [["gpt-6-astra", "Generated GPT Astra"], ["gpt-6-luna", "Generated GPT Luna"], ["gpt-5.4-nano", "Generated GPT Nano"], ["gpt-generated-beta", "Generated GPT Beta"],
     ["claude-opus-5.5", "Generated Claude Opus"]].map(([id, name]) => ({ ...original, id: id!, apiModelId: id!, name: name! }));
   fixture.provider.state.models.push(...generated); fixture.provider.onChange(); await fixture.configure();
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
@@ -34,7 +34,7 @@ test("model lists group by provider and AI lab, order by price and filter; Setti
     await expect(openaiRows).toHaveText(["Generated GPT Astra", "Generated GPT Beta", "Generated GPT Luna", "Generated GPT Nano"]);
     await panel.getByRole("button", { name: "Order by price", exact: true }).click();
     await expect(panel.getByRole("button", { name: "Order by price", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect(openaiRows).toHaveText(["Generated GPT Nano", "Generated GPT Luna", "Generated GPT Astra", "Generated GPT Beta"]);
+    await expect(openaiRows).toHaveText(["Generated GPT Luna", "Generated GPT Nano", "Generated GPT Astra", "Generated GPT Beta"]);
     await expect(panel.getByRole("group", { name: "GitHub Copilot OpenAI models", exact: true })).toContainText("Price unknown");
     await panel.getByRole("button", { name: /^Filter by ai labs/ }).click();
     await panel.getByRole("group", { name: "AI labs", exact: true }).getByLabel(/^Anthropic/).check();
