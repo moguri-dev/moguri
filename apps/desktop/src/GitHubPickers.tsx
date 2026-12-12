@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { githubItemIdentity, type GithubItem, type GithubRepository, type GithubResponse, type GithubScope, type GithubSourceBinding, type GithubWorkSource, type MoguriSdk } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { Icon } from "./Icon.tsx";
-import { PanelError, panelFailure, type PanelFailure } from "./PanelFailure.tsx";
+import { PanelError, panelFailure, TRANSIENT_READ_CODES, type PanelFailure } from "./PanelFailure.tsx";
 import { cachedItems, readCachedPullRequests, saveCachedPullRequests } from "./pull-request-cache.ts";
 
 export type GithubProject = Extract<GithubResponse, { type: "github.project" }>;
@@ -82,7 +82,7 @@ export function GitHubItemPicker({ sdk, scope, kind, selectedUrl, select, contex
     setSelected(String(number)); setItems((items) => items.some((entry) => entry.number === number) ? items : [...items, value.item]);
     callbacks.current.select({ context: actual, source, binding: value.binding, item: value.item, digest: value.digest });
   };
-  const load = async (page = 1) => {
+  const load = async (page = 1, retried = false): Promise<void> => {
     const token = ++generation.current; setBusy(true); setError(null);
     try {
       const actual = page === 1 || !context ? await sdk.github.project(scope) : context;
@@ -103,7 +103,17 @@ export function GitHubItemPicker({ sdk, scope, kind, selectedUrl, select, contex
         if (value.items.some((item) => item.number === number)) await read(number, actual, token);
         else { setSelected(""); throw new Error(`Pull request #${number} is no longer open. Choose another one.`); }
       }
-    } catch (error) { if (generation.current === token) setError(panelFailure(error, "GitHub items could not be read. Check this project's upstream and GitHub CLI sign-in.")); }
+    } catch (error) {
+      if (generation.current !== token) return;
+      const failure = panelFailure(error, "GitHub items could not be read. Check this project's upstream and GitHub CLI sign-in.");
+      // A timed-out read applied nothing, so it is repeated once before the error is shown.
+      if (!retried && failure.code && TRANSIENT_READ_CODES.has(failure.code)) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        if (generation.current === token) return load(page, true);
+        return;
+      }
+      setError(failure);
+    }
     finally { if (generation.current === token) setBusy(false); }
   };
   useEffect(() => {

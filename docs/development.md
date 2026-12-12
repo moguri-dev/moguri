@@ -13,7 +13,7 @@ rules.
   enforces it with `engine-strict`.
 - npm (bundled with Node). Dependencies are pinned exactly (`save-exact`).
 - Git, and the GitHub CLI (`gh`) for GitHub workflows and releases.
-- Python 3.10+ for DMG packaging. Packaging creates a private virtual
+- Python 3.11+ for DMG packaging. Packaging creates a private virtual
   environment under `.native/` and never changes system Python packages.
 - Apple `container` only for Sandbox images, packaging and native
   qualification.

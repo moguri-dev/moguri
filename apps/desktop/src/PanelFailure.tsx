@@ -5,8 +5,12 @@ export interface PanelFailure { message: string; code: string | null }
 export type ProjectFolderAction = (projectId: string, action: "relocate" | "remove-project") => void;
 export const ProjectFolderActions = createContext<ProjectFolderAction | null>(null);
 
+/** Reads that timed out on the service side; they are safe to repeat because nothing was applied. */
+export const TRANSIENT_READ_CODES: ReadonlySet<string> = new Set(["query_timeout", "query_cancellation_failed"]);
+
 export function panelFailure(error: unknown, fallback: string): PanelFailure {
   const code = error && typeof error === "object" && "code" in error && typeof error.code === "string" ? error.code : null;
+  if (code && TRANSIENT_READ_CODES.has(code)) return { message: "Moguri took too long to answer this read, so nothing was shown. Use Refresh to try again.", code };
   return { message: error instanceof Error ? error.message : fallback, code };
 }
 

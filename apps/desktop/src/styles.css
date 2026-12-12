@@ -630,6 +630,12 @@ body:has(.opening-workspace), body:has(#root:empty) { background: var(--brand-ni
 .session-header { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); min-height: 72px; flex-shrink: 0; padding: var(--space-3-5) var(--space-6); border-bottom: 1px solid var(--soft-line); }
 .session-heading { flex: 1 1 64px; min-width: 0; }
 .session-header-actions { display: flex; gap: var(--space-1); flex: none; }
+.run-control { display: inline-flex; align-items: center; flex-direction: row-reverse; border-radius: var(--radius-md, 8px); transition: background 140ms ease; }
+.run-control-settings { width: 0; min-width: 0; padding-inline: var(--space-0); opacity: 0; overflow: hidden; color: var(--muted); transition: width 140ms ease, opacity 140ms ease; }
+.run-control:hover, .run-control:focus-within { background: var(--soft-line); }
+.run-control:hover .run-control-settings, .run-control:focus-within .run-control-settings { width: var(--target-size); padding-inline: var(--space-1-5); opacity: 1; }
+@media (hover: none) { .run-control-settings { width: var(--target-size); padding-inline: var(--space-1-5); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .run-control, .run-control-settings { transition: none; } }
 .session-heading h1 { font-size: var(--font-size-base); font-weight: 600; margin: 0 0 var(--space-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .session-heading h1:only-child { margin: 0; }
 .session-heading > span { font-size: var(--font-size-xs); color: var(--muted); }

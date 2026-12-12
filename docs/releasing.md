@@ -82,7 +82,7 @@ workflow checks again immediately before undrafting.
 ## Prerequisites
 
 - macOS on Apple silicon with Node.js 26 (`.node-version`), npm, Git,
-  Python 3.10+, Apple `container`, and the system `hdiutil`, `codesign`,
+  Python 3.11+, Apple `container`, and the system `diskutil`, `codesign`,
   `ditto` and `shasum`.
 - `gh` logged in to github.com with push access: `gh auth login --hostname github.com`.
 - A classic token with `read:packages` in your user `~/.npmrc`
