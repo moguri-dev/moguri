@@ -34,7 +34,7 @@ test("installer detection reads only root package scripts and Makefile targets, 
 
 test("screenshot and installer guidance follows the project's preferences", () => {
   const settings = defaultProjectSettings();
-  assert.match(workflowMediaGuidance(settings), /capture each affected screen after the change/);
+  assert.match(workflowMediaGuidance(settings), /capture each affected screen after it/);
   assert.match(workflowMediaGuidance(settings), /Moguri asks the user separately/);
   settings.repo = { ...settings.repo, screenshots: "off", installers: "build", installerCommand: "npm run package:mac" };
   const guidance = workflowMediaGuidance(settings);
@@ -57,7 +57,7 @@ test("project preferences are saved, validated and reach the agent's instruction
     await waitFor(() => f.requests.some((request) => Array.isArray(request.messages)));
     const request = f.requests.find((value) => Array.isArray(value.messages))!;
     const system = (request.messages as unknown[]).filter(isRecord).find((message) => message.role === "system");
-    assert.match(String(system?.content), /Screenshots: whenever a change affects anything a person sees/);
+    assert.match(String(system?.content), /Screenshots: when a change affects what a person sees/);
     assert.match(String(system?.content), /run `npm run package:mac` once/);
   } finally { sdk.disconnect(); await f.close(); }
 });
