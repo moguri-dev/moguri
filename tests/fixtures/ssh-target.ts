@@ -30,6 +30,8 @@ export async function createSshTarget(directory: string): Promise<{ target: Remo
       "PasswordAuthentication no", "KbdInteractiveAuthentication no", "UsePAM no",
       "AuthenticationMethods publickey", "PermitRootLogin no", "AllowAgentForwarding no",
       "AllowTcpForwarding no", "PermitTunnel no", "X11Forwarding no", "PermitUserRC no", "PrintMotd no", "LogLevel ERROR",
+      // The loopback user is the developer: keep their personal agent instruction files out of remote model context.
+      "SetEnv MOGURI_AGENT_CONFIG_HOME=",
     ].join("\n"), { mode: 0o600 });
     const daemon = spawn("/usr/sbin/sshd", ["-D", "-e", "-f", config], { stdio: ["ignore", "ignore", "pipe"] });
     let ended = false, failure = "";
