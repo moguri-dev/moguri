@@ -1,3 +1,4 @@
+import "./fixtures/agent-config-isolation.ts";
 import { createServer, type ServerResponse } from "node:http";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";

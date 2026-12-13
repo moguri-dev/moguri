@@ -1,3 +1,4 @@
+import "./tests/fixtures/agent-config-isolation.ts";
 import { defineConfig } from "@playwright/test";
 import { ciTime } from "./tests/fixtures/time-scale.ts";
 
