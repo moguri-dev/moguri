@@ -16,8 +16,10 @@ export function SavedFilters({ sdk, current, apply }: { sdk: MoguriSdk; current:
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => { if (event.target instanceof Node && !panel.current?.contains(event.target) && !trigger.current?.contains(event.target)) close(false); };
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
+    // Escape closes the panel wherever the focus went, such as after Save disables its own button.
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.isComposing) { event.preventDefault(); event.stopPropagation(); close(); } };
+    document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape, true);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape, true); };
   }, [open]);
   const write = async (next: SavedFilter[]) => {
     const settings = sdk.settings.get();
@@ -34,8 +36,7 @@ export function SavedFilters({ sdk, current, apply }: { sdk: MoguriSdk; current:
   return <>
     <button ref={trigger} type="button" className="icon-button" aria-label="Saved filters" title="Saved filters" aria-haspopup="dialog" aria-expanded={open}
       aria-controls={open ? id : undefined} aria-pressed={saved.some((entry) => entry.query === active)} onClick={() => open ? close() : setOpen(true)}><Icon name="Bookmark" /></button>
-    {open && <div ref={panel} id={id} className="saved-filters" role="dialog" aria-label="Saved filters"
-      onKeyDown={(event) => { if (event.key === "Escape" && !event.nativeEvent.isComposing) { event.preventDefault(); event.stopPropagation(); close(); } }}>
+    {open && <div ref={panel} id={id} className="saved-filters" role="dialog" aria-label="Saved filters">
       {saved.length > 0 && <input autoFocus type="search" aria-label="Search saved filters" placeholder="Find a saved filter" value={typed}
         onChange={(event) => setTyped(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && shown[0]) { event.preventDefault(); choose(shown[0]); } }} />}
       {saved.length === 0 ? <p className="fine-print">No saved filters yet. Search or filter the sessions, then save that here.</p> :
