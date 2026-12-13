@@ -747,7 +747,7 @@ body:has(.opening-workspace), body:has(#root:empty) { background: var(--brand-ni
 .ask-starters { display: grid; gap: var(--space-4); margin-top: var(--space-5); width: min(100%, 640px); }
 .ask-starter-group h3 { margin: 0 0 var(--space-2); font-size: var(--font-size-xs); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
 .ask-starter-list { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
-.ask-starter { padding: var(--space-1-5) var(--space-3); border: 1px solid var(--line); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: var(--font-size-sm); cursor: pointer; }
+.ask-starter { padding: var(--space-1-5) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-pill); background: transparent; color: inherit; font: inherit; font-size: var(--font-size-sm); cursor: pointer; }
 .ask-starter:hover, .ask-starter:focus-visible { border-color: var(--accent); color: var(--accent); }
 .empty-contract { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--space-4); padding-top: var(--space-6); color: var(--muted); font-size: var(--font-size-xs); }
 .empty-contract span { display: flex; align-items: center; gap: var(--space-1-5); }

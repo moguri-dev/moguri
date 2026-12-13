@@ -9,6 +9,7 @@ import { PrCiWatch } from "./PrCiWatch.tsx";
 import { PrTour } from "./PrTour.tsx";
 import { sessionGithubScope, sessionGithubWritable } from "./github-session.ts";
 import { ReviewedWritePanel, useReviewedWrite } from "./reviewed-write.tsx";
+import { RecentCache } from "./recent-cache.ts";
 const RichMessage = lazy(() => import("./RichMessage.tsx"));
 const PrDiff = lazy(() => import("./PrDiff.tsx"));
 
@@ -84,23 +85,27 @@ async function readPages(read: (page: number) => Promise<Browse>, accountId: str
   return { items, more: true };
 }
 type Pages = { items: GithubItem[]; more: boolean };
+const linkedPullRequests = new RecentCache<GithubSelection>(20);
+const githubContexts = new RecentCache<GithubSelection["context"]>(20);
+const preloads = new RecentCache<unknown>(100);
 interface Preloaded<T> { value: T | null; error: string; refresh: () => void }
 /**
  * Starts a read as soon as the PR is shown, so tabs open on data that is already loading or loaded.
  * `refresh` rereads in the background and keeps showing the previous value until the new one arrives.
  */
-function usePreload<T>(key: string, read: (() => Promise<T>) | null, fallback: string): Preloaded<T> {
-  const [state, setState] = useState<{ key: string; value: T | null; error: string }>({ key, value: null, error: "" }), [round, setRound] = useState(0);
+function usePreload<T>(name: string, key: string, read: (() => Promise<T>) | null, fallback: string): Preloaded<T> {
+  const cacheKey = `${name}:${key}`, cached = () => (preloads.get(cacheKey) as T | undefined) ?? null;
+  const [state, setState] = useState<{ key: string; value: T | null; error: string }>(() => ({ key, value: cached(), error: "" })), [round, setRound] = useState(0);
   useEffect(() => {
     if (!read) return;
     let live = true;
-    setState((current) => current.key === key ? { ...current, error: "" } : { key, value: null, error: "" });
-    read().then((value) => { if (live) setState({ key, value, error: "" }); },
+    setState((current) => current.key === key ? { ...current, error: "" } : { key, value: cached(), error: "" });
+    read().then((value) => { preloads.set(cacheKey, value); if (live) setState({ key, value, error: "" }); },
       (error: unknown) => { if (live) setState((current) => ({ key, value: current.key === key ? current.value : null, error: failure(error, fallback) })); });
     return () => { live = false; };
   }, [key, round]);
   const refresh = () => setRound((value) => value + 1);
-  return state.key === key ? { value: state.value, error: state.error, refresh } : { value: null, error: "", refresh };
+  return state.key === key ? { value: state.value, error: state.error, refresh } : { value: cached(), error: "", refresh };
 }
 
 /** Loads the session's linked PR through the project's exact account, then shows it. */
@@ -110,28 +115,37 @@ export function LinkedPullRequest({ sdk, session, snapshot, url, onDirty, openSe
   observed?: (item: GithubItem) => void;
 }) {
   const scope = sessionGithubScope(session);
-  const [selection, setSelection] = useState<GithubSelection | null>(null), [loading, setLoading] = useState(false), [error, setError] = useState("");
-  const generation = useRef(0), key = JSON.stringify([sdk.profileId, scope, url]);
+  const key = JSON.stringify([sdk.profileId, scope, url]);
+  const [selection, setSelection] = useState<GithubSelection | null>(() => linkedPullRequests.get(key) ?? null), [loading, setLoading] = useState(false), [error, setError] = useState("");
+  const generation = useRef(0);
   const load = async () => {
     if (!scope) return;
     const token = ++generation.current; setLoading(true); setError("");
     try {
-      const context = await sdk.github.project(scope), identity = githubItemIdentity(url);
+      const contextKey = JSON.stringify([sdk.profileId, scope]);
+      // The project's account context rarely changes; reuse it so a reopen needs one GitHub read, and drop it if the read fails.
+      const cachedContext = githubContexts.get(contextKey), context = cachedContext ?? await sdk.github.project(scope), identity = githubItemIdentity(url);
+      if (!cachedContext) githubContexts.set(contextKey, context);
       if (identity.kind !== "pull" || identity.repository.toLowerCase() !== context.repository.toLowerCase()) {
         throw new Error("This pull request belongs to another repository. It was not read with this project's account.");
       }
       const source = { kind: "pull" as const, repository: context.repository, account: context.account, accountId: context.accountId, number: identity.number };
       const value = await sdk.github.source(scope, source);
       if (value.accountId !== context.accountId) throw new Error("The GitHub account changed while reading this pull request. Reload it.");
-      if (token === generation.current) { setSelection({ context, source, binding: value.binding, item: value.item, digest: value.digest }); observed?.(value.item); }
-    } catch (error) { if (token === generation.current) setError(failure(error, "The pull request could not be read. Check this project's upstream and GitHub CLI sign-in.")); }
+      const next = { context, source, binding: value.binding, item: value.item, digest: value.digest };
+      linkedPullRequests.set(key, next);
+      if (token === generation.current) { setSelection(next); observed?.(value.item); }
+    } catch (error) {
+      githubContexts.delete(JSON.stringify([sdk.profileId, scope]));
+      if (token === generation.current) setError(failure(error, "The pull request could not be read. Check this project's upstream and GitHub CLI sign-in."));
+    }
     finally { if (token === generation.current) setLoading(false); }
   };
-  useEffect(() => { setSelection(null); void load(); return () => { generation.current++; }; }, [key]);
+  useEffect(() => { setSelection(linkedPullRequests.get(key) ?? null); void load(); return () => { generation.current++; }; }, [key]);
   if (!scope) return <p className="fine-print">Pull request views need a Local project. Remote host and Sandbox do not borrow this Mac's GitHub account.</p>;
   if (!selection) return <div className="pr-view-loading"><p className="fine-print path">{url}</p>{loading && <p className="fine-print" role="status">Reading the pull request...</p>}
     {error && <><Alert as="p" className="inline-error" role="alert">{error}</Alert><button type="button" onClick={() => void load()}>Try again</button></>}</div>;
-  return <>{error && <Alert as="p" className="inline-error" role="alert">{error} The last successful read is shown.</Alert>}
+  return <>{loading && <p className="fine-print" role="status">Refreshing the pull request...</p>}{error && <Alert as="p" className="inline-error" role="alert">{error} The last successful read is shown.</Alert>}
     <PullRequestView sdk={sdk} session={session} snapshot={snapshot} scope={scope} selection={selection} reload={load} onDirty={onDirty} openSettings={openSettings} /></>;
 }
 
@@ -164,10 +178,10 @@ export function PullRequestView({ sdk, session, snapshot, scope, selection, relo
   };
   useEffect(() => { setChecks(null); reviewed.cancel(); setError(""); void loadChecks(); }, [key]);
   const accountId = selection.context.accountId;
-  const files = usePreload<Pages>(key, head ? () => readPages((page) => sdk.github.files(scope, repository, account, number!, head, page, 100), accountId) : null, "Changed files could not be read.");
-  const timeline = usePreload<Pages>(key, () => readPages((page) => sdk.github.browse(scope, { resource: "timeline", repository, account, number: number!, page, perPage: 100 }), accountId), "Review activity could not be read.");
-  const threads = usePreload<Pages>(key, () => readPages((page) => sdk.github.threads(scope, repository, account, number!, page, 100), accountId), "Review threads could not be read.");
-  const commits = usePreload<Pages>(key, () => readPages((page) => sdk.github.browse(scope, { resource: "commits", repository, account, number: number!, page, perPage: 100 }), accountId), "Commits could not be read.");
+  const files = usePreload<Pages>("files", key,head ? () => readPages((page) => sdk.github.files(scope, repository, account, number!, head, page, 100), accountId) : null, "Changed files could not be read.");
+  const timeline = usePreload<Pages>("timeline", key,() => readPages((page) => sdk.github.browse(scope, { resource: "timeline", repository, account, number: number!, page, perPage: 100 }), accountId), "Review activity could not be read.");
+  const threads = usePreload<Pages>("threads", key,() => readPages((page) => sdk.github.threads(scope, repository, account, number!, page, 100), accountId), "Review threads could not be read.");
+  const commits = usePreload<Pages>("commits", key,() => readPages((page) => sdk.github.browse(scope, { resource: "commits", repository, account, number: number!, page, perPage: 100 }), accountId), "Commits could not be read.");
   const write = (label: string, action: GithubAction, after?: (resource: GithubItem | null) => void) => reviewed.start(label, action, after);
   const merge = (method: "merge" | "squash" | "rebase", label: string) => { setMergeMenu(false); void write(label, { kind: "github.pr.merge", repository, account, number: number!, method }); };
   const revert = (draft: boolean) => {
