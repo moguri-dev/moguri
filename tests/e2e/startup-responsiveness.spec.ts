@@ -167,6 +167,7 @@ test("ordinary first Send acknowledges and renders the exact unsaved prompt with
       await prompt.press("Enter");
       await expect(page.getByRole("article", { name: "User prompt", exact: true })).toContainText(entry.text);
       await expect(page.getByRole("article", { name: "Pending message", exact: true })).toHaveCount(0);
+      await expect(page.locator(".conversation-turn.sent-input")).toHaveCount(0);
       await expect(prompt).toHaveValue("");
       const elapsedMs = performance.now() - began;
       samplesMs.push(elapsedMs);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { MoguriSdk, Snapshot } from "@moguri-dev/sdk";
 import { missingProjectIds, readAutoRemoveMissing, removeMissingProject, writeAutoRemoveMissing } from "../apps/desktop/src/missing-projects.ts";
-import { updateSummary } from "../apps/desktop/src/UpdateActions.tsx";
+import { updateProgressText, updateSummary } from "../apps/desktop/src/UpdateActions.tsx";
 
 test("missing projects come from every folder check and ignore projects already removed", () => {
   const ids = missingProjectIds([{ missing: ["a", "gone"] }, { missing: ["b"] }, { missing: [] }], [{ id: "a" }, { id: "b" }, { id: "c" }]);
@@ -61,4 +61,14 @@ test("update summary says when Moguri is current, downloading or ready to instal
   assert.equal(updateSummary(status({ status: "downloading", release: release("0.33.0"), diagnostic: null })), "Downloading Moguri 0.33.0…");
   assert.equal(updateSummary(status({ status: "ready", release: release("0.33.0"), diagnostic: null })), "Moguri 0.33.0 is downloaded and verified.");
   assert.equal(updateSummary(status({ status: "failed", release: null, diagnostic: "Generated network failure." })), "Generated network failure.");
+});
+
+test("update progress shows the percentage, the bytes and what a patch reused", () => {
+  const progress = { phase: "patching" as const, version: "0.33.0", receivedBytes: 31 * 1_048_576, totalBytes: 74 * 1_048_576, reusedBytes: 120 * 1_048_576, percent: 41 };
+  assert.equal(updateProgressText(progress), "41% · 31 MB of 74 MB · 120 MB reused from this version");
+  assert.equal(updateProgressText({ ...progress, phase: "downloading", reusedBytes: 0, receivedBytes: 5 * 1_048_576, percent: 6 }), "6% · 5.0 MB of 74 MB");
+  assert.equal(updateProgressText({ ...progress, phase: "checking", totalBytes: 0, receivedBytes: 0, percent: 0 }), "Checking…");
+  const status = { enabled: true, currentVersion: "0.32.2", installable: true, manager: null, diagnostic: null, progress,
+    operation: { status: "downloading", release: { manifest: { version: "0.33.0" } }, diagnostic: null } } as unknown as Parameters<typeof updateSummary>[0];
+  assert.equal(updateSummary(status), "Patching to Moguri 0.33.0…");
 });

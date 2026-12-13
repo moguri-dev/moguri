@@ -102,11 +102,16 @@ export function FilesPanel({ sdk, session }: { sdk: MoguriSdk; session: Session 
     <p className="fine-print">Read-only {session.controls.env === "Remote" ? "SSH workspace" : session.controls.env === "Sandbox" ? "private native stage, not the Local source" : session.homeRoot ? "Home" : "workspace"} view. Protected paths, symlinks and denied folders stay excluded; this is not an attachment or agent permission.</p>
   </section>;
 }
-interface PlanPanelProps { sdk: MoguriSdk; session: Session; snapshot: Snapshot; workspaceScope: string; onDirty: (dirty: boolean) => void; modal?: (open: boolean) => void }
+interface PlanPanelProps { sdk: MoguriSdk; session: Session; snapshot: Snapshot; workspaceScope: string; onDirty: (dirty: boolean) => void; modal?: (open: boolean) => void; openKanban?: (projectId: string) => void }
 export function PlanPanel(props: PlanPanelProps) {
   const [fileOpen, setFileOpen] = useState(false), [fileDirty, setFileDirty] = useState(false);
   const fileDirtyChanged = useCallback((dirty: boolean) => { setFileDirty(dirty); props.onDirty(dirty); }, [props.onDirty]);
-  return <><TaskPlanPanel sdk={props.sdk} session={props.session} modal={props.modal} />
+  const projectId = props.session.projectId, board = projectId ? props.snapshot.boards.find((entry) => entry.projectId === projectId) : undefined;
+  // The plan and the project's Kanban describe the same work: a project with open cards links straight to its board.
+  const cards = projectId ? props.snapshot.issues.filter((issue) => issue.projectId === projectId && !issue.archived && issue.phaseId !== board?.mergedColumnId).length : 0;
+  return <>{projectId && cards > 0 && props.openKanban && <button type="button" className="quiet plan-kanban-link" disabled={fileDirty} onClick={() => props.openKanban!(projectId)}>
+      <Icon name="Plan" />See Kanban board<span className="queue-count">{cards}</span></button>}
+    <TaskPlanPanel sdk={props.sdk} session={props.session} modal={props.modal} />
     {props.session.projectId && <><button type="button" className="quiet workspace-plan-toggle" disabled={fileDirty} aria-expanded={fileOpen} onClick={() => setFileOpen((open) => !open)}><Icon name={fileOpen ? "Down" : "ChevronRight"} />{fileOpen ? "Hide workspace plan file" : "Open workspace plan file"}</button>
       {fileOpen && <WorkspacePlanFile {...props} onDirty={fileDirtyChanged} />}</>}
   </>;

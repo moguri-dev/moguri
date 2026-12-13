@@ -29,6 +29,9 @@ export function useSessionActions(sdk: MoguriSdk, snapshot: Snapshot, options: {
   const [review, setReview] = useState<Review | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [remember, setRemember] = useState(false), [rememberChildren, setRememberChildren] = useState(false), [confirmed, setConfirmed] = useState(false);
   const [focusTarget, setFocusTarget] = useState<{ id?: string; seq: number } | null>(null);
+  // Sessions an accepted archive or delete is still settling: lists drop them at once instead of waiting for the service.
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set()), activeRun = useRef<symbol | null>(null);
+  const hide = (ids: string[], on: boolean) => setHidden((current) => { const next = new Set(current); for (const id of ids) { if (on) next.add(id); else next.delete(id); } return next; });
   const dialog = useRef<HTMLDialogElement>(null), cancel = useRef<HTMLButtonElement>(null), pending = useRef(false), returnFocus = useRef<HTMLElement | null>(null);
   const current = snapshot.sessions.find((session) => session.id === review?.session.id);
   const destinationChanged = (value: Review, state: Snapshot) => value.action === "detach" && Boolean(value.destination.groupId &&
@@ -65,7 +68,9 @@ export function useSessionActions(sdk: MoguriSdk, snapshot: Snapshot, options: {
   };
   const perform = async (value: Review, rememberAction: boolean, rememberChildrenChoice: boolean, confirmDetach?: true) => {
     if (pending.current) return;
-    pending.current = true; setBusy(true); setError("");
+    const run = Symbol("session-action");
+    pending.current = true; activeRun.current = run; setBusy(true); setError("");
+    let leaving: string[] = [];
     try {
       value.owner?.signal.throwIfAborted();
       await options.prepare?.(value.session.id);
@@ -105,23 +110,35 @@ export function useSessionActions(sdk: MoguriSdk, snapshot: Snapshot, options: {
         action: value.childrenAction, expected: sessionChildBindings(value.tree, value.session.id),
       } : undefined;
       const confirmRunning = value.action !== "detach" && value.running.length > 0;
+      if (value.action !== "detach") {
+        // The reviewed action is accepted: the sessions leave the list and the dialog closes now. The service settles in the
+        // background, other actions stay available, and a refusal brings the sessions back with its reason.
+        leaving = value.childrenAction === "detach" ? [value.session.id] : value.tree.map((entry) => entry.id);
+        hide(leaving, true); setReview(null);
+        activeRun.current = null; pending.current = false; setBusy(false);
+      }
       if (value.action === "delete") await sdk.sessions.delete(value.session.id, true, value.session.revision, children, { ...(confirmRunning ? { confirmRunning: true } : {}), ...(value.skipCleanup ? { skipCleanup: true } : {}) });
       else if (value.action === "detach") await sdk.sessions.organize(value.session.id, { parentSessionId: null, groupId: value.destination.groupId }, value.session.revision, confirmDetach);
       else await sdk.command({ type: "session.archive", sessionId: value.session.id, expectedRevision: value.session.revision, ...(children ? { children } : {}), ...(confirmRunning ? { confirmRunning: true as const } : {}) });
-      setReview(null); options.done?.(value.action, value.session.id);
+      if (leaving.length) hide(leaving, false); else setReview(null);
+      options.done?.(value.action, value.session.id);
       value.owner?.settle("completed");
-      focusSession(value.session.id);
+      if (!leaving.length) focusSession(value.session.id);
     } catch (error) {
+      if (leaving.length) hide(leaving, false);
       const state = sdk.getState().snapshot;
       if (value.action !== "detach" && state && error instanceof Error && "code" in error && error.code === "session_running") {
         // Work started after the review: show the running warning and ask again instead of failing.
         if (value.action === "delete") setConfirmed(false);
-        setReview({ ...value, running: runningIn(state, value.session.id) }); setError("");
+        setReview((open) => leaving.length && open ? open : { ...value, running: runningIn(state, value.session.id) }); setError("");
       } else if (value.action === "delete" && error instanceof Error && "code" in error && error.code === "cleanup_failed") {
         // The session is kept; offer to delete it without the cleanup script.
-        setConfirmed(false); setReview({ ...value, skipCleanup: true }); setError(`${error.message}\nConfirm again to delete it without cleanup.`);
-      } else setError(error instanceof Error ? error.message : "The session action failed. Unconfirmed work and retained artifacts were preserved.");
-    } finally { pending.current = false; setBusy(false); }
+        setConfirmed(false); setReview((open) => leaving.length && open ? open : { ...value, skipCleanup: true }); setError(`${error.message}\nConfirm again to delete it without cleanup.`);
+      } else {
+        setError(error instanceof Error ? error.message : "The session action failed. Unconfirmed work and retained artifacts were preserved.");
+        if (leaving.length) { setReview((open) => open ?? value); value.owner?.settle("failed"); }
+      }
+    } finally { if (activeRun.current === run) { activeRun.current = null; pending.current = false; setBusy(false); } }
   };
   const request = (session: Session, action: Action, groupId = session.groupId, owner?: SessionActionOwner) => {
     if (pending.current) { setError("The previous exact session action is still settling."); owner?.settle("failed"); return; }
@@ -174,7 +191,7 @@ export function useSessionActions(sdk: MoguriSdk, snapshot: Snapshot, options: {
     close();
     void Promise.resolve(options.inspect(id)).catch((failure: unknown) => setError(failure instanceof Error ? failure.message : "The session could not be opened for inspection."));
   };
-  return { request, busy, reviewing: Boolean(review), error: review ? "" : error, dialog: review && <dialog ref={dialog} className="workspace-dialog" aria-label={title}
+  return { request, busy, hidden, reviewing: Boolean(review), error: review ? "" : error, dialog: review && <dialog ref={dialog} className="workspace-dialog" aria-label={title}
     onCancel={(event) => { if (busy) event.preventDefault(); }} onClose={close}>
     <form onSubmit={(event) => {
       event.preventDefault();

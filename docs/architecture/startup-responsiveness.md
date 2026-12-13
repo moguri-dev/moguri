@@ -718,6 +718,13 @@ permissions or question answers. Newer typing remains separate. Settlement
 clears only that transient row; rejected/unknown outcomes retain existing
 draft/conflict and no-replay behaviour.
 
+Desktop now renders that transient input as an ordinary "You" message with
+the working indicator instead of a separate "Pending message" row, and the
+SDK draft editor publishes it synchronously on Send, before the draft save and
+the service acknowledgement. Queued and held prompts get the same immediate
+row in the queue. Acknowledgement happens in the background; a refusal before
+dispatch returns the text to the composer with the error.
+
 No dependency, stack, service API, durable event, schema marker or migration
 is added by this feedback/diagnostic change. Existing React/OpenTUI and SDK
 draft mechanisms are reused. It does not shorten or conceal an unmeasured

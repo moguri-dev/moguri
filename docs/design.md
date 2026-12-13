@@ -152,9 +152,9 @@ group headings or tabs.
 | --- | --- |
 | General | General, Repositories, Project |
 | Models | Providers, Local models, Kupo routing, Decision providers |
-| Integrations | GitHub, Linear, MCP gateway, sql-not-so-lite, Stainless, Plugins, Marketplace |
+| Integrations | GitHub, Linear, MCP gateway, sql-not-so-lite, Stainless, Phone, Plugins, Marketplace |
 | Boundaries | Guardrails, Sandbox, Remote SSH, Subagents, Scripts, Lifecycle hooks, Dependency cache |
-| Sessions | Startup defaults, Confirmations, Retention, Context compaction, Budgets, Artifacts, Candidates |
+| Sessions | Startup defaults, Confirmations, Worktrees, Video attachments, Retention, Context compaction, Budgets, Artifacts, Candidates |
 | Instructions | User guidance, System prompt, Skills, Knowledge tiers, Repository memory |
 | Interface | Appearance, Keyboard shortcuts, Voice dictation, Notifications |
 

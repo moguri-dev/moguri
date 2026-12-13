@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { isRecord, type Attachment, type Command, type MoguriSdk, type Session, type Snapshot } from "@moguri-dev/sdk";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
+import { isRecord, type Attachment, type Command, type DraftEditor, type MoguriSdk, type Session, type Snapshot } from "@moguri-dev/sdk";
+import { queuesBehindTurn, useSentInput } from "./sent-input.ts";
 import { Alert } from "./Alert.tsx";
 import { AnchoredMenu } from "./AnchoredMenu.tsx";
 import { AttachmentChip, AttachmentMenu, AttachmentReview, stageReviewed, clipboardImage, SESSION_DRAG_TYPE, type AttachmentReviewRequest } from "./ContextAttachments.tsx";
@@ -15,12 +16,23 @@ const message = (error: unknown, fallback: string) => error instanceof Error ? e
 const editable = (item: QueueItem) => !item.scheduledPromptId && !item.lifecycle;
 
 /** Queued prompts render like sent prompts with a dashed outline; click one to edit it in place (D48). */
-export function Queue({ session, snapshot, command, client, modal }: {
-  session: Session; snapshot: Snapshot; command: (command: Command) => Promise<void>; client: MoguriSdk; modal: (open: boolean) => void;
+const noEditor = { subscribe: () => () => {}, pending: () => null };
+/**
+ * With the composer's `editor`, a prompt appears here the moment it is queued or held, before the service acknowledges it,
+ * and a prompt that is about to start its turn is shown as sent in the transcript instead of here.
+ */
+export function Queue({ session: owner, snapshot, command, client, modal, editor }: {
+  session: Session; snapshot: Snapshot; command: (command: Command) => Promise<void>; client: MoguriSdk; modal: (open: boolean) => void; editor?: DraftEditor;
 }) {
+  const pending = useSyncExternalStore(editor?.subscribe ?? noEditor.subscribe, editor ? () => editor.getState().pendingInput : noEditor.pending, editor ? () => editor.getState().pendingInput : noEditor.pending);
+  const starting = useSentInput(editor ? pending : null, owner)?.queueItemId ?? null;
+  const queuing = pending && queuesBehindTurn(pending, owner) ? pending : null;
+  // The queue as the user should see it now; every command still uses the service's own queue and revision.
+  const session = starting ? { ...owner, queue: owner.queue.filter((item) => item.id !== starting) } : owner;
   const [expanded, setExpanded] = useState(true), contentId = useId();
   const [edit, setEdit] = useState<QueueEdit | null>(null), [error, setError] = useState(""), [lost, setLost] = useState<string | null>(null);
-  const count = `${session.queue.length} queued ${session.queue.length === 1 ? "message" : "messages"}`;
+  const total = session.queue.length + (queuing ? 1 : 0);
+  const count = `${total} queued ${total === 1 ? "message" : "messages"}`;
   const latest = useRef({ edit, session });
   latest.current = { edit, session };
   useEffect(() => registerUnsavedWork({
@@ -45,6 +57,7 @@ export function Queue({ session, snapshot, command, client, modal }: {
     setError("");
     void client.prompts.sendNow(session.id, item.id, session.queueRevision).catch((error: unknown) => setError(message(error, "The prompt couldn't be sent now. It stays queued.")));
   };
+  if (!total) return null;
   return <section className="queue" aria-label="Message queue">
     <header>
       <button type="button" className="quiet queue-disclosure" aria-label={expanded ? "Hide queued prompts" : "Show queued prompts"}
@@ -60,7 +73,7 @@ export function Queue({ session, snapshot, command, client, modal }: {
       <pre>{lost}</pre><button type="button" className="quiet" onClick={() => setLost(null)}>Dismiss</button></Alert>}
     <div id={contentId} className="queue-content" hidden={!expanded}>
       <ReorderList items={session.queue} scope={`${client.profileId}:queue:${session.id}`} label="Queued prompt order" name={(_item, index) => `queued message ${index + 1}`} disabled={edit !== null}
-        change={async (items) => { await client.command({ type: "queue.reorder", sessionId: session.id, expectedRevision: session.queueRevision, messageIds: items.map((item) => item.id) }); }}>
+        change={async (items) => { await client.command({ type: "queue.reorder", sessionId: session.id, expectedRevision: session.queueRevision, messageIds: [...(starting ? [starting] : []), ...items.map((item) => item.id)] }); }}>
         {(item, index) => edit?.id === item.id ?
           <QueuedPromptEditor sdk={client} session={session} snapshot={snapshot} index={index} edit={edit} update={setEdit} modal={modal} expanded={expanded}
             close={() => setEdit(null)} /> :
@@ -68,6 +81,11 @@ export function Queue({ session, snapshot, command, client, modal }: {
             remove={() => void command({ type: "queue.remove", sessionId: session.id, messageId: item.id, expectedRevision: session.queueRevision })}
             edit={editable(item) && edit === null ? () => { setError(""); setEdit({ id: item.id, text: item.text, attachments: item.attachments }); } : undefined} />}
       </ReorderList>
+      {queuing && <article className="message user queued-prompt" aria-label={`Queued message ${total}`} aria-busy="true">
+        <header><strong>You</strong>{queuing.held && <span className="queue-delivery">Held</span>}</header>
+        <div className="queued-prompt-body"><span className="queue-text">{queuing.text || "Attached context"}</span></div>
+        {queuing.attachments.length > 0 && <div className="attachment-list">{queuing.attachments.map((attachment) => <span key={attachment.id}>{attachment.path}</span>)}</div>}
+      </article>}
     </div>
   </section>;
 }
