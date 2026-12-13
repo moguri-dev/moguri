@@ -969,7 +969,9 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
     }
   });
   const pendingInput = useSyncExternalStore(editor.subscribe, () => editor.getState().pendingInput, () => editor.getState().pendingInput);
-  const sentInput = useSentInput(pendingInput, session);
+  const sentPending = useSentInput(pendingInput, session);
+  // Once this input's own turn is in the transcript, the turn shows it; the acknowledgement may still be on its way.
+  const sentInput = sentPending && session.turnId && session.messages.findLast((message) => message.role === "user")?.text === sentPending.text ? null : sentPending;
   const activity = useSessionActivity(client, session, snapshot);
   const scroll = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
