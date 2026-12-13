@@ -7,6 +7,20 @@
 - The SDK, protocol, local service and workers live in `moguri-dev/moguri-sdk` and arrive here as the exact-pinned public `@moguri-dev/sdk` package from GitHub Packages (D75). `npm ci` needs a classic `read:packages` token in the user `~/.npmrc` or `NODE_AUTH_TOKEN`; never commit it. Change SDK code there, release it, then bump the pin here.
 - The `moguri` CLI and the OpenTUI terminal UI live in `moguri-dev/moguri-tui` and arrive here as the exact-pinned `@moguri-dev/tui` package (D75). The build writes `dist/cli.mjs`, a two-line shim that runs `@moguri-dev/tui/cli`, so the app's `dist/moguri` launcher and installed commands keep their path. Change CLI/TUI code there, release it, then bump the pin here.
 
+# Repositories
+
+- `README.md` (section "Repositories") is the map of every moguri-dev repository, its status and how they depend on each other. Start cross-repository work from this repository, change repositories in the order it lists (sdk, then tui and mobile-client, then this repository, then android and the website) and keep the map current whenever a repository is added, archived, renamed, changes status or changes how it ships.
+- Clone sibling repositories next to this one in the same workspace folder. Never vendor or copy their code here; consume them only through their exact-pinned released packages.
+
+# Website
+
+- The website [moguri.synctune.it](https://moguri.synctune.it) lives in `moguri-dev/moguri.synctune.it` and must stay aligned with this repository. Its own `docs/development.md` is authoritative for how it builds, syncs and deploys; follow it rather than this summary.
+- A change here that users or developers can see (a feature, setting, workflow, CLI command, requirement, supported platform or status) is not finished until a matching PR is open in the website repository. Open it in the same session and link the two PRs.
+- In that website PR: update the site-written guides in `docs/usage/` and the landing, download and developer pages that describe the change; add any new document of this repository that should be published to `canonicalPages` (and new screenshots to `screenshots`) in `scripts/catalogue.mjs`; then run `npm test`.
+- Documents in the website's `vendor/moguri/` are synced copies of this repository's `docs/`. Never edit them there: change them here, merge, then run `npm run sync:moguri -- --source <this checkout>` from a clean checkout of `main` (add `--captures` with fresh design captures when the UI changed).
+- After each desktop release, add it to the top of the website's `data/releases.json` with the GitHub release date (UTC), update the `@moguri-dev/sdk` and `@moguri-dev/tui` package versions there, and sync the docs from that release's commit or a later `main`.
+- When a sibling repository changes status (for example the phone client leaving alpha or the Android app shipping an APK), update the website's status lines, its source repository list on `developers/index.html` and the "Repositories" map in `README.md` together.
+
 # Implementation Constraints
 
 - Work in the documented phase order and implement the smallest complete vertical slice across the local service, TUI, and desktop; do not pull items from "Later work"/"Deferred work" ahead of first-release acceptance checks.

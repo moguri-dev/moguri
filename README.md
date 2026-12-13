@@ -35,6 +35,7 @@ open-source libraries. It is not a fork of another agent.
 - [Get started](#get-started)
 - [Features](#features)
 - [Documentation](#documentation)
+- [Repositories](#repositories)
 - [AI policy](#ai-policy)
 - [Contributing](#contributing)
 - [Security](#security)
@@ -155,6 +156,61 @@ The [documentation index](docs/README.md) links everything:
 [development](docs/development.md) and [releasing](docs/releasing.md) for
 contributors, and the [architecture](docs/architecture/overview.md) and
 [SDK](docs/sdk.md) references.
+
+## Repositories
+
+Moguri is split across the repositories of the
+[moguri-dev](https://github.com/moguri-dev) organization. This repository is the
+product hub: start cross-repository work here, then change each repository in
+dependency order.
+
+```mermaid
+flowchart LR
+  SDK[moguri-sdk] --> TUI[moguri-tui]
+  SDK --> Mobile[moguri-mobile-client]
+  SDK --> Desktop[moguri]
+  TUI --> Desktop
+  Mobile --> Desktop
+  Mobile -. loaded from the phone gateway .-> Android[moguri-android]
+  Desktop -. docs and screenshots synced .-> Site[moguri.synctune.it]
+```
+
+| Repository | What it holds | Status | Ships as |
+| --- | --- | --- | --- |
+| [moguri-sdk](https://github.com/moguri-dev/moguri-sdk) | `@moguri-dev/sdk`: typed client, protocol, local control-plane service, workers and the phone gateway | Beta | npm package on GitHub Packages, a patch release on every merge |
+| [moguri-tui](https://github.com/moguri-dev/moguri-tui) | `@moguri-dev/tui`: OpenTUI terminal UI and the `moguri` CLI, pins the SDK | Beta | npm package on GitHub Packages, a patch release on every merge |
+| [moguri-mobile-client](https://github.com/moguri-dev/moguri-mobile-client) | `@moguri-dev/mobile-client`: the phone web app (PWA) served by the phone gateway, pins the SDK | Alpha | npm package on GitHub Packages, released when a merged PR bumps its version |
+| [moguri](https://github.com/moguri-dev/moguri) (this repository) | Electron desktop app, product docs, end-to-end tests and packaging; pins the SDK, TUI and mobile client | Beta | DMG and Homebrew cask through `scripts/release.sh` |
+| [moguri-android](https://github.com/moguri-dev/moguri-android) | Kotlin WebView shell that loads the mobile client from your own phone gateway | Skeleton | Signed APK on GitHub releases from a `vX.Y.Z` tag |
+| [moguri.synctune.it](https://github.com/moguri-dev/moguri.synctune.it) | The [website](https://moguri.synctune.it): landing page, downloads, user guide and developer docs, with this repository's docs synced into `vendor/moguri/` | Live | GitHub Pages on every merge to `main` |
+| [.github](https://github.com/moguri-dev/.github) | Organization profile and project directory | Live | Organization profile |
+| [moguri-ios](https://github.com/moguri-dev/moguri-ios) | iOS app | Placeholder | Nothing yet |
+| [moguri-vsx-extension](https://github.com/moguri-dev/moguri-vsx-extension) | Extension for VS Code compatible IDEs | Placeholder | Nothing yet |
+| [moguri-ssh](https://github.com/moguri-dev/moguri-ssh) | SSH integration for remote development | Placeholder | Nothing yet |
+| [moguri-server](https://github.com/moguri-dev/moguri-server) | Moguri in the cloud on a VM, built on moguri-ssh | Placeholder | Nothing yet |
+| [moguri-slack](https://github.com/moguri-dev/moguri-slack) | Moguri taggable on Slack, needs moguri-server | Placeholder | Nothing yet |
+| [moguri-docs](https://github.com/moguri-dev/moguri-docs) | Standalone documentation | Placeholder | Nothing yet; docs live in this repository and on the website |
+| [moguri-ide](https://github.com/moguri-dev/moguri-ide) | Experimental AI-assisted IDE with local model loading | Placeholder | Nothing yet |
+| [moguri-decision](https://github.com/moguri-dev/moguri-decision) | Experimental provider-agnostic decision model | Placeholder | Nothing yet |
+| [moguri-assistant](https://github.com/moguri-dev/moguri-assistant) | Experimental personal assistant built on the SDK | Placeholder | Nothing yet |
+
+**Working across repositories.** Clone the repositories you need side by side
+in one workspace folder (for example `~/workspace/moguri`,
+`~/workspace/moguri-sdk`). A change flows in dependency order:
+
+1. **moguri-sdk**: add the capability, protocol or service change. Merging
+   releases a new SDK version.
+2. **moguri-tui** and **moguri-mobile-client**: pin the new SDK exactly and
+   use it. They can change in parallel. A protocol bump needs a mobile client
+   release too, because phone pairing fails when the client and desktop
+   protocol versions differ.
+3. **moguri** (this repository): pin the new SDK, TUI and mobile client
+   versions, build the desktop side and update `docs/`.
+4. **moguri-android**: only when the native shell itself changes; it always
+   loads the mobile client the desktop bundles.
+5. **moguri.synctune.it**: after a desktop release, sync the docs and
+   screenshots and add the release to the download page. See
+   [`AGENTS.md`](AGENTS.md#website).
 
 ## AI policy
 
