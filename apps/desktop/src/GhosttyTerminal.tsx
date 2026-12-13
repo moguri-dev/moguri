@@ -131,6 +131,8 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
     (env !== "Remote" || Boolean(remoteState?.terminalBuild) && session?.workspaceId === null) &&
     !snapshot.terminalOwners.some((owner) => owner.status === "stopped" && owner.cleanup !== "removed") &&
     session?.status !== "archived" && scopedOwners.length <= 1 && (!profileOwner || profileOwner.status === "running");
+  // Only an ended console (or none) leaves the area empty; an unconfirmed one still needs inspection first.
+  const opensOnClick = Boolean(canOpen) && !busy && (!terminal || ["closed", "failed", "acknowledged"].includes(terminal.status));
   const needsProbe = env === "Remote" && connected && (!remoteState?.ready || !remoteState.terminalBuild);
   const host = useRef<HTMLDivElement>(null);
   const emulator = useRef<Terminal | null>(null);
@@ -237,8 +239,10 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
     {terminal?.env === "Remote" && owner?.remote && <p className="terminal-host-boundary"><strong>Remote SSH console</strong><br />
       {owner.remote.target.user}@{owner.remote.target.host}:{owner.remote.target.port}<br /><code>{terminal.binding?.root}</code></p>}
     {!connected && <Alert as="p" className="inline-error" role="status">Control plane disconnected. Queued input was discarded; no shell will be opened automatically.</Alert>}
-    <div ref={host} className="ghostty-host" aria-disabled="true" />
-    {!terminal && <p className="fine-print" role="status">{busy ? "Starting terminal..." : canOpen ? autoStart && !autoOpened.current ? "Opening the selected terminal root..." : "No running console. Use + to open one; restoring a pane never replays a launch." : env === "Sandbox" ? "Interactive user consoles are not qualified for Sandbox. The Agent tab shows approved command output; no Local shell was substituted." : profileOwner?.diagnostic ?? "Terminal unavailable under the current environment, project or owner policy. No alternate root was used."}</p>}
+    {/* With no console, the empty area is a large pointer target for the same action as +; keyboard users keep the + button. */}
+    <div ref={host} className="ghostty-host" aria-disabled="true" data-opens-terminal={opensOnClick || undefined}
+      onClick={() => { if (opensOnClick) void openTerminal(); }} />
+    {!terminal && <p className="fine-print" role="status">{busy ? "Starting terminal..." : canOpen ? autoStart && !autoOpened.current ? "Opening the selected terminal root..." : "No running console. Click the terminal area or use + to open one; restoring a pane never replays a launch." : env === "Sandbox" ? "Interactive user consoles are not qualified for Sandbox. The Agent tab shows approved command output; no Local shell was substituted." : profileOwner?.diagnostic ?? "Terminal unavailable under the current environment, project or owner policy. No alternate root was used."}</p>}
     {!session.projectId && !session.repositories && env === "Local" && defaultRoot && <p className="terminal-boundary">This chat's user console starts in <code>{defaultRoot}</code>. This does not give any chat or model workspace access.</p>}
     {needsProbe && <><p className="fine-print">{terminal ? "Existing input stays on its authenticated original owner. Probe the configured SSH worker before opening another Remote console." : remoteState?.terminalDiagnostic ?? "Probe the explicitly configured SSH target and mapped project before a new Remote console. No Local shell is substituted."}</p>
       <button disabled={busy || !target || session?.status === "archived"} onClick={() => void run(async () => { await sdk.remote.probe(); setRemoteState((await sdk.remote.status()).remote); })}>Probe SSH target</button></>}

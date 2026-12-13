@@ -366,7 +366,13 @@ in-memory LRU caches. A reopen shows them at once with a "Refreshing" status
 and replaces them when the reread finishes. The project's GitHub account
 context is reused, so a reopen needs one GitHub read instead of two, and is
 dropped on any read failure. A failed workspace reread clears its cached
-result rather than presenting stale status as current. Nothing is persisted. Both new right-rail panels follow the actual selected session.
+result rather than presenting stale status as current. Nothing is persisted.
+
+In the user Terminal panel, clicking the empty terminal area does the same as
+**New terminal** (+), but only while no console is shown: none exists or the
+selected one is closed, failed or acknowledged, and opening is allowed. A
+running or unconfirmed console keeps the area, so a click never opens a second
+shell or skips owner inspection. Keyboard users keep the + button. Both new right-rail panels follow the actual selected session.
 
 ## Tooltip dismissal qualification
 

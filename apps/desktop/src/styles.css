@@ -1788,6 +1788,7 @@ summary:hover { color: var(--text); }
 .ghostty-panel, .browser-panel, .plan-panel, .side-chat-panel { display: flex; flex-direction: column; flex: 1; gap: var(--space-2-5); min-width: 0; min-height: 0; }
 .ghostty-host { position: relative; min-width: 0; min-height: 120px; flex: 1; background: var(--terminal-canvas); overflow: hidden; caret-color: transparent; }
 .ghostty-host textarea { caret-color: transparent; }
+.ghostty-host[data-opens-terminal] { cursor: pointer; }
 .session-terminal, .terminal-owned-panel, .agent-terminal { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; gap: var(--space-2-5); }
 .harness-commands { display: flex; flex-direction: column; flex-shrink: 0; min-width: 0; gap: var(--space-2-5); }
 .harness-commands:has(.ghostty-host) { flex: 1; min-height: 0; }
