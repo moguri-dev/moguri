@@ -346,9 +346,33 @@ tooltip's temporary `aria-describedby`, preserving the control and its action.
 This renderer-only repair adds no dependency, service API, durable field or
 protocol change.
 
-The footer contains profile name, Ask Moguri and Settings in one row. Copilot
-connection status is shown only in Settings / Models / Providers, not the left
-sidebar. Both new right-rail panels follow the actual selected session.
+The footer contains profile name, Ask Moguri and Settings in one row, sitting
+close to the bottom edge. The local service status line appears there only
+while the service is connecting or disconnected; when it is connected the line
+is hidden and `.app-shell` carries `data-service-status`. Copilot connection
+status is shown only in Settings / Models / Providers, not the left sidebar.
+
+An empty Ask Moguri chat (D90; detected by its project-free home folder in
+`moguri-reference/<VERSION>`) shows starter prompts grouped as "Improve my
+setup" and "Learn Moguri". Choosing one only fills the composer; the user
+edits and sends it. Starters are renderer-only and add no service API,
+durable field or protocol change.
+
+Code change opens on the last read it showed in this renderer. The linked
+pull request, its files, timeline, threads and commits (keyed by profile,
+scope, account, repository, number and head SHA) and the workspace Git status
+(keyed by profile, session, workspace and repository) live in bounded
+in-memory LRU caches. A reopen shows them at once with a "Refreshing" status
+and replaces them when the reread finishes. The project's GitHub account
+context is reused, so a reopen needs one GitHub read instead of two, and is
+dropped on any read failure. A failed workspace reread clears its cached
+result rather than presenting stale status as current. Nothing is persisted.
+
+In the user Terminal panel, clicking the empty terminal area does the same as
+**New terminal** (+), but only while no console is shown: none exists or the
+selected one is closed, failed or acknowledged, and opening is allowed. A
+running or unconfirmed console keeps the area, so a click never opens a second
+shell or skips owner inspection. Keyboard users keep the + button. Both new right-rail panels follow the actual selected session.
 
 ## Tooltip dismissal qualification
 

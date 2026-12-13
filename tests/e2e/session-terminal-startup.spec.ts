@@ -42,10 +42,14 @@ test("explicit session navigation opens the newly selected console, preserves ex
     await page.getByLabel("Prompt", { exact: true }).fill("Generated same-session selection cannot replay a launch.");
     await expect.poll(() => sdk.getState().snapshot!.sessions.find((entry) => entry.id === chat.id)?.draft.text).toBe("Generated same-session selection cannot replay a launch.");
     expect(sdk.getState().snapshot!.terminals).toHaveLength(2);
-    const plus = page.getByRole("button", { name: "New terminal", exact: true });
-    await expect(plus).toBeEnabled(); await plus.click();
+    // With only an ended console, clicking the empty terminal area opens one, like +.
+    const area = page.locator(".ghostty-host");
+    await expect(area).toHaveAttribute("data-opens-terminal", "true"); await area.click();
     await expect.poll(() => sdk.getState().snapshot!.terminals.length).toBe(3);
     await expect(input).toHaveAttribute("aria-disabled", "false");
+    // A running console owns the area: clicking it never opens another.
+    await expect(area).not.toHaveAttribute("data-opens-terminal"); await area.click();
+    expect(sdk.getState().snapshot!.terminals).toHaveLength(3);
     await navigation.getByRole("button", { name: "Generated project console", exact: true }).click();
     await expect(input).toHaveAttribute("aria-disabled", "false");
     expect(sdk.getState().snapshot!.terminals.find((entry) => entry.id === first.id)?.pid).toBe(first.pid);

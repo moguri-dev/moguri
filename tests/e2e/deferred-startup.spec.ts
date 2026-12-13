@@ -239,7 +239,7 @@ for (let sample = 0; sample < LATENCY_SAMPLES; sample++) test(`real cold main/ru
         const send = composer?.querySelector<HTMLButtonElement>('button[aria-label="Send"]');
         return shell?.dataset.sessionId === sessionId && input instanceof HTMLTextAreaElement && input.value === text &&
           input.getBoundingClientRect().height > 0 && send && !send.disabled &&
-          shell.querySelector(".connection-line")?.textContent?.trim() === "Local service connected" &&
+          shell.dataset.serviceStatus === "connected" &&
           Array.from(composer?.querySelectorAll('[role="status"]') ?? []).some((node) => node.textContent?.trim() === "Draft saved");
       };
       const observer = new MutationObserver(() => check());

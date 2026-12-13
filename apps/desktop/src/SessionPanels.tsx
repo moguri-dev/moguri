@@ -14,6 +14,7 @@ import { StainlessBrowserRow } from "./StainlessPanel.tsx";
 import { PanelError, panelFailure, type PanelFailure } from "./PanelFailure.tsx";
 import { FileDiffs } from "./UnifiedDiff.tsx";
 import { usePendingWork } from "./pending-work.ts";
+import { RecentCache } from "./recent-cache.ts";
 const CodeView = lazy(() => import("./CodeView.tsx").then((module) => ({ default: module.CodeView })));
 
 export function HomeWriterReview({ sdk, session, snapshot, chooseSession }: { sdk: MoguriSdk; session: Session; snapshot: Snapshot; chooseSession: (id: string) => Promise<void> }) {
@@ -41,23 +42,29 @@ export function HomeWriterReview({ sdk, session, snapshot, chooseSession }: { sd
   </section>;
 }
 
+type WorkspaceChanges = { branch: string; status: string; diff: string };
+const workspaceChanges = new RecentCache<WorkspaceChanges>(30);
+
 export function ChangesPanel({ sdk, session }: { sdk: MoguriSdk; session: Session }) {
   const [repository, setRepository] = useState(""), generation = useRef(0);
-  const [data, setData] = useState<{ branch: string; status: string; diff: string } | null>(null);
+  const cacheKey = JSON.stringify([sdk.profileId, session.id, session.workspaceId, repository]);
+  const [data, setData] = useState<WorkspaceChanges | null>(() => workspaceChanges.get(cacheKey) ?? null);
   const [error, setError] = useState<PanelFailure | null>(null), [loading, setLoading] = useState(false);
+  const read = async () => { const next = await sdk.workspaces.git(session.id, true, repository || undefined); workspaceChanges.set(cacheKey, next); return next; };
   const refresh = async () => {
     if (session.repositories && !repository || !session.projectId && !session.repositories) return;
     const current = ++generation.current;
-    try { const next = await sdk.workspaces.git(session.id, true, repository || undefined); if (generation.current === current) { setData(next); setError(null); } }
+    try { const next = await read(); if (generation.current === current) { setData(next); setError(null); } }
     catch (error) { console.error("Live workspace change refresh failed; the last result stays shown:", error instanceof Error ? error.message : error); }
   };
   const load = async () => {
     setError(null);
-    const current = ++generation.current; setData(null); setLoading(true);
+    // The last read for this exact session, workspace and repository shows at once and is replaced when the reread finishes.
+    const current = ++generation.current, cached = workspaceChanges.get(cacheKey) ?? null; setData(cached); setLoading(!cached);
     if (session.repositories && !repository) { setLoading(false); return; }
     if (!session.projectId && !session.repositories) { setError({ message: "Select a project to inspect file changes.", code: null }); setLoading(false); return; }
-    try { const data = await sdk.workspaces.git(session.id, true, repository || undefined); if (generation.current === current) setData(data); }
-    catch (error) { if (generation.current === current) setError(panelFailure(error, "Git status could not be read.")); }
+    try { const data = await read(); if (generation.current === current) setData(data); }
+    catch (error) { workspaceChanges.delete(cacheKey); if (generation.current === current) { setData(null); setError(panelFailure(error, "Git status could not be read.")); } }
     finally { if (generation.current === current) setLoading(false); }
   };
   useEffect(() => { void load(); return () => { generation.current++; }; }, [session.id, session.workspaceId, session.turnId, repository]);
