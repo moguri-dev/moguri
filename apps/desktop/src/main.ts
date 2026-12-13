@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { createGlobalSkillFolder, ensureConnection, sdkServicePath, globalSkillSources, loadNotificationSoundFile, readConnection, restartMoguriService, reviewServiceStartup, saveArtifactExport, ServiceUpgradeCancelled, stateDirectory, stopMoguriService, waitForStartupService, waitForStorageRelocation, waitForUpdateInstallArm, LoopDelay } from "@moguri-dev/sdk/node";
 import {
   audioBase64, browserUrl, ClientError, defaultNotificationWav, GLOBAL_PROFILE_ID, HtmlPreviewInputSchema, isRecord, MoguriSdk, parse, PROFILE_ID,
-  QUERY_TIMEOUT_MS, QUERY_REPLY_GRACE_MS, sessionLocalFolder, shortcutLabel, type Connection, type NotificationToneKind,
+  COMMAND_TIMEOUT_MS, queryTimeoutMs, QUERY_REPLY_GRACE_MS, sessionLocalFolder, shortcutLabel, type Connection, type NotificationToneKind,
 } from "@moguri-dev/sdk";
 import { AttentionNotifier, notificationToneAllowed, type NotificationTone } from "./notifications.ts";
 import { BrowserAttachmentCleanupError, SessionBrowserHost } from "./agent-browser.ts";
@@ -46,6 +46,17 @@ const nativeReady = Promise.withResolvers<void>();
 const startupBegan = performance.now();
 let startupPhase: DesktopStartupPhase = "window", startupPhaseBegan = startupBegan, startupFinished: number | undefined;
 const startupCompleted: DesktopStartupStatus["completed"] = [];
+/**
+ * The proxy waits one second longer than the renderer's SDK client for the same request, so the client's own deadline,
+ * receipt check and readable error always decide the outcome instead of a shorter cutoff here.
+ */
+const proxyDeadlineMs = (path: string, body: string | undefined): number => {
+  if (path === "/v1/commands") return COMMAND_TIMEOUT_MS + 1000;
+  if (path !== "/v1/query") return 61_000;
+  let type: unknown;
+  try { type = (JSON.parse(body ?? "null") as { type?: unknown } | null)?.type; } catch { type = undefined; }
+  return queryTimeoutMs(type) + QUERY_REPLY_GRACE_MS + 1000;
+};
 const startupPhaseChanged = (phase: DesktopStartupPhase) => {
   const now = performance.now();
   startupCompleted.push({ phase: startupPhase, durationMs: now - startupPhaseBegan });
@@ -279,7 +290,7 @@ else {
             headers: { Authorization: `Bearer ${connection.token}`, Origin: "moguri://app", "Content-Type": "application/json", "X-Moguri-Profile": profileId,
               ...(request.headers.get("X-Moguri-Query-Id") ? { "X-Moguri-Query-Id": request.headers.get("X-Moguri-Query-Id")! } : {}) },
             ...(body !== undefined ? { body } : {}),
-            signal: AbortSignal.any([request.signal, AbortSignal.timeout(url.pathname === "/v1/query" ? QUERY_TIMEOUT_MS + QUERY_REPLY_GRACE_MS : 20_000)]),
+            signal: AbortSignal.any([request.signal, AbortSignal.timeout(proxyDeadlineMs(url.pathname, body))]),
             redirect: "error",
           });
           const headers = new Headers(response.headers);
@@ -500,7 +511,7 @@ else {
         if (!destination) throw new Error("Hidden relocation checks require a generated destination. No personal folder picker was opened.");
         return destination;
       }
-      const result = await dialog.showOpenDialog(mainWindow!, { title: "Choose the parent folder for Moguri's encrypted data", properties: ["openDirectory"] });
+      const result = await dialog.showOpenDialog(mainWindow!, { title: "Choose the parent folder for Moguri's encrypted data", properties: ["openDirectory", "showHiddenFiles"] });
       return result.canceled || !result.filePaths[0] ? null : join(result.filePaths[0], "Moguri Data");
     });
     ipcMain.handle("moguri:relocate-storage", async (event, path: unknown, expectedDigest: unknown) => {
@@ -553,7 +564,7 @@ else {
       trusted(event);
       if (purpose !== undefined && purpose !== "import" && purpose !== "clone" && purpose !== "workspace") throw new Error("Choose an import, clone or workspace folder explicitly.");
       const title = purpose === "clone" ? "Choose the parent folder for this clone" : purpose === "workspace" ? "Choose the workspace folder that holds your repositories" : "Import a local project folder";
-      const result = await dialog.showOpenDialog(mainWindow!, { title, message: purpose === "workspace" ? "Moguri will read this folder to find Git repositories." : undefined, buttonLabel: purpose === "workspace" ? "Choose folder" : undefined, properties: ["openDirectory"] });
+      const result = await dialog.showOpenDialog(mainWindow!, { title, message: purpose === "workspace" ? "Moguri will read this folder to find Git repositories." : undefined, buttonLabel: purpose === "workspace" ? "Choose folder" : undefined, properties: ["openDirectory", "showHiddenFiles"] });
       return result.canceled ? null : result.filePaths[0] ?? null;
     });
     ipcMain.handle("moguri:choose-file", async (event, projectPath: unknown) => {
@@ -570,7 +581,7 @@ else {
         throw new Error("Choose a file or folder with a short title.");
       }
       const extensions = input.extensions as string[] | undefined;
-      const result = await dialog.showOpenDialog(mainWindow!, { title: input.title, properties: [input.kind === "folder" ? "openDirectory" : "openFile"],
+      const result = await dialog.showOpenDialog(mainWindow!, { title: input.title, properties: [input.kind === "folder" ? "openDirectory" : "openFile", "showHiddenFiles"],
         ...(typeof input.defaultPath === "string" ? { defaultPath: input.defaultPath } : {}),
         ...(extensions?.length ? { filters: [{ name: "Supported files", extensions }] } : {}) });
       return result.canceled ? null : result.filePaths[0] ?? null;

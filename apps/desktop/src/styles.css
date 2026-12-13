@@ -1961,6 +1961,8 @@ summary:hover { color: var(--text); }
 .plan-checklist-progress > small { grid-column: 1 / 4; grid-row: 3; color: var(--muted); }
 .workspace-plan-toggle { display: inline-flex; align-items: center; gap: var(--space-1-5); margin-block: var(--space-4); padding-inline: 0; }
 .workspace-plan-toggle svg { width: 12px; height: 12px; }
+.plan-kanban-link { display: inline-flex; align-items: center; gap: var(--space-1-5); margin-block-end: var(--space-3); padding-inline: 0; }
+.plan-kanban-link svg { width: 14px; height: 14px; }
 @media (max-width: 760px) {
   .app-shell.context-maximized { grid-template-columns: var(--nav-width, 180px) 0 minmax(0, 1fr) 40px; }
   .context-maximized .project-nav { display: flex; position: relative; width: auto; top: auto; bottom: auto; box-shadow: none; }

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { cancelledByApp } from "./cancelled.ts";
 import { ClientError, runningSessionNames, runningSessions, sessionShortId, compareSessionPrompts, compareSessions, compareSessionPriority, defaultBoard, defaultProjectConfiguration, fuzzyMatch, kanbanPreferences, sessionIndicator, sessionLocalFolder, sessionNavigationStatus, sessionOrderScope, sessionTitle, type SessionNavigationStatus, type SessionPromptOrder, type MoguriSdk, type NavigationFolder, type Project, type ProjectConfiguration, type Session, type Snapshot, type ProjectArtifactChoice, type ProjectArtifactPreview } from "@moguri-dev/sdk";
 import type { ArtifactMaterialization, BulkSessionAction } from "@moguri-dev/sdk";
 import { ArtifactRepositoryCopy } from "./ArtifactRepositoryCopy.tsx";
@@ -55,7 +56,7 @@ const projectDrop = (sourceFolder: string | null, target: ProjectPosition, ratio
   if (ratio >= 0.3 && ratio <= 0.7) return { kind: "new-group" };
   return sourceFolder === null ? { kind: "order", edge: ratio < 0.3 ? "before" : "after" } : null;
 };
-export function WorkspaceNavigation({ sdk, snapshot, selectedId, archived, issues = false, busy, chooseSession, chooseProject, startSession, openKanban, settings, terminal, modal, allow, prepareSession,
+export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archived, issues = false, busy, chooseSession, chooseProject, startSession, openKanban, settings, terminal, modal, allow, prepareSession,
   sessionActionRequest, onSessionActionRequestHandled, projectActionRequest, onProjectActionRequestHandled, setupSandbox }: {
   sdk: MoguriSdk; snapshot: Snapshot; selectedId: string | null; archived: boolean; busy: boolean;
   /** The Issues tab: only projects whose Kanban has open issues. */
@@ -69,6 +70,9 @@ export function WorkspaceNavigation({ sdk, snapshot, selectedId, archived, issue
   projectActionRequest?: { projectId: string; action: "relocate" | "remove-project"; nonce: number } | null; onProjectActionRequestHandled?: (nonce: number) => void;
   setupSandbox?: () => void;
 }) {
+  const actions = useSessionActions(sdk, current, { prepare: prepareSession, inspect: chooseSession });
+  // Sessions being archived or deleted leave every list at once; the service's snapshot catches up in the background.
+  const snapshot = useMemo(() => actions.hidden.size ? { ...current, sessions: current.sessions.filter((session) => !actions.hidden.has(session.id)) } : current, [current, actions.hidden]);
   const [edit, setEdit] = useState<Edit | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; title: string; source: Session["titleSource"]; revision: Session["titleRevision"] } | null>(null);
   const renameFocus = useRef<string | null>(null);
@@ -88,8 +92,8 @@ export function WorkspaceNavigation({ sdk, snapshot, selectedId, archived, issue
   const [selection, setSelection] = useState<{ projectId: string | null; ids: string[] } | null>(null);
   const [groupOverview, setGroupOverview] = useState<string | null>(null);
   const [bulkRequest, setBulkRequest] = useState<{ action: BulkSessionAction; nonce: number } | null>(null);
-  const [bulkBusy, setBulkBusy] = useState(false), [creatingTarget, setCreatingTarget] = useState<string | null>(null);
-  const bulkNonce = useRef(0), creating = useRef(false);
+  const [bulkBusy, setBulkBusy] = useState(false), [creatingTargets, setCreatingTargets] = useState<ReadonlySet<string>>(new Set());
+  const bulkNonce = useRef(0), creating = useRef(new Set<string>());
   const priority = (a: Session, b: Session) => promptOrder === "default" ? compareSessionPriority(a, b, snapshot) : compareSessionPrompts(a, b, promptOrder);
   const bulk = (projectId: string | null) => selection?.projectId === projectId &&
     <BulkSessionActions sdk={sdk} snapshot={snapshot} ids={selection.ids} clear={() => { setSelection(null); setBulkRequest(null); }} prepare={prepareSession} modal={modal}
@@ -181,7 +185,6 @@ export function WorkspaceNavigation({ sdk, snapshot, selectedId, archived, issue
   const dragging = useRef<{ source: SessionPosition; siblings: SessionPosition[]; profileId: string } | null>(null);
   const projectDrag = useRef<ProjectDragIntent | null>(null);
   const [ordering, setOrdering] = useState(false), orderPending = useRef(false);
-  const actions = useSessionActions(sdk, snapshot, { prepare: prepareSession, inspect: chooseSession });
   const { missing: missingFolders, notice: missingNotice } = useMissingProjects(sdk, snapshot);
   const handledSessionAction = useRef<number | null>(null);
   useEffect(() => {
@@ -200,13 +203,14 @@ export function WorkspaceNavigation({ sdk, snapshot, selectedId, archived, issue
   }, [edit]);
   useEffect(() => { if (menu && !(menu.kind === "project" ? snapshot.projects : menu.kind === "folder" ? snapshot.projectFolders : snapshot.sessions).some((entry) => entry.id === menu.id)) setMenu(null); }, [menu, snapshot.projects, snapshot.projectFolders, snapshot.sessions]);
   useEffect(() => { modal(Boolean(edit || renaming || menu || foldersMenu || startMenu || controlsOpen || actions.reviewing || actions.busy)); return () => modal(false); }, [edit, renaming, menu, foldersMenu, startMenu, controlsOpen, actions.reviewing, actions.busy, modal]);
-  const run = async (operation: () => Promise<unknown>) => { setError(""); try { await operation(); } catch (error) { setError(error instanceof Error ? error.message : "Workspace action failed."); } };
+  const run = async (operation: () => Promise<unknown>) => { setError(""); try { await operation(); } catch (error) { if (!cancelledByApp(error)) setError(error instanceof Error ? error.message : "Workspace action failed."); } };
   const open = (value: Edit) => { if (allow()) setEdit(value); };
-  const canCreate = !busy && !actions.busy && !bulkBusy && creatingTarget === null && sdk.getState().status === "connected";
+  // Starting a chat stays available while unrelated work runs: only the same target's own pending start, a bulk action or a lost connection disables it.
+  const canCreate = !actions.busy && !bulkBusy && sdk.getState().status === "connected";
   const create = (target: string, operation: () => Promise<unknown>) => {
-    if (creating.current) return;
-    creating.current = true; setCreatingTarget(target);
-    void run(operation).finally(() => { creating.current = false; setCreatingTarget(null); });
+    if (creating.current.has(target)) return;
+    creating.current.add(target); setCreatingTargets(new Set(creating.current));
+    void run(operation).finally(() => { creating.current.delete(target); setCreatingTargets(new Set(creating.current)); });
   };
   const toggleProject = (id: string) => {
     refreshPullRequests(id);
@@ -544,8 +548,8 @@ export function WorkspaceNavigation({ sdk, snapshot, selectedId, archived, issue
           }
         }}><span className="project-color" style={{ color: configuration.color }}><Icon name={collapsedProjects.has(project.id) ? "Files" : "FolderOpen"} /></span><span className="project-label">{project.name}</span>
         {missingFolders.has(project.id) && <span className="project-missing" role="img" aria-label="Folder not found" title="This project's folder can't be found. Review it in Settings > Repositories."><Icon name="Attention" /></span>}</button>
-      {!archived && <button type="button" className="icon-button project-new-session" aria-label={`New session in ${project.name}`} title="New session" aria-busy={creatingTarget === project.id}
-        aria-haspopup="menu" aria-expanded={startMenu?.id === project.id} disabled={!canCreate} onClick={(event) => {
+      {!archived && <button type="button" className="icon-button project-new-session" aria-label={`New session in ${project.name}`} title="New session" aria-busy={creatingTargets.has(project.id)}
+        aria-haspopup="menu" aria-expanded={startMenu?.id === project.id} disabled={!canCreate || creatingTargets.has(project.id)} onClick={(event) => {
           if (startMenu?.id === project.id) { setStartMenu(null); return; }
           const bounds = event.currentTarget.getBoundingClientRect();
           setStartMenu({ kind: "project", id: project.id, x: bounds.left, y: bounds.bottom, anchor: event.currentTarget, trigger: event.currentTarget });
@@ -618,8 +622,8 @@ export function WorkspaceNavigation({ sdk, snapshot, selectedId, archived, issue
       {page("prompt-ordered", flatSessions, 20).map((session) => <div key={session.id}>{renderSession(session, 0, sessionLocation(session))}</div>)}
       {more("prompt-ordered", flatSessions.length, 20, "sessions")}</section> : <>
     {(!matches && !archived || general.length > 0) && !issues && <section className="project-group general-chats" aria-label="Chats" onDragOver={(event) => dragHeader(event, null)} onDrop={(event) => detach(event, null)}><header className="project-row"><button className="project-name" onClick={() => chooseProject(null)}><Icon name="Side chat" /><span className="project-label">Chats</span></button>
-      <button type="button" className="icon-button" aria-label="New chat" title="New chat" aria-busy={creatingTarget === "chats"}
-        disabled={!canCreate || archived} onClick={() => create("chats", async () => { await startSession(null); setSelection(null); setBulkRequest(null); })}><Icon name="Plus" /></button></header>{bulk(null)}{generalTree(null)}</section>}
+      <button type="button" className="icon-button" aria-label="New chat" title="New chat" aria-busy={creatingTargets.has("chats")}
+        disabled={!canCreate || archived || creatingTargets.has("chats")} onClick={() => create("chats", async () => { await startSession(null); setSelection(null); setBulkRequest(null); })}><Icon name="Plus" /></button></header>{bulk(null)}{generalTree(null)}</section>}
     {projects.filter((project) => !folder(project).folderId).map(renderProject)}
     {snapshot.projectFolders.slice().sort((a, b) => a.order - b.order).filter((group) => !matches && !archived && !issues || projects.some((project) => folder(project).folderId === group.id) || !issues && general.some((session) => session.projectFolderId === group.id)).map((group) =>
       <details className="project-folder" key={group.id} open={!collapsedFolders.has(group.id)} onDragOver={(event) => dragProjectGroup(event, group)} onDrop={(event) => dropProjectGroup(event, group)}

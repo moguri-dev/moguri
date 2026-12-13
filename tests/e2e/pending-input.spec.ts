@@ -7,7 +7,7 @@ import { setupFixture } from "../fixture.ts";
 const require = createRequire(import.meta.url);
 test.skip(process.platform !== "darwin", "Pending input uses a generated hidden desktop.");
 
-for (const outcome of ["accepted", "refused"] as const) test(`an immediately visible sending row preserves the original input until it is ${outcome}`, async () => {
+for (const outcome of ["accepted", "refused"] as const) test(`a sent input shows at once as a normal message and preserves the original input until it is ${outcome}`, async () => {
   const fixture = await setupFixture({ responseMode: "text" }), gate = Promise.withResolvers<void>();
   await fixture.configure();
   const dispatch = fixture.service.controller.dispatch.bind(fixture.service.controller);
@@ -32,12 +32,14 @@ for (const outcome of ["accepted", "refused"] as const) test(`an immediately vis
     await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
     const began = performance.now();
     await page.getByRole("button", { name: "Send", exact: true }).click();
-    const pending = page.getByRole("article", { name: "Pending message", exact: true });
+    const pending = page.locator(".sent-input");
     await expect(pending).toBeVisible({ timeout: 1000 });
     const visibleMs = performance.now() - began;
     expect(visibleMs).toBeLessThan(1000);
     await expect(pending).toContainText(original);
-    await expect(pending.getByRole("status")).toContainText("Awaiting service acknowledgement");
+    await expect(pending.getByRole("article", { name: "User prompt", exact: true })).toContainText(original);
+    await expect(pending.getByRole("status").first()).toContainText("Sending message...");
+    await expect(page.getByText("Not yet acknowledged", { exact: true })).toHaveCount(0);
     await expect(prompt).toHaveValue("");
     await expect.poll(() => entered).toBe(true);
     expect(fixture.session().messages).toHaveLength(0);
