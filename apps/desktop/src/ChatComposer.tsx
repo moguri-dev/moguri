@@ -63,6 +63,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
   inputLabel?: string; autoFocus?: boolean; onPendingChange?: (pending: boolean) => void; onVoiceSettings?: () => void;
 }) {
   const draft = useSyncExternalStore(editor.subscribe, editor.getState, editor.getState);
+  const submittedNative = useRef<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null), dictated = useRef<DraftDictation | null>(null);
   // The box grows with its text up to a few more lines; Enlarge gives a taller, drag-resizable box until it's restored.
   const [enlarged, setEnlarged] = useState(false);
@@ -191,6 +192,8 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
   const canQueue = canQueueDraft(draft), canSend = canSendDraft(draft);
   const slashOpen = isSlash && !/\s/.test(draft.text) && dismissedSlash !== draft.text;
   useEffect(() => { setDismissedSlash(null); }, [draft.text]);
+  // A send empties the editor at once. Text the editor never rendered (a native value set just before Enter) must leave the box too.
+  useEffect(() => { if (input.current && input.current.value !== draft.text) input.current.value = draft.text; }, [draft]);
   const slashScope = JSON.stringify([client.profileId, session.id, session.controls.env, snapshot.settings.revision, snapshot.registry.map((entry) => [entry.id, entry.revision])]);
   useEffect(() => {
     if (!slashOpen) return;
@@ -462,7 +465,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
       <textarea ref={input} autoFocus={autoFocus} id={`prompt-${session.id}`} rows={pendingQuestion ? 1 : undefined} aria-controls={suggestions.length ? slashListId : undefined}
         aria-autocomplete={suggestions.length ? "list" : undefined} aria-haspopup={suggestions.length ? "listbox" : undefined}
         aria-activedescendant={suggestions[slashOption] ? `${slashListId}-${slashOption}` : undefined}
-        placeholder={answering ? question?.allowFreeform ? "Type your answer..." : "Choose one of the offered answers above..." : session.kind === "metachat" ? "Ask about Moguri settings..." : session.kind === "side" ? "Ask about the main conversation..." : project ? "Ask anything about this project..." : "Ask anything..."} value={draft.text} disabled={session.status === "archived"} onChange={(event) => editor.edit(event.target.value)}
+        placeholder={answering ? question?.allowFreeform ? "Type your answer..." : "Choose one of the offered answers above..." : session.kind === "metachat" ? "Ask about Moguri settings..." : session.kind === "side" ? "Ask about the main conversation..." : project ? "Ask anything about this project..." : "Ask anything..."} value={draft.text} disabled={session.status === "archived"} onChange={(event) => { submittedNative.current = null; editor.edit(event.target.value); }}
         onPaste={(event) => {
           const files = Array.from(event.clipboardData.files);
           if (!files.length) {
@@ -490,7 +493,9 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
             if (!action) return;
             event.preventDefault();
             const text = event.currentTarget.value;
-            if (text !== draft.text && text !== editor.getState().text) editor.edit(text);
+            // A repeated Enter still sees the native text its first Enter already submitted: drop it instead of typing it again.
+            if (submittedNative.current === text && text !== editor.getState().text) { event.currentTarget.value = editor.getState().text; return; }
+            if (text !== draft.text && text !== editor.getState().text) { editor.edit(text); submittedNative.current = text; } else submittedNative.current = null;
             const current = editor.getState();
             if (current.text.startsWith("!") ? canRunShell(current) : current.text.startsWith("/") || action === "hold" ? canQueueDraft(current) : failedRequest ? canRetry : needsResume ? canResume : canSendDraft(current)) submit(undefined, action === "hold");
           }

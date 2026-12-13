@@ -136,7 +136,7 @@ export function useSessionActions(sdk: MoguriSdk, snapshot: Snapshot, options: {
         setConfirmed(false); setReview((open) => leaving.length && open ? open : { ...value, skipCleanup: true }); setError(`${error.message}\nConfirm again to delete it without cleanup.`);
       } else {
         setError(error instanceof Error ? error.message : "The session action failed. Unconfirmed work and retained artifacts were preserved.");
-        if (leaving.length) value.owner?.settle("failed");
+        if (leaving.length) { setReview((open) => open ?? value); value.owner?.settle("failed"); }
       }
     } finally { if (activeRun.current === run) { activeRun.current = null; pending.current = false; setBusy(false); } }
   };

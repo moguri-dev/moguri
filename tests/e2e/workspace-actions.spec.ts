@@ -205,7 +205,7 @@ test("fenced-code copy stays reachable after horizontal scrolling while inline c
       expect(placement.top).toBeGreaterThanOrEqual(0); expect(placement.top).toBeLessThanOrEqual(12);
       expect(placement.right).toBeGreaterThanOrEqual(0); expect(placement.right).toBeLessThanOrEqual(12);
     }
-    await response.locator("a > code").click();
+    await response.locator("a > code").click({ modifiers: ["ControlOrMeta"] });
     const values = await app.evaluate(({ ipcMain }) => new Promise<{ copies: string[]; links: string[] }>((resolve) => { ipcMain.emit("generated-snippet-observation", null, resolve); }));
     expect(values).toEqual({ copies: [code, thoughtCode], links: ["https://example.invalid/generated-script"] });
     expect(fixture.requests).toHaveLength(1);
