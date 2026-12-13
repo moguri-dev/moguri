@@ -10,13 +10,17 @@ const statuses: Array<{ value: SessionNavigationStatus; label: string }> = [
 const orders: Array<{ value: SessionPromptOrder; label: string }> = [
   { value: "default", label: "Default order" }, { value: "newest", label: "Newest prompt first" }, { value: "oldest", label: "Oldest prompt first" },
 ];
-export function SessionNavigationControls({ search, changeSearch, filters, changeFilters, order, changeOrder, statusId, menuChanged, children }: {
+export function SessionNavigationControls({ search, changeSearch, filters, changeFilters, order, changeOrder, statusId, menuChanged, saved, children }: {
+  /** The saved-filters dropdown, shown next to Filter. */
+  saved?: ReactNode;
   search: string; changeSearch: (value: string) => void; filters: SessionNavigationStatus[]; changeFilters: (values: SessionNavigationStatus[]) => void;
   order: SessionPromptOrder; changeOrder: (value: SessionPromptOrder) => void; statusId: string; menuChanged: (open: boolean) => void; children: ReactNode;
 }) {
   const [searchOpen, setSearchOpen] = useState(false), input = useRef<HTMLInputElement>(null), trigger = useRef<HTMLButtonElement>(null), id = useId();
   const [menu, setMenu] = useState<(WorkspaceMenuPoint & { kind: "filter" | "order" }) | null>(null);
   useEffect(() => { menuChanged(Boolean(menu)); return () => menuChanged(false); }, [Boolean(menu), menuChanged]);
+  // A saved filter can bring search text: show it, so the user sees why the list is narrowed.
+  useEffect(() => { if (search) setSearchOpen(true); }, [search]);
   const close = (restore = true) => { const anchor = menu?.anchor; setMenu(null); if (restore) queueMicrotask(() => { if (anchor?.isConnected) anchor.focus(); }); };
   const open = (kind: "filter" | "order", anchor: HTMLButtonElement) => {
     if (menu?.kind === kind) { close(); return; }
@@ -32,6 +36,7 @@ export function SessionNavigationControls({ search, changeSearch, filters, chang
       <button type="button" className="icon-button" aria-label="Order sessions" title="Order by the latest sent prompt; unsent chats use creation time"
         aria-description="Shows one flat list of sessions from every project, group and folder by newest or oldest latest-prompt time; unsent chats use creation time." aria-haspopup="menu"
         aria-expanded={menu?.kind === "order"} aria-pressed={order !== "default"} onClick={(event) => open("order", event.currentTarget)}><Icon name="Sort" /></button>
+      {saved}
       {(filters.length > 0 || order !== "default") && <button type="button" className="quiet nav-reset" aria-label="Reset session filters and ordering"
         onClick={() => { changeFilters([]); changeOrder("default"); }}>Reset</button>}
       {children}

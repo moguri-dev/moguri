@@ -57,11 +57,20 @@ export function PhoneSettings({ sdk }: { sdk: MoguriSdk }) {
     "On, but not listening.";
   return <section aria-label="Phone">
     <SettingsHelp label="More about this setting" target={<h2><IntegrationTitle id="phone">Phone</IntegrationTitle></h2>}>Steer chats from your phone through
-      Tailscale Serve. A paired phone can read chats, send, steer or queue prompts, stop work and answer questions or one-off approvals. It can't change
+      Tailscale Serve. A paired phone can read chats, send, steer or queue prompts, stop work and answer questions or one-off approvals. Terminals and
+      notifications are separate switches below, both off until you turn them on. It can't change
       settings, permissions, credentials, autonomy or Envs, and it only reaches Moguri while this Mac is awake and on your tailnet.</SettingsHelp>
     <label className="check-setting"><SettingsInput type="checkbox" aria-label="Let paired phones reach Moguri" checked={settings.enabled}
       disabled={busy || !settings.allowedLogins.length && !settings.enabled} onChange={(event) => void configure({ enabled: event.target.checked })} />Let paired phones reach Moguri</label>
     <p className="fine-print" role="status">{state}</p>
+    <label className="check-setting"><SettingsInput type="checkbox" aria-label="Let paired phones use session terminals" checked={settings.terminals === true}
+      disabled={busy} onChange={(event) => void configure({ terminals: event.target.checked })} />Let paired phones use session terminals</label>
+    <p className="fine-print">A paired phone can open a terminal in a session's folder, run commands there as you and read their output, with no approval step.
+      It can also read the commands an agent ran. Turn this on only for phones you trust like your keyboard.</p>
+    <label className="check-setting"><SettingsInput type="checkbox" aria-label="Notify paired phones" checked={settings.notifications === true}
+      disabled={busy} onChange={(event) => void configure({ notifications: event.target.checked })} />Notify paired phones</label>
+    <p className="fine-print">When a session needs input, finishes or fails. A notification never carries a title, prompt, path or output. Each phone also
+      turns notifications on for itself; browsers receive them through their vendor's push service, the Android app through its own connection.</p>
     {status.diagnostic && <Alert as="p" tone="warning" className="settings-warning">{status.diagnostic}</Alert>}
     {!settings.allowedLogins.length && <p className="fine-print">Add your Tailscale login first. Only these logins can pair or use a phone.</p>}
 

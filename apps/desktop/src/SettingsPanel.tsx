@@ -31,6 +31,7 @@ import { OtlpSettings } from "./OtlpSettings.tsx";
 import { StorageSettings } from "./StorageSettings.tsx";
 import { VirtualDiskSettings } from "./VirtualDiskSettings.tsx";
 import { PhoneSettings } from "./PhoneSettings.tsx";
+import { VideoSettings, WorktreeSettings } from "./WorkspaceSettings.tsx";
 import { UpdateSettings } from "./UpdateSettings.tsx";
 import { AboutSettings } from "./AboutSettings.tsx";
 import { SETTINGS_GROUPS, searchSettings, settingsGroupOf, type SettingsGroup, type SettingsTab } from "./settings-catalog.ts";
@@ -888,6 +889,8 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
               session={session?.projectId === configurationProject.id ? session : undefined} snapshot={snapshot} onDirty={setProjectDirty} openTerminal={openTerminal} openSession={openSession} /> :
             !configurationProjectId && <p>{snapshot.projects.length ? "Choose a registered project to configure." : "No registered projects in this profile."}</p>}
         </>}</>;
+      case "worktrees": return <WorktreeSettings value={draft.workspace} disabled={saving} commit={(value) => commitSection("workspace", value)} />;
+      case "video": return <VideoSettings value={draft.video} disabled={saving} commit={(value) => commitSection("video", value)} />;
       case "retention": return <>{<><SettingsHelp label="More about this setting" target={<h2>Archived-session retention</h2>}>Deleting a session, or merging its linked PR, also deletes its candidate proposals; archiving keeps them. Artifacts, applied code, worktrees and PRs stay.</SettingsHelp>
           <h3>Encrypted storage</h3><p className="path">{runtime?.directory ?? "Reading the data directory..."}</p>
           <StorageSettings sdk={sdk} disabled={dirty || saving || otherNestedDirty} onBusy={setStorageBusy} prepareMaintenance={prepareMaintenance} />

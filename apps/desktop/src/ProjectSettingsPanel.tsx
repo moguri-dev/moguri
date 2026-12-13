@@ -1,3 +1,4 @@
+import { DiscoveredConfig } from "./DiscoveredConfig.tsx";
 import { SettingsHelp, SettingsInput, SettingsTextarea } from "./SettingsFields.tsx";
 import { useEffect, useRef, useState } from "react";
 import { defaultProjectConfiguration, defaultProjectSettings, effectivePrTourPrompt, parse, ProjectSettingsSchema, ProjectWorkspaceModeSchema, ProjectPullRequestModeSchema, ProjectScreenshotModeSchema, ProjectInstallerModeSchema, WORKFLOW_GUIDANCE_FIELDS, type InstallerCandidate, type RunnerCandidate, type ProjectRepositoryLayout, type WorkflowGuidance, type MoguriSdk, type Project, type ProjectSettings, type Session, type Snapshot } from "@moguri-dev/sdk";
@@ -268,6 +269,8 @@ export function ProjectSettingsPanel({ sdk, project, session, snapshot, onDirty,
     {saveButton("porto", "Save Porto settings")}
     <SettingsHelp label="More about this setting" target={<button disabled={dirty || busy || !values.porto.enabled} onClick={() => void run(async () => (await sdk.projects.porto(project.id)).output)}>Read Porto inventory</button>}>Lists services from your installed Porto CLI without starting or stopping anything. Set the preview port yourself; Moguri doesn't manage Porto services.</SettingsHelp>
 
+    <h3>Agent configuration found</h3>
+    <DiscoveredConfig sdk={sdk} projectId={project.id} />
     <h3>Repository instructions and MCP</h3>
     <div className="project-settings-grid"><div><label className="setting-field">Instructions file<SettingsInput value={values.instructionsPath} onChange={(event) => change("instructionsPath", event.target.value)} /></label>{saveButton("instructionsPath", "Save instructions path")}</div>
       <div><label className="setting-field">MCP file<SettingsInput value={values.mcpPath} onChange={(event) => change("mcpPath", event.target.value)} /></label>{saveButton("mcpPath", "Save MCP path")}</div></div>

@@ -1034,6 +1034,19 @@ client from `Contents/Resources/moguri-phone`; `npm run desktop` and
 `npm start` point the service at `node_modules/@moguri-dev/mobile-client/dist`
 through `MOGURI_PHONE_CLIENT_DIR`.
 
+Two more switches on the same page are off until you turn them on:
+
+- **Let paired phones use session terminals.** The phone can open a terminal in
+  a session's own folder, type commands that run on this Mac as you (no
+  approval step) and read their output. It can also read the commands an agent
+  ran and their output. No other folder, no project scripts.
+- **Notify paired phones.** A phone is told when a session needs input,
+  finishes or fails. The message carries only that kind and the session's ID:
+  never a title, prompt, path or output. Each phone then turns notifications on
+  for itself. Browsers get them through Web Push (their vendor's push service
+  sees that a message was sent, not what it means); the Android app keeps its
+  own connection to the gateway and uses no push service.
+
 The client and the SDK must use the same protocol, or the phone refuses to pair.
 When bumping the `@moguri-dev/sdk` pin to a new protocol, also bump
 `@moguri-dev/mobile-client` to a release built for it.
@@ -1079,6 +1092,57 @@ To check a development build from a source checkout, start the service with
 9. **Record** the numbers in the mobile client's `docs/phase-0-spike.md`.
 10. **Clean up:** unpair the phone, run `/phone off` and
     `tailscale serve reset`.
+
+## Worktrees, saved filters, video and media
+
+**Where sessions work** (**Settings > Sessions > Worktrees**, SDK D99). One
+setting, three choices, for new sessions:
+
+| Choice | Where the work happens |
+| --- | --- |
+| Worktrees in your Moguri folder (default) | `~/.moguri/worktrees/<repository>/wt-<topic>`, or the folder you pick |
+| Worktrees inside the repository | `<repository>/.moguri/worktrees/wt-<topic>`; the first pull request adds that folder to `.gitignore` |
+| Work directly in the repository | Your own checkout, on local branches; one session at a time |
+
+A project's own worktree setting wins over this one. Moguri enforces the place
+in code: an agent's `git worktree add` anywhere else is refused, with the right
+path in the refusal. Worktrees a session made are removed when the session is
+archived or deleted, if they hold no uncommitted work. **Remove unused
+worktrees after (days)** (default 14, 0 turns it off) removes one that nothing
+touched for that long and that has no uncommitted work.
+
+**Give each session a temporary folder** (on by default) lets a session write
+throwaway files to its own folder under the system temporary directory. It is
+deleted when the session is archived or deleted.
+
+**Saved filters.** In the session list, search or filter, open the bookmark
+button, name the filter and **Save**. The dropdown is searchable: type to
+narrow, press Enter or click to apply. A filter holds the search words, the
+status filters and the order, as one line such as
+`parser status:progress order:newest`. Filters are saved in the profile.
+
+**Video attachments** (**Settings > Sessions > Video attachments**). Attach a
+video like any file. Every model gets it as frames sampled at 5 per second by
+default (fewer for a long video, up to **Most frames per video**), laid out on
+contact sheets, plus a transcript of its audio made on this Mac. Needs `ffmpeg`
+and `ffprobe` on the `PATH`.
+
+**Media in replies.** When a model's reply shows an image or a video from the
+session's workspace with a Markdown image (`![demo](out/demo.mp4)`), Moguri
+shows it inline: PNG, JPEG, GIF, WebP, MP4, WebM and MOV up to 24 MiB. Remote
+images are never fetched. For UI changes, agents attach before/after
+screenshots to the pull request, folded into a details block when there are
+more than three.
+
+**Agent configuration found** in **Settings > General > Project** lists what
+Moguri found for the project, strongest first: shared files (`AGENTS.md`,
+`mcp.json`), then the format of the model's own tool, then `.moguri`, then
+`.agents`, `.github`, `.claude`, `.codex` and `.cursor`, in the repository, the
+workspace folder and your home folder.
+
+**Updates** now patch the installed app: only changed files are downloaded and
+unchanged ones are reused, with a full download as the fallback. **Settings >
+General** shows the percentage, the bytes and how much was reused.
 
 ## Interrupted chats after a restart
 

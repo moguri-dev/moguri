@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { MoguriSdk, UpdateInstallReview, UpdateStatus } from "@moguri-dev/sdk";
+import type { MoguriSdk, UpdateInstallReview, UpdateProgress, UpdateStatus } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { SettingsHelp } from "./SettingsFields.tsx";
 
@@ -14,7 +14,7 @@ export function updateSummary(status: UpdateStatus | null): string {
   const version = operation.release?.manifest.version;
   switch (operation.status) {
     case "checking": return "Checking for updates…";
-    case "downloading": return `Downloading Moguri ${version ?? "update"}…`;
+    case "downloading": return `${status.progress?.phase === "patching" ? "Patching to" : status.progress?.phase === "verifying" ? "Verifying" : "Downloading"} Moguri ${version ?? "update"}…`;
     case "cancelling": return "Cancelling the update…";
     case "ready": return `Moguri ${version} is downloaded and verified.`;
     case "installing": return `Installing Moguri ${version}…`;
@@ -22,6 +22,14 @@ export function updateSummary(status: UpdateStatus | null): string {
     case "cancelled": return "The update was cancelled.";
     default: return operation.diagnostic ?? "The update didn't finish. Check again.";
   }
+}
+
+const megabytes = (bytes: number) => `${(bytes / 1_048_576).toFixed(bytes < 10_485_760 ? 1 : 0)} MB`;
+/** "42% · 31 of 74 MB · 120 MB reused from this version": the download or patch as it runs. */
+export function updateProgressText(progress: UpdateProgress): string {
+  if (progress.totalBytes <= 0) return progress.phase === "checking" ? "Checking…" : "Starting…";
+  const reused = progress.reusedBytes > 0 ? ` · ${megabytes(progress.reusedBytes)} reused from this version` : "";
+  return `${progress.percent}% · ${megabytes(progress.receivedBytes)} of ${megabytes(progress.totalBytes)}${reused}`;
 }
 
 /**
@@ -53,6 +61,9 @@ export function UpdateActions({ sdk, disabled, prepareMaintenance, onBusy }: {
   const ready = operation?.status === "ready";
   return <div className="update-actions">
     <p role="status">{updateSummary(status)}{operation?.diagnostic && !["failed", "partial"].includes(operation.status) ? ` ${operation.diagnostic}` : ""}</p>
+    {status?.progress && owned && <div className="update-progress">
+      <progress max={100} value={status.progress.totalBytes > 0 ? status.progress.percent : undefined} aria-label="Update progress" aria-valuetext={updateProgressText(status.progress)} />
+      <span aria-hidden="true">{updateProgressText(status.progress)}</span></div>}
     <div className="button-row">
       <button type="button" disabled={disabled || busy || owned || !status?.enabled} aria-label="Check for updates now"
         onClick={() => void run(async () => { setReview(null); await sdk.application.updates.check(); await refresh(); })}>Check for updates</button>

@@ -1,4 +1,5 @@
-import { createContext, useContext, useMemo, type ComponentProps } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ComponentProps } from "react";
+import { mediaBlob, workspaceMediaPath } from "./workspace-media.ts";
 import { remarkReferenceLinks } from "./reference-links.ts";
 import Markdown, { type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -7,6 +8,9 @@ import { CopyButton } from "./CopyButton.tsx";
 /** `external` is true when the user held Cmd/Ctrl (or middle-clicked): open in their default browser instead of Moguri's. */
 export type OpenLink = (href: string, external: boolean) => void;
 const OpenLinkContext = createContext<OpenLink | null>(null);
+/** Reads an image or video from the session's own workspace. Absent outside a session's assistant messages. */
+export type LoadMedia = (path: string) => Promise<{ mimeType: string; data: string }>;
+const LoadMediaContext = createContext<LoadMedia | null>(null);
 const codeText = (node: ExtraProps["node"]) => node?.children.map((child) => child.type === "text" ? child.value : "").join("") ?? "";
 
 function RichLink({ href, children }: ComponentProps<"a"> & ExtraProps) {
@@ -28,13 +32,31 @@ function CodeBlock({ node, children, ...props }: ComponentProps<"pre"> & ExtraPr
     <pre {...props} tabIndex={0}>{children}</pre>
   </figure>;
 }
-const components = {
-  a: RichLink, pre: CodeBlock,
-  img: ({ alt }: ComponentProps<"img">) => <span>[Image omitted: {alt || "remote image"}]</span>,
-};
+/** An image or video the model referenced by its workspace path. Remote images are never fetched. */
+function RichMedia({ src, alt }: ComponentProps<"img">) {
+  const load = useContext(LoadMediaContext), media = useMemo(() => workspaceMediaPath(typeof src === "string" ? src : undefined), [src]);
+  const [url, setUrl] = useState<string | null>(null), [failure, setFailure] = useState("");
+  useEffect(() => {
+    if (!load || !media) return;
+    let current = true, created: string | null = null;
+    setUrl(null); setFailure("");
+    load(media.path).then((file) => {
+      if (!current) return;
+      created = URL.createObjectURL(mediaBlob(file.data, file.mimeType)); setUrl(created);
+    }, (error: unknown) => { if (current) setFailure(error instanceof Error ? error.message : "The file couldn't be read."); });
+    return () => { current = false; if (created) URL.revokeObjectURL(created); };
+  }, [load, media?.path]);
+  if (!load || !media) return <span>[Image omitted: {alt || "remote image"}]</span>;
+  if (failure) return <span className="inline-media-failure" role="note">[{media.path} couldn't be shown: {failure}]</span>;
+  if (!url) return <span className="inline-media-loading" role="status">Loading {media.path}…</span>;
+  return media.kind === "video" ? <video className="inline-media" src={url} controls preload="metadata" aria-label={alt || media.path} /> :
+    <img className="inline-media" src={url} alt={alt || media.path} />;
+}
+const components = { a: RichLink, pre: CodeBlock, img: RichMedia };
 
 /** `repository` (`owner/name`) lets bare `#12`, commit hashes and CI runs link to GitHub. */
-export default function RichMessage({ text, openLink, repository = null }: { text: string; openLink: OpenLink; repository?: string | null }) {
+export default function RichMessage({ text, openLink, repository = null, loadMedia = null }: { text: string; openLink: OpenLink; repository?: string | null; loadMedia?: LoadMedia | null }) {
   const plugins = useMemo(() => [remarkGfm, [remarkReferenceLinks, { repository }]] as ComponentProps<typeof Markdown>["remarkPlugins"], [repository]);
-  return <OpenLinkContext.Provider value={openLink}><Markdown remarkPlugins={plugins} components={components}>{text}</Markdown></OpenLinkContext.Provider>;
+  return <OpenLinkContext.Provider value={openLink}><LoadMediaContext.Provider value={loadMedia}>
+    <Markdown remarkPlugins={plugins} components={components}>{text}</Markdown></LoadMediaContext.Provider></OpenLinkContext.Provider>;
 }

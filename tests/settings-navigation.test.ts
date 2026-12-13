@@ -12,7 +12,7 @@ test("settings have coherent unique groups and stable routable sections", () => 
   assert.deepEqual([...ids].sort(), ["about", "accessibility", "appearance", "artifacts", "budgets", "cache", "candidates", "compaction", "decisions", "general", "github",
     "hooks", "instructions", "interactions", "knowledge", "kupo", "linear", "localModels", "marketplace", "mcpServers", "memory", "notifications", "permissions",
     "phone", "plugins", "project", "providers", "remote", "repositories", "retention", "scripts", "sendbox", "skills", "sql", "stainless", "startup", "subagents",
-    "systemPrompt", "voice"]);
+    "systemPrompt", "video", "voice", "worktrees"]);
   // The rail lists only the eight pages; each page shows all of its items as sections, so no group is tabbed or nested.
   assert.deepEqual(settingsRailEntries(), SETTINGS_GROUPS.map((group) => group.label));
   assert.ok(SETTINGS_GROUPS.every((group) => !("tabbed" in group)));

@@ -12,6 +12,7 @@ import { Alert } from "./Alert.tsx";
 import { BulkSessionActions } from "./BulkSessionActions.tsx";
 import { SessionGroupOverview } from "./SessionGroupOverview.tsx";
 import { MenuSeparator, WorkspaceContextMenu } from "./WorkspaceContextMenu.tsx";
+import { SavedFilters } from "./SavedFilters.tsx";
 import { SessionNavigationControls } from "./SessionNavigationControls.tsx";
 import { LocationActions } from "./LocationActions.tsx";
 import { readCollapsedNavigation, saveCollapsedNavigation } from "./navigation-collapse.ts";
@@ -606,7 +607,9 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
   return <>{overviewGroup && <SessionGroupOverview sdk={sdk} group={overviewGroup} sequence={snapshot.seq} chooseSession={chooseSession} modal={modal} close={() => setGroupOverview(null)} />}
     <div className="project-list" aria-busy={busy || actions.busy || ordering}>
     <SessionNavigationControls key={sdk.profileId} search={search} changeSearch={updateSearch} filters={statusFilters} changeFilters={(values) => updateFiltering(search, values)}
-      order={promptOrder} changeOrder={setPromptOrder} statusId={searchStatusId} menuChanged={setControlsOpen}>
+      order={promptOrder} changeOrder={setPromptOrder} statusId={searchStatusId} menuChanged={setControlsOpen}
+      saved={<SavedFilters sdk={sdk} current={{ search, statuses: statusFilters, order: promptOrder }}
+        apply={(filter) => { updateFiltering(filter.search, filter.statuses); setPromptOrder(filter.order); }} />}>
       <button ref={projectsMenuButton} type="button" className="icon-button" aria-label="Projects menu" title="Projects menu" aria-haspopup="menu" aria-expanded={Boolean(foldersMenu)} onClick={(event) => {
         if (foldersMenu) { setFoldersMenu(null); return; }
         const bounds = event.currentTarget.getBoundingClientRect();

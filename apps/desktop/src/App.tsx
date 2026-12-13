@@ -37,7 +37,7 @@ import { Queue } from "./QueuedPrompts.tsx";
 import { useSentInput } from "./sent-input.ts";
 import { sessionRepository } from "./reference-links.ts";
 import { cancelledByApp } from "./cancelled.ts";
-import type { OpenLink } from "./RichMessage.tsx";
+import type { LoadMedia, OpenLink } from "./RichMessage.tsx";
 import { usePanelBadges } from "./PanelBadges.ts";
 import { RepositoryProposal } from "./RepositoryProposal.tsx";
 import { InstallerPreference } from "./InstallerPreference.tsx";
@@ -960,6 +960,7 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
 }) {
   const repository = useMemo(() => sessionRepository(session, snapshot), [session, snapshot]);
   // A click opens Moguri's browser; Cmd/Ctrl+click (or a middle click) opens the user's default browser.
+  const loadMedia = useCallback<LoadMedia>((path) => client.workspaces.media(session.id, path), [client, session.id]);
   const openLink: OpenLink = (href, external) => void run(async () => {
     if (external || !openInBrowser || !/^https:\/\//i.test(href) || session.status === "archived") { await window.moguri.openExternal(href); return; }
     try { await openInBrowser(href); } catch (error) {
@@ -1029,7 +1030,7 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
       data-tone={message.role === "notice" ? outcomeLabel(message.outcome).tone : undefined} aria-label={message.role === "user" ? "User prompt" : undefined} data-conversation-anchor={promptAnchors.get(message.id)} tabIndex={message.role === "user" ? -1 : undefined}>
         <header><strong>{message.role === "user" ? "You" : message.role === "assistant" ? "Moguri" : "Session"}</strong><time>{new Date(message.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>{message.outcome && message.role !== "assistant" && <StatusBadge className="outcome" status={outcomeLabel(message.outcome)} />}
           {message.role !== "notice" && <CopyButton className="message-copy" title="Copy message" label={`Copy ${message.role === "user" ? "sent prompt" : "message"} ${message.id}`} text={message.text} />}</header>
-        {shownText && <div className="markdown"><Suspense fallback={<p>{shownText}</p>}><RichMessage text={shownText} repository={repository} openLink={openLink} /></Suspense></div>}
+        {shownText && <div className="markdown"><Suspense fallback={<p>{shownText}</p>}><RichMessage text={shownText} repository={repository} openLink={openLink} loadMedia={message.role === "assistant" ? loadMedia : null} /></Suspense></div>}
         {message.reasoning && !entries.some((entry) => entry.messageId === message.id && entry.kind === "thought") && <details><summary>Provider-exposed reasoning</summary><div className="reasoning markdown"><Suspense fallback={<p>{message.reasoning}</p>}><RichMessage text={message.reasoning} repository={repository} openLink={openLink} /></Suspense></div></details>}
         {message.attachments?.some((attachment) => attachment.kind === "image") && <div className="message-images">{message.attachments.filter((attachment) => attachment.kind === "image").map((attachment) => <AttachmentChip sdk={client} sessionId={session.id} attachment={attachment} key={attachment.id} onOpenChange={modal} />)}</div>}
         {message.attachments?.filter((attachment): attachment is Extract<typeof attachment, { kind: "html" }> => attachment.kind === "html")
