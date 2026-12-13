@@ -1,3 +1,4 @@
+import { Alert } from "./Alert.tsx";
 import { useEffect, useState } from "react";
 import type { DiscoveredConfig as Config, MoguriSdk } from "@moguri-dev/sdk";
 
@@ -24,7 +25,7 @@ export function DiscoveredConfig({ sdk, projectId }: { sdk: MoguriSdk; projectId
       (failure: unknown) => { if (current) setError(failure instanceof Error ? failure.message : "The agent configuration couldn't be read."); });
     return () => { current = false; };
   }, [sdk, projectId]);
-  if (error) return <p className="inline-error" role="alert">{error}</p>;
+  if (error) return <Alert as="p" role="alert" className="inline-error">{error}</Alert>;
   if (!configs) return <p className="fine-print" role="status">Looking for agent configuration…</p>;
   if (!configs.length) return <p className="fine-print">No agent configuration found. Moguri looks for AGENTS.md, mcp.json and the .moguri, .agents, .github, .claude, .codex and .cursor folders.</p>;
   return <>

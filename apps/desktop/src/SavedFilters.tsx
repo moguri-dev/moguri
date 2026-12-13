@@ -1,3 +1,4 @@
+import { Alert } from "./Alert.tsx";
 import { useEffect, useId, useRef, useState } from "react";
 import type { MoguriSdk } from "@moguri-dev/sdk";
 import { Icon } from "./Icon.tsx";
@@ -50,7 +51,7 @@ export function SavedFilters({ sdk, current, apply }: { sdk: MoguriSdk; current:
         <button type="submit" disabled={busy || !name.trim()}>Save</button>
       </form>}
       {!isEmptyFilter(current) && <p className="fine-print">Current: {active}</p>}
-      {error && <p className="inline-error" role="alert">{error}</p>}
+      {error && <Alert as="p" role="alert" className="inline-error">{error}</Alert>}
     </div>}
   </>;
 }

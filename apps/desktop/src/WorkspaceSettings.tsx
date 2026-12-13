@@ -1,3 +1,4 @@
+import { Alert } from "./Alert.tsx";
 import { useEffect, useState } from "react";
 import { DEFAULT_STALE_WORKTREE_DAYS, DEFAULT_VIDEO_FPS, DEFAULT_VIDEO_MAX_FRAMES, REPOSITORY_WORKTREES, type UserSettings } from "@moguri-dev/sdk";
 import { localPath, PathField } from "./PathField.tsx";
@@ -53,7 +54,7 @@ export function WorktreeSettings({ value, disabled, commit }: { value: Workspace
     <label className="check-setting"><SettingsInput type="checkbox" checked={value?.scratch !== false} disabled={disabled}
       onChange={(event) => change({ scratch: event.target.checked ? undefined : false })} />Give each session a temporary folder</label>
     <p className="fine-print">Sessions may write throwaway files to their own folder under the system temporary directory. It is deleted when the session is archived or deleted.</p>
-    {error && <p className="inline-error" role="alert">{error}</p>}
+    {error && <Alert as="p" role="alert" className="inline-error">{error}</Alert>}
   </>;
 }
 
@@ -75,6 +76,6 @@ export function VideoSettings({ value, disabled, commit }: { value: Video | unde
     <label className="check-setting"><SettingsInput type="checkbox" checked={value?.transcribeAudio !== false} disabled={disabled}
       onChange={(event) => change({ transcribeAudio: event.target.checked ? undefined : false })} />Transcribe the video's audio</label>
     <p className="fine-print">Uses the voice dictation model on this Mac. The audio is never sent to the chat model.</p>
-    {error && <p className="inline-error" role="alert">{error}</p>}
+    {error && <Alert as="p" role="alert" className="inline-error">{error}</Alert>}
   </>;
 }
