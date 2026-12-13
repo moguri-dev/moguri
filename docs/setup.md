@@ -1897,7 +1897,9 @@ The left sidebar has **New**, Dashboard, Suggestions and Automations.
 the selected session, with the protocol-61 GitHub workflows described above.
 Automations later gained one-time scheduled prompts and, at protocol 115,
 recurring automations. Profile, Ask Moguri
-and Settings share one compact footer row. Copilot connection status appears
+and Settings share one compact footer row; the local service line shows only
+while the service is not connected. A new Ask Moguri chat offers starter
+prompts that fill the composer. Copilot connection status appears
 only in Settings / Models / Providers, not in the left sidebar.
 Artifacts, Candidates and unified
 **Sandbox** management now live in Settings, with optional source-chat selection.

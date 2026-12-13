@@ -69,7 +69,7 @@ test("the desktop proxy inspects a lost draft acknowledgement by its exact recei
   const f = await setupFixture(), app = await launch(f.directory);
   try {
     const page = await app.firstWindow(), prompt = page.getByLabel("Prompt", { exact: true });
-    await expect(page.getByText("Local service connected", { exact: true })).toBeVisible();
+    await expect(page.locator(".app-shell")).toHaveAttribute("data-service-status", "connected");
     await page.evaluate(() => {
       const original = globalThis.fetch; let drop = true;
       globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {

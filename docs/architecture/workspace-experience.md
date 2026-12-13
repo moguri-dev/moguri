@@ -346,9 +346,17 @@ tooltip's temporary `aria-describedby`, preserving the control and its action.
 This renderer-only repair adds no dependency, service API, durable field or
 protocol change.
 
-The footer contains profile name, Ask Moguri and Settings in one row. Copilot
-connection status is shown only in Settings / Models / Providers, not the left
-sidebar. Both new right-rail panels follow the actual selected session.
+The footer contains profile name, Ask Moguri and Settings in one row, sitting
+close to the bottom edge. The local service status line appears there only
+while the service is connecting or disconnected; when it is connected the line
+is hidden and `.app-shell` carries `data-service-status`. Copilot connection
+status is shown only in Settings / Models / Providers, not the left sidebar.
+
+An empty Ask Moguri chat (D90; detected by its project-free home folder in
+`moguri-reference/<VERSION>`) shows starter prompts grouped as "Improve my
+setup" and "Learn Moguri". Choosing one only fills the composer; the user
+edits and sends it. Starters are renderer-only and add no service API,
+durable field or protocol change. Both new right-rail panels follow the actual selected session.
 
 ## Tooltip dismissal qualification
 

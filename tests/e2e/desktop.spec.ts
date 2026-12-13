@@ -40,7 +40,8 @@ test("local Kanban, read-only merge/Linear integration and the managed dependenc
   try {
     const page = await app.firstWindow();
     const failures: string[] = []; page.on("pageerror", (error) => failures.push(error.message));
-    await expect(page.getByText("Local service connected", { exact: true })).toBeVisible();
+    await expect(page.locator(".app-shell")).toHaveAttribute("data-service-status", "connected");
+    await expect(page.locator(".connection-line")).toHaveCount(0);
     await page.getByRole("button", { name: "Issues", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Kanban", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Add item to Backlog", exact: true }).click();
