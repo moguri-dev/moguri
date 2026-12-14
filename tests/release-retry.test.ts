@@ -111,6 +111,53 @@ test("a failed PR check still stops the release when its watch ends", { timeout:
   }
 });
 
+// A generated Apple container whose probe fails the first $1 times and whose list prints $2; calls share the gh log.
+const fakeContainer = (failures: number, running: string) => `cat > "$FAKE_STATE/bin/container" <<'EOF'
+#!/bin/bash
+printf 'container %s\\n' "$*" >> "$FAKE_GH_LOG"
+case "$1" in
+  run) n=0; [ -f "$FAKE_STATE/probes" ] && n=$(cat "$FAKE_STATE/probes"); echo $((n + 1)) > "$FAKE_STATE/probes"; [ "$n" -ge ${failures} ] ;;
+  list) printf '${running}' ;;
+esac
+EOF
+chmod +x "$FAKE_STATE/bin/container"
+`;
+
+test("a dead Apple container DNS forwarder is restarted when only the builder runs", { timeout: ciTime(60_000) }, async () => {
+  const result = await harness(`${fakeContainer(1, "buildkit\\n")}check_container_dns && echo resolved`, "");
+  try {
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /resolved/);
+    assert.match(result.stderr, /restarting Apple container/);
+    assert.deepEqual(result.calls.filter((call) => /^container (builder|system)/.test(call)),
+      ["container builder stop", "container builder delete", "container system stop", "container system start"]);
+    assert.equal(result.calls.filter((call) => call.startsWith("container run")).length, 2);
+  } finally {
+    await rm(result.root, { recursive: true, force: true });
+  }
+});
+
+test("Apple container is not restarted under other running containers", { timeout: ciTime(60_000) }, async () => {
+  const result = await harness(`${fakeContainer(1, "buildkit\\nmy-db\\n")}check_container_dns`, "");
+  try {
+    assert.notEqual(result.code, 0);
+    assert.match(result.stderr, /Other containers are running \(my-db \)/);
+    assert.equal(result.calls.filter((call) => call.startsWith("container system")).length, 0);
+  } finally {
+    await rm(result.root, { recursive: true, force: true });
+  }
+});
+
+test("DNS that still fails after the restart stops the release", { timeout: ciTime(60_000) }, async () => {
+  const result = await harness(`${fakeContainer(2, "")}check_container_dns`, "");
+  try {
+    assert.notEqual(result.code, 0);
+    assert.match(result.stderr, /still cannot resolve deb\.debian\.org after restarting/);
+  } finally {
+    await rm(result.root, { recursive: true, force: true });
+  }
+});
+
 test("opening the release PR is not repeated, and a PR GitHub created despite an error is found", { timeout: ciTime(60_000) }, async () => {
   const result = await harness(`JOURNAL="$FAKE_STATE/journal"; VERSION=0.33.0; TAG=v0.33.0; BRANCH=release/v0.33.0; open_pr && echo "url=$PR_URL"`,
     `${flaky}case "$1 $2" in

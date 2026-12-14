@@ -182,6 +182,17 @@ check stops the release, pending checks are watched again.
 `MOGURI_RELEASE_GH_ATTEMPTS` (default 5) and `MOGURI_RELEASE_GH_RETRY_DELAY`
 (first wait in seconds, default 5) tune this.
 
+Apple `container` resolves names for its VMs through its own forwarder, which
+can stop answering after a network or VPN change while the host still
+resolves. The worker image's `apt-get` then fails with `Temporary failure
+resolving 'deb.debian.org'`. Before validation and again right before
+packaging, the script runs `nslookup deb.debian.org` in a pinned busybox
+container. If that fails and only the BuildKit builder is running, it deletes
+the builder, runs `container system stop && container system start` and checks
+again. It never restarts Apple `container` while other containers run: it stops
+and tells you to restart it yourself. `MOGURI_RELEASE_DNS_PROBE_IMAGE` overrides
+the probe image.
+
 ## Rerunning after a failure
 
 Rerun the same command. The script resumes from GitHub's live state and never

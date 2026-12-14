@@ -21,6 +21,9 @@ CHECKS_TIMEOUT="${MOGURI_RELEASE_CHECKS_TIMEOUT:-60}"
 MERGE_TIMEOUT="${MOGURI_RELEASE_MERGE_TIMEOUT:-1800}"
 CI_TIMEOUT="${MOGURI_RELEASE_CI_TIMEOUT:-21600}"
 WORKFLOW_TIMEOUT="${MOGURI_RELEASE_WORKFLOW_TIMEOUT:-3600}"
+# Small pinned image whose nslookup proves Apple container's guest DNS forwarder answers before the worker image build needs it.
+readonly DNS_PROBE_IMAGE="${MOGURI_RELEASE_DNS_PROBE_IMAGE:-docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec}"
+readonly DNS_PROBE_HOST="deb.debian.org"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd -P)"
@@ -347,9 +350,30 @@ print_plan() {
   esac
 }
 
+container_dns_ok() { container run --rm "$DNS_PROBE_IMAGE" nslookup "$DNS_PROBE_HOST" </dev/null >/dev/null 2>&1; }
+
+# Apple container's DNS forwarder can stop answering after a network or VPN change while the host still resolves, which
+# fails the worker image's apt-get. Restart the container system only when nothing but the BuildKit builder is running.
+check_container_dns() {
+  say "Checking DNS inside Apple container"
+  if container_dns_ok; then return 0; fi
+  local others
+  others="$(container list --quiet 2>/dev/null | grep -vx buildkit | tr '\n' ' ' || true)"
+  if [ -n "$others" ]; then
+    die "Containers cannot resolve $DNS_PROBE_HOST. Other containers are running ($others), so Apple container was not restarted. Stop them or run: container system stop && container system start, then rerun."
+  fi
+  warn "Containers cannot resolve $DNS_PROBE_HOST; restarting Apple container (only the builder was running)."
+  container builder stop </dev/null >/dev/null 2>&1 || true
+  container builder delete </dev/null >/dev/null 2>&1 || true
+  { container system stop && container system start; } </dev/null >/dev/null 2>&1 || die "Could not restart Apple container. Run: container system stop && container system start, then rerun."
+  container_dns_ok || die "Containers still cannot resolve $DNS_PROBE_HOST after restarting Apple container. Check the host's DNS and VPN, then rerun."
+  note "DNS inside Apple container works again."
+}
+
 # Full local validation and packaging of the checked-out commit in an owned worktree; matches .github/workflows/ci.yml.
 validate_and_package() {
   local dir="$1"
+  check_container_dns
   run_in "$dir" "Installing dependencies (npm ci)" npm ci --no-fund --no-audit
   run_in "$dir" "Auditing dependencies" npm audit --audit-level=moderate
   run_in "$dir" "Type checking" npm run typecheck
@@ -358,6 +382,8 @@ validate_and_package() {
   # Releases always enforce the product latency budgets that CI only reports on shared runners.
   run_in "$dir" "Running the test suite" env -u MOGURI_SKIP_LATENCY_BUDGETS npm test
   run_in "$dir" "Running hidden desktop end-to-end tests" env -u MOGURI_SKIP_LATENCY_BUDGETS MOGURI_TEST_WINDOW=hidden npm run test:e2e
+  # The suites take about 20 minutes, so check again right before the image build.
+  check_container_dns
   run_in "$dir" "Packaging the macOS app" node scripts/package.mjs
   run_in "$dir" "Verifying the update ZIP and DMG" npm run verify:update
   [ -z "$(git -C "$dir" status --porcelain)" ] || { git -C "$dir" status --short >&2; die "Validation changed tracked or unignored files. Nothing was published."; }
