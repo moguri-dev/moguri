@@ -36,7 +36,7 @@ test("attachment menu matches the five-source layout, previews retained files/im
     await app.evaluate(({ dialog }, path) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }); }, path);
     await page.getByRole("button", { name: "Attach", exact: true }).click();
     const menu = page.getByRole("dialog", { name: "Attach", exact: true });
-    await expect(menu.getByRole("button")).toHaveText(["Project file or folder...@", "Issue or pull request...#", "Session...:", "Local file...^", "Local folder...^"]);
+    await expect(menu.getByRole("button")).toHaveText(["Project file or folder, or GitHub file...&", "Issue or pull request...#", "Session...:", "Local file...^", "Local folder...^"]);
     await mkdir(artifacts, { recursive: true }); await page.screenshot({ path: join(artifacts, "desktop-attach-menu.png") });
     await menu.getByRole("button", { name: /^Local file/ }).click();
     await expect.poll(() => fixture.session().draft.attachments.length).toBe(1);
@@ -115,14 +115,14 @@ test("project and GitHub file shortcuts choose explicit sources while retaining 
   const fixture = await setupFixture({ platform: { integrations: { githubCliRead: async () => file } } }), app = await launch(fixture.directory);
   try {
     const page = await app.firstWindow(), prompt = page.getByLabel("Prompt", { exact: true });
-    await prompt.fill("@project/fixture.txt"); await prompt.press("Tab");
+    await prompt.fill("&project/fixture.txt"); await prompt.press("Tab");
     await page.getByRole("dialog", { name: "Attach", exact: true }).getByRole("button", { name: "Attach project file or folder", exact: true }).click();
     await expect.poll(() => fixture.session().draft.attachments.length).toBe(1); await expect(prompt).toHaveValue("");
     await page.getByRole("button", { name: "Preview attachment fixture.txt", exact: true }).click();
     const local = page.getByRole("dialog", { name: "Attachment preview fixture.txt", exact: true });
     await expect(local.getByLabel("Attached content")).toContainText("generated original");
     await local.getByRole("button", { name: "Close preview", exact: true }).click();
-    await prompt.fill("@generated/example/README.md"); await prompt.press("Tab");
+    await prompt.fill("&generated/example/README.md"); await prompt.press("Tab");
     await page.getByRole("dialog", { name: "Attach", exact: true }).getByRole("button", { name: "Preview reference", exact: true }).click();
     const review = page.getByRole("dialog", { name: "Review attachment", exact: true });
     await expect(review).toContainText(text);
@@ -132,6 +132,29 @@ test("project and GitHub file shortcuts choose explicit sources while retaining 
     await page.getByRole("button", { name: "Preview attachment generated/example/README.md", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Attachment preview generated/example/README.md", exact: true }).getByLabel("Attached content")).toHaveText(text);
     await expect(page.getByRole("status").filter({ hasText: "Draft saved" })).toHaveText("Draft saved");
+    expect(fixture.requests).toHaveLength(0);
+  } finally { await app.close(); await fixture.close(); }
+});
+test("@ suggests enabled personas with keyboard selection, and an empty match points to /personas", async () => {
+  const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();
+  await sdk.personas.createPreset("docs", { name: "Generated docs writer", description: "Generated documentation helper" });
+  await sdk.personas.enable(sdk.personas.list()[0]!.id); sdk.disconnect();
+  const app = await launch(fixture.directory);
+  try {
+    const page = await app.firstWindow(), prompt = page.getByLabel("Prompt", { exact: true });
+    await prompt.fill("Generated question for @d");
+    const list = page.getByRole("listbox", { name: "Personas", exact: true });
+    await expect(list.getByRole("option")).toHaveCount(1);
+    await expect(list.getByRole("option").first()).toContainText("@docs");
+    await expect(list.getByRole("option").first()).toContainText("Generated docs writer");
+    await expect(list.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator(".attachment-trigger-hint")).toHaveCount(0);
+    await prompt.press("Enter");
+    await expect(prompt).toHaveValue("Generated question for @docs ");
+    await expect(page.getByRole("dialog", { name: "Attach", exact: true })).toHaveCount(0);
+    await prompt.fill("Generated question for @zz");
+    await expect(list).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: "/personas" })).toBeVisible();
     expect(fixture.requests).toHaveLength(0);
   } finally { await app.close(); await fixture.close(); }
 });

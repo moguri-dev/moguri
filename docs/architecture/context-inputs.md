@@ -3,7 +3,8 @@
 All attachment surfaces use the SDK/service's typed references and encrypted
 content grants. They do not grant a model arbitrary host filesystem access or
 create client-owned provider payloads. Explicit user selection is required;
-bare `^`, `:`, `#` and `@` text remains literal. A leading `!` is a shell line for
+bare `^`, `:`, `#` and `&` text remains literal. `@` is not an attachment
+trigger: it only mentions a [persona](personas.md). A leading `!` is a shell line for
 the chat's user console, never a context input (see
 [shell lines](terminal-reattachment.md#shell-lines-from-the-composer)).
 
@@ -108,9 +109,16 @@ previews, unsupported models, deletion, migration and restart.
 ## Desktop interaction revision
 
 Protocol/database 44 keeps source selection in the SDK/service.
-The desktop attachment menu has five entries: project file or folder (`@`),
-issue/PR or GitHub file (`#`, or `@owner/repo/path`), session (`:`), local file
-(`^`) and local folder (`^/absolute/path/`). Documents and images use the same
+The desktop attachment menu has five entries: project file or folder, or
+GitHub file (`&`, `&project/path` or `&owner/repo/path`), issue/PR (`#`),
+session (`:`), local file (`^`) and local folder (`^/absolute/path/`). Menu
+labels and shortcut keys come from the SDK's `attachmentTriggers` table. SDK
+0.32.15 (D100 in moguri-sdk) moved project and GitHub file attachments from `@`
+to `&`; the service still accepts the older `@owner/repo/path` reference.
+Typing `@` in the desktop composer lists enabled, mentionable, in-scope personas
+from `sdk.personas.matching` (handle, name and description); Up/Down move,
+Enter or Tab inserts `@handle `, Escape dismisses, and an empty match points to
+`/personas`. Documents and images use the same
 local-file picker. Bare shortcuts remain literal until explicit selection.
 Local project identifiers contain only ASCII letters, digits, hyphens and
 underscores; ambiguous project/repository references must not guess a source.

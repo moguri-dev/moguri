@@ -2908,13 +2908,16 @@ chooser and project-free navigation remain available.
 
 | Attach menu | Shortcut | Selection |
 | --- | --- | --- |
-| Project file or folder | `@project-name/path` | Explicit named Local project; the selected Local session uses its bound worktree |
+| Project file or folder, or GitHub file | `&project-name/path`, `&owner/repo/path` | Explicit named Local project; the selected Local session uses its bound worktree |
 | Issue or pull request | `#137`, `owner/repo#137` | Current project's GitHub upstream, or an explicitly named repository |
 | Session | `:session-name` | Dropdown of non-archived sessions in this profile |
 | Local file | `^/absolute/file.pdf` | Source/text, PDF, DOCX, XLSX or supported image through one picker |
 | Local folder | `^/absolute/folder` | Exact bounded file set and exclusions, reviewed before attachment |
 
-GitHub files use `@owner/repo/README.md` through the GitHub chooser. Automatic
+GitHub files use `&owner/repo/README.md` through the GitHub chooser. `@` no
+longer attaches files: typing `@` lists enabled personas (handle, name and
+description) and choosing one inserts `@handle `; with none, the composer points
+to `/personas`. Automatic
 access tries the Local control plane's GitHub CLI account and, if unavailable,
 uses only the public API with that boundary disclosed in the preview. Switching
 access/source/destination after preview requires fresh review. Remote GitHub

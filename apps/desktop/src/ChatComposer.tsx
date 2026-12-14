@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { useVirtualDisk } from "./VirtualDiskSettings.tsx";
-import { agentHarnessOf, agentHarnessProduct, autonomyLabel, autonomyValues, envLabel, hostedProvider, configuredReadinessModels, continueWorkInput, parseShellCommand, resolveSessionReference, sessionReferences, DraftEditor, isRecord, KUPO_MODEL_ID, kupoModes, RECOVERY_DELAYS_MS, retryFailure, modelContextWindows, supportsModelContextWindow, pasteLineCount, sentPromptHistory, sessionTitle, slashCommands, isSharedSlash, parseSlash, attachmentTriggers, parseAttachmentTrigger, shortcutLabel, voiceShortcutMode, type DraftDictation, type Controls, type ModelInfo, type ModelOptions, type MoguriSdk, type Project, type Session, type Snapshot, type SlashSuggestion, type GatewaySkill, type ThinkingEffort, type KupoMode, type KupoModeAvailability, type KupoOptionsReport, type QueueableControlCommand } from "@moguri-dev/sdk";
+import { agentHarnessOf, agentHarnessProduct, autonomyLabel, autonomyValues, envLabel, hostedProvider, configuredReadinessModels, continueWorkInput, parseShellCommand, resolveSessionReference, sessionReferences, DraftEditor, isRecord, KUPO_MODEL_ID, kupoModes, RECOVERY_DELAYS_MS, retryFailure, modelContextWindows, supportsModelContextWindow, pasteLineCount, sentPromptHistory, sessionTitle, slashCommands, isSharedSlash, parseSlash, attachmentTriggers, parseAttachmentTrigger, shortcutLabel, voiceShortcutMode, type DraftDictation, type Controls, type ModelInfo, type ModelOptions, type MoguriSdk, type Project, type Session, type Snapshot, type SlashSuggestion, type GatewaySkill, type ThinkingEffort, type Persona, type KupoMode, type KupoModeAvailability, type KupoOptionsReport, type QueueableControlCommand } from "@moguri-dev/sdk";
 import { Icon, modelIcon } from "./Icon.tsx";
+import { personaMentionText, PersonaSuggestions } from "./ComposerMentions.tsx";
 import { AttachmentChip, AttachmentMenu, AttachmentReview, captureReviewed, matchingContextSessions, SESSION_DRAG_TYPE, clipboardImage, type AttachmentReviewRequest } from "./ContextAttachments.tsx";
 import { BudgetLimitEditor, BudgetSummary, useBudgetStatus } from "./BudgetControls.tsx";
 import { ContextCompactionReview } from "./ContextCompaction.tsx";
@@ -116,6 +117,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
   const triggerRef = useRef(pendingTrigger);
   const setTrigger = (value: typeof pendingTrigger) => { triggerRef.current = value; setPendingTrigger(value); };
   const [previewOpen, setPreviewOpen] = useState(false), [dragging, setDragging] = useState(false);
+  const [personaOption, setPersonaOption] = useState(0), personaListId = useId();
   const [sessionOption, setSessionOption] = useState(0), [dismissedTrigger, setDismissedTrigger] = useState<string | null>(null);
   const [dismissedSlash, setDismissedSlash] = useState<string | null>(null);
   const [finishingVoice, setFinishingVoice] = useState(false);
@@ -159,7 +161,8 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
   const commandSlash = isSlash && (!slashName || isSharedSlash(slashName));
   const attachmentTrigger = isSlash || isShell || dismissedTrigger === draft.text ? null : parseAttachmentTrigger(draft.text);
   const sessionOptions = attachmentTrigger?.prefix === ":" ? matchingContextSessions(snapshot, session.id, attachmentTrigger.query) : [];
-  useEffect(() => { setSessionOption(0); }, [attachmentTrigger?.prefix, attachmentTrigger?.query]);
+  const personaOptions = attachmentTrigger?.prefix === "@" ? client.personas.matching(attachmentTrigger.query, session.projectId ?? null) : [];
+  useEffect(() => { setSessionOption(0); setPersonaOption(0); }, [attachmentTrigger?.prefix, attachmentTrigger?.query]);
   const requiresImages = Boolean(session.inheritedImages || session.sideContext?.inheritedImages) || draft.attachments.some((attachment) => attachment.kind === "image") || session.messages.some((message) => message.attachments?.some((attachment) => attachment.kind === "image"));
   const requiresDocuments = Boolean(session.sideContext?.documents.length) || draft.attachments.some((attachment) => attachment.kind === "document") || session.messages.some((message) => message.attachments?.some((attachment) => attachment.kind === "document"));
   const documentBlocked = requiresDocuments && (model?.toolInput === false || session.kind === "metachat" || session.kind === "subagent");
@@ -407,8 +410,15 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
     finally { trackConfiguration(false); }
   });
   const toggle = (value: Menu) => { if (value === "attach") setTrigger(null); setMenu((current) => current === value ? null : value); };
+  const choosePersona = (persona: Persona) => {
+    if (attachmentTrigger?.prefix !== "@") return;
+    const text = personaMentionText(draft.text, attachmentTrigger, persona.handle);
+    editor.edit(text);
+    requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelectionRange(text.length, text.length); });
+  };
   const chooseAttachmentTrigger = () => {
     if (!attachmentTrigger) return;
+    if (attachmentTrigger.prefix === "@") { if (personaOptions[personaOption]) choosePersona(personaOptions[personaOption]); return; }
     setTrigger(attachmentTrigger);
     if (attachmentTrigger.prefix === ":" && sessionOptions[sessionOption]) { void attachSession(sessionOptions[sessionOption]!.id); return; }
     if (attachmentTrigger.prefix === "^" && attachmentTrigger.query) { void capture(() => attachPath(attachmentTrigger.query)); return; }
@@ -462,9 +472,9 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
     {dragging && <p className="session-drop-hint" role="status">Drop to attach this session's content</p>}
     <label className="sr-only" htmlFor={`prompt-${session.id}`}>{inputLabel}</label>
     <div className="composer-input">
-      <textarea ref={input} autoFocus={autoFocus} id={`prompt-${session.id}`} rows={pendingQuestion ? 1 : undefined} aria-controls={suggestions.length ? slashListId : undefined}
+      <textarea ref={input} autoFocus={autoFocus} id={`prompt-${session.id}`} rows={pendingQuestion ? 1 : undefined} aria-controls={suggestions.length ? slashListId : personaOptions.length ? personaListId : undefined}
         aria-autocomplete={suggestions.length ? "list" : undefined} aria-haspopup={suggestions.length ? "listbox" : undefined}
-        aria-activedescendant={suggestions[slashOption] ? `${slashListId}-${slashOption}` : undefined}
+        aria-activedescendant={suggestions[slashOption] ? `${slashListId}-${slashOption}` : personaOptions[personaOption] ? `${personaListId}-${personaOption}` : undefined}
         placeholder={answering ? question?.allowFreeform ? "Type your answer..." : "Choose one of the offered answers above..." : session.kind === "metachat" ? "Ask about Moguri settings..." : session.kind === "side" ? "Ask about the main conversation..." : project ? "Ask anything about this project..." : "Ask anything..."} value={draft.text} disabled={session.status === "archived"} onChange={(event) => { submittedNative.current = null; editor.edit(event.target.value); }}
         onPaste={(event) => {
           const files = Array.from(event.clipboardData.files);
@@ -483,6 +493,8 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing || event.keyCode === 229) return;
           if (suggestions.length && ["ArrowDown", "ArrowUp"].includes(event.key)) { event.preventDefault(); setSlashOption((index) => (index + (event.key === "ArrowDown" ? 1 : -1) + suggestions.length) % suggestions.length); }
+          else if (personaOptions.length && ["ArrowDown", "ArrowUp"].includes(event.key)) { event.preventDefault(); setPersonaOption((index) => (index + (event.key === "ArrowDown" ? 1 : -1) + personaOptions.length) % personaOptions.length); }
+          else if (personaOptions.length && event.key === "Enter" && !event.ctrlKey && !event.metaKey && !event.shiftKey) { event.preventDefault(); chooseAttachmentTrigger(); }
           else if (sessionOptions.length && ["ArrowDown", "ArrowUp"].includes(event.key)) { event.preventDefault(); setSessionOption((index) => (index + (event.key === "ArrowDown" ? 1 : -1) + sessionOptions.length) % sessionOptions.length); }
           else if (sessionOptions.length && event.key === "Enter" && !event.ctrlKey && !event.metaKey && !event.shiftKey) { event.preventDefault(); chooseAttachmentTrigger(); }
           else if (event.key === "Tab" && suggestions[slashOption]) { event.preventDefault(); selectSlash(suggestions[slashOption]); }
@@ -510,7 +522,8 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
     {slashOpen && slashCatalog.scope === slashScope && slashCatalog.error && <Alert as="p" className="inline-error" role="alert">{slashCatalog.error} Built-in slash commands remain available.</Alert>}
     {sessionOptions.length > 0 && <div className="attachment-session-suggestions" role="listbox" aria-label="Active context sessions">{sessionOptions.map((source, index) => <button type="button" role="option" aria-selected={index === sessionOption} key={source.id} onClick={() => { setTrigger(attachmentTrigger); void attachSession(source.id); }}><Icon name="Side chat" /><span>{sessionTitle(source)}</span></button>)}</div>}
     {isShell && <p className="composer-shell-hint fine-print" role="status"><Icon name="Terminal" />{shellCommand ? <>Enter runs this line in the chat's terminal, in <code>{session.repositories ? "the repository chosen in Terminal" : project?.path ?? "your home folder"}</code>. No model call.</> : "Type a shell command after ! to run it in this chat's terminal."}</p>}
-    {attachmentTrigger && <button className="attachment-trigger-hint quiet" type="button" onClick={chooseAttachmentTrigger}>{attachmentTrigger.prefix} {attachmentTriggers[attachmentTrigger.prefix]}<small>Tab to choose; text stays literal until selection</small></button>}
+    {attachmentTrigger?.prefix === "@" && <PersonaSuggestions personas={personaOptions} selected={personaOption} id={personaListId} choose={choosePersona} />}
+    {attachmentTrigger && attachmentTrigger.prefix !== "@" && <button className="attachment-trigger-hint quiet" type="button" onClick={chooseAttachmentTrigger}>{attachmentTrigger.prefix} {attachmentTriggers[attachmentTrigger.prefix]}<small>Tab to choose; text stays literal until selection</small></button>}
     {draft.error && <div className="draft-error"><Alert as="p" role="alert">{draft.error}</Alert><div className="button-row">{draft.conflict ? <><button type="button" onClick={() => editor.reload()}>Reload saved draft</button><button type="button" onClick={() => void run(() => editor.keepMine())}>Keep my draft</button></> : <button type="button" onClick={() => void run(() => editor.flush())}>Retry save</button>}</div></div>}
     {(voiceJob || dictation.state.phase === "starting" || dictation.state.cleanupPending) && <p className="composer-voice-status fine-print" role="status">{dictation.state.cleanupPending ? "Original audio cleanup is unconfirmed. Retry discard before starting another microphone." : dictation.state.phase === "transcribing" ? "Flushing the original local audio buffer. Inserted words are preserved." : voiceJob?.progress || "Preparing the exact local microphone; Stop cancels pending startup."}
       <button type="button" className="quiet" onClick={() => { if (voiceJob && voiceJob.id !== dictation.state.id) void run(() => client.jobs.cancel(voiceJob.id)); else void dictation.cancel(); }}>Cancel and discard dictation</button></p>}
