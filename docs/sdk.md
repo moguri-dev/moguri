@@ -1321,7 +1321,9 @@ file with `attachments.file`; folders retain preview/digest/confirmation.
 Protected paths, stale managed roots and project denials are not bypassed.
 
 `githubPreview` / `github` additionally accept `#137`, `owner/repo#137` and
-`@owner/repo/path`. The first needs the current project's GitHub upstream.
+`&owner/repo/path` (the older `@owner/repo/path` is still accepted; `@` in the
+composer is a persona mention, see `parseAttachmentTrigger` and
+`sdk.personas.matching`). The first needs the current project's GitHub upstream.
 `access: "auto"` selects the Local controller's CLI or disclosed public-only
 access; the existing default remains `"public"` for SDK callers. Exact remote
 text bytes, base64, Git blob hash and GitHub provenance are checked before

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import { envLabel, sessionTitle, type Attachment, type AttachmentAccess, type ContextPreview, type MoguriSdk, type Project, type Session, type Snapshot } from "@moguri-dev/sdk";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { envLabel, sessionTitle, type Attachment, type AttachmentAccess, type AttachmentTrigger, type ContextPreview, type MoguriSdk, type Project, type Session, type Snapshot } from "@moguri-dev/sdk";
 import { Icon } from "./Icon.tsx";
 import { SettingsAction } from "./SettingsFields.tsx";
 import { ContextDocument } from "./DocumentAttachment.tsx";
 import { Alert } from "./Alert.tsx";
+import { attachmentShortcut, attachmentSourceOptions, type AttachmentPage, type AttachmentSource } from "./ComposerMentions.tsx";
 
 export type AttachmentReviewRequest =
   | { kind: "folder"; path: string; preview: ContextPreview }
@@ -18,35 +19,35 @@ export function AttachmentMenu({ sdk, session, project, snapshot, run, capture, 
   sdk: MoguriSdk; session: Session; project?: Project; snapshot: Snapshot; run: Run; capture: Run;
   review: (request: AttachmentReviewRequest) => Promise<void>; close: () => void;
   selectFile: () => void; attachPath: (path: string) => Promise<void>;
-  initial?: { prefix: string; query: string } | null;
+  initial?: Pick<AttachmentTrigger, "prefix" | "query"> | null;
 }) {
-  const namedProject = initial?.prefix === "@" ? snapshot.projects.find((value) => initial.query === value.name || initial.query.startsWith(`${value.name}/`)) : undefined;
-  const remote = initial?.prefix === "@" && !namedProject && /^[^/]+\/[^/]+\/.+/.test(initial.query);
-  const [page, setPage] = useState<"menu" | "project" | "github" | "session">(initial?.prefix === "#" || remote ? "github" : initial?.prefix === "@" ? "project" : initial?.prefix === ":" ? "session" : "menu");
-  const [url, setUrl] = useState(remote ? `@${initial!.query}` : initial?.prefix === "#" ? initial.query : "");
+  const shortcut = attachmentShortcut(initial, snapshot.projects);
+  const [page, setPage] = useState<AttachmentPage>(shortcut.page);
+  const [url, setUrl] = useState(shortcut.url);
   const [access, setAccess] = useState<AttachmentAccess>("auto");
-  const [query, setQuery] = useState(initial?.prefix === ":" ? initial!.query : "");
-  const [projectId, setProjectId] = useState(namedProject?.id ?? project?.id ?? snapshot.projects[0]?.id ?? "");
-  const [path, setPath] = useState(namedProject ? initial!.query.slice(namedProject.name.length + 1) || "." : initial?.prefix === "@" && !remote ? initial.query : ".");
+  const [query, setQuery] = useState(initial?.prefix === ":" ? initial.query : "");
+  const [projectId, setProjectId] = useState(shortcut.projectId ?? project?.id ?? snapshot.projects[0]?.id ?? "");
+  const [path, setPath] = useState(shortcut.path);
   const previewGithub = (reference = url) => run(async () => { await review({ kind: "github", url: reference, access, preview: (await sdk.attachments.githubPreview(session.id, reference, access)).preview }); close(); });
+  const chooseSource = (source: AttachmentSource) => {
+    if (source === "file") { close(); selectFile(); }
+    else if (source === "folder") void run(async () => { const path = await window.moguri.chooseAttachment("folder"); if (path) { await review({ kind: "folder", path, preview: (await sdk.attachments.folderPreview(session.id, path)).preview }); close(); } });
+    else setPage(source);
+  };
   if (page === "menu") return <div className="attachment-menu" aria-label="Attachment sources">
-    <button className="composer-menu-option" type="button" onClick={() => setPage("project")}><Icon name="Files" /><span>Project file or folder...</span><kbd>@</kbd></button>
-    <button className="composer-menu-option" type="button" onClick={() => setPage("github")}><Icon name="PR" /><span>Issue or pull request...</span><kbd>#</kbd></button>
-    <button className="composer-menu-option" type="button" onClick={() => setPage("session")}><Icon name="Side chat" /><span>Session...</span><kbd>:</kbd></button>
-    <hr />
-    <button className="composer-menu-option" type="button" title="Attach any file" onClick={() => { close(); selectFile(); }}><Icon name="File" /><span>Local file...</span><kbd>^</kbd></button>
-    <button className="composer-menu-option" type="button" onClick={() => void run(async () => { const path = await window.moguri.chooseAttachment("folder"); if (path) { await review({ kind: "folder", path, preview: (await sdk.attachments.folderPreview(session.id, path)).preview }); close(); } })}><Icon name="Files" /><span>Local folder...</span><kbd>^</kbd></button>
+    {attachmentSourceOptions().map((option) => <Fragment key={option.source}>{option.source === "file" && <hr />}<button className="composer-menu-option" type="button" title={option.source === "file" ? "Attach any file" : undefined} onClick={() => chooseSource(option.source)}>
+      <Icon name={option.source === "github" ? "PR" : option.source === "session" ? "Side chat" : option.source === "file" ? "File" : "Files"} /><span>{option.label}...</span><kbd>{option.key}</kbd></button></Fragment>)}
   </div>;
   return <div className="attachment-picker"><header><button className="icon-button" type="button" aria-label="Back to attachment sources" onClick={() => setPage("menu")}><Icon name="Back" /></button><h2>{page === "project" ? "Project file or folder" : page === "github" ? "GitHub context" : "Session context"}</h2></header>
     {page === "project" && <>
       <label className="setting-field">Local project<select aria-label="Attachment project" value={projectId} onChange={(event) => { setProjectId(event.target.value); setPath("."); }}>{snapshot.projects.map((value) => <option key={value.id} value={value.id}>{value.name}</option>)}</select></label>
       <label className="setting-field">File or folder<input aria-label="Project attachment path" autoFocus value={path} placeholder="docs/README.md or docs/" onChange={(event) => setPath(event.target.value)} /></label>
       <button type="button" disabled={!projectId || !path} onClick={() => void capture(async () => { const selected = await sdk.attachments.projectPath(session.id, projectId, path); await attachPath(selected.path); close(); })}>Attach project file or folder</button>
-      {initial?.prefix === "@" && /^[^/]+\/[^/]+\/.+/.test(initial.query) && <button type="button" className="quiet" onClick={() => void previewGithub(`@${initial.query}`)}>Preview GitHub file {initial.query}</button>}
+      {initial?.prefix === "&" && /^[^/]+\/[^/]+\/.+/.test(initial.query) && <button type="button" className="quiet" onClick={() => void previewGithub(`&${initial.query}`)}>Preview GitHub file {initial.query}</button>}
       <p>Explicit Local source snapshot. A named project's files do not change this chat's execution root.</p>
     </>}
     {page === "github" && <>
-      <label className="setting-field">Issue, pull request or file<input aria-label="GitHub attachment reference" autoFocus value={url} onChange={(event) => setUrl(event.target.value)} placeholder={project ? "#137 or @owner/repo/README.md" : "owner/repo#137 or @owner/repo/README.md"} /></label>
+      <label className="setting-field">Issue, pull request or file<input aria-label="GitHub attachment reference" autoFocus value={url} onChange={(event) => setUrl(event.target.value)} placeholder={project ? "#137 or &owner/repo/README.md" : "owner/repo#137 or &owner/repo/README.md"} /></label>
       <label className="setting-field">Access<select aria-label="GitHub attachment access" value={access} onChange={(event) => setAccess(event.target.value === "gh-cli" ? "gh-cli" : event.target.value === "public" ? "public" : "auto")}><option value="auto">GitHub CLI, or public access</option><option value="public">Public GitHub</option><option value="gh-cli">My GitHub CLI account</option></select></label>
       <button type="button" disabled={!url} onClick={() => void previewGithub()}>Preview reference</button>
       <p>Read-only snapshot. Access uses this Mac's chosen GitHub CLI account or the public API, never an SSH host's account.</p>

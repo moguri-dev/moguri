@@ -1026,6 +1026,10 @@ summary:hover { color: var(--text); }
 .attachment-session-suggestions { display: grid; gap: var(--space-0); margin: 0 var(--space-3); max-height: 200px; overflow: auto; }
 .attachment-session-suggestions button { display: flex; align-items: center; gap: var(--space-2); text-align: left; border-color: transparent; }
 .attachment-session-suggestions [aria-selected="true"] { background: var(--selected); color: var(--selection-text); }
+.persona-suggestions span { display: grid; }
+.persona-suggestions small { color: var(--muted); font-size: var(--font-size-xs); }
+.persona-suggestions [aria-selected="true"] small { color: inherit; }
+.persona-suggestions-empty { margin-inline: var(--space-2-5); }
 .session-drop-target { box-shadow: 0 0 0 2px var(--accent); }
 .session-drop-hint { margin: var(--space-2) var(--space-3-5); color: var(--accent); font-size: var(--font-size-sm); }
 .project-settings-fields { border: 0; padding: 0; margin: 0; min-width: 0; }

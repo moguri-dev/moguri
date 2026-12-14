@@ -511,12 +511,15 @@ capabilities, including generation previews and future-role admission.
 | Local folder | `^/absolute/folder` | An explicitly selected client-side folder with a bounded, reviewable file set |
 | GitHub issue | `#` | An issue accessible through the active profile's authorized GitHub integration |
 | GitHub pull request | `#` | A PR accessible through the same integration; label issue and PR results distinctly |
-| GitHub file | `@owner/repo/path` | Exact public or explicitly authenticated CLI-readable UTF-8 file snapshot |
+| GitHub file | `&owner/repo/path` (the older `@owner/repo/path` is still accepted) | Exact public or explicitly authenticated CLI-readable UTF-8 file snapshot |
 | Moguri session | `:session-name`, `:session-ID` or a known full ID | Same-profile reviewed public transcript, including retained archived sources; never another execution root or private console |
-| Local project file or folder | `@project-name/path` | Explicit named Local source; the current session's bound Local worktree is used when applicable, never silently replaced by its base checkout |
+| Local project file or folder | `&project-name/path` | Explicit named Local source; the current session's bound Local worktree is used when applicable, never silently replaced by its base checkout |
 
-The desktop Attach menu has five entries: Project file or folder, Issue or pull
-request, Session, Local file and Local folder. The local-file picker accepts
+The desktop Attach menu has five entries: Project file or folder, or GitHub
+file (`&`), Issue or pull request (`#`), Session (`:`), Local file and Local
+folder (`^`), labelled from the SDK's `attachmentTriggers`. `@` is reserved for
+persona mentions: the composer suggests enabled, in-scope personas and inserts
+`@handle `. The local-file picker accepts
 source/text, documents and images without duplicate menu entries. Local project
 names contain only ASCII letters, digits, hyphens and underscores. `#137` uses
 the current project's GitHub upstream; project-free chats specify
@@ -547,7 +550,7 @@ Disclose a controller-snapshot broker rather than claiming a filesystem mount;
 unsupported tool-less/env combinations retain the data and fail explicitly.
 Retention, child copies, queue/restart and exactly 50/51 lines need coverage.
 
-Pickers produce typed, inspectable, removable references or content snapshots, not ambiguous plain-text expansions. `#` results identify repository, number, and issue/PR type. Session attachments retain source/profile permissions and do not resume or control the source session. Preserve file revisions, source links, and snapshot provenance. Bare prefixes in code, URLs, email addresses, or pasted text remain literal unless the user explicitly selects an attachment. Future `@` agent mentions must be typed and disambiguated from project files.
+Pickers produce typed, inspectable, removable references or content snapshots, not ambiguous plain-text expansions. `#` results identify repository, number, and issue/PR type. Session attachments retain source/profile permissions and do not resume or control the source session. Preserve file revisions, source links, and snapshot provenance. Bare prefixes in code, URLs, email addresses, or pasted text remain literal unless the user explicitly selects an attachment. `@` mentions only personas; project and GitHub files use `&`, so the two never collide.
 
 Show folder contents, exclusions, size, and transfer destination before admitting them. Respect protected paths, symlink boundaries, profile permissions, and context limits. An attachment grants access to the approved content, not the entire host filesystem. Sandbox and Remote receive only approved snapshots or workspace references, not arbitrary client paths or home-directory mounts. Filter model candidates for image/file capabilities; do not silently drop context or send it to an unapproved conversion service.
 
