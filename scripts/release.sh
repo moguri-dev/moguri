@@ -59,7 +59,8 @@ A normal run:
   1. Checks tools, GitHub auth and that origin is github.com/moguri-dev/moguri
      or, before the transfer, github.com/mbianchidev/moguri.
   2. Creates an owned worktree from fresh origin/main and bumps package.json and
-     package-lock.json with npm version (no tag).
+     package-lock.json with npm version (no tag). Pins the newest stable
+     @moguri-dev/tui, so the app never ships an outdated moguri command.
   3. Commits "release: VERSION" and runs the same checks as CI: npm ci, npm
      audit, typecheck, build, npm test and test:e2e. It then packages
      the DMG and ZIP and verifies them with verify:update.
@@ -123,6 +124,13 @@ journal_set() {
 journal_get() { if [ -f "$JOURNAL" ]; then sed -n "s/^$1=//p" "$JOURNAL" | tail -n 1; fi; }
 stage() { STAGE="$1"; if [ -n "$JOURNAL" ] && [ -d "$ATTEMPT_DIR" ]; then journal_set stage "$1"; fi; }
 
+# Playwright keeps a folder with the trace of each failed test; save them before the owned worktree goes.
+keep_test_results() {
+  local results="$1" kept="$ATTEMPT_DIR/test-results"
+  if [ -z "$ATTEMPT_DIR" ] || [ -z "$(find "$results" -mindepth 1 -maxdepth 1 -type d 2>/dev/null)" ]; then return 0; fi
+  if rm -rf "$kept" && cp -R "$results" "$kept"; then printf '\nFailed test traces: %s\n' "$kept" >&2; else warn "Could not keep the failed test traces in $kept."; fi
+}
+
 cleanup() {
   local rc=$?
   trap - EXIT INT TERM
@@ -130,6 +138,7 @@ cleanup() {
   if [ -n "$CHILD" ]; then kill -TERM "$CHILD" 2>/dev/null || true; wait "$CHILD" 2>/dev/null || true; fi
   local dir
   for dir in $OWNED_DIRS; do
+    if [ "$rc" -ne 0 ]; then keep_test_results "$dir/src/test-results"; fi
     if [ -d "$dir/src" ]; then git -C "$REPO_ROOT" worktree remove --force "$dir/src" || warn "Could not remove the owned worktree $dir/src."; fi
     case "$dir" in "$TMP_ROOT"/moguri-release.*) rm -rf "$dir" || warn "Could not remove $dir." ;; esac
   done
@@ -406,14 +415,26 @@ validated_build_for() {
   [ -f "$build/tree" ] && [ "$(cat "$build/tree")" = "$tree" ] && (cd "$build" && shasum -a 256 --check --status SHA256.build)
 }
 
+# The app ships the moguri command and TUI from @moguri-dev/tui. Pin its newest stable release; never go back to an older one.
+pin_newest_tui() {
+  local dir="$1" pinned latest newest
+  pinned="$(node -p 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).dependencies["@moguri-dev/tui"]' "$dir/package.json")" || die "Could not read the pinned @moguri-dev/tui version."
+  latest="$(cd "$dir" && npm view @moguri-dev/tui@latest version)" || die "Could not read the newest @moguri-dev/tui version. Check the GitHub Packages token in ~/.npmrc and the network, then rerun."
+  newest="$(node "$HELPERS/version-policy.mjs" highest "$pinned" "$latest")" || die "Could not compare @moguri-dev/tui $pinned with $latest."
+  if [ "$newest" = "$pinned" ]; then note "Bundled TUI: $pinned (newest)"; return 0; fi
+  (cd "$dir" && npm install --package-lock-only --ignore-scripts --save-exact --no-fund --no-audit "@moguri-dev/tui@$newest" >/dev/null) || die "Could not pin @moguri-dev/tui $newest."
+  note "Bundled TUI: $pinned -> $newest"
+}
+
 prepare_bump() {
   stage "creating the release bump"
   local dir
   new_owned_dir; dir="$NEW_DIR"
   git -C "$REPO_ROOT" worktree add --quiet --detach "$dir/src" "$BASE_SHA"
   (cd "$dir/src" && npm version "$VERSION" --no-git-tag-version --ignore-scripts >/dev/null) || die "npm version $VERSION failed."
+  pin_newest_tui "$dir/src"
   [ "$(git -C "$dir/src" status --porcelain)" = " M package-lock.json
- M package.json" ] || { git -C "$dir/src" status --short >&2; die "npm version changed unexpected files."; }
+ M package.json" ] || { git -C "$dir/src" status --short >&2; die "The version bump changed unexpected files."; }
   git -C "$dir/src" add package.json package-lock.json
   git -C "$dir/src" -c commit.gpgsign=false commit --quiet --no-gpg-sign --no-verify -m "release: $VERSION"
   BUMP_SHA="$(git -C "$dir/src" rev-parse HEAD)"
