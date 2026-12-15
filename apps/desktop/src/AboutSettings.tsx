@@ -46,7 +46,7 @@ export function AboutSettings({ sdk, disabled, prepareMaintenance }: { sdk: Mogu
       <span role="status" className="fine-print">{copied ? "Copied." : ""}</span></div>}
     <h3>Updates</h3>
     <UpdateActions sdk={sdk} disabled={disabled} prepareMaintenance={prepareMaintenance} />
-    <p className="fine-print">Type <code>/about</code> in any chat to open this page. Update access tokens are in General.</p>
+    <p className="fine-print">Type <code>/about</code> in any chat to open this page.</p>
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
   </section>;
 }

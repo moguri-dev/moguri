@@ -18,7 +18,8 @@ export function updateSummary(status: UpdateStatus | null): string {
     case "cancelling": return "Cancelling the update…";
     case "ready": return `Moguri ${version} is downloaded and verified.`;
     case "installing": return `Installing Moguri ${version}…`;
-    case "installed": case "completed": return version && version !== status.currentVersion ? `Moguri ${version} is installed.` : `Moguri ${status.currentVersion} is up to date.`;
+    case "installed": return `Moguri ${version ?? status.currentVersion} is installed.`;
+    case "completed": return version && version !== status.currentVersion ? `Moguri ${version} is installed.` : `Moguri ${status.currentVersion} is up to date.`;
     case "cancelled": return "The update was cancelled.";
     default: return operation.diagnostic ?? "The update didn't finish. Check again.";
   }

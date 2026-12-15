@@ -58,6 +58,8 @@ test("update summary says when Moguri is current, downloading or ready to instal
   assert.equal(updateSummary(null), "Reading update status…");
   assert.match(updateSummary(status(null)), /Not checked/);
   assert.equal(updateSummary(status({ status: "completed", release: null, diagnostic: null })), "Moguri 0.32.2 is up to date.");
+  assert.equal(updateSummary(status({ status: "installed", release: release("0.32.2"), diagnostic: null })), "Moguri 0.32.2 is installed.",
+    "an installed update the service couldn't confirm as running never claims Moguri is up to date");
   assert.equal(updateSummary(status({ status: "downloading", release: release("0.33.0"), diagnostic: null })), "Downloading Moguri 0.33.0…");
   assert.equal(updateSummary(status({ status: "ready", release: release("0.33.0"), diagnostic: null })), "Moguri 0.33.0 is downloaded and verified.");
   assert.equal(updateSummary(status({ status: "failed", release: null, diagnostic: "Generated network failure." })), "Generated network failure.");
