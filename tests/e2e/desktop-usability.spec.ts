@@ -286,6 +286,8 @@ test("Ctrl+Space starts and finalizes generated local dictation outside the text
     fixture.service.controller.dispatch = dispatch;
     await page.getByRole("button", { name: "Back to session", exact: true }).click();
     await expect(prompt).toHaveValue("Generated original draft. Generated local dictation.");
+    // The composer starts a recognizer for the new backend; stop that settled one, not one that is still starting.
+    await expect.poll(async () => (await sdk.voice.status()).voice.prepared).toBe(true);
     prefixArgs.push("--exit-signal", "SIGTERM");
     await fixture.service.controller.platform.voice.close();
     await page.keyboard.down("Control"); await page.keyboard.down("Space");
