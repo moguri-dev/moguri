@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { githubApplicationFixture } from "../github-workflows-fixture.ts";
 import { fixtureProvider, reviewNativeTools, setupFixture, waitFor } from "../fixture.ts";
 import { openProjectMenu } from "./navigation.ts";
+import { ciTime } from "../fixtures/time-scale.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({
@@ -20,6 +21,7 @@ const close = async (app: ElectronApplication) => {
 test.skip(process.platform !== "darwin", "Hidden native desktop workflow qualification is macOS-only.");
 
 test("issue and PR pickers stay usable beyond twenty seconds when a normal chat turn finishes during a slow PR list", async () => {
+  test.setTimeout(ciTime(60_000));
   const provider = await fixtureProvider();
   let entered = () => {}, release = () => {};
   const reading = new Promise<void>((resolve) => { entered = resolve; }), held = new Promise<void>((resolve) => { release = resolve; });
