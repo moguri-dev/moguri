@@ -924,8 +924,11 @@ entries with `moguri inbox list` and `/inbox`.
 version and full Git commit, plus the protocol, Electron, Chromium, Node.js and
 platform versions. **Copy version details** copies the same text for bug
 reports. Type `/about` in any chat to open it. In the TUI, `/about` prints the
-same details, and `moguri about` or `moguri --version` prints them from the
-command line.
+same details, and `moguri about` prints them from the command line.
+
+Installing or updating the app also updates the `moguri` command and TUI it
+bundles, and that command's `moguri --version` prints the app's version. Only a
+standalone TUI (npm or Homebrew) has its own version.
 
 ## Dependency update roundups
 

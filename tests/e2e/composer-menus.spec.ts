@@ -220,6 +220,7 @@ test("side-chat controls keep their original owner and restore focus after the p
 });
 
 test("composer controls stay usable during a turn and queue their exact slash commands for after it", async () => {
+  test.setTimeout(ciTime(60_000));
   const fixture = await setupFixture({ respond: () => ({ text: "Generated slow reply.", delayMs: ciTime(15_000) }) });
   await fixture.configure();
   const sdk = await new MoguriSdk(fixture.service.connection).ready();

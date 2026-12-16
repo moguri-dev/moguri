@@ -54,10 +54,20 @@ esac
 printf '%s\\n' "$*" >> "$FAKE_NPM_LOG"
 case "$1" in
   version) exec "$REAL_NPM" "$@" ;;
+  view) [ "$2" = "@moguri-dev/tui@latest" ] || exit 98; echo "\${FAKE_TUI_LATEST:-0.32.7}" ;;
+  install) version="\${@: -1}"; version="\${version##*@}"
+    exec node -e 'const fs = require("node:fs"), [version] = process.argv.slice(1);
+      for (const file of ["package.json", "package-lock.json"]) {
+        const value = JSON.parse(fs.readFileSync(file, "utf8")); (value.packages?.[""] ?? value).dependencies["@moguri-dev/tui"] = version;
+        fs.writeFileSync(file, JSON.stringify(value, null, 2) + "\\n");
+      }' "$version" ;;
   test) case "\${FAKE_NPM_TEST:-pass}" in
     fail) echo "generated test failure" >&2; exit 1 ;;
     sleep) exec sleep 300 ;;
   esac ;;
+  run) if [ "$2" = test:e2e ] && [ "\${FAKE_NPM_TEST:-pass}" = e2e-fail ]; then
+    mkdir -p test-results/generated-failure; echo "generated trace" > test-results/generated-failure/trace.zip; exit 1
+  fi ;;
 esac
 exit 0
 `);
@@ -75,9 +85,9 @@ const { version } = JSON.parse(await readFile("package.json", "utf8"));
 await mkdir("release", { recursive: true });
 for (const suffix of ["dmg", "zip", "manifest.json"]) await writeFile(\`release/Moguri-\${version}-macos-arm64.\${suffix}\`, \`generated \${suffix}\`);
 `);
-  await writeFile(join(work, "package.json"), `${JSON.stringify({ name: "moguri", version: "0.32.0-alpha.1", private: true }, null, 2)}\n`);
+  await writeFile(join(work, "package.json"), `${JSON.stringify({ name: "moguri", version: "0.32.0-alpha.1", private: true, dependencies: { "@moguri-dev/tui": "0.32.7" } }, null, 2)}\n`);
   await writeFile(join(work, "package-lock.json"), `${JSON.stringify({ name: "moguri", version: "0.32.0-alpha.1", lockfileVersion: 3, requires: true,
-    packages: { "": { name: "moguri", version: "0.32.0-alpha.1" } } }, null, 2)}\n`);
+    packages: { "": { name: "moguri", version: "0.32.0-alpha.1", dependencies: { "@moguri-dev/tui": "0.32.7" } } } }, null, 2)}\n`);
   await git(work, "add", ".");
   await git(work, "commit", "--quiet", "--no-gpg-sign", "-m", "generated base");
   await git(work, "remote", "add", "origin", `git@github.com:${repository}.git`);
@@ -270,6 +280,26 @@ test("local-only validation keeps its artifacts and removes its owned worktree, 
   }
 });
 
+test("a release bundles the newest stable TUI and never goes back to an older one", { skip: !supported, timeout: ciTime(120_000) }, async () => {
+  const fixture = await generatedRelease();
+  try {
+    const bumped = async (latest: string) => {
+      fixture.env.FAKE_TUI_LATEST = latest;
+      const result = await fixture.release("--local-only", "0.33.0");
+      assert.equal(result.code, 0, result.stderr);
+      const commit = /^bump_sha=([0-9a-f]{40})$/m.exec(await readFile(join(fixture.work, ".git/moguri-release/v0.33.0/journal"), "utf8"))![1]!;
+      const at = async (file: string) => JSON.parse((await fixture.git(fixture.work, "show", `${commit}:${file}`)).stdout);
+      return { stdout: result.stdout, manifest: (await at("package.json")).dependencies["@moguri-dev/tui"], lock: (await at("package-lock.json")).packages[""].dependencies["@moguri-dev/tui"] };
+    };
+    const newer = await bumped("0.32.10");
+    assert.deepEqual([newer.manifest, newer.lock], ["0.32.10", "0.32.10"]); assert.match(newer.stdout, /Bundled TUI: 0\.32\.7 -> 0\.32\.10/);
+    const older = await bumped("0.32.6");
+    assert.deepEqual([older.manifest, older.lock], ["0.32.7", "0.32.7"]); assert.match(older.stdout, /Bundled TUI: 0\.32\.7 \(newest\)/);
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true });
+  }
+});
+
 test("a failed or terminated validation leaves no owned worktree, temporary directory, lock or remote change", { skip: !supported, timeout: ciTime(120_000) }, async () => {
   const fixture = await generatedRelease();
   try {
@@ -279,6 +309,12 @@ test("a failed or terminated validation leaves no owned worktree, temporary dire
     assert.equal(failed.code, 1);
     assert.match(failed.stderr, /Running the test suite failed[\s\S]*Release stopped during: validating the release bump/);
     await assert.rejects(readFile(join(fixture.work, ".git/moguri-release/v0.33.0/build/tree")), { code: "ENOENT" });
+
+    fixture.env.FAKE_NPM_TEST = "e2e-fail";
+    const traced = await fixture.release("--local-only", "0.33.0"), traces = join(fixture.work, ".git/moguri-release/v0.33.0/test-results");
+    assert.equal(traced.code, 1);
+    assert.match(traced.stderr, /Running hidden desktop end-to-end tests failed[\s\S]*Failed test traces: .*\/v0\.33\.0\/test-results/);
+    assert.equal(await readFile(join(traces, "generated-failure/trace.zip"), "utf8"), "generated trace\n");
 
     fixture.env.FAKE_NPM_TEST = "sleep";
     const child = spawn("/bin/bash", [join(fixture.work, "scripts/release.sh"), "--local-only", "0.33.0"], { cwd: fixture.work, env: fixture.env });

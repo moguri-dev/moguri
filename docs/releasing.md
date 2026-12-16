@@ -110,8 +110,10 @@ workflow checks again immediately before undrafting.
    (without stopping) when the version skips a component or prerelease counter.
 3. **Bump.** In a temporary owned worktree at `origin/main`, runs
    `npm version <version> --no-git-tag-version`, which updates `package.json`
-   and `package-lock.json`, and commits `release: <version>` without signing
-   or hooks. Your own checkout is never modified.
+   and `package-lock.json`. It also pins the newest stable `@moguri-dev/tui`,
+   never an older one, so every app ships the current `moguri` command and TUI.
+   It commits `release: <version>` without signing or hooks. Your own checkout
+   is never modified.
 4. **Validate and package.** Runs `npm ci`, `npm audit --audit-level=moderate`,
    `npm run typecheck`, `npm run build`, `npm test`,
    hidden `npm run test:e2e`, `node scripts/package.mjs` and
@@ -153,8 +155,9 @@ workflow checks again immediately before undrafting.
 Failures print the stage, the failing job logs or URL, and the journal path.
 Progress is recorded in `.git/moguri-release/v<version>/journal`. Validated
 artifacts are kept beside it so a rerun can reuse them after checking their
-checksums. Owned worktrees and the lock are removed on success, failure and
-Ctrl+C.
+checksums. If an end-to-end test fails, its Playwright traces are kept there too,
+in `test-results`. Owned worktrees and the lock are removed on success, failure
+and Ctrl+C.
 
 ## Network failures
 

@@ -61,6 +61,10 @@ function main([command, input, ...rest]) {
     process.stdout.write(`${value.version}\t${value.tag}\t${value.prerelease}\n`);
     return;
   }
+  if (command === "highest") {
+    process.stdout.write(`${[input, ...rest].map((value) => normalizeVersion(value).version).sort(semver.rcompare)[0]}\n`);
+    return;
+  }
   if (command === "next") {
     if (!["major", "minor", "patch"].includes(input)) throw new VersionPolicyError("Use next major|minor|patch CURRENT.");
     const next = semver.inc(normalizeVersion(rest[0]).version, input);
