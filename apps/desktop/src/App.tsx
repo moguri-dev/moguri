@@ -298,10 +298,27 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       updateNotice((previous) => previous ?? { text: "The last-view cache is unavailable. Live data and drafts are still owned by the service.", info: true });
     }
   }, [startupScope, snapshot, status, client, selectedId]);
+  // The profile whose fallback Ask Moguri chat is being created, so one missing selection never creates two chats.
+  const fallbackAsk = useRef<MoguriSdk | null>(null), currentClient = useRef(client); currentClient.current = client;
   useEffect(() => {
-    if (snapshot && (!selectedId || !snapshot.sessions.some((session) => session.id === selectedId))) { const target = snapshot.sessions.find((session) => session.status !== "archived") ?? snapshot.sessions[0]; setSelectedId(target?.id ?? null); setProjectId(target?.projectId ?? null); }
+    if (snapshot && selectedId && snapshot.sessions.some((session) => session.id === selectedId)) fallbackAsk.current = null;
+    else if (snapshot) {
+      const target = snapshot.sessions.find((session) => session.status !== "archived" && session.purpose !== "kanban");
+      if (target || !snapshot.sessions.length) { setSelectedId(target?.id ?? null); setProjectId(target?.projectId ?? null); }
+      // Only Kanban or archived chats remain: open a new Ask Moguri chat instead of falling back to a project board.
+      else if (status === "connected" && fallbackAsk.current !== client) {
+        const owner = client; fallbackAsk.current = owner; setSelectedId(null); setProjectId(null);
+        void owner.sessions.askMoguri().then((result) => {
+          if (!result.id) throw new Error("The service did not acknowledge the new chat.");
+          if (currentClient.current === owner) { setSelectedId(result.id); setBoardOpen(false); }
+        }).catch((error: unknown) => {
+          console.error("Opening a new Ask Moguri chat failed:", error instanceof Error ? error.message : error);
+          if (fallbackAsk.current === owner) fallbackAsk.current = null;
+        });
+      }
+    }
     if (snapshot) for (const [id, editor] of editors.current) if (!snapshot.sessions.some((session) => session.id === id)) { editor.dispose(); editors.current.delete(id); }
-  }, [snapshot, selectedId]);
+  }, [snapshot, selectedId, status, client]);
   useEffect(() => { if (session && editor) editor.receive(session.draft); }, [session?.draft.revision, editor]);
   useEffect(() => {
     const preference = snapshot?.settings.values.appearance ?? { theme: "dark" };
