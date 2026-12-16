@@ -1,9 +1,9 @@
-import type { SessionNavigationStatus, SessionPromptOrder, UserSettings } from "@moguri-dev/sdk";
+import { SESSION_NAVIGATION_STATUSES, type SessionNavigationStatus, type SessionPromptOrder, type UserSettings } from "@moguri-dev/sdk";
 
 export type SavedFilter = NonNullable<UserSettings["savedFilters"]>[number];
 export interface SessionFilter { search: string; statuses: SessionNavigationStatus[]; order: SessionPromptOrder }
 
-const STATUSES: readonly SessionNavigationStatus[] = ["finished", "error", "attention", "progress"];
+const STATUSES: readonly SessionNavigationStatus[] = SESSION_NAVIGATION_STATUSES.map((status) => status.value);
 const ORDERS: readonly SessionPromptOrder[] = ["default", "newest", "oldest"];
 export const MAX_SAVED_FILTERS = 100;
 

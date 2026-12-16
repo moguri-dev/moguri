@@ -4850,10 +4850,13 @@ TUI `/notification-sounds` inspects/removes metadata without terminal playback.
 
 The navigation toolbar starts with **Search**, **Filter** and **Order** icons,
 not a persistent search field. Search opens and focuses the field; Escape clears
-it, then Escape again closes it and returns focus to the icon. Filter supports
-Finished, Error, Needs attention and In progress. Multiple statuses combine;
-nonmatching ancestors remain labeled context so child chats stay reachable.
-Held/idle/stopped work is not silently called successful or running.
+it, then Escape again closes it and returns focus to the icon. Filter offers
+the SDK's `SESSION_NAVIGATION_STATUSES` in order: Finished, Error, Needs
+attention, In progress, Stopped, Queued (including held prompts), Idle and New
+chat (unused chats). Archived sessions have their own tab and no filter.
+Multiple statuses combine; nonmatching ancestors remain labeled context so child
+chats stay reachable. Held/idle/stopped work is not silently called successful
+or running.
 
 Order offers **Newest prompt first** and **Oldest prompt first** using each
 chat's latest sent prompt, not a streaming answer, rename or saved draft.
