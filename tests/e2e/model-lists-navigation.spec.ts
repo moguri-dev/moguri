@@ -103,3 +103,22 @@ test("Archived lists only projects with archived chats, and ask Moguri opens its
     expect(fixture.requests).toHaveLength(0);
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });
+
+test("with only a Kanban chat left, the desktop opens one new Ask Moguri chat instead of the board", async () => {
+  const fixture = await setupFixture(); await fixture.configure();
+  const sdk = await new MoguriSdk(fixture.service.connection).ready();
+  const board = await sdk.kanban.open(fixture.session().projectId!);
+  await sdk.command({ type: "session.archive", sessionId: fixture.sessionId });
+  const before = new Set(sdk.getState().snapshot!.sessions.map((session) => session.id));
+  const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
+    env: { ...process.env, MOGURI_STATE_DIR: join(fixture.directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
+  try {
+    const page = await app.firstWindow();
+    await expect(page.getByRole("heading", { name: "Ask Moguri anything", exact: true })).toBeVisible({ timeout: ciTime(20_000) });
+    const created = sdk.getState().snapshot!.sessions.filter((session) => !before.has(session.id));
+    expect(created.map((session) => [session.projectId, session.homeRoot?.root.includes("moguri-reference")])).toEqual([[null, true]]);
+    expect(created[0]!.id).not.toBe(board.id);
+    await expect(page.getByText("Loading project Kanban...")).toHaveCount(0);
+    expect(fixture.requests).toHaveLength(0);
+  } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
+});

@@ -539,7 +539,8 @@ tools. One desktop **Start** chooser offers a new chat, an existing project,
 local-folder import or explicit repository clone. General conversations live
 under **Chats**. `/suggestions` previews scoped prior prompts before model analysis;
 **ask Moguri** opens a chat about Moguri itself, working in a private copy of
-the docs and code bundled with the app (no project folder, any harness).
+the docs and code bundled with the app (no project folder, any harness); the
+desktop also opens a new one when no non-Kanban chat is left to select.
 `/meta` opens a settings chat whose changes require exact human review.
 The session header's **play button** runs the project's run script in a
 terminal; project settings suggest one from package.json, Makefile, Python,

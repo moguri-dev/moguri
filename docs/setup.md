@@ -4572,7 +4572,9 @@ chat that works in a private copy of the Moguri docs and code bundled with the
 app, copied once per version into the state directory. It works with every
 harness, including Claude Agent, and never sees your projects. Development
 builds use `dist/moguri-reference` from `npm run build`; set
-`MOGURI_REFERENCE_DIR` to point somewhere else.
+`MOGURI_REFERENCE_DIR` to point somewhere else. When the selected chat goes
+away and only Kanban or archived chats remain, the desktop opens one new Ask
+Moguri chat instead of falling back to a project's Kanban board.
 
 `/meta [REQUEST]` and `/metachat [REQUEST]` let you discuss
 Moguri configuration. Each opens its own top-level chat, not a child of the

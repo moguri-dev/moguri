@@ -1,11 +1,11 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { RemoteTarget } from "@moguri-dev/sdk/testing";
 import { generatedRepositoryMetadata } from "./repository-info.ts";
 import { sdkPath } from "./sdk-paths.ts";
 
-export async function generatedRemoteGithub(directory: string, target: RemoteTarget, options: { bridge?: string; node?: string } = {}) {
+export async function generatedRemoteGithub(directory: string, target: RemoteTarget) {
   const bin = join(directory, "generated-gh-bin"), home = join(directory, "generated-gh-home");
   await mkdir(bin, { recursive: true }); await mkdir(home, { recursive: true });
   const configuration = join(directory, "generated-gh.json"), calls = join(directory, "generated-gh-calls.jsonl");
@@ -25,16 +25,16 @@ else if (config.mode === "hold") { process.on("SIGTERM", () => {}); setInterval(
 else if (config.mode === "gate") { const timer = setInterval(() => { if (existsSync(${JSON.stringify(release)})) { clearInterval(timer); process.stdout.write(JSON.stringify(config.reply)); } }, 15); writeFileSync(${JSON.stringify(ready)}, String(process.pid)); }
 else process.stdout.write(JSON.stringify(config.reply));
 `);
-  const node = options.node ?? process.execPath;
+  const node = process.execPath;
   await writeFile(join(bin, "gh"), `#!/bin/sh\nexec '${node.replaceAll("'", "'\\''")}' '${program.replaceAll("'", "'\\''")}' "$@"\n`, { mode: 0o700 });
   await writeFile(join(bin, "git"), '#!/bin/sh\nexec /usr/bin/git "$@"\n', { mode: 0o700 });
   await writeFile(front, `
 process.env.HOME = ${JSON.stringify(home)};
 process.env.PATH = ${JSON.stringify(bin)};
-await import(process.argv.includes("--repository-probe") ? ${JSON.stringify(pathToFileURL(resolve("tests/fixtures/remote-repository-probe.ts")).href)} : ${JSON.stringify(pathToFileURL(options.bridge ?? sdkPath("dist/remote-bridge.mjs")).href)});
+await import(${JSON.stringify(pathToFileURL(sdkPath("dist/remote-bridge.mjs")).href)});
 `);
   return {
-    target: { ...target, command: options.bridge ? [node, front] : [node, "--import", pathToFileURL(resolve("node_modules/tsx/dist/loader.mjs")).href, front] },
+    target: { ...target, command: [node, front] },
     bin, home, calls, witness, stopped, ready,
     configure: (mode: "success" | "error" | "malformed" | "oversize" | "hold" | "gate", reply: unknown = { ...generatedRepositoryMetadata(), private: true, visibility: "private" }) => writeFile(configuration, JSON.stringify({ mode, reply })),
     release: () => writeFile(release, "Generated explicit metadata release."),
