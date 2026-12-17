@@ -143,10 +143,20 @@ test("Ghostty recovers the same console by itself after transient read and input
     failInputs = 1;
     await input.focus(); await page.keyboard.type("X");
     await expect.poll(() => failInputs).toBe(0);
+    await expect(panel).toContainText("Reconnecting automatically");
+    await expect(panel).not.toContainText("Reconnecting automatically");
     await expect(input).toHaveAttribute("aria-disabled", "false");
     await input.focus(); await page.keyboard.type("GENERATED_AFTER_DISCONNECT");
     await expect.poll(async () => (await sdk.terminal.read(terminal.id)).data).toContain("GENERATED_AFTER_DISCONNECT");
     expect(received.join("")).toBe("GENERATED_AFTER_DISCONNECT");
+    // A lost control channel (sleep or a slow broker reply) must not leave the running shell unconfirmed.
+    const owner = fixture.service.controller.snapshot().terminalOwners[0]!;
+    (manager as unknown as { lost(owner: unknown, diagnostic: string): void }).lost(owner, "Terminal control outcome is unconfirmed. No request or input was replayed.");
+    expect(fixture.service.controller.snapshot().terminals[0]?.status).toBe("unconfirmed");
+    await expect.poll(() => fixture.service.controller.snapshot().terminals[0]?.status).toBe("running");
+    await expect(input).toHaveAttribute("aria-disabled", "false");
+    await input.focus(); await page.keyboard.type("GENERATED_AFTER_LOST_CHANNEL");
+    await expect.poll(async () => (await sdk.terminal.read(terminal.id)).data).toContain("GENERATED_AFTER_LOST_CHANNEL");
     const actual = await sdk.terminal.read(terminal.id);
     expect(actual.terminal.pid).toBe(terminal.pid); expect(fixture.service.controller.snapshot().terminals).toHaveLength(1);
     expect(failures).toEqual([]); expect(fixture.requests).toHaveLength(0);

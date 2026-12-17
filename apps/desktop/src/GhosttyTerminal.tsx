@@ -17,7 +17,7 @@ function openEmulator(terminal: Terminal, host: HTMLElement): void { terminal.op
 function resetEmulator(terminal: Terminal): void { terminal.reset(); terminal.write(ERASE_STALE_CELLS); }
 /** Read-only output has no input position, so it shows no cursor. Emulator reset restores the cursor. */
 const HIDE_CURSOR = "\x1b[?25l";
-/** Backoff between reads after a console disconnection; the second failure also asks the service to reconnect the owner. */
+/** Backoff for console recovery: reads after a failure, and automatic owner reconciles of an unconfirmed console. */
 const TERMINAL_RECOVERY_DELAYS = [250, 500, 1000, 2000, 5000];
 function observeTerminalFit(terminal: Terminal, container: HTMLElement): () => void {
   const fit = new FitAddon(); terminal.loadAddon(fit);
@@ -177,6 +177,23 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
       .catch((error: unknown) => { if (current) setError(error instanceof Error ? error.message : "Remote console build status is unavailable. No Local fallback."); });
     return () => { current = false; };
   }, [sdk, env, connected, active, snapshot.settings.revision, snapshot.capabilities.find((capability) => capability.env === "Remote")?.ready]);
+  // A lost control channel (sleep, a slow broker reply) marks a still-running shell unconfirmed. Reconcile the same owner,
+  // exactly like the Reconnect button, a few times before leaving it for manual inspection.
+  const autoReconciles = useRef(new Map<string, number>());
+  const ownerOpen = Boolean(owner && !["stopped", "acknowledged"].includes(owner.status));
+  useEffect(() => {
+    if (!terminal) return;
+    if (terminal.status === "running") { autoReconciles.current.delete(terminal.id); return; }
+    if (!connected || !active || terminal.status !== "unconfirmed" || !terminal.ownerId || !ownerOpen) return;
+    const attempt = autoReconciles.current.get(terminal.id) ?? 0;
+    if (attempt >= TERMINAL_RECOVERY_DELAYS.length) return;
+    const timer = setTimeout(() => {
+      autoReconciles.current.set(terminal.id, attempt + 1);
+      void sdk.terminal.reconcile(terminal.id).then(() => setViewEpoch((epoch) => epoch + 1))
+        .catch((error: unknown) => console.warn("Automatic terminal owner reconnect failed.", error));
+    }, TERMINAL_RECOVERY_DELAYS[attempt]);
+    return () => clearTimeout(timer);
+  }, [terminal?.id, terminal?.status, terminal?.ownerId, connected, active, ownerOpen, sdk]);
   useEffect(() => {
     if (!terminal || !host.current || !connected || !active) return;
     let disposed = false;

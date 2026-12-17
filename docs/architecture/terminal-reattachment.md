@@ -245,7 +245,12 @@ keeps reading the same terminal with backoff (250 ms up to 5 s). The second
 consecutive failure also reconciles the existing owner, exactly like the
 Reconnect button. The first successful read clears the notice and re-enables
 input for new keystrokes only; nothing typed during the outage is replayed and
-no new shell is opened.
+no new shell is opened. When the service loses its control channel to a
+still-running owner (for example a reply slower than its 5 s deadline after
+sleep), the console turns `unconfirmed`. The visible desktop console then
+reconciles that same owner automatically up to five times with the same
+backoff, and returns to running without any replay. Only if every attempt fails
+does it stay `unconfirmed` for manual inspection.
 
 ### Separate Agent command view
 
