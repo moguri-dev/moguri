@@ -239,6 +239,14 @@ attachment between chunks. An unacknowledged or partly delivered input remains
 uncertain; it is not resent. Empty output pages are not passed to Ghostty's
 zero-length WASM allocation/write path.
 
+A failed output read or input acknowledgement does not leave a dead console.
+Ghostty disables input, discards queued keystrokes, says it is reconnecting and
+keeps reading the same terminal with backoff (250 ms up to 5 s). The second
+consecutive failure also reconciles the existing owner, exactly like the
+Reconnect button. The first successful read clears the notice and re-enables
+input for new keystrokes only; nothing typed during the outage is replayed and
+no new shell is opened.
+
 ### Separate Agent command view
 
 Desktop protocol 46, retained by protocol 53, adds an Agent tab beside the private User console. It reads original
