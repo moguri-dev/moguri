@@ -109,7 +109,7 @@ test("a pending or refused Resume preserves edited draft/context, admits once an
     await expect(page.getByRole("alert").filter({ hasText: "Generated resume refused" })).toBeVisible();
     await expect(resume).toBeEnabled();
     expect(sdk.getState().snapshot!.blockedProjects).toContain(fixture.session().projectId);
-    expect(current().draft.text).toBe("Generated edited recovery draft remains unsent.");
+    await expect.poll(() => current().draft.text).toBe("Generated edited recovery draft remains unsent.");
     expect(current().draft.attachments.map((entry) => entry.id)).toEqual(attachments);
     await composer.evaluate((element) => {
       if (!(element instanceof HTMLFormElement)) throw new Error("Generated composer is not a form.");
