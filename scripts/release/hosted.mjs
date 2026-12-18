@@ -68,7 +68,7 @@ async function bump(tip, version) {
       run("npm", ["install", "--package-lock-only", "--ignore-scripts", "--save-exact", "--no-fund", "--no-audit", `@moguri-dev/tui@${latest}`], { cwd: directory });
       say(`Bundled TUI: ${pinned} -> ${latest}`);
     }
-    const changed = git(["-C", directory, "status", "--porcelain"]).split("\n").map((line) => line.slice(3)).sort();
+    const changed = [git(["-C", directory, "diff", "--name-only", "HEAD"]), git(["-C", directory, "ls-files", "--others", "--exclude-standard"])].join("\n").split("\n").filter(Boolean).sort();
     if (JSON.stringify(changed) !== JSON.stringify(["package-lock.json", "package.json"])) throw new Error(`The version bump changed unexpected files: ${changed.join(", ")}.`);
     git(["-C", directory, "commit", "--quiet", "--no-verify", "--no-gpg-sign", "-am", title]);
     const head = git(["-C", directory, "rev-parse", "HEAD"]);
