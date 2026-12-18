@@ -103,7 +103,7 @@ CI never retries failed tests. Wrap new harness timeouts in `ciTime()`.
 
 Those runners still miss the budgets in `tests/fixtures/latency-budgets.ts`, so
 CI also sets `MOGURI_SKIP_LATENCY_BUDGETS=1`: a missed budget is logged as
-"Latency budget not enforced on CI" instead of failing. Local runs and
+"Latency budget not enforced on CI" instead of failing. Hosted releases (D91) report them the same way. Local runs and
 `scripts/release.sh`, which clears the variable, always enforce them. Inline
 budget checks in a spec follow the same switch through
 `latencyBudgetsEnforced`. The macOS e2e step also sets `DEBUG=pw:browser`, so the job

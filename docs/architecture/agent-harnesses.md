@@ -32,8 +32,9 @@ approximated:
   `routingModelReady` excludes them.
 - Finite token/USD budgets, including profile and global caps. Claude Code makes
   its own model calls, so Moguri cannot reserve before each dispatch (D25).
-- Sandbox and Remote envs, Autopilot, side, subagent, settings and
-  multi-repository chats, attachments other than pasted text, mid-turn steering
+- Sandbox and Remote envs, Autopilot, side, subagent and settings chats, group
+  chats with a member that isn't a Git repository (group chats whose members
+  all have worktrees run every harness, D92), attachments other than pasted text, mid-turn steering
   and Moguri model options.
 - Remembered grants for Claude Code tools. Each prompt is approved once.
 

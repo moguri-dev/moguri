@@ -75,8 +75,12 @@ include ordered drag/drop, context-menu actions, serial held queues and explicit
 work/question/approval/completion indicators with verified draft/open/merged PR state.
 Unread names use subtle font weight rather than extra session-list dots.
 Center drops nest sessions, create named project folders or add a project to an
-existing group (groups never nest); folder chats capture
-all member repositories for explicit Local reads, edits and commands. Fuzzy
+existing group (groups never nest). A group's visible **New chat** button
+starts a group chat in which every Git member gets its own worktree, so any
+agent (Moguri's loop, Claude Agent, Codex Agent or an ACP agent) can edit,
+commit and run commands across the repositories; the button names any blocker
+first, the group shows per-repository preparation, and a group chat's menu
+adds another repository (D92). Fuzzy
 session/settings search and compact settings controls share the
 [session reliability contract](architecture/session-reliability.md).
 The [Dashboard](setup.md#workspace-experience-and-skill-gateway) follows
