@@ -317,7 +317,9 @@ have since shipped as their own decisions, as has the session group overview
 with combined progress, usage and Stop group
 ([D84](architecture/decisions.md#d84-session-group-overview-and-stop-group)).
 The rest of broader session groups (an orchestrator session, agent-assigned
-work, group budgets and group-level persona tagging), multi-repo coordination,
+work, group budgets and group-level persona tagging), linked per-repository
+PRs for group chats (group chats themselves shipped in
+[D92](architecture/decisions.md#d92-group-chats-across-repositories)),
 Porto/database plugins and managed cloud provisioning remain separate deferred
 work. Do not silently make them new first-milestone blockers.
 The [cloud fleet on Agent Substrate analysis](architecture/cloud-fleet-substrate.md)

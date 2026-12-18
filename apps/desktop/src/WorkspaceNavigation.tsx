@@ -217,6 +217,30 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
     refreshPullRequests(id);
     setCollapsedProjects((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   };
+  type ProjectGroup = (typeof snapshot.projectFolders)[number];
+  const groupMembers = (group: ProjectGroup) => snapshot.projectConfigurations.filter((configuration) => configuration.folderId === group.id).map((configuration) => configuration.projectId);
+  /** Why a group chat can't start before asking the service, so New chat is never disabled without saying why. */
+  const groupChatBlocker = (group: ProjectGroup): string | null => !snapshot.policy.allowedEnvs.includes("Local") ? "Global execution policy excludes Local, so a group chat can't start." :
+    !groupMembers(group).length ? "This group has no projects yet. Drag a project onto it first." : null;
+  // D92: the service checks every member first (moguri-sdk D101), so a refusal names the repository and the fix before anything is prepared.
+  const createGroupChat = (group: ProjectGroup) => create(`folder:${group.id}`, async () => {
+    const readiness = await sdk.projects.groupReadiness(group.id, { env: "Local" });
+    if (!readiness.ready) throw new Error(readiness.blockers.map((blocker) => blocker.message).join(" "));
+    const result = await sdk.sessions.createFolder(group.id, `${group.name} chat`, { env: "Local" });
+    setCollapsedFolders((current) => { if (!current.has(group.id)) return current; const next = new Set(current); next.delete(group.id); return next; });
+    await chooseSession(result.id!);
+  });
+  /** Member worktrees a group chat on this group is preparing right now, before its session exists. */
+  const groupPreparation = (group: ProjectGroup) => {
+    const members = groupMembers(group), sessions = new Set(snapshot.sessions.map((session) => session.id));
+    const pending = snapshot.managedWorkspaces.filter((workspace) => workspace.group && !sessions.has(workspace.group.sessionId) && members.includes(workspace.projectId));
+    const latest = pending.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]?.group?.sessionId;
+    return members.map((projectId) => {
+      const workspace = pending.find((value) => value.group?.sessionId === latest && value.projectId === projectId);
+      const name = snapshot.projects.find((project) => project.id === projectId)?.name ?? "Removed project";
+      return `${name}: ${!workspace ? "waiting" : workspace.status === "ready" ? "ready" : workspace.status === "creating" ? "preparing" : workspace.status}`;
+    }).join(", ");
+  };
   const createProjectSession = (project: Project) => create(project.id, async () => {
     await startSession(project.id);
     setCollapsedProjects((current) => { if (!current.has(project.id)) return current; const next = new Set(current); next.delete(project.id); return next; });
@@ -642,7 +666,12 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
           }
         }}
         aria-description="Click to collapse or expand. Right-click or Shift+F10 for group actions. Drop a project here to add it to this group."><span className="folder-icon" style={{ color: groupColor(group) }}><Icon name={collapsedFolders.has(group.id) ? "Files" : "FolderOpen"} /></span><span className="folder-name">{group.name}</span>
-      </summary>{generalTree(null, group.id)}{projects.filter((project) => folder(project).folderId === group.id).map(renderProject)}
+        {!archived && !issues && (() => {
+          const blocker = groupChatBlocker(group), creatingChat = creatingTargets.has(`folder:${group.id}`);
+          return <button type="button" className="icon-button folder-new-chat" aria-label={`New chat in group ${group.name}`} title={blocker ?? "New chat across every repository in this group"}
+            aria-busy={creatingChat} disabled={!canCreate || Boolean(blocker) || creatingChat} onClick={() => createGroupChat(group)}><Icon name="Plus" /></button>;
+        })()}
+      </summary>{creatingTargets.has(`folder:${group.id}`) && <p className="fine-print nav-group-preparation" role="status">Preparing worktrees. {groupPreparation(group)}</p>}{generalTree(null, group.id)}{projects.filter((project) => folder(project).folderId === group.id).map(renderProject)}
         {!matches && !general.some((session) => session.projectFolderId === group.id) && !projects.some((project) => folder(project).folderId === group.id) &&
           <p className="nav-empty nav-empty-nested">No sessions</p>}</details>)}
     </>}
@@ -688,10 +717,8 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
     <button role="menuitem" className="danger" onClick={() => open({ kind: "remove-project", project: projectMenu })}><Icon name="Trash" />Remove</button>
   </WorkspaceContextMenu>}
   {menu && folderMenu && <WorkspaceContextMenu label={`Project group actions for ${folderMenu.name}`} point={menu} close={closeMenu}>
-    <button role="menuitem" disabled={busy || !snapshot.policy.allowedEnvs.includes("Local") || !snapshot.projectConfigurations.some((configuration) => configuration.folderId === folderMenu.id)}
-      title="Local chat with access to every repository in this group" onClick={() => void run(async () => {
-        const result = await sdk.sessions.createFolder(folderMenu.id, `${folderMenu.name} chat`, { env: "Local" }); await chooseSession(result.id!);
-      })}><Icon name="Plus" />New chat</button>
+    <button role="menuitem" disabled={busy || !canCreate || Boolean(groupChatBlocker(folderMenu)) || creatingTargets.has(`folder:${folderMenu.id}`)}
+      title={groupChatBlocker(folderMenu) ?? "Local chat with access to every repository in this group"} onClick={() => { closeMenu(); createGroupChat(folderMenu); }}><Icon name="Plus" />New chat</button>
     <button role="menuitem" disabled={busy || !snapshot.policy.allowedEnvs.includes("Sandbox") ||
       !snapshot.capabilities.some((capability) => capability.env === "Sandbox" && capability.ready) ||
       !(snapshot.settings.values.sandboxManagement?.enabled && snapshot.settings.values.sandboxManagement.automaticWorkspaces) ||
@@ -739,6 +766,15 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
     <button role="menuitem" disabled={menuSession.mode !== "agent" || menuSession.kind !== "agent"} onClick={() => void run(async () => { const result = await sdk.sessions.spawn(menuSession.id, "agent"); await chooseSession(result.id!); })}><Icon name="Plus" />Subsession</button>
     <button role="menuitem" disabled={!menuProject} onClick={() => open({ kind: "group", project: menuProject, session: menuSession })}><Icon name="Group" />Move to group</button>
     <button role="menuitem" disabled={Boolean(menuSession.turnId) || menuSession.kind === "subagent"} onClick={() => open({ kind: "attach", project: menuProject, session: menuSession })}><Icon name="Link" />Attach to session</button>
+    {menuSession.groupRoot && menuSession.repositories && menuSession.status !== "archived" && (() => {
+      // D92: an explicit user action adds one repository to an idle group chat; it gets its own worktree (moguri-sdk D101).
+      const reason = menuSession.turnId ? "Wait for the current turn to end. A running turn's repositories never change." :
+        menuSession.controls.env !== "Local" ? "Only a Local group chat can take another repository." : null;
+      return snapshot.projects.filter((project) => !menuSession.repositories!.some((binding) => binding.projectId === project.id)).slice(0, 8).map((project) =>
+        <button role="menuitem" key={`add-${project.id}`} disabled={Boolean(reason)} title={reason ?? `Add ${project.name} to this chat in its own worktree`}
+          onClick={() => { closeMenu(); void run(async () => { await sdk.sessions.addRepository(menuSession.id, project.id); setNavigationStatus(`Added ${project.name} to ${menuSession.title}.`); }); }}>
+          <Icon name="Plus" />Add {project.name}</button>);
+    })()}
     {menuSession.parentSessionId && <button role="menuitem" disabled={Boolean(menuSession.turnId) || menuSession.kind === "subagent"} onClick={() => actions.request(menuSession, "detach")}><Icon name="Back" />Detach</button>}
     <MenuSeparator />
     <button role="menuitem" onClick={() => void run(async () => { await window.moguri.copyText(menuSession.id); closeMenu(); setNavigationStatus(`Copied session ID ${sessionShortId(menuSession.id)}.`); })}><Icon name="Copy" />Copy session ID</button>

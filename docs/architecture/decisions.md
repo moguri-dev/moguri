@@ -2973,3 +2973,30 @@ release watcher as the default.
 - **Not covered.** Hosted runners cannot boot the Sandbox VM, so real Sandbox
   tests stay local; the first hosted release's DMG is checked by hand.
 
+## D92. Group chats across repositories
+
+**Decision, 2026-12-18.** Owner request (moguri-dev/moguri#146). Needs SDK
+protocol 133 (SDK D97 and D101). Lifts D21's single-project limit on automatic
+worktrees for group chats.
+
+- **Authorization.** A user's prompt in a group chat, or a user-approved agent
+  request that starts one, authorizes work in every repository the chat
+  captured. A member's workspace mode never blocks a Local group chat;
+  folder-synced Git members join through their worktree. Autonomy, approvals,
+  deny rules, allowed Envs, budgets and push/merge rules still apply.
+- **Layout.** Each Git member gets a managed worktree on its own branch in one
+  private Moguri-owned folder; any agent harness (Claude Agent, Codex Agent,
+  ACP agents) works from that folder, and a command is checked as every
+  member. Non-Git members keep their original folder and the chat stays on
+  Moguri's own loop.
+- **Desktop.** Each project group row has a visible **New chat** button next to
+  the right-click menu item. Both say why when they are disabled, and a click
+  first runs the service's readiness check, so a refusal names the repository
+  and the fix before anything is prepared. While worktrees are prepared the
+  group shows each member's progress; a failure names the repository and the
+  button retries. A group chat's menu adds another repository to an idle chat.
+- **Archive and restore** apply worktree cleanup to every member and keep dirty
+  or unpushed work.
+- **Not yet.** One linked draft PR per changed repository and per-repository
+  changes in one chat view; Sandbox and Remote group worktrees.
+

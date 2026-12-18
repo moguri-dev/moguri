@@ -116,6 +116,10 @@ For a project with `workspaceFolderId`, the service refuses with
   sessions, including ones started from a work item, issue or PR, always create
   a managed worktree; if the repository is gone, creation fails instead of
   falling back to the folder. The project's Kanban chat stays read-only.
+  A folder-synced Git project can be a member of a Local group chat: it gets
+  its own worktree in the chat's folder like every other member and its
+  original folder stays read-only (D92). A folder-synced member that isn't a
+  Git repository refuses the group chat and is named in the readiness check.
 - Project-scope writes without a managed workspace: Git writes and remote
   changes, the defaults branch, artifact copies, Sandbox publication back to
   the folder, dependency installs and reviewed instruction-file writes.

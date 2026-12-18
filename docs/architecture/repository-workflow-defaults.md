@@ -64,9 +64,10 @@ not claim a Git worktree or fall back from a protected environment.
 without retroactively relabelling legacy folders. Source-bound preparation
 permits draft/control changes and ordinary queue intake, never inference or
 console effects against the unready root. New automatic worktrees are qualified
-for one Local Git project only. New Local groups with Git members require that
-each member explicitly opts into attached checkout; otherwise they fail clearly,
-without adding the deferred multi-repository orchestrator.
+for one Local Git project, and for every Git member of a Local group chat, each
+in its own folder of the chat's Moguri-owned folder whatever the member's own
+workspace mode ([D92](decisions.md#d92-group-chats-across-repositories)). A
+member that can't get a worktree refuses the chat and names the repository.
 
 For repository code changes, the default completion target is a draft PR unless
 the actual user opts out or the task clearly makes no repository changes.

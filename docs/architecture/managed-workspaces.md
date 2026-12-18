@@ -29,9 +29,12 @@ Protocol101 makes these owned worktrees the factory default for new
 single-project Local Git tasks. Workspace/change-set/job/session intent is one
 transaction, and queued model work/consoles wait for the actual ready root.
 Explicit checkout preferences and existing sessions are preserved. Non-Git
-folders acquire no synthetic worktree. Unqualified multi-repository automatic
-worktrees refuse base-checkout fallback; this does not add the deferred
-multi-repository orchestrator. See [repository workflow defaults](repository-workflow-defaults.md).
+folders acquire no synthetic worktree. Local group chats give every Git member
+its own managed worktree in one Moguri-owned folder, whatever the member's own
+workspace mode, and never fall back to an original checkout
+([D92](decisions.md#d92-group-chats-across-repositories), SDK D97/D101). A
+repository can be added to an idle group chat, and archive cleanup and restore
+cover every member worktree. See [repository workflow defaults](repository-workflow-defaults.md).
 Projects registered from a trusted [workspace folder](workspace-folders.md) are
 read-only sources: they always use these worktrees and never the original checkout.
 
