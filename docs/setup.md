@@ -2414,7 +2414,7 @@ node --import tsx scripts/qualify-sandbox.mjs \
   --archive .native/sendbox-distribution/0.2.7/sendbox-0.2.7-macos-arm64.tar.gz
 ```
 
-Use the pinned Node 26.12.0 runtime. The harness requires an already approved
+Use the pinned Node 26.15.1 runtime. The harness requires an already approved
 exact installation at `/opt/moguri/sendbox/0.2.7` and running Apple
 Containerization on Apple-silicon macOS. An explicitly reviewed alternative
 canonical installation root can be supplied with `--installation-root`.
@@ -3627,7 +3627,7 @@ provider-side cancellation or billed cost. Final generated full/packed/native
 acceptance is recorded above rather than inferred from those focused totals.
 
 macOS is the operational target. Node.js 26.4 or newer in the 26.x line is
-required to install; `.node-version` and the bundled runtime pin 26.12.0.
+required to install; `.node-version` and the bundled runtime pin 26.15.1.
 Use npm 11.20 or newer so the committed installation-script allowlist is honored.
 Rust, Bun, Docker, other provider keys and a Moguri cloud account are not needed.
 
