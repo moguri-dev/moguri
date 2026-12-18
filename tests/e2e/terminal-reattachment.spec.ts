@@ -115,3 +115,50 @@ test("the native desktop reconnects after an actual service restart to the same 
     await restarted?.close(); await fixture.close();
   }
 });
+
+test("Ghostty recovers the same console by itself after transient read and input disconnections", async () => {
+  const fixture = await setupFixture({ platform: { terminal: program } }), sdk = await new MoguriSdk(fixture.service.connection).ready();
+  const app = await launch(join(fixture.directory, "state")), manager = fixture.service.controller.platform.sessions.terminals;
+  const read = manager.read.bind(manager), original = manager.input.bind(manager);
+  let failReads = 0, failInputs = 0, reconciled = 0;
+  const reconcile = manager.reconcile.bind(manager), received: string[] = [];
+  try {
+    const page = await app.firstWindow(), failures: string[] = []; page.on("pageerror", (error) => failures.push(error.message));
+    manager.read = async (...args) => { if (failReads > 0) { failReads--; throw new Error("Generated console disconnection."); } return read(...args); };
+    manager.reconcile = async (...args) => { reconciled++; return reconcile(...args); };
+    manager.input = async (request) => {
+      if (request.action === "input" && failInputs > 0) { failInputs--; throw new Error("Generated input disconnection."); }
+      await original(request); if (request.action === "input") received.push(request.data);
+    };
+    await page.getByRole("button", { name: "Terminal", exact: true }).click();
+    const input = page.getByRole("textbox", { name: "Ghostty terminal", exact: true }), panel = page.getByRole("region", { name: "Embedded Ghostty terminal", exact: true });
+    await expect(input).toHaveAttribute("aria-disabled", "false");
+    const terminal = fixture.service.controller.snapshot().terminals[0]!;
+    failReads = 3;
+    await expect(panel).toContainText("Reconnecting automatically");
+    await expect.poll(() => failReads).toBe(0);
+    await expect(panel).not.toContainText("Reconnecting automatically");
+    expect(reconciled).toBeGreaterThanOrEqual(1);
+    await expect(input).toHaveAttribute("aria-disabled", "false");
+    failInputs = 1;
+    await input.focus(); await page.keyboard.type("X");
+    await expect.poll(() => failInputs).toBe(0);
+    await expect(panel).toContainText("Reconnecting automatically");
+    await expect(panel).not.toContainText("Reconnecting automatically");
+    await expect(input).toHaveAttribute("aria-disabled", "false");
+    await input.focus(); await page.keyboard.type("GENERATED_AFTER_DISCONNECT");
+    await expect.poll(async () => (await sdk.terminal.read(terminal.id)).data).toContain("GENERATED_AFTER_DISCONNECT");
+    expect(received.join("")).toBe("GENERATED_AFTER_DISCONNECT");
+    // A lost control channel (sleep or a slow broker reply) must not leave the running shell unconfirmed.
+    const owner = fixture.service.controller.snapshot().terminalOwners[0]!;
+    (manager as unknown as { lost(owner: unknown, diagnostic: string): void }).lost(owner, "Terminal control outcome is unconfirmed. No request or input was replayed.");
+    expect(fixture.service.controller.snapshot().terminals[0]?.status).toBe("unconfirmed");
+    await expect.poll(() => fixture.service.controller.snapshot().terminals[0]?.status).toBe("running");
+    await expect(input).toHaveAttribute("aria-disabled", "false");
+    await input.focus(); await page.keyboard.type("GENERATED_AFTER_LOST_CHANNEL");
+    await expect.poll(async () => (await sdk.terminal.read(terminal.id)).data).toContain("GENERATED_AFTER_LOST_CHANNEL");
+    const actual = await sdk.terminal.read(terminal.id);
+    expect(actual.terminal.pid).toBe(terminal.pid); expect(fixture.service.controller.snapshot().terminals).toHaveLength(1);
+    expect(failures).toEqual([]); expect(fixture.requests).toHaveLength(0);
+  } finally { manager.read = read; manager.input = original; manager.reconcile = reconcile; sdk.disconnect(); await app.close(); await fixture.close(); }
+});

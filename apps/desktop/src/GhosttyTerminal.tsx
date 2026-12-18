@@ -17,6 +17,8 @@ function openEmulator(terminal: Terminal, host: HTMLElement): void { terminal.op
 function resetEmulator(terminal: Terminal): void { terminal.reset(); terminal.write(ERASE_STALE_CELLS); }
 /** Read-only output has no input position, so it shows no cursor. Emulator reset restores the cursor. */
 const HIDE_CURSOR = "\x1b[?25l";
+/** Backoff for console recovery: reads after a failure, and automatic owner reconciles of an unconfirmed console. */
+const TERMINAL_RECOVERY_DELAYS = [250, 500, 1000, 2000, 5000];
 function observeTerminalFit(terminal: Terminal, container: HTMLElement): () => void {
   const fit = new FitAddon(); terminal.loadAddon(fit);
   let disposed = false, timer: ReturnType<typeof setTimeout> | undefined;
@@ -175,6 +177,23 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
       .catch((error: unknown) => { if (current) setError(error instanceof Error ? error.message : "Remote console build status is unavailable. No Local fallback."); });
     return () => { current = false; };
   }, [sdk, env, connected, active, snapshot.settings.revision, snapshot.capabilities.find((capability) => capability.env === "Remote")?.ready]);
+  // A lost control channel (sleep, a slow broker reply) marks a still-running shell unconfirmed. Reconcile the same owner,
+  // exactly like the Reconnect button, a few times before leaving it for manual inspection.
+  const autoReconciles = useRef(new Map<string, number>());
+  const ownerOpen = Boolean(owner && !["stopped", "acknowledged"].includes(owner.status));
+  useEffect(() => {
+    if (!terminal) return;
+    if (terminal.status === "running") { autoReconciles.current.delete(terminal.id); return; }
+    if (!connected || !active || terminal.status !== "unconfirmed" || !terminal.ownerId || !ownerOpen) return;
+    const attempt = autoReconciles.current.get(terminal.id) ?? 0;
+    if (attempt >= TERMINAL_RECOVERY_DELAYS.length) return;
+    const timer = setTimeout(() => {
+      autoReconciles.current.set(terminal.id, attempt + 1);
+      void sdk.terminal.reconcile(terminal.id).then(() => setViewEpoch((epoch) => epoch + 1))
+        .catch((error: unknown) => console.warn("Automatic terminal owner reconnect failed.", error));
+    }, TERMINAL_RECOVERY_DELAYS[attempt]);
+    return () => clearTimeout(timer);
+  }, [terminal?.id, terminal?.status, terminal?.ownerId, connected, active, ownerOpen, sdk]);
   useEffect(() => {
     if (!terminal || !host.current || !connected || !active) return;
     let disposed = false;
@@ -182,22 +201,37 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
     let current: Terminal | undefined, stopFit = () => {};
     let cursor = 0;
     let input = Promise.resolve();
-    const inputAbort = new AbortController();
+    let inputAbort = new AbortController();
+    let failures = 0, recovering = false;
     const stdinDisabled = (disabled: boolean) => { if (!disposed && current) { current.options.disableStdin = disabled; host.current?.setAttribute("aria-disabled", String(disabled)); } };
     const stopInput = () => { inputAbort.abort(); stdinDisabled(true); };
+    // A failed read or input drops queued keystrokes (never replayed) and keeps polling the same owner, so a transient
+    // disconnection heals on its own instead of leaving a dead console until the user clicks Reconnect.
+    const recover = (error: unknown, fallback: string) => {
+      stopInput();
+      inputAbort = new AbortController(); input = Promise.resolve();
+      if (disposed) return;
+      recovering = true;
+      setError(`${error instanceof Error ? error.message : fallback} Reconnecting automatically; input typed meanwhile was discarded, never replayed.`);
+      const attempt = failures++;
+      if (attempt === 1 && terminal.ownerId) void sdk.terminal.reconcile(terminal.id).catch((reason: unknown) => console.warn("Terminal owner reconnect failed; retrying reads.", reason));
+      clearTimeout(timer);
+      timer = setTimeout(() => void read(), TERMINAL_RECOVERY_DELAYS[Math.min(attempt, TERMINAL_RECOVERY_DELAYS.length - 1)]);
+    };
     const read = async () => {
       if (disposed || !current) return;
       try {
         const result = await sdk.terminal.read(terminal.id, cursor);
         if (disposed) return;
+        failures = 0;
+        if (recovering) { recovering = false; setError(""); }
         if (cursor < result.baseOffset) { resetEmulator(current); setError("Older output exceeded the bounded in-memory buffer. The view starts at its retained tail."); }
         if (result.data.length) current.write(result.data);
         cursor = result.nextOffset;
-        stdinDisabled(!canInput || inputAbort.signal.aborted || result.terminal.status !== "running");
+        stdinDisabled(!canInput || result.terminal.status !== "running");
         if (result.terminal.status === "running" || result.data.length) timer = setTimeout(() => void read(), result.data.length === 65536 ? 0 : 120);
       } catch (error) {
-        stopInput();
-        if (!disposed) setError(error instanceof Error ? error.message : "Terminal disconnected. Reconnect its existing owner; input was not replayed.");
+        if (!disposed) recover(error, "Terminal disconnected.");
       }
     };
     void (async () => {
@@ -211,9 +245,10 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
         host.current.setAttribute("aria-label", "Ghostty terminal");
         current.textarea?.setAttribute("aria-label", "Terminal input");
         current.onData((data) => {
-          input = input.then(() => sdk.terminal.input(terminal.id, data, inputAbort.signal)).catch((error: unknown) => {
-            stopInput();
-            if (!disposed) setError(`${error instanceof Error ? error.message : "Terminal input was not acknowledged."} Queued input was discarded. Reconnect the existing terminal and inspect it before typing again.`);
+          const { signal } = inputAbort;
+          if (signal.aborted) return;
+          input = input.then(() => { signal.throwIfAborted(); return sdk.terminal.input(terminal.id, data, signal); }).catch((error: unknown) => {
+            if (!signal.aborted && !disposed) recover(error, "Terminal input was not acknowledged.");
           });
         });
         current.onResize(({ cols, rows }) => {
