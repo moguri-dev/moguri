@@ -2946,3 +2946,30 @@ D88 is the SDK's GenAI export decision.
   project, group-level when both share a group.
 - **Reconcile** is enabled for partial worktrees and for ready worktrees with a
   diagnostic, such as a branch change made inside the worktree.
+
+## D91. Releases build on GitHub-hosted runners
+
+**Decision, 2026-12-18.** Owner request (moguri-dev/moguri#154). Supersedes the
+hybrid build model in [docs/releasing.md](../releasing.md) (2026-11-19) and the
+release watcher as the default.
+
+- **Flow.** `.github/workflows/auto-release.yml` runs on every push to `main`,
+  serialized and never cancelled: plan (bump PR opened and squash-merged with
+  the workflow token when the merge did not change the version), worker image
+  on `ubuntu-24.04-arm` with docker buildx (moguri-sdk D93), validation,
+  packaging and attestation on `macos-15`, then draft, tag and the existing
+  `publish.mjs` checks. A tagged but unpublished version is resumed, never
+  bumped again.
+- **Packaging.** `scripts/package.mjs --worker-archive --worker-receipt
+  --worker-digest` passes a prebuilt image to `prepareSandboxDistribution`;
+  without them it still builds with Apple `container`.
+- **Tokens.** Only `GITHUB_TOKEN` with per-job permissions (`contents`,
+  `pull-requests`, `packages: read`, `id-token` and `attestations` for the
+  attestation). No personal `gh` login or `~/.npmrc` token.
+- **Latency budgets** are reported, not enforced, on hosted releases, as in CI.
+  `scripts/release.sh` still enforces them and stays the local fallback.
+- **Provenance.** DMG, ZIP and manifest carry GitHub artifact attestations, so
+  the trust boundary becomes "built from this tagged commit by this workflow".
+- **Not covered.** Hosted runners cannot boot the Sandbox VM, so real Sandbox
+  tests stay local; the first hosted release's DMG is checked by hand.
+

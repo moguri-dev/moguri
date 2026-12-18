@@ -9,7 +9,12 @@ import { buildDmg } from "./dmg-layout.ts";
 import { REPOSITORY } from "./release/assets.mjs";
 
 if (process.platform !== "darwin" || process.arch !== "arm64") throw new Error("Development packaging is validated for macOS arm64 only.");
-const { values } = parseArgs({ options: { qualifier: { type: "string" } } });
+const { values } = parseArgs({ options: { qualifier: { type: "string" }, "worker-archive": { type: "string" }, "worker-receipt": { type: "string" }, "worker-digest": { type: "string" } } });
+// A worker image built elsewhere (docker buildx on a linux/arm64 runner, moguri-sdk D93) skips Apple container; without one it builds locally.
+const prebuiltImage = { archive: values["worker-archive"], receipt: values["worker-receipt"], digest: values["worker-digest"] };
+const prebuiltParts = Object.values(prebuiltImage).filter(Boolean).length;
+if (prebuiltParts && prebuiltParts !== 3) throw new Error("A prebuilt worker image needs --worker-archive, --worker-receipt and --worker-digest together.");
+if (prebuiltParts && !/^sha256:[0-9a-f]{64}$/.test(prebuiltImage.digest)) throw new Error("--worker-digest must be the sha256:<64 hex> digest the image build reported.");
 if (values.qualifier !== undefined && !/^[a-z0-9][a-z0-9-]{0,63}$/.test(values.qualifier)) throw new Error("Use a bounded lowercase build qualifier, without paths.");
 const output = values.qualifier ? resolve("release/qualification-builds", values.qualifier) : resolve("release");
 if (values.qualifier) {
@@ -19,7 +24,7 @@ if (values.qualifier) {
 }
 const require = createRequire(import.meta.url);
 const { prepareSandboxDistribution } = await import("@moguri-dev/sdk/sandbox-distribution");
-const native = await prepareSandboxDistribution();
+const native = await prepareSandboxDistribution(prebuiltParts ? { prebuiltImage: { ...prebuiltImage, archive: resolve(prebuiltImage.archive), receipt: resolve(prebuiltImage.receipt) } } : undefined);
 const phoneClient = resolve(require.resolve("@moguri-dev/mobile-client/package.json"), "../dist");
 await access(join(phoneClient, "index.html")).catch(() => { throw new Error(`The phone client build is missing at ${phoneClient}. Run npm ci to install @moguri-dev/mobile-client.`); });
 const electronVersion = require("electron/package.json").version;

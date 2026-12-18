@@ -19,7 +19,7 @@ the [README](../README.md) only summarizes.
 | Page | Covers |
 | --- | --- |
 | [Development](development.md) | Toolchain, setup, code layout, checks, CI and packaging |
-| [Releasing](releasing.md) | `scripts/release.sh`, the release workflow, recovery and current blockers |
+| [Releasing](releasing.md) | Hosted releases on every merge, the `scripts/release.sh` fallback, recovery and current blockers |
 | [Implementation specification](implementation.md) | The canonical product and delivery specification |
 | [Architecture decisions](architecture/decisions.md) | The selected stack and Phase 0 validation decisions |
 | [Architecture overview](architecture/overview.md) | How the service, workers and clients fit together; contracts for each subsystem live in [`architecture/`](architecture/) |

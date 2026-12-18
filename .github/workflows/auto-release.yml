@@ -1,0 +1,205 @@
+name: Auto release
+# Every merge to main ships a desktop release on GitHub-hosted runners (moguri-dev/moguri#154, D91).
+# plan bumps and merges "release: X.Y.Z" when needed; image builds the Sandbox worker image with docker buildx on
+# linux/arm64 (moguri-sdk D93); package validates, packages and attests the app on macOS; publish uploads the draft,
+# pushes the annotated tag and runs the same verify-and-publish step as release.yml.
+# scripts/release.sh stays the local fallback. See docs/releasing.md.
+on:
+  push:
+    branches: [main]
+  # Rerun after a failure: plan resumes a tagged but unpublished version, or releases main's untagged version.
+  workflow_dispatch:
+permissions: {}
+# Releases are serialized and never cancelled, so two quick merges ship two releases in order.
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+jobs:
+  plan:
+    name: Plan, bump and merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      packages: read
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      commit: ${{ steps.plan.outputs.commit }}
+      tree: ${{ steps.plan.outputs.tree }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          registry-url: https://npm.pkg.github.com
+          scope: "@moguri-dev"
+      # Only the release helpers' own dependency (semver); package scripts never run here.
+      - run: npm ci --ignore-scripts --no-fund --no-progress
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - id: plan
+        run: node scripts/release/hosted.mjs plan
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  image:
+    name: Worker image (linux/arm64)
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          registry-url: https://npm.pkg.github.com
+          scope: "@moguri-dev"
+      # The pinned SDK ships prepare-worker-image.mjs; its macOS-only install scripts are not needed on Linux.
+      - run: npm ci --ignore-scripts --no-fund --no-progress
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The default docker driver cannot export OCI archives, so BuildKit runs in its own digest-pinned container (as in moguri-sdk).
+      - run: docker buildx create --name worker-image --driver docker-container --driver-opt image=docker.io/moby/buildkit@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c --use
+      - name: Build the worker image
+        id: image
+        run: |
+          mkdir worker-image
+          node node_modules/@moguri-dev/sdk/scripts/prepare-worker-image.mjs --build --builder docker --archive worker-image/worker.oci.tar --receipt worker-image/image.json
+          echo "digest=$(node -p 'JSON.parse(require("fs").readFileSync("worker-image/image.json")).digest')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: worker-image
+          path: worker-image/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  package:
+    name: Validate, package and attest (macOS arm64)
+    needs: [plan, image]
+    runs-on: macos-15
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      COMMIT: ${{ needs.plan.outputs.commit }}
+      TREE: ${{ needs.plan.outputs.tree }}
+      DIGEST: ${{ needs.image.outputs.digest }}
+      MOGURI_TEST_TIME_SCALE: "4"
+      # Hosted runners can't meet the product latency budgets; hosted releases report misses (owner decision in docs/releasing.md).
+      MOGURI_SKIP_LATENCY_BUDGETS: "1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+          registry-url: https://npm.pkg.github.com
+          scope: "@moguri-dev"
+      - run: npm ci --no-fund --no-progress
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm audit --audit-level=moderate
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm exec -- playwright install chromium
+      - run: npm test
+        env:
+          NODE_OPTIONS: --test-reporter=tap
+      - run: npm run test:e2e
+        env:
+          MOGURI_TEST_WINDOW: hidden
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: worker-image
+          path: worker-image
+      - name: Package with the prebuilt worker image
+        run: node scripts/package.mjs --worker-archive worker-image/worker.oci.tar --worker-receipt worker-image/image.json --worker-digest "$DIGEST"
+      - run: npm run verify:update
+      - name: Stage the release assets
+        run: |
+          test -z "$(git status --porcelain)" || { git status --short; echo "::error::Validation changed tracked files. Nothing was released."; exit 1; }
+          test "$(git rev-parse 'HEAD^{tree}')" = "$TREE"
+          node scripts/release/assets.mjs stage --version "$VERSION" --commit "$COMMIT" --tree "$TREE" --source release --dir "$RUNNER_TEMP/assets"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/assets/*.dmg
+            ${{ runner.temp }}/assets/*.zip
+            ${{ runner.temp }}/assets/*.manifest.json
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/assets/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: release-test-evidence
+          path: |
+            test-results/
+            .moguri/artifacts/
+          if-no-files-found: ignore
+
+  publish:
+    name: Draft, tag and publish
+    needs: [plan, package]
+    runs-on: macos-15
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      packages: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      COMMIT: ${{ needs.plan.outputs.commit }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+          registry-url: https://npm.pkg.github.com
+          scope: "@moguri-dev"
+      - run: npm ci --no-fund --no-progress
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/assets
+      - name: Upload the draft and push the tag
+        run: node scripts/release/hosted.mjs draft --version "$VERSION" --commit "$COMMIT" --dir "$RUNNER_TEMP/assets"
+      # A tag pushed with the workflow token does not start release.yml, so the same verify-and-publish step runs here.
+      - name: Verify and publish the draft release
+        run: node scripts/release/publish.mjs --tag "$TAG" --dir "$RUNNER_TEMP/release-assets"
