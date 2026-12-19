@@ -3,6 +3,7 @@ import { attentionDescription, attentionTypeLabels, AttentionFiltersSchema, filt
 import { Icon } from "./Icon.tsx";
 import { Alert } from "./Alert.tsx";
 import { ScriptReviewsPanel } from "./ScriptReviewsPanel.tsx";
+import { dayTime } from "./times.tsx";
 
 export function ConfigurationProposals({ sdk, session, snapshot, modal, scope = false }: {
   sdk: MoguriSdk; session: Session; snapshot: Snapshot; modal: (open: boolean) => void; scope?: boolean;
@@ -112,7 +113,7 @@ export function AttentionPanel({ sdk, snapshot, chooseSession, chooseWork, openT
             void window.moguri.openExternal(`https://github.com/${target.repository}/pull/${target.number}`)
               .catch((error: unknown) => setError(error instanceof Error ? error.message : "The original PR link could not be opened."));
           }}>Open original PR</button>}
-          <small>{new Date(entry.createdAt).toLocaleString()}</small>
+          <small>{dayTime(entry.createdAt)}</small>
         </div>{group.some((other) => !other.acknowledged) && <button className="icon-button" aria-label={`Mark attention read ${entry.id}`} title="Mark read, not resolved" onClick={() => void read(ids)}><Icon name="Check" /></button>}
         <button type="button" className="icon-button" data-delete-notification={entry.id} disabled={deleting !== null} aria-label="Delete notification" title="Delete notification"
           onClick={(event) => void remove(ids, event.currentTarget)}><Icon name="Trash" /></button>

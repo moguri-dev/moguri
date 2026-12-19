@@ -3,12 +3,13 @@ import type { MoguriSdk, MyWorkEntry, MyWorkFilters, MyWorkResponse, MyWorkSourc
 import { useLiveQuery } from "@moguri-dev/sdk/react";
 import { Alert } from "./Alert.tsx";
 import { LoadStatus } from "./DashboardLoad.tsx";
+import { dayTime } from "./times.tsx";
 
 type Followup = Extract<MyWorkResponse, { type: "my_work.followup" }>;
 const labels = { "open-pr": "Open PR", "pending-review": "Review requested", "failed-ci": "Failed CI", "unresolved-thread": "Unresolved threads" } as const;
 const freshnessLabels = { fresh: "Up to date", stale: "Out of date", partial: "Incomplete", unobserved: "Not checked yet" } as const;
 const PAGE = 30;
-const at = (time: string | null) => time ? new Date(time).toLocaleString() : "not checked";
+const at = (time: string | null) => time ? dayTime(time) : "not checked";
 const short = (head: string | null) => head?.slice(0, 12) ?? "unknown commit";
 
 export function MyWorkInbox({ sdk, snapshot, connected, openSession, initialItemId, initialFilters, projectId, onDirty }: {

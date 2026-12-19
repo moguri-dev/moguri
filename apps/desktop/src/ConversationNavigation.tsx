@@ -4,6 +4,7 @@ import { Icon } from "./Icon.tsx";
 import { Tooltip } from "./Tooltip.tsx";
 import { Alert } from "./Alert.tsx";
 import { RewindPanel } from "./RewindPanel.tsx";
+import { MessageTime } from "./times.tsx";
 
 type RewindScope = { sdk: MoguriSdk; session: Session; snapshot: Snapshot };
 const preview = (text: string) => {
@@ -105,7 +106,7 @@ function CheckpointMenu({ sdk, session, snapshot, modal }: RewindScope & { modal
 
 export function AnsweredQuestion({ entry }: { entry: Extract<ConversationNavigationEntry, { kind: "answer" }> }) {
   return <article className="message user answered-question" aria-label="Answered question" data-conversation-anchor={entry.id} tabIndex={-1}>
-    <header><strong>You answered</strong><time>{new Date(entry.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></header>
+    <header><strong>You answered</strong><MessageTime at={entry.timestamp} /></header>
     <p className="answered-question-prompt"><Icon name="Question" /><span>{entry.text}</span></p>
     <p className="answered-question-text">{entry.answer}</p>
   </article>;

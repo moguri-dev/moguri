@@ -50,6 +50,7 @@ import { AboutPopover } from "./AboutPopover.tsx";
 import { PlanUsageButton } from "./PlanUsage.tsx";
 import { ProjectFolderActions, type ProjectFolderAction } from "./PanelFailure.tsx";
 import { GhostPrompts, ScheduledPromptsPanel } from "./ScheduledPrompts.tsx";
+import { SessionWaits, WaitsPanel } from "./Waits.tsx";
 import { AutomationsPanel } from "./Automations.tsx";
 import { draftUnsaved, hasUnsavedWork, saveDraft, saveUnsavedWork } from "./unsaved-work.ts";
 import { InterruptedNotice, InterruptedWorkPrompt } from "./InterruptedWork.tsx";
@@ -62,6 +63,7 @@ import { useAgentSignInRecheck } from "./agent-sign-in.ts";
 import { MoguriReportCard } from "./MoguriReport.tsx";
 import { PastPromptsDialog } from "./PastPrompts.tsx";
 import { AskMoguriStarters } from "./AskMoguriStarters.tsx";
+import { followClock, MessageTime } from "./times.tsx";
 const SettingsPanel = lazy(() => import("./SettingsPanel.tsx").then((module) => ({ default: module.SettingsPanel })));
 const Onboarding = lazy(() => import("./Onboarding.tsx").then((module) => ({ default: module.Onboarding })));
 const StartDialog = lazy(() => import("./StartDialog.tsx").then((module) => ({ default: module.StartDialog })));
@@ -164,6 +166,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const [client, setClient] = useState(initialClient);
   const clients = useRef(new Set([initialClient]));
   const { snapshot, status, error: connectionError, events } = useMoguri(client);
+  followClock(snapshot);
   useAgentSignInRecheck(client);
   const restoredSession = startupView && startupView.storeId === initialClient.connection.storeId && startupView.profileId === initialClient.profileId ?
     initialClient.getState().snapshot?.sessions.find((session) => session.id === startupView.session?.id) : undefined;
@@ -898,7 +901,8 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       globalView && snapshot ? <section className="global-page" aria-label={`${globalLabel(globalView)} workspace`}>
         <header className="global-toolbar"><button className="icon-button" aria-label="Back to chat" onClick={() => { if (canNavigate()) beforeHidingTerminal(() => { leaveSurface(); }); }}><Icon name="Back" /></button><h1>{globalLabel(globalView)}</h1>
         </header>
-        <div className={`global-content panel-${globalView.toLowerCase().replaceAll(" ", "-")}`}>{globalView === "Automations" ? <><AutomationsPanel sdk={client} snapshot={snapshot} run={run} openSession={(id) => void chooseSession(id)} />
+        <div className={`global-content panel-${globalView.toLowerCase().replaceAll(" ", "-")}`}>{globalView === "Automations" ? <><WaitsPanel sdk={client} snapshot={snapshot} run={run} openSession={(id) => void chooseSession(id)} />
+          <AutomationsPanel sdk={client} snapshot={snapshot} run={run} openSession={(id) => void chooseSession(id)} />
           <ScheduledPromptsPanel sdk={client} snapshot={snapshot} run={run} openSession={(id) => void chooseSession(id)} openTools={() => openSkills("Tools")} /></> :
           globalView === "Skills" ? <SkillsWorkspace key={client.profileId} sdk={client} snapshot={snapshot} tab={skillsTab} setTab={setSkillsTab} openSettings={openSettings} openSession={chooseSession} openAutomations={() => openGlobal("Automations")} run={run} /> :
           globalView === "Artifacts" ? <ArtifactsWorkspace key={client.profileId} sdk={client} snapshot={snapshot} initialProjectId={session ? session.projectId : project?.id} openSession={chooseSession} openSettings={openSettings} /> :
@@ -1075,7 +1079,7 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
     const shownText = message.role === "user" ? sentPromptText(message) : message.text;
     return <Fragment key={`message-${message.id}`}>{!hidden && <article className={`message ${message.role}${message.role === "notice" && message.outcome === "completed" ? " info" : ""}`}
       data-tone={message.role === "notice" ? outcomeLabel(message.outcome).tone : undefined} aria-label={message.role === "user" ? "User prompt" : undefined} data-conversation-anchor={promptAnchors.get(message.id)} tabIndex={message.role === "user" ? -1 : undefined}>
-        <header><strong>{message.role === "user" ? "You" : message.role === "assistant" ? "Moguri" : "Session"}</strong><time>{new Date(message.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>{message.outcome && message.role !== "assistant" && <StatusBadge className="outcome" status={outcomeLabel(message.outcome)} />}
+        <header><strong>{message.role === "user" ? "You" : message.role === "assistant" ? "Moguri" : "Session"}</strong><MessageTime at={message.timestamp} />{message.outcome && message.role !== "assistant" && <StatusBadge className="outcome" status={outcomeLabel(message.outcome)} />}
           {message.role !== "notice" && <CopyButton className="message-copy" title="Copy message" label={`Copy ${message.role === "user" ? "sent prompt" : "message"} ${message.id}`} text={message.text} />}</header>
         {shownText && <div className="markdown"><Suspense fallback={<p>{shownText}</p>}><RichMessage text={shownText} repository={repository} openLink={openLink} loadMedia={message.role === "assistant" ? loadMedia : null} runCommand={message.role === "assistant" && !(session.turnId && message.turnId === session.turnId) ? runCommand : null} /></Suspense></div>}
         {message.reasoning && !entries.some((entry) => entry.messageId === message.id && entry.kind === "thought") && <details><summary>Provider-exposed reasoning</summary><div className="reasoning markdown"><Suspense fallback={<p>{message.reasoning}</p>}><RichMessage text={message.reasoning} repository={repository} openLink={openLink} /></Suspense></div></details>}
@@ -1129,13 +1133,14 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
       </article>)}
     {sentInput && <div className="conversation-turn sent-input" aria-busy="true">
       <article className="message user" aria-label="User prompt">
-        <header><strong>You</strong><time>{new Date(sentInput.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></header>
+        <header><strong>You</strong><MessageTime at={sentInput.at} /></header>
         {sentInput.text && <div className="markdown"><p>{sentInput.text}</p></div>}
         {sentInput.attachments.length > 0 && <div className="attachment-list">{sentInput.attachments.map((attachment) =>
           <span key={attachment.id}>{attachment.path}</span>)}</div>}
       </article>
       <section className="response-turn" aria-label="Assistant response"><span className="sr-only" role="status">{sentInput.status}</span><CurrentActivity generating entries={[]} /></section>
     </div>}
+    <SessionWaits sdk={client} sessionId={session.id} snapshot={snapshot} run={run} />
     <GhostPrompts sdk={client} session={session} snapshot={snapshot} run={run} />
   </div>
   </div>{(navigation.length > 0 || rewind) && <ConversationNavigation entries={navigation} viewport={scroll} renderedFrom={start} label={navigationLabel}

@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import type { ApplicationConfiguration, InstructionsSource, InstructionsStatus, MoguriSdk, SettingsFilePreview, SettingsFileStatus } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { SettingsHelp, SettingsInput } from "./SettingsFields.tsx";
+import { dayTime } from "./times.tsx";
 
 const reason = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
-const when = (at: string) => new Date(at).toLocaleString();
 
 /** D102. The settings file in ~/.moguri: where it is, export, and import after a review. */
 export function SettingsFileSettings({ sdk, revision, onBusy }: { sdk: MoguriSdk; revision: number; onBusy: (busy: boolean) => void }) {
@@ -42,7 +42,7 @@ export function SettingsFileSettings({ sdk, revision, onBusy }: { sdk: MoguriSdk
         })}>Replace settings</button>
         <button type="button" disabled={busy} onClick={() => setPreview(null)}>Cancel</button>
       </div></section>}
-    {restoration && (restoration.attention.length > 0 || restoration.pendingProjects.length > 0) && <details><summary>Left to do after the {restoration.origin === "import" ? "import" : "restore"} on {when(restoration.at)}</summary><ul>
+    {restoration && (restoration.attention.length > 0 || restoration.pendingProjects.length > 0) && <details><summary>Left to do after the {restoration.origin === "import" ? "import" : "restore"} on {dayTime(restoration.at)}</summary><ul>
       {restoration.attention.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}
       {restoration.pendingProjects.map(({ profileId, project }) => <li key={`${profileId}-${project.id}`}>Add {project.name} from {project.path} to get its settings back.</li>)}
     </ul></details>}
@@ -52,7 +52,7 @@ export function SettingsFileSettings({ sdk, revision, onBusy }: { sdk: MoguriSdk
 }
 
 const stateText = (status: InstructionsStatus) => {
-  const copy = status.lastSync ? ` Copy from ${when(status.lastSync.syncedAt)}, commit ${status.lastSync.commit.slice(0, 7)}.` : "";
+  const copy = status.lastSync ? ` Copy from ${dayTime(status.lastSync.syncedAt)}, commit ${status.lastSync.commit.slice(0, 7)}.` : "";
   return `${{ off: "Off.", syncing: "Checking the repository...", current: "Up to date.", offline: "Using the saved copy.", missing: "No copy yet." }[status.state]}${copy}${status.edited ? " Edited here; the next update keeps your text as a backup file." : ""}`;
 };
 const sourceOf = (repository: string, ref: string, path: string): InstructionsSource | null => repository.trim() ?

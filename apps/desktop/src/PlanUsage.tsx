@@ -4,11 +4,11 @@ import { DEFAULT_PLAN_WARNING_PERCENT, describePlanSummary, describePlanWindow, 
 import { Alert } from "./Alert.tsx";
 import { AnchoredMenu } from "./AnchoredMenu.tsx";
 import { Icon } from "./Icon.tsx";
+import { dayTime } from "./times.tsx";
 import { Tooltip } from "./Tooltip.tsx";
 
 const STALE_MS = 5 * 60_000, RADIUS = 7, CIRCUMFERENCE = 2 * Math.PI * RADIUS, MAX_TIMER_MS = 2 ** 31 - 1;
 const message = (error: unknown) => error instanceof Error ? error.message : "Plan usage couldn't be read.";
-const when = (value: string) => new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 const plans = (snapshot: Snapshot): PlanSubscription[] => snapshot.planUsage ?? [];
 
 /** The current time, updated on each snapshot and when the next limit resets, so an old report stops counting without polling. */
@@ -84,10 +84,10 @@ function Subscription({ subscription, now, threshold }: { subscription: PlanSubs
         <div><span>{label}</span><span>{text}</span></div>
         {used !== null && <div className="plan-window-bar" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used)} aria-valuetext={text}>
           <span style={{ width: `${used}%` }} /></div>}
-        <span className="fine-print">{window.resetsAt && Date.parse(window.resetsAt) > now ? `Resets ${when(window.resetsAt)}. ` : ""}Reported {when(window.observedAt)}.</span>
+        <span className="fine-print">{window.resetsAt && Date.parse(window.resetsAt) > now ? `Resets ${dayTime(window.resetsAt)}. ` : ""}Reported {dayTime(window.observedAt)}.</span>
       </div>;
     })}
-    {report && <><pre tabIndex={0} aria-label={`${name} usage report`}>{report.text}</pre><span className="fine-print">Reported {when(report.observedAt)}.</span></>}
+    {report && <><pre tabIndex={0} aria-label={`${name} usage report`}>{report.text}</pre><span className="fine-print">Reported {dayTime(report.observedAt)}.</span></>}
     {!windows.length && !report && <p>Unknown</p>}
     {error && <p className="fine-print">The last read failed: {error}</p>}
     <p className="fine-print">{source}</p>

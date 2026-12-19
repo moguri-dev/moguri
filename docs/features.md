@@ -144,6 +144,13 @@ edits first. Chats a quit, restart or crash interrupted can be
 [continued](architecture/interrupted-sessions.md) one by one, all at once,
 or automatically after every restart.
 
+A chat can wait for a pull request's or commit's checks, a workflow run, a
+release or a time. Moguri does the waiting, also across a restart, and resumes
+the chat with every check's name, conclusion and link. **Automations / Waiting**
+and the chat itself show each wait with its state, its link and **Cancel**.
+Every prompt tells the model the local date, time and zone. See
+[waits, timers and the clock](setup.md#waits-timers-and-the-clock).
+
 [Automations](architecture/automations.md) run a prompt or a declarative
 workflow of prompts and repository-trusted scripts once, every N minutes, daily
 or on chosen weekdays. Each run starts a new chat in its project with captured
@@ -832,6 +839,6 @@ narrows the rail to the pages with a match. See
 [Settings rail structure](design.md#settings-rail-structure).
 
 The phone gateway (SDK D86) lets a paired phone on your tailnet send prompts,
-approvals, answers and stop through the bundled mobile web app, published by
+approvals, answers and stop, and show a chat's panes, through the bundled mobile web app, published by
 Tailscale Serve. Configure it in **Settings / Integrations / Phone** or with
 `/phone`; see [Phone gateway](setup.md#phone-gateway).

@@ -204,6 +204,16 @@ svg { flex-shrink: 0; }
 .scheduled-prompt-row time, .scheduled-prompt-row small { display: block; color: var(--muted); font-size: var(--font-size-sm); margin-top: var(--space-1); }
 @media (hover: none) { .scheduled-ghost .scheduled-prompt-actions { opacity: 1; } }
 @media (max-width: 640px) { .scheduled-prompt-row { flex-direction: column; } }
+.wait { margin: var(--space-4) 0; padding: var(--space-3-5) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); min-width: 0; }
+.wait > header { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.wait > header strong { font-size: var(--font-size-sm); font-weight: 500; overflow-wrap: anywhere; }
+.wait > header time { margin-left: auto; color: var(--muted); font-size: var(--font-size-sm); }
+.wait-chat { padding-inline: 0; margin-bottom: var(--space-1-5); }
+.wait-note { margin: var(--space-2) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.wait-diagnostic { margin: var(--space-2) 0 0; color: var(--warning-text); font-size: var(--font-size-sm); overflow-wrap: anywhere; }
+.wait-actions { display: flex; gap: var(--space-1-5); flex-wrap: wrap; margin-top: var(--space-2-5); }
+.waits-panel { min-width: 0; margin-bottom: var(--space-8); }
+.waits-panel h2 { font-size: var(--font-size-lg); margin: 0; }
 .scheduled-prompts-panel, .tool-suggestion-automation { margin-top: var(--space-8); }
 .tool-suggestion-automation > header { display: flex; align-items: center; gap: var(--space-2); }
 .tool-suggestion-automation h2 { font-size: var(--font-size-lg); margin: 0; }

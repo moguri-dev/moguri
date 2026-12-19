@@ -6,6 +6,7 @@ import {
 } from "@moguri-dev/sdk";
 import { SettingsHelp, SettingsInput } from "./SettingsFields.tsx";
 import { Alert } from "./Alert.tsx";
+import { dayTime } from "./times.tsx";
 
 const DESCRIPTIONS: Record<PrAutomationFlag, string> = {
   ciRetry: `Reruns a failed GitHub Actions job, at most ${CI_RETRY_LIMITS.attempts} times per check and head with backoff, only when GitHub Status is healthy and the job's log points to a transient cause such as an HTTP 5xx or a network error. Test, build, type and lint failures are never rerun. Needs your signed-in GitHub CLI account.`,
@@ -51,7 +52,7 @@ export function PrAutomationOverrides({ values, snapshot, onChange }: {
   </label>)}</>;
 }
 
-const time = (value: string | null) => value ? new Date(value).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) : "unknown";
+const time = (value: string | null) => value ? dayTime(value) : "unknown";
 function CiRetryCard({ value, busy, cancel }: { value: CiRetryRecord; busy: boolean; cancel: () => void }) {
   const attempts = value.attempts.length;
   return <article className="pr-observation" aria-label={`CI retry for ${value.check.name}`}>

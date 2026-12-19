@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { scheduleLocalChoices, scheduleLocalTime, sessionLifecycle, sessionTitle, TOOL_SUGGESTION_INTERVALS, type DraftEditor, type MoguriSdk, type ScheduledPrompt, type Session, type Snapshot, type ToolSuggestionAutomation } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { Icon } from "./Icon.tsx";
+import { dayTime } from "./times.tsx";
 
 type Run = (operation: () => Promise<unknown>) => Promise<void>;
 const offsetLabel = (minutes: number) => `UTC${minutes < 0 ? "-" : "+"}${String(Math.floor(Math.abs(minutes) / 60)).padStart(2, "0")}:${String(Math.abs(minutes) % 60).padStart(2, "0")}`;
@@ -63,7 +64,7 @@ export function SchedulePromptDialog({ sdk, session, editor, initial, close }: {
         {custom.choices.length > 1 && <label className="setting-field">Clock occurrence<select value={occurrence} disabled={busy} onChange={(event) => setOccurrence(Number(event.target.value))}>
           {custom.choices.map((choice, index) => <option value={index} key={choice.at}>{index === 0 ? "First" : "Second"} occurrence ({offsetLabel(choice.offsetMinutes)})</option>)}
         </select></label>}
-        <p className="fine-print" role="status">{custom.error || `${zone}, ${offsetLabel(custom.choices[occurrence]?.offsetMinutes ?? 0)}. ${custom.choices[occurrence] ? new Date(custom.choices[occurrence]!.at).toLocaleString() : ""}`}</p></>}
+        <p className="fine-print" role="status">{custom.error || `${zone}, ${offsetLabel(custom.choices[occurrence]?.offsetMinutes ?? 0)}. ${custom.choices[occurrence] ? dayTime(custom.choices[occurrence]!.at) : ""}`}</p></>}
       <p className="fine-print">Local timezone: {zone}. If Moguri is closed, this sends once after restart when the captured controls and current policy still allow it.</p></>}
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
     {busy && <p role="status">Saving the original choice. Your draft is preserved until acknowledgement.</p>}
@@ -103,7 +104,7 @@ export function GhostPrompts({ sdk, session, snapshot, run }: { sdk: MoguriSdk; 
   return <>{followUps.map((job) => <article className="scheduled-ghost" aria-label="Pending follow-up" key={job.id}><FollowUpRow job={job} /></article>)}
   {prompts.map((prompt) => <article className="scheduled-ghost" aria-label="Unsent scheduled prompt" key={prompt.id} data-scheduled-id={prompt.id}>
     <header><Icon name="Clock" /><strong>{prompt.status === "blocked" ? "Scheduled prompt paused" : "Scheduled, not sent"}</strong>
-      <time dateTime={prompt.dueAt}>{new Date(prompt.dueAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time></header>
+      <time dateTime={prompt.dueAt}>{dayTime(prompt.dueAt)}</time></header>
     <p className="scheduled-prompt-text">{prompt.text || `${prompt.attachments.length} attached items`}</p>
     {prompt.attachments.length > 0 && <p className="fine-print">{prompt.attachments.map((attachment) => attachment.path).join(", ")}</p>}
     {prompt.diagnostic && <p className="scheduled-prompt-diagnostic">{prompt.diagnostic}</p>}
@@ -153,7 +154,7 @@ export function ScheduledPromptsPanel({ sdk, snapshot, run, openSession, openToo
       return <article className="scheduled-prompt-row" key={prompt.id}><div>
         <button type="button" className="quiet" onClick={() => openSession(session.id)}>{sessionTitle(session)}</button>
         <p className="scheduled-prompt-text">{prompt.text || `${prompt.attachments.length} attached items`}</p>
-        <time dateTime={prompt.dueAt}>{new Date(prompt.dueAt).toLocaleString()} ({prompt.timeZone}, {offsetLabel(prompt.offsetMinutes)})</time>
+        <time dateTime={prompt.dueAt}>{dayTime(prompt.dueAt)} ({prompt.timeZone}, {offsetLabel(prompt.offsetMinutes)})</time>
         <small>{prompt.status === "queued" ? "Due, waiting for this chat's turn" : prompt.status === "blocked" ? "Paused" : "Scheduled"}</small>
         {prompt.diagnostic && <p className="scheduled-prompt-diagnostic">{prompt.diagnostic}</p>}
       </div><ScheduledActions sdk={sdk} prompt={prompt} run={run} /></article>;

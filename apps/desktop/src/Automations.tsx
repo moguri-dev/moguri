@@ -6,6 +6,7 @@ import {
 import { Alert } from "./Alert.tsx";
 import { Icon } from "./Icon.tsx";
 import { StatusBadge } from "./StatusBadge.tsx";
+import { dayTime } from "./times.tsx";
 
 type Run = (operation: () => Promise<unknown>) => Promise<void>;
 type ScheduleKind = AutomationSchedule["kind"];
@@ -13,7 +14,6 @@ type InterpreterName = Extract<AutomationStep, { kind: "script" }>["interpreter"
 interface StepDraft { kind: "prompt" | "script"; text: string; path: string; interpreter: InterpreterName; args: string }
 const interpreters: InterpreterName[] = ["sh", "bash", "node-module", "node-commonjs", "python3"];
 const weekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const when = (value: string) => new Date(value).toLocaleString([], { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
 const budgetText = (controls: Controls) => controls.budget.kind === "unlimited" ? "unlimited budget" : "limited budget";
 const stepDraft = (step?: AutomationStep): StepDraft => step?.kind === "script" ?
   { kind: "script", text: "", path: step.path, interpreter: step.interpreter, args: (step.args ?? []).join("\n") } :
@@ -55,7 +55,7 @@ function AutomationCard({ sdk, snapshot, automation, run, openSession, edit }: {
     </header>
     <dl className="automation-facts">
       <dt>Schedule</dt><dd>{describeAutomationSchedule(automation.schedule)}</dd>
-      <dt>Next run</dt><dd>{on ? automation.nextAt ? when(automation.nextAt) : "No upcoming time" : "Paused"}</dd>
+      <dt>Next run</dt><dd>{on ? automation.nextAt ? dayTime(automation.nextAt) : "No upcoming time" : "Paused"}</dd>
       <dt>Project</dt><dd>{automation.projectId === null ? "No project" : project?.name ?? "Removed project"}</dd>
       <dt>Runs with</dt><dd>{envLabel(automation.controls.env)}, {model?.name ?? automation.controls.modelId ?? "no model"}, {autonomyLabel(automation.controls.autonomy)}, {budgetText(automation.controls)}</dd>
     </dl>
@@ -83,7 +83,7 @@ function AutomationRunRow({ sdk, snapshot, value, run, openSession }: { sdk: Mog
   const label = value.status === "skipped" ? { label: "Skipped", tone: "neutral" as const } : value.status === "starting" ? { label: "Starting", tone: "running" as const } : outcomeLabel(value.status);
   return <li data-run-id={value.id}>
     <StatusBadge status={label} />
-    <span><time dateTime={value.occurrenceAt}>{when(value.occurrenceAt)}</time> {value.trigger === "manual" ? "Run now" : "Scheduled"}
+    <span><time dateTime={value.occurrenceAt}>{dayTime(value.occurrenceAt)}</time> {value.trigger === "manual" ? "Run now" : "Scheduled"}
       {value.missed > 0 && `, ${value.missed} missed`}{activeAutomationRun(value) && value.steps.length > 1 && `, step ${Math.min(value.step + 1, value.steps.length)} of ${value.steps.length}`}</span>
     {value.diagnostic && <p className="scheduled-prompt-diagnostic">{value.diagnostic}</p>}
     <span className="automation-run-actions">

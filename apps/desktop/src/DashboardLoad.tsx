@@ -1,9 +1,10 @@
 import type { LiveQueryState } from "@moguri-dev/sdk";
+import { clockTime, dayTime } from "./times.tsx";
 
 /** A time of day, with the date when it isn't today. */
 export function loadedTime(time: number, now = new Date()): string {
   const at = new Date(time);
-  return at.toDateString() === now.toDateString() ? at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : at.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+  return at.toDateString() === now.toDateString() ? clockTime(at) : dayTime(at);
 }
 
 /** What to say about one part of the page. Data that may be out of date always says from when it is. */

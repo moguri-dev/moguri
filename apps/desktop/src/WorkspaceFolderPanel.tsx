@@ -6,13 +6,14 @@ import { PathField, localPath } from "./PathField.tsx";
 import { usePendingWork } from "./pending-work.ts";
 import { Icon } from "./Icon.tsx";
 import { removeMissingProject, useMissingProjects } from "./missing-projects.ts";
+import { clockTime } from "./times.tsx";
 
 const plural = (count: number, word: string, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
 const checkedLabel = (status: WorkspaceFolderObservation | undefined) => {
   if (!status) return "";
   if (status.status === "checking") return "Checking...";
   if (!status.checkedAt) return "Not checked yet";
-  const time = new Date(status.checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const time = clockTime(status.checkedAt);
   return `Checked at ${time}${status.added ? `, added ${plural(status.added, "repository", "repositories")}` : ""}`;
 };
 
