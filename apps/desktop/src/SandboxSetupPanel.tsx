@@ -103,12 +103,12 @@ export function SandboxSetupPanel({ sdk, snapshot, value, disabled, onBusy, onDi
     {compact && !busy && !review && !ready && <button type="button" disabled={disabled || !status?.supported} onClick={() => void run(reviewVersion)}>Review SendBox setup</button>}
     {compact && onReady && ready && !busy && !error && <button type="button" className="primary" disabled={disabled || !snapshot.policy.allowedEnvs.includes("Sandbox")} onClick={() => void run(async () => { await onReady(); })}>Use SendBox</button>}
     {review && <section className="candidate-binding" aria-label="Exact managed Sandbox review">
-      {compact ? <h3>SendBox {review.version}</h3> : <SettingsHelp label="More about this setting" target={<h4>SendBox {review.version}</h4>}>Includes Linux Node 26.12.0, the Moguri agent worker and native terminal dependencies. Nothing to build or enter by hand.</SettingsHelp>}
+      {compact ? <h3>SendBox {review.version}</h3> : <SettingsHelp label="More about this setting" target={<h4>SendBox {review.version}</h4>}>Includes Linux Node 26.15.1, the Moguri agent worker and native terminal dependencies. Nothing to build or enter by hand.</SettingsHelp>}
       <p>{review.diagnostic}</p>
       {!compact && <p className="fine-print path">Release location: {review.destination}</p>}
 
       <details><summary>Runtime and image checksums</summary>
-        <p className="fine-print">Moguri protocol {review.protocol}.{compact && " Includes Linux Node 26.12.0 and native dependencies."}</p>
+        <p className="fine-print">Moguri protocol {review.protocol}.{compact && " Includes Linux Node 26.15.1 and native dependencies."}</p>
         {compact && <p className="fine-print path">Release location: {review.destination}</p>}
         <p className="fine-print path">Image: {review.configuration.image}</p>
         <p className="fine-print path">Worker SHA-256: {review.configuration.qualification?.workerDigest}</p>

@@ -143,7 +143,7 @@ test("gh helper calls retry transient failures and stop at once on permanent one
     await assert.rejects(withGhRetry("generated", async () => {
       calls += 1;
       throw Object.assign(new Error("Command failed"), { stderr: "HTTP 404: Not Found" });
-    }), /Command failed/);
+    }), /Command failed\nHTTP 404: Not Found/);
     assert.equal(calls, 1);
   } finally {
     if (previous === undefined) delete process.env.MOGURI_RELEASE_GH_RETRY_DELAY;
