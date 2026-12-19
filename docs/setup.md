@@ -420,11 +420,11 @@ fenced blocks have an independent **Copy code block** action in their language
 header. It stays visible while code scrolls horizontally. Focus the code to
 scroll by keyboard; Shift+Tab returns to Copy. Copy confirms only the exact
 snippet's successful clipboard write, without opening links or executing code.
-Shell blocks in a reply (`bash`, `sh`, `zsh`, `shell`, `console`) also show
+Shell blocks in a reply (`bash`, `sh`, `zsh`, `shell`, `console`, `terminal`) also show
 **Run in terminal** (play icon): it opens the chat's user console and types the
 command followed by Enter, as if you typed it. It runs in that console's current
 folder; a command that starts with `cd` says which folder it moves to first.
-A `console` block qualifies only when every line starts with `$ `. Until the
+A `console` or `terminal` block qualifies only when every line starts with `$ `. Until the
 command reaches the console (for example while you pick a group chat's
 repository) Terminal shows it with **Cancel**; hiding Terminal or leaving the
 chat drops it unrun.

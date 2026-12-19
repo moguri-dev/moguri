@@ -21,6 +21,15 @@ export function SessionTerminal({ sdk, session, snapshot, active, visible, autoS
   // Kept here so switching to Agent and back still types a Run command into the console the user had selected.
   const [consoleId, setConsoleId] = useState<string | null>(null);
   const root = session.repositories?.find((value) => value.projectId === repository)?.root.root;
+  // A Run request belongs to the repository console chosen when it was armed (or the first one picked for it);
+  // switching repositories afterwards discards it rather than typing it into another console.
+  const commandRoot = useRef<{ id: string; root: string | undefined } | null>(null);
+  useEffect(() => {
+    if (!command) { commandRoot.current = null; return; }
+    if (commandRoot.current?.id !== command.id) { commandRoot.current = { id: command.id, root }; return; }
+    if (commandRoot.current.root === undefined) commandRoot.current.root = root;
+    else if (commandRoot.current.root !== root) onCommandHandled?.(command.id);
+  }, [command?.id, root]);
   const user = useRef<HTMLButtonElement>(null), agent = useRef<HTMLButtonElement>(null);
   const workspace = snapshot.managedWorkspaces.find((workspace) => workspace.id === session.workspaceId);
   if (workspace && workspace.status !== "ready") return <section className="session-terminal" aria-label="Preparing session console">

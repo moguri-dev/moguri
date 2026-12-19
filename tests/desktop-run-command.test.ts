@@ -17,6 +17,9 @@ test("console transcripts with output and blocks with tabs or hidden control cha
   assert.equal(runnableCommand("bash", "echo generated\u0015rm -rf generated"), null);
   assert.equal(runnableCommand("bash", "echo generated\u001b[2K"), null);
   assert.equal(runnableCommand("bash", "printf 'generated\tvalue'"), null);
+  assert.equal(runnableCommand("bash", "echo generated \u202e# fr- mr"), null);
+  assert.equal(runnableCommand("bash", "echo gen\u200berated"), null);
+  assert.equal(runnableCommand("bash", "echo \"généré ✓\""), "echo \"généré ✓\"");
   assert.equal(runnableCommand("bash", "printf '%s\\t' generated"), "printf '%s\\t' generated");
 });
 
