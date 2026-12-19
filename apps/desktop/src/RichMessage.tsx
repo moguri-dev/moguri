@@ -4,6 +4,9 @@ import { remarkReferenceLinks } from "./reference-links.ts";
 import Markdown, { type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CopyButton } from "./CopyButton.tsx";
+import { Icon } from "./Icon.tsx";
+import { Tooltip } from "./Tooltip.tsx";
+import { movesTo, runnableCommand } from "./run-command.ts";
 
 /** `external` is true when the user held Cmd/Ctrl (or middle-clicked): open in their default browser instead of Moguri's. */
 export type OpenLink = (href: string, external: boolean) => void;
@@ -11,6 +14,9 @@ const OpenLinkContext = createContext<OpenLink | null>(null);
 /** Reads an image or video from the session's own workspace. Absent outside a session's assistant messages. */
 export type LoadMedia = (path: string) => Promise<{ mimeType: string; data: string }>;
 const LoadMediaContext = createContext<LoadMedia | null>(null);
+/** Types a command into this chat's user terminal and presses Enter. Absent where no session terminal exists; `pending` while an earlier Run has not reached the terminal. */
+export type RunCommand = { run: (command: string) => void; pending: boolean };
+const RunCommandContext = createContext<RunCommand | null>(null);
 const codeText = (node: ExtraProps["node"]) => node?.children.map((child) => child.type === "text" ? child.value : "").join("") ?? "";
 
 function RichLink({ href, children }: ComponentProps<"a"> & ExtraProps) {
@@ -26,9 +32,14 @@ function CodeBlock({ node, children, ...props }: ComponentProps<"pre"> & ExtraPr
   if (value === null) return <pre {...props}>{children}</pre>;
   const classes = code?.type === "element" ? code.properties.className : undefined;
   const language = Array.isArray(classes) ? classes.find((name): name is string => typeof name === "string" && name.startsWith("language-"))?.slice(9) : undefined;
+  const runCommand = useContext(RunCommandContext), command = runCommand ? runnableCommand(language, value) : null, folder = command ? movesTo(command) : null;
+  const runHint = runCommand?.pending ? "Waiting for the previous command to reach the terminal" : `Runs in this chat's terminal as if you typed it${folder ? `, and moves that terminal to ${folder}` : ""}.`;
   return <figure className="code-block">
     <figcaption><span className="code-language">{language || "Code"}</span>
-      <CopyButton className="code-copy" label="Copy code block" text={value} source={value} /></figcaption>
+      {command && runCommand && <Tooltip content={runHint}><button type="button" className="icon-button code-run" aria-label="Run in terminal"
+        disabled={runCommand.pending} onClick={() => runCommand.run(command)}><Icon name="Play" /></button></Tooltip>}
+      <CopyButton className="code-copy" label="Copy code block" text={value} source={value} />
+      {folder && <span className="code-moves" role="note">Moves the terminal to <code>{folder}</code></span>}</figcaption>
     <pre {...props} tabIndex={0}>{children}</pre>
   </figure>;
 }
@@ -55,8 +66,8 @@ function RichMedia({ src, alt }: ComponentProps<"img">) {
 const components = { a: RichLink, pre: CodeBlock, img: RichMedia };
 
 /** `repository` (`owner/name`) lets bare `#12`, commit hashes and CI runs link to GitHub. */
-export default function RichMessage({ text, openLink, repository = null, loadMedia = null }: { text: string; openLink: OpenLink; repository?: string | null; loadMedia?: LoadMedia | null }) {
+export default function RichMessage({ text, openLink, repository = null, loadMedia = null, runCommand = null }: { text: string; openLink: OpenLink; repository?: string | null; loadMedia?: LoadMedia | null; runCommand?: RunCommand | null }) {
   const plugins = useMemo(() => [remarkGfm, [remarkReferenceLinks, { repository }]] as ComponentProps<typeof Markdown>["remarkPlugins"], [repository]);
-  return <OpenLinkContext.Provider value={openLink}><LoadMediaContext.Provider value={loadMedia}>
-    <Markdown remarkPlugins={plugins} components={components}>{text}</Markdown></LoadMediaContext.Provider></OpenLinkContext.Provider>;
+  return <OpenLinkContext.Provider value={openLink}><LoadMediaContext.Provider value={loadMedia}><RunCommandContext.Provider value={runCommand}>
+    <Markdown remarkPlugins={plugins} components={components}>{text}</Markdown></RunCommandContext.Provider></LoadMediaContext.Provider></OpenLinkContext.Provider>;
 }
