@@ -14,8 +14,8 @@ const OpenLinkContext = createContext<OpenLink | null>(null);
 /** Reads an image or video from the session's own workspace. Absent outside a session's assistant messages. */
 export type LoadMedia = (path: string) => Promise<{ mimeType: string; data: string }>;
 const LoadMediaContext = createContext<LoadMedia | null>(null);
-/** Types a command into this chat's user terminal and presses Enter. Absent where no session terminal exists. */
-export type RunCommand = (command: string) => void;
+/** Types a command into this chat's user terminal and presses Enter. Absent where no session terminal exists; `pending` while an earlier Run has not reached the terminal. */
+export type RunCommand = { run: (command: string) => void; pending: boolean };
 const RunCommandContext = createContext<RunCommand | null>(null);
 const codeText = (node: ExtraProps["node"]) => node?.children.map((child) => child.type === "text" ? child.value : "").join("") ?? "";
 
@@ -33,11 +33,11 @@ function CodeBlock({ node, children, ...props }: ComponentProps<"pre"> & ExtraPr
   const classes = code?.type === "element" ? code.properties.className : undefined;
   const language = Array.isArray(classes) ? classes.find((name): name is string => typeof name === "string" && name.startsWith("language-"))?.slice(9) : undefined;
   const runCommand = useContext(RunCommandContext), command = runCommand ? runnableCommand(language, value) : null, folder = command ? movesTo(command) : null;
-  const runHint = `Runs in this chat's terminal as if you typed it${folder ? `, and moves that terminal to ${folder}` : ""}.`;
+  const runHint = runCommand?.pending ? "Waiting for the previous command to reach the terminal" : `Runs in this chat's terminal as if you typed it${folder ? `, and moves that terminal to ${folder}` : ""}.`;
   return <figure className="code-block">
     <figcaption><span className="code-language">{language || "Code"}</span>
       {command && runCommand && <Tooltip content={runHint}><button type="button" className="icon-button code-run" aria-label="Run in terminal"
-        onClick={() => runCommand(command)}><Icon name="Play" /></button></Tooltip>}
+        disabled={runCommand.pending} onClick={() => runCommand.run(command)}><Icon name="Play" /></button></Tooltip>}
       <CopyButton className="code-copy" label="Copy code block" text={value} source={value} />
       {folder && <span className="code-moves" role="note">Moves the terminal to <code>{folder}</code></span>}</figcaption>
     <pre {...props} tabIndex={0}>{children}</pre>

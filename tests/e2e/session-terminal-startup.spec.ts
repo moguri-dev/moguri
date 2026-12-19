@@ -226,6 +226,13 @@ test("a shell block's Run button opens this chat's user console and types the co
     // The generated console echoes its input: the exact command arrives once, followed by Enter.
     await expect.poll(async () => (await sdk.terminal.read(opened.id)).data.split(`${command}\r`).length - 1, { timeout: ciTime(10_000) }).toBe(1);
     expect(sdk.getState().snapshot!.terminals.filter((entry) => entry.sessionId === fixture.sessionId)).toHaveLength(1);
+    await expect(page.getByText("Waiting to run", { exact: false })).toHaveCount(0);
+    // With the pane still open but its console closed, Run opens a fresh console rather than waiting on the closed one.
+    await page.getByRole("button", { name: "Close terminal", exact: true }).click();
+    await expect.poll(() => sdk.getState().snapshot!.terminals.find((entry) => entry.id === opened.id)?.status).toBe("closed");
+    await runs.click();
+    const reopened = await waitFor(() => sdk.getState().snapshot!.terminals.find((entry) => entry.sessionId === fixture.sessionId && entry.id !== opened.id));
+    await expect.poll(async () => (await sdk.terminal.read(reopened.id)).data.split(`${command}\r`).length - 1, { timeout: ciTime(10_000) }).toBe(1);
     expect(fixture.requests).toHaveLength(1);
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });

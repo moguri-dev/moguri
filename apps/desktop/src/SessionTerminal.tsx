@@ -18,6 +18,8 @@ export function SessionTerminal({ sdk, session, snapshot, active, visible, autoS
   }, [showAgent, onAutoStartHandled]);
   useEffect(() => { if (command) setSelected("user"); }, [command?.id]);
   const [repository, setRepository] = useState("");
+  // Kept here so switching to Agent and back still types a Run command into the console the user had selected.
+  const [consoleId, setConsoleId] = useState<string | null>(null);
   const root = session.repositories?.find((value) => value.projectId === repository)?.root.root;
   const user = useRef<HTMLButtonElement>(null), agent = useRef<HTMLButtonElement>(null);
   const workspace = snapshot.managedWorkspaces.find((workspace) => workspace.id === session.workspaceId);
@@ -35,9 +37,11 @@ export function SessionTerminal({ sdk, session, snapshot, active, visible, autoS
       <Tooltip content="Background agents and approved commands; read-only output"><button ref={agent} id={`${id}-agent`} type="button" role="tab" aria-selected={selected === "agent"} aria-controls={`${id}-panel`} tabIndex={selected === "agent" ? 0 : -1} onClick={() => setSelected("agent")}>Agent</button></Tooltip>
     </div>
     {selected === "user" && <RepositoryPicker session={session} value={repository} change={setRepository} label="Terminal" />}
+    {command && <p className="fine-print terminal-pending-run" role="status">Waiting to run <code>{command.text}</code> in this console.{" "}
+      <button type="button" onClick={() => onCommandHandled?.(command.id)}>Cancel</button></p>}
     <div className="terminal-owned-panel" id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${selected}`}>
       {selected === "user" ? session.repositories && !root ? <p className="fine-print">Select the exact repository for this private console{command ? " to run the command" : ""}. No HOME or common-parent shell is opened.</p> :
-        <GhosttyTerminal key={`${session.id}:${root ?? ""}`} sdk={sdk} session={session} snapshot={snapshot} active={active} visible={visible} autoStart={autoStart} requestedRoot={root} onAutoStartHandled={onAutoStartHandled} command={command} onCommandHandled={onCommandHandled} /> :
+        <GhosttyTerminal key={`${session.id}:${root ?? ""}`} sdk={sdk} session={session} snapshot={snapshot} active={active} visible={visible} autoStart={autoStart} requestedRoot={root} onAutoStartHandled={onAutoStartHandled} selected={consoleId} onSelect={setConsoleId} command={command} onCommandHandled={onCommandHandled} /> :
         <AgentTerminal sdk={sdk} session={session} snapshot={snapshot} active={active} openAgent={openAgent} />}
     </div>
   </section>;

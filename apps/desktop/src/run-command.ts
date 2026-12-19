@@ -1,12 +1,17 @@
-const SHELL_LANGUAGES = new Set(["sh", "bash", "zsh", "shell", "console", "terminal"]);
+const SHELL_LANGUAGES = new Set(["sh", "bash", "zsh", "shell"]);
+const TRANSCRIPT_LANGUAGES = new Set(["console", "terminal"]);
+// Control characters (other than tab and newline) can be invisible in the block yet edit or replace the typed line.
+const HIDDEN_CONTROLS = /[\u0000-\u0008\u000b-\u001f\u007f]/;
 
-/** The command a fenced shell block asks the user to run, or null for other languages. `console` blocks drop their `$ ` prompts. */
+/** The command a fenced shell block asks the user to run, or null when it is not one. A `console`/`terminal` transcript
+ * is runnable only when every line is a `$ ` prompt line, so its output is never typed as input. */
 export function runnableCommand(language: string | undefined, code: string): string | null {
   const name = language?.toLowerCase();
-  if (!name || !SHELL_LANGUAGES.has(name)) return null;
+  if (!name || !SHELL_LANGUAGES.has(name) && !TRANSCRIPT_LANGUAGES.has(name)) return null;
   const lines = code.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n");
-  const command = (name === "console" ? lines.map((line) => line.replace(/^\s*\$ /, "")) : lines).join("\n").trim();
-  return command || null;
+  if (TRANSCRIPT_LANGUAGES.has(name) && !lines.every((line) => /^\s*\$ /.test(line) || !line.trim())) return null;
+  const command = (TRANSCRIPT_LANGUAGES.has(name) ? lines.map((line) => line.replace(/^\s*\$ /, "")) : lines).join("\n").trim();
+  return command && !HIDDEN_CONTROLS.test(command) ? command : null;
 }
 
 /** The folder a command moves the terminal to with a leading `cd`, so the user can be warned before running it. */
@@ -18,5 +23,5 @@ export function movesTo(command: string): string | null {
 /** Terminal input that types the command and presses Enter, as the user would. */
 export const terminalKeystrokes = (command: string) => `${command.replace(/\n/g, "\r")}\r`;
 
-/** A command the user asked to run in one chat's user terminal. `id` keeps a repeated click a separate run. */
-export type TerminalCommand = { id: string; sessionId: string; text: string };
+/** A command the user asked to run in one chat's user terminal, bound to that chat's environment. `id` keeps a repeated click a separate run. */
+export type TerminalCommand = { id: string; sessionId: string; env: string; text: string };

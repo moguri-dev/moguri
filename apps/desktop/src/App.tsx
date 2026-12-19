@@ -267,6 +267,10 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   }, [snapshot, client.profileId]);
   const session = snapshot?.sessions.find((session) => session.id === selectedId);
   const sessionPanels = availablePanels(session), shownPanel = sessionPanels.includes(panel) ? panel : "Insights";
+  // A Run request lives only while its chat's Terminal stays shown; hiding it or leaving the chat discards it unrun.
+  useEffect(() => {
+    if (terminalCommand && (!panelVisible || shownPanel !== "Terminal" || session?.id !== terminalCommand.sessionId)) setTerminalCommand(null);
+  }, [terminalCommand, panelVisible, shownPanel, session?.id]);
   const panelBadges = usePanelBadges(client, session, snapshot);
   const globalSession = snapshot?.sessions.find((session) => session.id === globalSessionId);
   const globalProject = snapshot?.projects.find((project) => project.id === globalSession?.projectId);
@@ -814,10 +818,16 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     </section>}
     <Timeline key={JSON.stringify([client.profileId, session.id])} session={session} editor={editorFor(session)} snapshot={snapshot} run={run} client={client} modal={setNativeModal}
       openInBrowser={async (url) => { await client.sessions.browser(session.id, url); await showPanel("Browser"); }}
-      runCommand={session.status === "archived" ? undefined : (text) => {
-        setTerminalCommand({ id: crypto.randomUUID(), sessionId: session.id, text });
-        if (panelVisible && shownPanel === "Terminal") setTerminalIntent({ panel: "Terminal", sessionId: session.id }); else void showPanel("Terminal");
-      }} />
+      runCommand={session.status === "archived" || !sessionPanels.includes("Terminal") ? undefined : { pending: Boolean(terminalCommand), run: (text) => {
+        // Arm the command only once its chat's Terminal is actually shown; a refused navigation leaves nothing behind to run later.
+        if (terminalCommand) return;
+        if (!(panelVisible && shownPanel === "Terminal")) {
+          if (!leaveSurface()) return;
+          setPanel("Terminal"); setPanelOpen(true);
+        }
+        setTerminalIntent({ panel: "Terminal", sessionId: session.id });
+        setTerminalCommand({ id: crypto.randomUUID(), sessionId: session.id, env: session.controls.env, text });
+      } }} />
     {pendingQuestion && <QuestionCard key={pendingQuestion.batch?.id ?? pendingQuestion.id} sdk={client} question={pendingQuestion} questions={snapshot.questions} onDirty={questionDirtyChanged}
       decisionPending={questionBatch(snapshot.questions, pendingQuestion).some((question) => decisionReview?.source.kind === "question" && question.id === decisionReview.source.questionId)} />}
     {session.kind === "metachat" && <ConfigurationProposals sdk={client} snapshot={snapshot} session={session} modal={setNativeModal} />}

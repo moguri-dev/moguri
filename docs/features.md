@@ -195,7 +195,7 @@ Protocol100 moves [repository-script assessments to Inbox](setup.md#work-item-co
 with collapsible source and explicit user approval, separate from execution.
 Startup shows the original mascot on black with an optional Space-to-flap game.
 Inline code stays plain text; fenced blocks keep explicit copy controls.
-Shell blocks (`bash`, `sh`, `zsh`, `shell`, `console`) in a reply also get **Run in terminal**: it opens the chat's user console and types the command with Enter, as if you did; a leading `cd` is called out first.
+Shell blocks (`bash`, `sh`, `zsh`, `shell`, and `console` blocks made only of `$ ` prompt lines) in a reply also get **Run in terminal**: it opens the chat's user console and types the command with Enter, as if you did; a leading `cd` is called out first. A Run that is still waiting can be cancelled, and hiding Terminal or leaving the chat drops it.
 Missing files say **Not Found**, and provider failures retain their redacted diagnostic.
 
 Protocol101 adds [explicit repo trust, worktree/PR defaults and recoverable output](architecture/repository-workflow-defaults.md).

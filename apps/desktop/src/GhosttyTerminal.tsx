@@ -96,15 +96,15 @@ export function GhosttyOutput({ text, active, scope }: { text: string; active: b
   return <>{error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}<div ref={host} className="ghostty-host agent-ghostty-host" aria-label="Agent terminal output" aria-readonly="true" />
     <pre className="sr-only" aria-label="Agent command transcript" aria-live="off">{text}</pre></>;
 }
-export function GhosttyTerminal({ sdk, session, snapshot, active, visible = active, autoStart = false, onAutoStartHandled, requestedRoot, command = null, onCommandHandled }: {
+export function GhosttyTerminal({ sdk, session, snapshot, active, visible = active, autoStart = false, onAutoStartHandled, requestedRoot, selected, onSelect, command = null, onCommandHandled }: {
   sdk: MoguriSdk; session: Session; snapshot: Snapshot; active: boolean; visible?: boolean; autoStart?: boolean; onAutoStartHandled?: () => void; requestedRoot?: string;
   /** Typed into the selected running console once it accepts input, then reported handled. Never queued across consoles or replayed. */
+  selected: string | null; onSelect: (id: string) => void;
   command?: TerminalCommand | null; onCommandHandled?: (id: string) => void;
 }) {
   const env = session.controls.env;
   const terminals = snapshot.terminals.filter((terminal) => terminal.sessionId === session.id && terminal.status !== "closed" &&
     (!session.repositories || terminal.binding?.root === requestedRoot));
-  const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [viewEpoch, setViewEpoch] = useState(0);
@@ -145,10 +145,10 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
   const copyShortcut = useRef(snapshot.settings.values.shortcuts?.terminalCopy ?? "Primary+Shift+KeyC");
   copyShortcut.current = snapshot.settings.values.shortcuts?.terminalCopy ?? "Primary+Shift+KeyC";
   const run = async (operation: () => Promise<unknown>) => {
-    if (actionPending.current) return;
+    if (actionPending.current) return false;
     actionPending.current = true; setBusy(true); setError("");
-    try { await operation(); }
-    catch (error) { setError(error instanceof Error ? error.message : "Terminal operation failed. No input was replayed."); }
+    try { await operation(); return true; }
+    catch (error) { setError(error instanceof Error ? error.message : "Terminal operation failed. No input was replayed."); return false; }
     finally { actionPending.current = false; setBusy(false); }
   };
   const openTerminal = () => {
@@ -157,7 +157,7 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
     return run(async () => {
       const { cols, rows } = await measureTerminalSize(host.current);
       const result = await sdk.terminal.open(session.id, cols, rows, undefined, session.repositories ? requestedRoot : session.projectId ? undefined : defaultRoot);
-      setSelected(result.id!);
+      onSelect(result.id!);
     });
   };
   useEffect(() => {
@@ -180,15 +180,27 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
       .catch((error: unknown) => { if (current) setError(error instanceof Error ? error.message : "Remote console build status is unavailable. No Local fallback."); });
     return () => { current = false; };
   }, [sdk, env, connected, active, snapshot.settings.revision, snapshot.capabilities.find((capability) => capability.env === "Remote")?.ready]);
-  const sentCommand = useRef<string | null>(null);
+  // A Run request is typed through the attached console's own serialized, abortable input queue. It is consumed before
+  // being typed, so a remount can never type it twice, and it is discarded when the chat's environment changes or the
+  // console it asked for cannot start.
+  const typeInput = useRef<((data: string) => boolean) | null>(null);
+  const [inputReady, setInputReady] = useState(false);
+  const commandOpened = useRef<string | null>(null);
   useEffect(() => {
-    if (!command || sentCommand.current === command.id || !canInput || !terminal || actionPending.current) return;
-    sentCommand.current = command.id;
-    void run(async () => {
-      try { await sdk.terminal.input(terminal.id, terminalKeystrokes(command.text)); }
-      finally { onCommandHandled?.(command.id); }
-    });
-  }, [command?.id, canInput, terminal?.id, busy]);
+    if (!command) return;
+    if (command.env !== env) { onCommandHandled?.(command.id); return; }
+    if (inputReady && canInput && typeInput.current) {
+      onCommandHandled?.(command.id);
+      if (!typeInput.current(terminalKeystrokes(command.text))) setError("The console stopped accepting input; the command was not run.");
+      return;
+    }
+    const live = terminal && !["closed", "failed", "acknowledged"].includes(terminal.status);
+    if (live || !opensOnClick || commandOpened.current === command.id) return;
+    const opening = openTerminal();
+    if (!opening) return;
+    commandOpened.current = command.id;
+    void opening.then((opened) => { if (!opened) onCommandHandled?.(command.id); });
+  }, [command?.id, env, inputReady, canInput, terminal?.id, terminal?.status, opensOnClick, busy]);
   // A lost control channel (sleep, a slow broker reply) marks a still-running shell unconfirmed. Reconcile the same owner,
   // exactly like the Reconnect button, a few times before leaving it for manual inspection.
   const autoReconciles = useRef(new Map<string, number>());
@@ -215,7 +227,7 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
     let input = Promise.resolve();
     let inputAbort = new AbortController();
     let failures = 0, recovering = false;
-    const stdinDisabled = (disabled: boolean) => { if (!disposed && current) { current.options.disableStdin = disabled; host.current?.setAttribute("aria-disabled", String(disabled)); } };
+    const stdinDisabled = (disabled: boolean) => { if (!disposed && current) { current.options.disableStdin = disabled; host.current?.setAttribute("aria-disabled", String(disabled)); setInputReady(!disabled); } };
     const stopInput = () => { inputAbort.abort(); stdinDisabled(true); };
     // A failed read or input drops queued keystrokes (never replayed) and keeps polling the same owner, so a transient
     // disconnection heals on its own instead of leaving a dead console until the user clicks Reconnect.
@@ -256,13 +268,16 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
         openEmulator(current, host.current); emulator.current = current;
         host.current.setAttribute("aria-label", "Ghostty terminal");
         current.textarea?.setAttribute("aria-label", "Terminal input");
-        current.onData((data) => {
+        const type = (data: string) => {
           const { signal } = inputAbort;
-          if (signal.aborted) return;
+          if (signal.aborted || disposed || recovering || current?.options.disableStdin) return false;
           input = input.then(() => { signal.throwIfAborted(); return sdk.terminal.input(terminal.id, data, signal); }).catch((error: unknown) => {
             if (!signal.aborted && !disposed) recover(error, "Terminal input was not acknowledged.");
           });
-        });
+          return true;
+        };
+        current.onData((data) => void type(data));
+        typeInput.current = type;
         current.onResize(({ cols, rows }) => {
           if (!disposed && !current?.options.disableStdin) void sdk.terminal.resize(terminal.id, Math.min(500, Math.max(10, cols)), Math.min(200, Math.max(2, rows))).catch((error: unknown) => { if (!disposed) setError(error instanceof Error ? error.message : "Terminal resize failed."); });
         });
@@ -273,10 +288,10 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
         stopFit = observeTerminalFit(current, host.current); void read();
       } catch (error) { if (!disposed) setError(error instanceof Error ? error.message : "Ghostty could not initialize. Rebuild its bundled WASM asset."); }
     })();
-    return () => { stopInput(); disposed = true; stopFit(); clearTimeout(timer); current?.dispose(); emulator.current = null; };
+    return () => { stopInput(); disposed = true; typeInput.current = null; setInputReady(false); stopFit(); clearTimeout(timer); current?.dispose(); emulator.current = null; };
   }, [terminal?.id, terminal?.attachmentId, terminal?.status, connected, canInput, viewEpoch, active, sdk]);
   return <section className="ghostty-panel" aria-label="Embedded Ghostty terminal">
-    <header className="terminal-tabs"><select aria-label="Selected terminal" value={terminal?.id ?? ""} onChange={(event) => setSelected(event.target.value)}>{terminals.map((terminal, index) => <option key={terminal.id} value={terminal.id}>{terminal.title} {index + 1} / {terminal.status}</option>)}{!terminals.length && <option value="">No terminal</option>}</select>
+    <header className="terminal-tabs"><select aria-label="Selected terminal" value={terminal?.id ?? ""} onChange={(event) => onSelect(event.target.value)}>{terminals.map((terminal, index) => <option key={terminal.id} value={terminal.id}>{terminal.title} {index + 1} / {terminal.status}</option>)}{!terminals.length && <option value="">No terminal</option>}</select>
       <Tooltip content="New terminal in this chat"><button className="icon-button" aria-label="New terminal" disabled={busy || !canOpen} onClick={() => void openTerminal()}><Icon name="Plus" /></button></Tooltip>
       <CopyButton label="Copy terminal selection" disabled={busy || !terminal} source={`${session.id}:${terminal?.id}`} text={() => emulator.current?.getSelection() ?? ""} />
       <Tooltip content="Reconnect the existing owner; no shell or input replay"><button className="icon-button" aria-label="Reconnect existing terminal" disabled={busy || !canControl} onClick={() => void run(async () => { await sdk.terminal.reconcile(terminal!.id); setViewEpoch((epoch) => epoch + 1); })}><Icon name="Link" /></button></Tooltip>
