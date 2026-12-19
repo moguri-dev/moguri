@@ -9,7 +9,7 @@ import { focusByKeyboard, waitForWorkspace, openSettingsSection } from "./naviga
 const require = createRequire(import.meta.url);
 test.skip(process.platform !== "darwin", "The desktop experience is qualified on macOS.");
 
-test("compact navigation, global suggestions and the four graphic dashboard pages", async () => {
+test("compact navigation and the four graphic dashboard pages", async () => {
   const fixture = await setupFixture();
   const app = await electron.launch({
     executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
@@ -19,15 +19,10 @@ test("compact navigation, global suggestions and the four graphic dashboard page
     const page = await app.firstWindow(), nav = page.getByRole("navigation", { name: "Projects and sessions", exact: true });
     await expect(nav.getByRole("button", { name: "New", exact: true })).toBeVisible();
     const resources = page.getByRole("navigation", { name: "Profile resources", exact: true });
-    await expect(resources.getByRole("button")).toHaveText(["Dashboard", "Inbox", "Suggestions", "Automations", "Capabilities", "Artifacts"]);
+    await expect(resources.getByRole("button")).toHaveText(["Dashboard", "Inbox", "Automations", "Capabilities", "Artifacts"]);
     await expect(nav.getByText("GitHub Copilot", { exact: true })).toHaveCount(0);
     await expect(nav.getByRole("button", { name: "Settings", exact: true })).toHaveText("");
     await expect(nav.getByRole("button", { name: "ask Moguri", exact: true })).toHaveText("");
-    const before = fixture.service.controller.snapshot().sessions.length;
-    await resources.getByRole("button", { name: "Suggestions", exact: true }).click();
-    await expect(page.getByRole("region", { name: "Moguri suggestions", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Usage gaps", exact: true })).toBeVisible();
-    expect(fixture.service.controller.snapshot().sessions.length).toBe(before);
     await resources.getByRole("button", { name: "Automations", exact: true }).click();
     await expect(page.getByRole("main").getByRole("heading", { name: "Automations", exact: true })).toBeVisible();
     const rail = page.getByRole("navigation", { name: "Sidebar panels", exact: true });

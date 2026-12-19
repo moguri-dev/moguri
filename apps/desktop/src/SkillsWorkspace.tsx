@@ -69,25 +69,27 @@ function CapabilityGroups({ sdk, snapshot, entries, label, empty }: { sdk: Mogur
       <CapabilityRow key={entry.id} sdk={sdk} snapshot={snapshot} entry={entry} label={label} />)}
   </section>)}</>;
 }
-/** Pending skill or script proposals (from you or a model) with the exact content to review before installing a disabled copy. */
-function PendingProposals({ sdk, snapshot, kind }: { sdk: MoguriSdk; snapshot: Snapshot; kind: Proposal["kind"] }) {
+/** The tab that reviews a proposed change: scripts next to the tools they become, everything else with the skills. */
+export const proposalTab = (kind: Proposal["kind"]): SkillsTab => kind === "script" ? "Tools" : "Skills";
+/** Pending proposals (from you or a model) that belong to one tab, with the exact content to review before installing a disabled copy. */
+function PendingProposals({ sdk, snapshot, tab }: { sdk: MoguriSdk; snapshot: Snapshot; tab: SkillsTab }) {
   const { busy, error, notice, act } = useAction();
   const [open, setOpen] = useState<{ id: string; content: string; digest: string } | null>(null), [reviewed, setReviewed] = useState(false);
-  const pending = snapshot.proposals.filter((proposal) => proposal.kind === kind && proposal.status === "pending");
+  const pending = snapshot.proposals.filter((proposal) => proposalTab(proposal.kind) === tab && proposal.status === "pending");
   if (!pending.length && !notice) return null;
-  return <section className="skills-proposals" aria-label={`${kind} proposals waiting for review`}><h4>Waiting for your review</h4>
+  return <section className="skills-proposals" aria-label="Proposals waiting for review"><h4>Waiting for your review</h4>
     <p className="fine-print">Approving installs a disabled copy. You turn it on separately.</p>
     <Feedback error={error} notice={notice} />
     {pending.map((proposal) => <article className="capability-row" key={proposal.id}>
-      <div><strong>{proposal.name}</strong><small>{proposal.actor === "model" ? "Proposed by a model" : "Written by you"} / {scopeLabel(snapshot, proposal.projectId)}{proposal.baseDigest ? " / updates an existing one" : ""}</small>
-        {open?.id === proposal.id && <><pre className="skills-source" aria-label={`Proposed ${kind} ${proposal.name}`}>{open.content}</pre><code>SHA-256 {open.digest}</code>
+      <div><strong>{proposal.name}</strong><small>{proposal.kind} / {proposal.actor === "model" ? "Proposed by a model" : "Written by you"} / {scopeLabel(snapshot, proposal.projectId)}{proposal.baseDigest ? " / updates an existing one" : ""}</small>
+        {open?.id === proposal.id && <><pre className="skills-source" aria-label={`Proposed ${proposal.kind} ${proposal.name}`}>{open.content}</pre><code>SHA-256 {open.digest}</code>
           <label className="check-setting"><input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} />I reviewed this exact source. Approving it doesn't run it.</label>
           <div className="button-row"><button type="button" className="primary" disabled={busy || !reviewed} onClick={() => act(async () => {
             await sdk.capabilities.decide(open.id, true, open.digest); setOpen(null); return `${proposal.name} is installed and off. Turn it on when you're ready.`;
           })}>Approve disabled</button><button type="button" disabled={busy} onClick={() => act(async () => {
             await sdk.capabilities.decide(open.id, false, open.digest); setOpen(null); return `${proposal.name} was rejected. Nothing was installed.`;
           })}>Reject</button></div></>}</div>
-      <button type="button" disabled={busy} aria-expanded={open?.id === proposal.id} aria-label={`Review ${kind} ${proposal.name}`} onClick={() => open?.id === proposal.id ? setOpen(null) :
+      <button type="button" disabled={busy} aria-expanded={open?.id === proposal.id} aria-label={`Review ${proposal.kind} ${proposal.name}`} onClick={() => open?.id === proposal.id ? setOpen(null) :
         act(async () => { const content = await sdk.capabilities.proposal(proposal.id); setOpen({ id: proposal.id, content: content.content, digest: content.digest }); setReviewed(false); })}>
         {open?.id === proposal.id ? "Hide" : "Review"}</button>
     </article>)}
@@ -98,7 +100,7 @@ function PendingProposals({ sdk, snapshot, kind }: { sdk: MoguriSdk; snapshot: S
 function InstalledSkills({ sdk, snapshot, openSettings }: { sdk: MoguriSdk; snapshot: Snapshot; openSettings: (tab: SettingsTab) => void }) {
   return <>
     <div className="button-row"><button type="button" onClick={() => openSettings("skills")}>Import and review in Settings</button></div>
-    <PendingProposals sdk={sdk} snapshot={snapshot} kind="skill" />
+    <PendingProposals sdk={sdk} snapshot={snapshot} tab="Skills" />
     <SkillList sdk={sdk} snapshot={snapshot} defaultExpanded />
   </>;
 }
@@ -179,7 +181,7 @@ function Tools({ sdk, snapshot, openSession, openAutomations }: { sdk: MoguriSdk
 
     <h3>Your scripts</h3>
     <p className="fine-print">Custom scripts run as code on this Mac, outside any sandbox. Scripts written here work in every chat; a project's own script with the same name takes precedence there. Review the source, turn on only scripts you trust and approve each call.</p>
-    <PendingProposals sdk={sdk} snapshot={snapshot} kind="script" />
+    <PendingProposals sdk={sdk} snapshot={snapshot} tab="Tools" />
     <CapabilityGroups sdk={sdk} snapshot={snapshot} entries={scripts} label="Enable script" empty="No custom scripts yet. Write one below or ask the agent to write one." />
 
     <ToolSuggestions suggestions={suggestions} busy={checking} refresh={refresh} choose={(suggestion) => {
@@ -230,6 +232,7 @@ export function SkillsWorkspace({ sdk, snapshot, tab, setTab, openSettings, open
   run: Parameters<typeof PersonasPanel>[0]["run"];
 }) {
   const index = skillsTabs.indexOf(tab);
+  const waiting = (name: SkillsTab) => snapshot.proposals.filter((proposal) => proposal.status === "pending" && proposalTab(proposal.kind) === name).length;
   return <section className="skills-workspace" aria-label="Capabilities">
     <div className="pr-pane-tabs" role="tablist" aria-label="Capabilities sections" onKeyDown={(event) => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -237,7 +240,7 @@ export function SkillsWorkspace({ sdk, snapshot, tab, setTab, openSettings, open
       const next = event.key === "Home" ? 0 : event.key === "End" ? skillsTabs.length - 1 : (index + (event.key === "ArrowRight" ? 1 : -1) + skillsTabs.length) % skillsTabs.length;
       setTab(skillsTabs[next]!); event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
     }}>{skillsTabs.map((name) => <button key={name} id={tabId(name)} type="button" role="tab" aria-selected={tab === name} aria-controls="skills-tabpanel"
-      tabIndex={tab === name ? 0 : -1} onClick={() => setTab(name)}>{name}</button>)}</div>
+      tabIndex={tab === name ? 0 : -1} aria-description={waiting(name) ? `${waiting(name)} to review` : undefined} onClick={() => setTab(name)}>{name}{waiting(name) > 0 && <span className="attention-unread-dot" aria-hidden="true" />}</button>)}</div>
     <div id="skills-tabpanel" role="tabpanel" aria-labelledby={tabId(tab)} data-skills-tab={tab}>
       {tab === "Skills" && <InstalledSkills sdk={sdk} snapshot={snapshot} openSettings={openSettings} />}
       {tab === "Custom agents" && <PersonasPanel sdk={sdk} snapshot={snapshot} run={run} openSession={(id) => void openSession(id)} />}

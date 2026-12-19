@@ -64,12 +64,12 @@ const bridge: DesktopBridge = {
     return value && typeof value === "object" && "action" in value && "profileId" in value && trayAction(value.action) &&
       typeof value.profileId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value.profileId) ? { action: value.action, profileId: value.profileId } : null;
   },
-  onNavigateSuggestions: (listener) => {
-    const receive = (_event: Electron.IpcRendererEvent, profileId: unknown) => {
-      if (typeof profileId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(profileId)) listener(profileId);
+  onNavigateProposal: (listener) => {
+    const receive = (_event: Electron.IpcRendererEvent, kind: unknown, profileId: unknown) => {
+      if ((kind === "skill" || kind === "script" || kind === "memory" || kind === "hook") && typeof profileId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(profileId)) listener(kind, profileId);
     };
-    ipcRenderer.on("moguri:navigate-suggestions", receive);
-    return () => ipcRenderer.removeListener("moguri:navigate-suggestions", receive);
+    ipcRenderer.on("moguri:navigate-proposal", receive);
+    return () => ipcRenderer.removeListener("moguri:navigate-proposal", receive);
   },
   onNativeError: (listener) => {
     const receive = (_event: Electron.IpcRendererEvent, profileId: unknown, message: unknown) => { if (typeof profileId === "string" && typeof message === "string" && message.length <= 2048) listener(profileId, message); };

@@ -247,7 +247,7 @@ export function GitHubWorkflowPanel({ sdk, project, session, snapshot }: { sdk: 
     {preview?.scope === scopeKey && <section className="candidate-section candidate-binding" aria-label="Exact Git/GitHub operation review">
       <h3>Review this operation</h3>
       <p className="fine-print path">Local root: {preview.value.document.root.root}<br />HEAD: {preview.value.document.git.head}<br />Index: {preview.value.document.git.indexDigest}<br />
-        {preview.value.document.remote && <>Remote: {preview.value.document.remote.name} / {preview.value.document.remote.url}<br />Destination: {preview.value.document.remote.ref} / {preview.value.document.remote.sha ?? "absent"}<br /></>}
+        {preview.value.document.remote && <>Remote: {preview.value.document.remote.name} / {preview.value.document.remote.url}<br />Destination: {preview.value.document.remote.ref} / {preview.value.document.remote.sha ?? "absent"}<br />{preview.value.document.remote.transport && <>Push method: {preview.value.document.remote.transport.method} / {preview.value.document.remote.transport.url}<br /></>}</>}
         {preview.value.document.accountId && <>GitHub account: {preview.value.document.accountId}<br /></>}Review digest: {preview.value.digest}</p>
       <pre>{JSON.stringify(preview.value.document.action, null, 2)}</pre>
       {preview.value.document.warnings.map((text) => <Alert as="p" tone="warning" className="settings-warning" key={text}>{text}</Alert>)}

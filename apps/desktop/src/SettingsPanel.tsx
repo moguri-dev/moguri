@@ -55,6 +55,7 @@ import { WebAllowlistPanel } from "./WebAllowlistPanel.tsx";
 import { PolicyHint, policyLocations, type PolicyFocusRequest } from "./PolicyHint.tsx";
 import { ReorderList } from "./ReorderList.tsx";
 import { Alert } from "./Alert.tsx";
+import { GitPushMethodField } from "./GitPushMethod.tsx";
 import { StainlessSettingsPanel } from "./StainlessPanel.tsx";
 import { PathField, localPath } from "./PathField.tsx";
 import { usePendingWork } from "./pending-work.ts";
@@ -67,7 +68,7 @@ const GROUP_SLUGS = Object.fromEntries(SETTINGS_GROUPS.map((group) => [group.lab
 /** Sections whose choices save as soon as they change. Written values (text, numbers, JSON) keep an explicit Save. */
 const harnessDefaults = (key: "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent") =>
   key === "claudeAgent" ? defaultClaudeAgentSettings() : key === "codexAgent" ? defaultCodexAgentSettings() : defaultAcpAgentSettings();
-type AutomaticSection = "scriptReview" | "compaction" | "appearance" | "memory" | "subagents" | "evolution" | "voice" | "retention" | "artifacts" | "notifications" | "kupo" | "permissions" | "lifecycle" | "shortcuts" | "sandboxManagement" | "budgets" | "toolPreferences" | "interactions" | "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent" | "chatTitles" | "wrapUp" | "prAutomation";
+type AutomaticSection = "git" | "scriptReview" | "compaction" | "appearance" | "memory" | "subagents" | "evolution" | "voice" | "retention" | "artifacts" | "notifications" | "kupo" | "permissions" | "lifecycle" | "shortcuts" | "sandboxManagement" | "budgets" | "toolPreferences" | "interactions" | "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent" | "chatTitles" | "wrapUp" | "prAutomation";
 export function SettingsPanel({ sdk, snapshot, session, project, configurationProjectId, selectConfigurationProject, restartOnboarding, initialTab = "general", policyFocus = null, artifactRequest = null, onArtifactRequestHandled = () => {}, onBack, onUnsavedChange, openTerminal, openSession, onSwitchProfile, prepareMaintenance }: {
   sdk: MoguriSdk; snapshot: Snapshot; session?: Session; project?: Project; initialTab?: SettingsTab; onBack: () => void; restartOnboarding: () => void; onUnsavedChange: (unsaved: boolean) => void; openTerminal: () => void; openSession: (id: string) => void;
   configurationProjectId: string | null; selectConfigurationProject: (id: string) => void;
@@ -593,7 +594,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
               <p className="fine-print">For a day after wrapping up, Moguri checks the PR every few minutes. It fixes a failing check once and asks you if the same failure comes back.</p>
               <label className="check-setting"><SettingsInput type="checkbox" role="switch" checked={draft.evolution.enabled} disabled={saving} onChange={(event) =>
                 automatic("evolution", { enabled: event.target.checked })} />Suggest skill improvements</label>
-              <p className="fine-print">When a skill used in the request was wrong or incomplete, Moguri proposes a fix. You review it in Suggestions; nothing installs on its own.</p>
+              <p className="fine-print">When a skill used in the request was wrong or incomplete, Moguri proposes a fix. You review it in Capabilities; nothing installs on its own.</p>
             </section>
             <PrAutomationDefaults values={draft.prAutomation} snapshot={snapshot} disabled={saving}
               onChange={(patch) => automatic("prAutomation", patch, false, DEFAULT_PR_AUTOMATION)}
@@ -612,15 +613,19 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
                 if (dirty || nestedDirty) { setError("Save or reload this settings edit before opening a repository's settings."); return; }
                 selectConfigurationProject(projectId); openSection("project");
               }} />
+            <section aria-label="Git pushes">
+              <SettingsHelp label="About Git pushes" target={<h3>Git pushes</h3>}>Applies to every push by agents and by Moguri, whatever address the repository uses. Your repository's configuration isn't changed. A project can override this in its own settings.</SettingsHelp>
+              <GitPushMethodField value={draft.git?.pushMethod} disabled={saving} onChange={(pushMethod) => automatic("git", { pushMethod })} />
+            </section>
             <section aria-label="Branch names">
               <SettingsHelp label="About branch names" target={<h3>Branch names</h3>}>Applies to branches Moguri creates for new tasks, Kanban work and suggested worktrees. Existing branches keep their names.</SettingsHelp>
               <form className="branch-prefix-form" onSubmit={(event) => {
                 event.preventDefault();
                 if (!valid || prefix === saved) return;
-                void write({ ...committedValues.current, git: prefix ? { branchPrefix: prefix } : undefined }, () => setDraft((current) => ({ ...current, git: prefix ? { branchPrefix: prefix } : undefined })));
+                void write({ ...committedValues.current, git: { ...committedValues.current.git, branchPrefix: prefix || undefined } }, () => setDraft((current) => ({ ...current, git: { ...committedValues.current.git, branchPrefix: prefix || undefined } })));
               }}>
                 <label className="setting-field">Branch name prefix<SettingsInput aria-label="Branch name prefix" value={prefix} placeholder="yourname/" maxLength={60} spellCheck={false}
-                  onChange={(event) => change("git", { branchPrefix: event.target.value })} /></label>
+                  onChange={(event) => change("git", { ...draft.git, branchPrefix: event.target.value })} /></label>
                 <button type="submit" className="primary" aria-label="Save branch name prefix" disabled={saving || !valid || prefix === saved}>Save</button>
               </form>
               {!valid ? <Alert as="p" className="inline-error" role="alert">Use letters, numbers, ".", "_" and "-", with "/" between parts, such as yourname/ or team-.</Alert> :
