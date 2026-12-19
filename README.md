@@ -76,9 +76,10 @@ read IDE login files.
   the OpenAI API, a ChatGPT account, Gemini, Vertex AI, Amazon Bedrock, Azure
   OpenAI, xAI, Mistral, Groq, DeepSeek, OpenAI-compatible endpoints and local
   models. **Kupo** can route a task across the models you configured.
-- **Autonomy you choose per session.** Manual (the default) asks before every
-  command and edit. Guided recommends, and you confirm. Autonomous and Autopilot
-  approve tools automatically within hard policy, which always wins.
+- **Autonomy you choose per session.** Manual (the default) asks before shell
+  commands and external tools, and edits project files without asking. Guided
+  recommends, and you confirm. Autonomous and Autopilot approve tools
+  automatically within hard policy, which always wins.
 - **Explicit execution boundaries.** Run on your Mac (Local), in a SendBox VM
   (Sandbox) or on your own SSH machine (Remote host). Moguri never silently falls
   back to Local.

@@ -82,7 +82,8 @@ not disable Gatekeeper globally.
    **Budget**. Defaults are Local, no model until you sign in or configure a
    local model, Manual and Unlimited.
 3. Add a project, or start a project-free chat, and send a prompt. With
-   Manual autonomy, Moguri asks before running commands or editing files.
+   Manual autonomy, Moguri asks before running shell commands. It edits files in the
+   session's own worktree without asking.
 
 The [setup guide](setup.md) covers every workflow in depth, and the
 [Settings reference](settings/README.md) documents each setting.
