@@ -101,6 +101,28 @@ have one visible, keyboard-accessible **Copy code block** button outside the
 `code` element; it copies exactly the block's text. Existing clipboard
 acknowledgement and failure feedback remain authoritative.
 
+In an assistant reply of a non-archived chat, a `bash`, `sh`, `zsh`, `shell`,
+`terminal` or `console` block also has **Run in terminal**. A `console` or
+`terminal` block qualifies only when every line is a `$ ` prompt line (prompts
+are dropped), so transcript output is never typed; a block with control
+characters other than newline (tabs included) or Unicode format/bidi characters stays copy-only, and Sandbox chats get no Run button. A reply in the still-running turn
+gets Run only once that turn ends, so a half-streamed command is never typed. It opens the Terminal panel on the User tab and, once the chat's
+selected user console accepts input, types the command and Enter exactly once,
+the same input path as the user's keystrokes. With no running console it opens
+one at the usual root; a group chat waits for the user to pick its repository.
+The console keeps its own folder, so a command for another folder starts with
+`cd <folder> &&`, and a leading `cd` shows "Moves the terminal to <folder>"
+before the click. The request is armed only once the chat's Terminal is shown,
+is consumed before it is typed (a remount cannot type it twice), goes through
+the attached console's serialized, abortable input queue, and keeps the console
+selected before switching to Agent. While it waits (for example for a
+repository choice) the panel shows it with **Cancel** and other Run buttons
+are disabled. Hiding Terminal, leaving the chat, changing its environment, or a
+failed console start discards it unrun, as does switching a group chat's
+repository after the request picked one. Nothing runs without the click, nothing
+is queued for another console, and the command is never replayed or added to
+model context.
+
 The default budget popover shows estimated USD, plan, session calls, input/
 output/cache observations and the estimated context window compactly. Detailed
 usage and warned limits remain an explicit action. It never invents AI credits,

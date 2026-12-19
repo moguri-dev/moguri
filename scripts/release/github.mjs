@@ -27,7 +27,11 @@ export async function withGhRetry(label, call) {
       return await call();
     } catch (error) {
       const detail = `${error?.stderr ?? ""}\n${error?.message ?? ""}`;
-      if (attempt >= retryAttempts() || !isTransientGhError(detail)) throw error;
+      if (attempt >= retryAttempts() || !isTransientGhError(detail)) {
+        const reason = String(error?.stderr ?? "").trim();
+        if (reason && error instanceof Error && !error.message.includes(reason)) error.message = `${error.message}\n${reason}`;
+        throw error;
+      }
       const delay = retryDelayMs(attempt), last = String(error?.stderr || error?.message || "").trim().split("\n").pop();
       process.stderr.write(`WARNING: ${label} failed (attempt ${attempt}/${retryAttempts()}): ${last}; retrying in ${delay / 1000}s.\n`);
       await new Promise((done) => setTimeout(done, delay));

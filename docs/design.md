@@ -69,6 +69,8 @@ content growth or a window resize alone never stops following.
 Code stays selectable and horizontally scrollable.
 Fenced code uses a quiet language caption with a stable exact-copy action
 outside its keyboard-scrollable source. Inline code stays ordinary text.
+Assistant shell blocks add a play-icon **Run in terminal** action before Copy;
+a leading `cd` shows a full-width "Moves the terminal to" note in the caption.
 Activity disclosures retain their chevrons at rest so inspection does not depend
 on discovering a hover state.
 

@@ -37,7 +37,8 @@ import { Queue } from "./QueuedPrompts.tsx";
 import { useSentInput } from "./sent-input.ts";
 import { sessionRepository } from "./reference-links.ts";
 import { cancelledByApp } from "./cancelled.ts";
-import type { LoadMedia, OpenLink } from "./RichMessage.tsx";
+import type { LoadMedia, OpenLink, RunCommand } from "./RichMessage.tsx";
+import type { TerminalCommand } from "./run-command.ts";
 import { usePanelBadges } from "./PanelBadges.ts";
 import { RepositoryProposal } from "./RepositoryProposal.tsx";
 import { InstallerPreference } from "./InstallerPreference.tsx";
@@ -225,6 +226,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const [composerMenuOpen, setComposerMenuOpen] = useState(false);
   const [terminalDismiss, setTerminalDismiss] = useState<{ action: () => void; cancel?: () => void } | null>(null);
   const [terminalIntent, setTerminalIntent] = useState<{ panel: Panel; sessionId: string | null; ownership?: "agent" } | null>(null);
+  const [terminalCommand, setTerminalCommand] = useState<TerminalCommand | null>(null);
   const [sideSessionId, setSideSessionId] = useState<string | null>(null);
   const [continueChoice, setContinueChoice] = useState<{ review: ContinueWorkReview; editor: DraftEditor;
     queued?: { context: CommandViewContext; settle(outcome: CommandViewOutcome): void } } | null>(null);
@@ -267,6 +269,10 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   }, [snapshot, client.profileId]);
   const session = snapshot?.sessions.find((session) => session.id === selectedId);
   const sessionPanels = availablePanels(session), shownPanel = sessionPanels.includes(panel) ? panel : "Insights";
+  // A Run request lives only while its chat's Terminal stays shown; hiding it or leaving the chat discards it unrun.
+  useEffect(() => {
+    if (terminalCommand && (!panelVisible || shownPanel !== "Terminal" || session?.id !== terminalCommand.sessionId)) setTerminalCommand(null);
+  }, [terminalCommand, panelVisible, shownPanel, session?.id]);
   const panelBadges = usePanelBadges(client, session, snapshot);
   const globalSession = snapshot?.sessions.find((session) => session.id === globalSessionId);
   const globalProject = snapshot?.projects.find((project) => project.id === globalSession?.projectId);
@@ -813,7 +819,17 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       {continuedWork.prUrl && <button type="button" onClick={() => void run(async () => { await window.moguri.openExternal(continuedWork.prUrl!); })}>Open published PR</button>}
     </section>}
     <Timeline key={JSON.stringify([client.profileId, session.id])} session={session} editor={editorFor(session)} snapshot={snapshot} run={run} client={client} modal={setNativeModal}
-      openInBrowser={async (url) => { await client.sessions.browser(session.id, url); await showPanel("Browser"); }} />
+      openInBrowser={async (url) => { await client.sessions.browser(session.id, url); await showPanel("Browser"); }}
+      runCommand={session.status === "archived" || !sessionPanels.includes("Terminal") || !["Local", "Remote"].includes(session.controls.env) ? undefined : { pending: Boolean(terminalCommand), run: (text) => {
+        // Arm the command only once its chat's Terminal is actually shown; a refused navigation leaves nothing behind to run later.
+        if (terminalCommand) return;
+        if (!(panelVisible && shownPanel === "Terminal")) {
+          if (!leaveSurface()) return;
+          setPanel("Terminal"); setPanelOpen(true);
+        }
+        // No ordinary auto-start intent: the command owns opening its console, so a failed start discards it instead of retrying.
+        setTerminalCommand({ id: crypto.randomUUID(), sessionId: session.id, env: session.controls.env, text });
+      } }} />
     {pendingQuestion && <QuestionCard key={pendingQuestion.batch?.id ?? pendingQuestion.id} sdk={client} question={pendingQuestion} questions={snapshot.questions} onDirty={questionDirtyChanged}
       decisionPending={questionBatch(snapshot.questions, pendingQuestion).some((question) => decisionReview?.source.kind === "question" && question.id === decisionReview.source.questionId)} />}
     {session.kind === "metachat" && <ConfigurationProposals sdk={client} snapshot={snapshot} session={session} modal={setNativeModal} />}
@@ -933,7 +949,8 @@ export function App({ client: initialClient, startupScope = null, startupView = 
         <button className="icon-button" aria-label={panelMaximized ? "Restore session sidebar" : "Maximize session sidebar"} title={panelMaximized ? "Restore split view" : "Expand over chat; keep navigation visible"} onClick={() => { if (canChangePanel()) setPanelMaximized((value) => !value); }}><Icon name={panelMaximized ? "Minimize" : "Maximize"} /></button>
         <button className="icon-button" aria-label="Hide session sidebar" title="Hide session sidebar" onClick={hidePanel}><Icon name="PanelRight" /></button></header>
       <div className={`context-content panel-${shownPanel.toLowerCase().replaceAll(" ", "-")}`}>
-        {panelVisible && <ContextPanel key={`${client.profileId}-${session?.id}-${shownPanel}`} panel={shownPanel} session={session} project={project} events={events} client={client} run={run} openKanban={(id) => void openKanban(id)} snapshot={snapshot} prUrl={connectedPr} sideId={sideSessionId} selectSide={setSideSessionId} onDirty={reportPanelDirty} onSlash={handleSlash} editorFor={editorFor} suggestionsAll={suggestionsAll} chooseSession={chooseSession} openSettings={openSettings} openSkills={openSkills} setupSandbox={() => openSettings("sendbox")} modal={setNativeModal} visible={panelVisible} terminalAutoStart={terminalIntent?.panel === shownPanel && terminalIntent.sessionId === session?.id && terminalIntent.ownership !== "agent"} terminalShowAgent={terminalIntent?.panel === shownPanel && terminalIntent.sessionId === session?.id && terminalIntent.ownership === "agent"} onTerminalOpeningHandled={() => terminalOpeningHandled(terminalIntent)} nativeAllowed={!palette && !nativeModal && !terminalDismiss && !composerMenuOpen && panelVisible} />}
+        {panelVisible && <ContextPanel key={`${client.profileId}-${session?.id}-${shownPanel}`} panel={shownPanel} session={session} project={project} events={events} client={client} run={run} openKanban={(id) => void openKanban(id)} snapshot={snapshot} prUrl={connectedPr} sideId={sideSessionId} selectSide={setSideSessionId} onDirty={reportPanelDirty} onSlash={handleSlash} editorFor={editorFor} suggestionsAll={suggestionsAll} chooseSession={chooseSession} openSettings={openSettings} openSkills={openSkills} setupSandbox={() => openSettings("sendbox")} modal={setNativeModal} visible={panelVisible} terminalAutoStart={terminalIntent?.panel === shownPanel && terminalIntent.sessionId === session?.id && terminalIntent.ownership !== "agent"} terminalShowAgent={terminalIntent?.panel === shownPanel && terminalIntent.sessionId === session?.id && terminalIntent.ownership === "agent"} onTerminalOpeningHandled={() => terminalOpeningHandled(terminalIntent)}
+          terminalCommand={terminalCommand?.sessionId === session?.id ? terminalCommand : null} onTerminalCommandHandled={(id) => setTerminalCommand((pending) => pending?.id === id ? null : pending)} nativeAllowed={!palette && !nativeModal && !terminalDismiss && !composerMenuOpen && panelVisible} />}
       </div>
       <footer className="context-footer">Bound to the main session</footer>
     </aside>
@@ -975,10 +992,12 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   </div>{profilePending && <p className="sr-only" role="status">Opening the selected isolated profile. Existing work stays in its original profile.</p>}</ProjectFolderActions.Provider></PolicyNavigationContext.Provider></StartupModelContext.Provider>;
 }
 
-function Timeline({ session, editor, snapshot, run, client, modal, label = "Session transcript", navigationLabel = "Conversation turns", rewind = true, openInBrowser }: {
+function Timeline({ session, editor, snapshot, run, client, modal, label = "Session transcript", navigationLabel = "Conversation turns", rewind = true, openInBrowser, runCommand }: {
   session: Session; editor: DraftEditor; snapshot: Snapshot; run: Run; client: MoguriClient; modal: (open: boolean) => void; label?: string; navigationLabel?: string; rewind?: boolean;
   /** Opens a link in this chat's in-app browser panel. Without it, or for links that panel can't show, links open in the default browser. */
   openInBrowser?: (url: string) => Promise<void>;
+  /** Runs a shell code block from an assistant message in this chat's user terminal. */
+  runCommand?: RunCommand;
 }) {
   const repository = useMemo(() => sessionRepository(session, snapshot), [session, snapshot]);
   // A click opens Moguri's browser; Cmd/Ctrl+click (or a middle click) opens the user's default browser.
@@ -1055,7 +1074,7 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
       data-tone={message.role === "notice" ? outcomeLabel(message.outcome).tone : undefined} aria-label={message.role === "user" ? "User prompt" : undefined} data-conversation-anchor={promptAnchors.get(message.id)} tabIndex={message.role === "user" ? -1 : undefined}>
         <header><strong>{message.role === "user" ? "You" : message.role === "assistant" ? "Moguri" : "Session"}</strong><time>{new Date(message.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>{message.outcome && message.role !== "assistant" && <StatusBadge className="outcome" status={outcomeLabel(message.outcome)} />}
           {message.role !== "notice" && <CopyButton className="message-copy" title="Copy message" label={`Copy ${message.role === "user" ? "sent prompt" : "message"} ${message.id}`} text={message.text} />}</header>
-        {shownText && <div className="markdown"><Suspense fallback={<p>{shownText}</p>}><RichMessage text={shownText} repository={repository} openLink={openLink} loadMedia={message.role === "assistant" ? loadMedia : null} /></Suspense></div>}
+        {shownText && <div className="markdown"><Suspense fallback={<p>{shownText}</p>}><RichMessage text={shownText} repository={repository} openLink={openLink} loadMedia={message.role === "assistant" ? loadMedia : null} runCommand={message.role === "assistant" && !(session.turnId && message.turnId === session.turnId) ? runCommand : null} /></Suspense></div>}
         {message.reasoning && !entries.some((entry) => entry.messageId === message.id && entry.kind === "thought") && <details><summary>Provider-exposed reasoning</summary><div className="reasoning markdown"><Suspense fallback={<p>{message.reasoning}</p>}><RichMessage text={message.reasoning} repository={repository} openLink={openLink} /></Suspense></div></details>}
         {message.attachments?.some((attachment) => attachment.kind === "image") && <div className="message-images">{message.attachments.filter((attachment) => attachment.kind === "image").map((attachment) => <AttachmentChip sdk={client} sessionId={session.id} attachment={attachment} key={attachment.id} onOpenChange={modal} />)}</div>}
         {message.attachments?.filter((attachment): attachment is Extract<typeof attachment, { kind: "html" }> => attachment.kind === "html")
@@ -1136,10 +1155,11 @@ function ClientDiagnostics({ client }: { client: MoguriClient }) {
     <CopyButton label="Copy client request timings" text={text} /><pre>{text}</pre>
   </details>;
 }
-function ContextPanel({ panel, session, project, events, client, run, snapshot, sideId, selectSide, onDirty, onSlash, editorFor, nativeAllowed, visible = true, terminalAutoStart = false, terminalShowAgent = false, onTerminalOpeningHandled, suggestionsAll, chooseSession, modal, setupSandbox, openSettings, openSkills, openAutomations, initialWorkItemId, initialWorkFilters, initialRoundupFilters, chooseWork, openKanban }: {
+function ContextPanel({ panel, session, project, events, client, run, snapshot, sideId, selectSide, onDirty, onSlash, editorFor, nativeAllowed, visible = true, terminalAutoStart = false, terminalShowAgent = false, onTerminalOpeningHandled, terminalCommand = null, onTerminalCommandHandled, suggestionsAll, chooseSession, modal, setupSandbox, openSettings, openSkills, openAutomations, initialWorkItemId, initialWorkFilters, initialRoundupFilters, chooseWork, openKanban }: {
   panel: Panel; session?: Session; project?: Project; events: StoredEvent[]; client: MoguriClient; run: Run; snapshot: Snapshot | null; openKanban?: (projectId: string) => void;
   prUrl: string | null; sideId: string | null; selectSide: (id: string) => void; onDirty: (dirty: boolean) => void;
   onSlash: (session: Session, editor: DraftEditor, text: string) => Promise<void>; nativeAllowed: boolean; visible?: boolean; terminalAutoStart?: boolean; terminalShowAgent?: boolean; onTerminalOpeningHandled?: () => void;
+  terminalCommand?: TerminalCommand | null; onTerminalCommandHandled?: (id: string) => void;
   editorFor: (session: Session) => DraftEditor;
   suggestionsAll: boolean; chooseSession: (id: string, ownership?: "agent") => Promise<void>; modal: (open: boolean) => void;
   setupSandbox: () => void; openSettings: (tab: SettingsTab) => void; openSkills?: (tab: SkillsTab) => void; openAutomations?: () => void;
@@ -1147,7 +1167,7 @@ function ContextPanel({ panel, session, project, events, client, run, snapshot, 
 }) {
   const [trace, setTrace] = useState(false);
   if (panel === "Dashboard" && snapshot) return <Suspense fallback={<p role="status">Loading dashboard...</p>}><Dashboard key={client.profileId} sdk={client} snapshot={snapshot} openSession={chooseSession} initialItemId={initialWorkItemId} initialFilters={initialWorkFilters} initialRoundupFilters={initialRoundupFilters} onDirty={onDirty} /></Suspense>;
-  if (panel === "Terminal" && snapshot && session) return <Suspense fallback={<p role="status">Loading Ghostty...</p>}><SessionTerminal sdk={client} session={session} snapshot={snapshot} active={nativeAllowed} visible={visible} autoStart={terminalAutoStart} showAgent={terminalShowAgent} onAutoStartHandled={onTerminalOpeningHandled} openAgent={(id) => chooseSession(id, "agent")} /></Suspense>;
+  if (panel === "Terminal" && snapshot && session) return <Suspense fallback={<p role="status">Loading Ghostty...</p>}><SessionTerminal sdk={client} session={session} snapshot={snapshot} active={nativeAllowed} visible={visible} autoStart={terminalAutoStart} showAgent={terminalShowAgent} onAutoStartHandled={onTerminalOpeningHandled} command={terminalCommand} onCommandHandled={onTerminalCommandHandled} openAgent={(id) => chooseSession(id, "agent")} /></Suspense>;
   if (panel === "Attention" && snapshot) return <AttentionPanel sdk={client} snapshot={snapshot} chooseSession={chooseSession} chooseWork={chooseWork} openTools={openSkills && (() => openSkills("Tools"))} openAutomations={openAutomations} />;
   if (panel === "Suggestions" && snapshot) return <SuggestionsPanel sdk={client} snapshot={snapshot} session={session} allProjects={!session || session.projectId === null && suggestionsAll} chooseSession={chooseSession} modal={modal} openTools={openSkills && (() => openSkills("Tools"))} />;
   if (!session) return <div className="panel-empty"><Icon name={panel} /><h2>Your session context</h2><p>Open a session to see its {panel.toLowerCase()}. This panel follows the conversation in the main pane.</p></div>;

@@ -420,6 +420,14 @@ fenced blocks have an independent **Copy code block** action in their language
 header. It stays visible while code scrolls horizontally. Focus the code to
 scroll by keyboard; Shift+Tab returns to Copy. Copy confirms only the exact
 snippet's successful clipboard write, without opening links or executing code.
+Shell blocks in a reply (`bash`, `sh`, `zsh`, `shell`, `console`, `terminal`) also show
+**Run in terminal** (play icon): it opens the chat's user console and types the
+command followed by Enter, as if you typed it. It runs in that console's current
+folder; a command that starts with `cd` says which folder it moves to first.
+A `console` or `terminal` block qualifies only when every line starts with `$ `. Until the
+command reaches the console (for example while you pick a group chat's
+repository) Terminal shows it with **Cancel**; hiding Terminal or leaving the
+chat drops it unrun.
 
 Protocol94 adds typed search/read surfaces and advances only version metadata.
 No encrypted event, grant, receipt or saved source is rewritten. The
@@ -2304,7 +2312,7 @@ Historical source qualifications below are not relabeled as this integrated run.
 
 On supported Apple-silicon macOS with Apple Containerization available, the app
 includes reviewed SendBox **0.2.7**, a versioned no-script installer, and a compatible
-digest-pinned Linux image containing Moguri's worker, Node 26.12.0 and native
+digest-pinned Linux image containing Moguri's worker, Node 26.15.1 and native
 dependencies. You do not run a build, container command or SHA command to use it.
 The installer also carries the pinned public Apple init image used by the
 qualified Apple Containerization 0.10.0 runtime. It is imported with the worker
@@ -2434,7 +2442,7 @@ node --import tsx scripts/qualify-sandbox.mjs \
   --archive .native/sendbox-distribution/0.2.7/sendbox-0.2.7-macos-arm64.tar.gz
 ```
 
-Use the pinned Node 26.12.0 runtime. The harness requires an already approved
+Use the pinned Node 26.15.1 runtime. The harness requires an already approved
 exact installation at `/opt/moguri/sendbox/0.2.7` and running Apple
 Containerization on Apple-silicon macOS. An explicitly reviewed alternative
 canonical installation root can be supplied with `--installation-root`.
@@ -3655,7 +3663,7 @@ provider-side cancellation or billed cost. Final generated full/packed/native
 acceptance is recorded above rather than inferred from those focused totals.
 
 macOS is the operational target. Node.js 26.4 or newer in the 26.x line is
-required to install; `.node-version` and the bundled runtime pin 26.12.0.
+required to install; `.node-version` and the bundled runtime pin 26.15.1.
 Use npm 11.20 or newer so the committed installation-script allowlist is honored.
 Rust, Bun, Docker, other provider keys and a Moguri cloud account are not needed.
 

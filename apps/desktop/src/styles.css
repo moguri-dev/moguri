@@ -850,6 +850,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: auto; line-hei
 .code-block > figcaption .inline-error { flex-basis: 100%; }
 .markdown .code-block > pre { margin: 0; max-width: 100%; background: transparent; border-radius: 0 0 var(--radius-sm) var(--radius-sm); outline-offset: -3px; }
 .code-block .code-copy { width: 32px; height: 32px; color: var(--muted); }
+.code-block .code-run { width: 32px; height: 32px; color: var(--muted); }
+.code-block .code-run:hover { color: var(--text); }
+.code-moves { flex-basis: 100%; overflow-wrap: anywhere; }
 .markdown :not(pre) > code { background: var(--code); padding: var(--space-0) var(--space-1); border-radius: var(--radius-xs); }
 .markdown table { border-collapse: collapse; font-size: var(--font-size-sm); max-width: 100%; display: block; overflow: auto; }
 .markdown th, .markdown td { border: 1px solid var(--line); padding: var(--space-1-5) var(--space-2-5); }
@@ -2362,3 +2365,4 @@ summary:hover { color: var(--text); }
 
 .composer-offer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); }
 .composer-offer button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.terminal-pending-run code { overflow-wrap: anywhere; }
