@@ -608,6 +608,8 @@ body:has(.opening-workspace), body:has(#root:empty) { background: var(--brand-ni
 .pr-switcher [role="tab"] { display: inline-flex; align-items: center; gap: var(--space-1-5); border-radius: var(--radius-pill); padding: var(--space-1) var(--space-2-5); color: var(--muted); }
 .pr-switcher [role="tab"][aria-selected="true"] { color: var(--text); background: var(--selected); border-color: var(--control-line); }
 .pr-switcher .github-state[data-github-state="unknown"] { color: var(--muted); }
+.pr-detach { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin: var(--space-2) 0; }
+.pr-detach .check-setting { margin: 0; }
 .code-change-follow-up { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); }
 /* Tabs are text with an accent underline on a shared baseline, not boxed buttons. */
 .pr-pane-tabs { display: flex; gap: var(--space-4); border-bottom: 1px solid var(--line); }

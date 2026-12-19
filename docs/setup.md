@@ -5110,7 +5110,13 @@ apply. Artifacts remain in Settings / Artifacts.
 
 **Code change** shows the linked pull request when one exists. Otherwise it
 shows the bound workspace changes (or the SendBox stage for Sandbox sessions),
-with **Link or open a pull request** below. Project groups require explicit
+with **Link or open a pull request** below. **Detach PR** takes the shown pull
+request off the chat; nothing changes on GitHub, in Git or in the worktree. It
+stays off until you link it again, and the chat's branch can still get a new
+pull request. **Detach pull requests when they merge**, next to it and in
+**Settings / Integrations / GitHub**, does this for every linked pull request
+once it merges. It is off by default, and pull requests that had already merged
+stay. Project groups require explicit
 repository selection for changes and have no PR association. The separate
 Changes panel was removed; saved layouts and `/diff` open Code change instead.
 

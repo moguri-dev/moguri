@@ -73,6 +73,9 @@ this page keeps the full detail.
 - **Repository exceptions** lists each repository that overrides a default, with its effective value and **Open
   settings**.
 - Neither flag grants merge, force-push, rebase or sign-in. See [pull request automation](../architecture/pr-automation.md).
+- **Detach pull requests when they merge** takes a linked pull request off its chat once it merges, off by default.
+  Nothing changes on GitHub or in the worktree. Pull requests that had already merged stay; use **Detach PR** in Code
+  change for those. Archiving merged chats and the dashboard's merged count still work.
 
 ## PR tour
 

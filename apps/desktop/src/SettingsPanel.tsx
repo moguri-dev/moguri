@@ -606,6 +606,9 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
                 if (dirty || nestedDirty) { setError("Save or reload this settings edit before opening a repository's settings."); return; }
                 selectConfigurationProject(projectId); openSection("project");
               }} />
+            <label className="check-setting"><SettingsInput type="checkbox" role="switch" checked={draft.interactions.detachMergedPrs === true} disabled={saving}
+              onChange={(event) => automatic("interactions", { detachMergedPrs: event.target.checked })} />Detach pull requests when they merge</label>
+            <p className="fine-print">When a linked pull request merges, Moguri takes it off its chat. Nothing changes on GitHub or in the worktree, and you can link it again. Pull requests that had already merged stay.</p>
             <PrTourPromptSettings value={draft.prTour?.prompt} saved={committed.prTour?.prompt} snapshot={snapshot} disabled={saving}
               change={(prompt) => change("prTour", { prompt })}
               save={() => {

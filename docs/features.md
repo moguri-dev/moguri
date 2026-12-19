@@ -25,6 +25,8 @@ commits, publishes the draft PR and follows CI and reviews. Optional
 [pull request automation](architecture/pr-automation.md), off by default with
 per-repository overrides, reruns CI jobs that failed for transient reasons after
 checking GitHub Status, and resolves base conflicts while keeping both sides' features.
+**Code change** can detach a pull request from its chat, by hand or, if you turn it
+on, automatically once it merges.
 Optional [Claude Agent, Codex Agent, Antigravity Agent and Gemini CLI Agent](architecture/agent-harnesses.md)
 sessions run your own installed Claude Code, Codex, Antigravity CLI or Gemini CLI
 with your own sign-in, while Moguri approves their tool calls and keeps the

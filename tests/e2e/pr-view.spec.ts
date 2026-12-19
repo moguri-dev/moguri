@@ -184,6 +184,20 @@ test("a linked PR opens as tabs: reviewed edits, draft state, files with an agen
     await expect(pane.getByRole("button", { name: "New pull request", exact: true })).toBeVisible();
     await expect(pane.getByRole("listbox", { name: "Pull request", exact: true })).toHaveCount(0);
     expect(f.session().prUrl).toBe(original);
+
+    const automatic = pane.getByRole("switch", { name: "Detach pull requests when they merge", exact: true });
+    await expect(automatic).not.toBeChecked(); await automatic.click(); await expect(automatic).toBeChecked();
+    expect(f.service.controller.snapshot().settings.values.interactions.detachMergedPrs).toBe(true);
+    const pullTwelve = f.session().prAssociations!.find((value) => value.pullRequest.number === 12)!.scope.url;
+    await pane.getByRole("button", { name: "Detach PR #11", exact: true }).click();
+    await expect(pane.getByRole("status").filter({ hasText: "Pull request #11 was detached" })).toBeVisible();
+    await expect(switcher.getByRole("tab")).toHaveCount(1); await expect.poll(() => f.session().prUrl).toBe(pullTwelve);
+    await pane.getByRole("button", { name: "Detach PR #12", exact: true }).click();
+    await expect(pane).toHaveAttribute("data-code-change", "changes"); await expect(pane).toContainText("No pull request is linked yet.");
+    await expect(pane.getByRole("status").filter({ hasText: "Pull request #12 was detached" })).toBeVisible();
+    await expect.poll(() => f.session().prDetached?.map((value) => [value.url, value.actor])).toEqual([[original, "user"], [pullTwelve, "user"]]);
+    await pane.getByText("Link or open a pull request", { exact: true }).click();
+    await expect(pane.getByRole("listbox", { name: "Pull request", exact: true })).toBeVisible();
     expect(errors).toEqual([]);
   } finally { await app.close(); await f.close(); await provider.close(); }
 });
