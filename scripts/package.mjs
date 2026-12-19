@@ -5,7 +5,9 @@ import { access, chmod, copyFile, cp, lstat, mkdir, rm, writeFile } from "node:f
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { parseArgs } from "node:util";
+import { UpdateManifestSchema } from "@moguri-dev/sdk";
 import { buildDmg } from "./dmg-layout.ts";
+import { PACKAGE_IGNORE } from "./package-files.mjs";
 import { REPOSITORY } from "./release/assets.mjs";
 
 if (process.platform !== "darwin" || process.arch !== "arm64") throw new Error("Development packaging is validated for macOS arm64 only.");
@@ -37,9 +39,7 @@ const paths = await packager({
   extendInfo: { NSMicrophoneUsageDescription: "Moguri records speech only when you start dictation. Audio is transcribed locally and is never sent to an ASR cloud." },
   platform: "darwin", arch: "arm64", electronVersion, overwrite: true, prune: true,
   asar: false,
-  ignore: [/^\/(?:\.git|\.github|\.moguri|\.native|\.impeccable|\.copilot|\.test-output|release|tests|test-results|playwright-report|apps|packages|scripts|docs)(?:\/|$)/, /^\/(?:README|AGENTS|CONTRIBUTING|SECURITY|CODE_OF_CONDUCT|ACCESSIBILITY)\.md$/, /^\/\.gitleaksignore$/, /^\/dist\/moguri-reference(?:\/|$)/,
-    // Ask Moguri reads its copy of this source from Contents/Resources/moguri-reference.
-    /^\/node_modules\/@moguri-dev\/sdk\/dist\/source(?:\/|$)/],
+  ignore: [...PACKAGE_IGNORE],
 });
 const app = resolve(paths[0], "Moguri.app");
 // Packager's icon option always looks for an Icon Composer .icon too and warns without one, so replace the bundled icon directly.
@@ -76,6 +76,8 @@ if (signing.error || signing.status !== 0) throw new Error(`Signing ${app} faile
 const archive = join(output, `Moguri-${version}-macos-arm64.zip`);
 await rm(archive, { force: true });
 execFileSync("ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", app, archive]);
+const archiveBytes = (await lstat(archive)).size, archiveLimit = UpdateManifestSchema.properties.archive.properties.bytes.maximum;
+if (archiveBytes > archiveLimit) throw new Error(`${archive} is ${archiveBytes} bytes. Installed apps refuse updates over ${archiveLimit} bytes, so this release could not be installed as an update.`);
 const image = join(output, `Moguri-${version}-macos-arm64.dmg`);
 await buildDmg(app, image, version);
 const { bundleTreeSha512, fileSha512, verifyBundleIdentity, verifyStandaloneInstallerRuntime } = await import(new URL("dist/update-tools.mjs", import.meta.resolve("@moguri-dev/sdk/package.json")).href);
@@ -83,5 +85,5 @@ await verifyBundleIdentity(app, version, "arm64");
 await verifyStandaloneInstallerRuntime(join(app, "Contents", "Resources", "app", "node_modules", "node", "bin", "node"));
 const manifest = join(output, `Moguri-${version}-macos-arm64.manifest.json`);
 await writeFile(manifest, JSON.stringify({ schemaVersion: 1, repository: REPOSITORY, version, arch: "arm64", bundleId: "dev.moguri.app",
-  archive: { name: `Moguri-${version}-macos-arm64.zip`, bytes: (await lstat(archive)).size, sha512: await fileSha512(archive) }, bundleSha512: await bundleTreeSha512(app) }, null, 2), { mode: 0o644 });
+  archive: { name: `Moguri-${version}-macos-arm64.zip`, bytes: archiveBytes, sha512: await fileSha512(archive) }, bundleSha512: await bundleTreeSha512(app) }, null, 2), { mode: 0o644 });
 console.log(`Development app: ${app}\nDMG: ${image}\nZIP: ${archive}\nIntegrity manifest: ${manifest}\nAd-hoc signed only. Not notarized; integrity is not Apple signing or production release readiness.`);
