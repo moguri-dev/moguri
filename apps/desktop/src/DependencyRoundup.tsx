@@ -28,9 +28,9 @@ export function DependencyRoundup({ sdk, snapshot, connected, openItem, initialF
     snapshot.myWorkSources.map((source) => [source.id, source.revision]), snapshot.myWorkRefreshes.map((record) => [record.id, record.revision])]);
   useEffect(() => {
     const abort = new AbortController();
-    if (!connected) { setResult({ key, error: "The roundup is unavailable while this profile is disconnected. No empty roundup was substituted." }); return; }
+    if (!connected) { setResult((previous) => ({ key, value: previous?.value, error: "Not connected. Updates may have changed since." })); return; }
     void sdk.roundups.query(filters, abort.signal).then((value) => { if (!abort.signal.aborted) setResult({ key, value }); })
-      .catch((cause: unknown) => { if (!abort.signal.aborted) setResult({ key, error: cause instanceof Error ? cause.message : "The roundup is unavailable. No empty roundup was substituted." }); });
+      .catch((cause: unknown) => { if (!abort.signal.aborted) setResult((previous) => ({ key, value: previous?.value, error: `Couldn't update. ${cause instanceof Error ? cause.message : ""}`.trim() })); });
     return () => abort.abort();
   }, [sdk, key]);
   const act = async (operation: () => Promise<unknown>) => {
@@ -73,7 +73,7 @@ export function DependencyRoundup({ sdk, snapshot, connected, openItem, initialF
       <button type="button" disabled={busy} onClick={() => setReload((value) => value + 1)}>Reload</button>
     </div>}
     {data?.settings && !data.complete && <Alert as="p" tone="warning">Some sources are incomplete, stale or unreadable, so this roundup may be missing updates.</Alert>}
-    {data?.settings && !data.groups.length && <p className="fine-print">No update PRs match in the retained observations.</p>}
+    {data?.settings && !data.groups.length && <p className="fine-print">No update PRs match.</p>}
     {data?.groups.map((group) => <article key={group.key} className="roundup-group" aria-label={`${group.name} updates`}>
       <header><h3>{group.name}</h3><span className="fine-print">{group.ecosystems.join(", ") || "Ecosystem unknown"}{group.versions.length ? ` → ${group.versions.join(", ")}` : ""}</span>
         {group.security && <StatusBadge status={{ label: "Security reported", tone: "failed" }} />}

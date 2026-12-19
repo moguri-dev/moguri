@@ -1,6 +1,6 @@
 import { lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { cancelledByApp } from "./cancelled.ts";
-import { ClientError, runningSessionNames, runningSessions, sessionShortId, compareSessionPrompts, compareSessions, compareSessionPriority, defaultBoard, defaultProjectConfiguration, fuzzyMatch, kanbanPreferences, sessionIndicator, sessionLocalFolder, sessionNavigationStatus, sessionOrderScope, sessionTitle, type SessionNavigationStatus, type SessionPromptOrder, type MoguriSdk, type NavigationFolder, type Project, type ProjectConfiguration, type Session, type Snapshot, type ProjectArtifactChoice, type ProjectArtifactPreview } from "@moguri-dev/sdk";
+import { ClientError, runningSessionNames, runningSessions, sessionShortId, compareSessionPrompts, compareSessions, compareSessionPriority, defaultBoard, defaultProjectConfiguration, fuzzyMatch, kanbanPreferences, sessionIndicator, sessionLocalFolder, matchesSessionStatuses, sessionOrderScope, sessionTitle, type SessionNavigationStatus, type SessionPromptOrder, type MoguriSdk, type NavigationFolder, type Project, type ProjectConfiguration, type Session, type Snapshot, type ProjectArtifactChoice, type ProjectArtifactPreview } from "@moguri-dev/sdk";
 import type { ArtifactMaterialization, BulkSessionAction } from "@moguri-dev/sdk";
 import { ArtifactRepositoryCopy } from "./ArtifactRepositoryCopy.tsx";
 import { Icon } from "./Icon.tsx";
@@ -13,6 +13,7 @@ import { BulkSessionActions } from "./BulkSessionActions.tsx";
 import { SessionGroupOverview } from "./SessionGroupOverview.tsx";
 import { MenuSeparator, WorkspaceContextMenu } from "./WorkspaceContextMenu.tsx";
 import { SavedFilters } from "./SavedFilters.tsx";
+import { unreadSession } from "./session-unread.ts";
 import { SessionNavigationControls } from "./SessionNavigationControls.tsx";
 import { LocationActions } from "./LocationActions.tsx";
 import { readCollapsedNavigation, saveCollapsedNavigation } from "./navigation-collapse.ts";
@@ -115,12 +116,8 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
     if (!search.trim() && !statusFilters.length) return null;
     const values = new Map(snapshot.sessions.map((session) => [session.id, session]));
     const projects = new Set(snapshot.projects.filter((project) => search.trim() && fuzzyMatch(search, project.name)).map((project) => project.id));
-    const matchesStatus = (session: Session) => {
-      if (!statusFilters.length) return true;
-      const status = sessionNavigationStatus(session, snapshot); return status !== null && statusFilters.includes(status);
-    };
     const selected = new Set(snapshot.sessions.filter((session) => (session.status === "archived") === archived &&
-      matchesStatus(session) && (!search.trim() ||
+      matchesSessionStatuses(session, snapshot, statusFilters) && (!search.trim() ||
       session.projectId !== null && projects.has(session.projectId) || fuzzyMatch(search, sessionTitle(session, 160, "New chat")) ||
       fuzzyMatch(search, session.id))).map((session) => session.id));
     const direct = new Set(selected), count = selected.size;
@@ -806,10 +803,6 @@ function NavigationColors({ label, color, busy, pick, customLabel, custom }: { l
       <span className="project-color-swatch custom" aria-hidden="true"><Icon name="Edit" /></span>
     </button>
   </div></div>;
-}
-function unreadSession(session: Session, snapshot: Snapshot): boolean {
-  const entry = snapshot.attention.findLast((entry) => entry.sessionId === session.id && entry.active);
-  return session.unread || Boolean(snapshot.settings.values.notifications.inApp && entry && !entry.acknowledged);
 }
 function SessionIndicators({ indicator }: { indicator: ReturnType<typeof sessionIndicator> }) {
   const names: Partial<Record<typeof indicator.kind, string>> = {

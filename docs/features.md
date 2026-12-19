@@ -83,8 +83,9 @@ first, the group shows per-repository preparation, and a group chat's menu
 adds another repository (D92). Fuzzy
 session/settings search and compact settings controls share the
 [session reliability contract](architecture/session-reliability.md).
-The [Dashboard](setup.md#workspace-experience-and-skill-gateway) follows
-active sessions and opens their exact conversations. Its
+The [Dashboard](setup.md#workspace-experience-and-skill-gateway) starts with what
+needs attention, active sessions and usage. Each part loads on its own and keeps
+its last data, with the time, when it can't update. Its
 Overview page answers where cost and tokens went and whether work merged; its
 [Live](architecture/session-analytics.md) page draws running and
 recent turns on a zoomable lane timeline, kept in memory for an hour only. Project settings select
@@ -397,7 +398,7 @@ profile-private **skill gateway** for local folders and refreshed remote
 archives. Settings use compact information/copy controls and contain Artifacts,
 Candidates and unified Sandbox management. Suggestions offers global local
 usage-gap checks; `/suggestions` defaults to the current project's scope.
-My work also has the [configured GitHub attention inbox](architecture/my-work.md),
+My work also has the [GitHub section](architecture/my-work.md) for repositories you add,
 with explicit refresh rather than a recurring scheduler.
 Model generation still requires exact source review.
 Alerts have a dismissible X without clearing the underlying work or draft.

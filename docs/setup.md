@@ -1123,6 +1123,9 @@ button, name the filter and **Save**. The dropdown is searchable: type to
 narrow, press Enter or click to apply. A filter holds the search words, the
 status filters and the order, as one line such as
 `parser status:progress order:newest`. Filters are saved in the profile.
+The three-dot menu on each filter has **Rename**, **Edit** and **Remove**. Edit
+applies the filter; change the search, statuses or order, then **Save**. Renaming
+and editing keep the same filter. Remove happens at once and offers **Undo**.
 
 **Video attachments** (**Settings > Sessions > Video attachments**). Attach a
 video like any file. Every model gets it as frames sampled at 5 per second by
@@ -1955,18 +1958,22 @@ trend and the most expensive sessions, projects and models, failing tools and
 MCP servers and slowest first-output models. **Usage & cost** keeps project/model
 breakdowns and detailed accounting behind a disclosure; **Tools & MCP** lists
 tool and MCP outcomes by failures. Each page has one "About these numbers"
-button for accuracy notes. **My work / Active
-sessions** puts current running, waiting and stopping sessions first, with
-questions/approvals ahead of other work. Each session shows its actual project
-or project-free scope and Env. Click or keyboard-activate a session to open that
-exact conversation, preserving saved drafts without sending held prompts,
-answering questions or resuming work. Held queues alone are not active sessions.
-Connection loss explicitly marks activity last-observed and disables these
-navigation controls; missing data is not an empty activity list. The
-initial window is seven UTC days, with 30/60/90-day presets and custom inclusive
-dates initialized to the trailing year. The project filter applies to current
-activity, but its date range never hides active sessions. My work includes
-current open sessions even when older than the selected range. Velocity reports observed completed
+button for accuracy notes.
+
+**My work** starts with **Needs attention**: chats that wait for an answer or an
+approval, then failures you haven't opened yet. **Active sessions** lists the
+other running work. Choose a session to open it; saved drafts stay, and nothing
+is sent or answered. **Usage** shows sessions in progress and completed, the
+estimated spend and the reported tokens, followed by GitHub and the projects.
+The project filter applies to all of it; the date range never hides current
+sessions. The range starts at seven UTC days, with 30, 60 and 90 days and custom
+dates.
+
+Each part loads on its own and says when it was last updated. If one can't
+update, it keeps showing its last data with that time, says why and offers
+**Retry**; Moguri also tries again by itself. Without a connection to the service
+the last known data stays visible, marked as such, and sessions can't be opened.
+Velocity reports observed completed
 agent turns, timing and user interventions against the previous equal window,
 not invented time savings or a proven productivity increase. Unknown tokens,
 unpriced calls and invoices stay distinct. CLI/TUI share
@@ -1983,48 +1990,32 @@ on restart; nothing is saved or exported. `moguri dashboard analytics
 
 ## Unified My Work
 
-**Dashboard / My work / GitHub attention** aggregates PRs, outstanding review
-requests, failed/cancelled/timed-out CI and unresolved/outdated review threads
-for explicitly configured repos/accounts. The active-session dashboard and
-Usage/Cost/Velocity pages are preserved. This is protocol95, not a new recurring
-scheduler or completion of the wider roadmap.
+**Dashboard / My work / GitHub** shows the open PRs, review requests, failed CI and
+unresolved review threads of the repositories you add.
 
-Open **Configured repositories**, choose an actual project and optional Local
-worktree, then **Review inbox source**. Review its canonical root/upstream and
-numeric controller `gh` account before **Confirm read-only source**. Sources
-start empty; Moguri never scans unconfigured repositories, logs in, switches
-accounts or borrows Copilot/updater/SSH credentials. The displayed boundary is
-the Local controller's explicitly selected GitHub CLI account, not Remote or
-Sandbox execution. Inactive/revoked accounts are failed sources, not empty repos.
-Changed root/upstream/account/policy requires a new review.
+Open **Add a repository** (later **Repositories**), choose a project and optionally
+a worktree, then **Review**. Check the folder, the repository and the `gh` account,
+then **Add repository**. Moguri only reads the repositories you add, with the
+GitHub CLI account of this computer. It never signs in, switches accounts or uses
+other credentials. An inactive or revoked account is shown as a failure, not as an
+empty repository. A changed folder, upstream, account or policy needs a new review.
 
-**Refresh configured repos** is an explicit retained read. Repository/account,
-category, PR state, freshness and text filters deduplicate each canonical PR
-while retaining separate original associations. **Reload retained view** and
-opening a PR only read retained state; neither starts/restarts a CI watch.
-Review requests come from actual User, Team, Bot, Mannequin and EnterpriseTeam
-objects; membership is not guessed. Comments never substitute for unresolved
-thread state. Complete observations older than five minutes are stale, and
-missing/partial pages or failed reads cannot become a clean inbox or passing CI.
-No checks, unknown conclusions and running/queued checks remain distinct.
-Original startup/billing/runner annotations remain inspectable even without logs.
+**Refresh** reads GitHub once; nothing is checked on a schedule. The section says
+when it was last checked and lists every repository that is out of date (older than
+five minutes), incomplete or not checked yet. Missing data never counts as "no
+work" or as passing CI. **Show** and the search are always visible; repository,
+account, state and last check are under **More filters**. A PR found through several
+accounts is listed once.
 
-**Stop inbox refresh** cancels only its owned readers. Earlier evidence survives
-provider outages, source changes, cancellation and restart without replay.
-An unconfirmed original reader needs a separate exact inspection before a new
-overlapping refresh. **I inspected this original partial refresh** acknowledges
-only inspection; the original remains partial and cleanup stays unconfirmed.
-It never cancels another CI watch, reruns CI or grants permission.
+**Stop** ends only this refresh and keeps what was already read. If Moguri can't
+confirm that a refresh stopped, **Allow a new refresh** lets you start another one.
+It doesn't cancel CI or grant anything.
 
-**Inspect** opens original PR/head/check/review/thread evidence and canonical
-links. Opening an exact related session does not send a prompt, answer a
-question or approve a tool. **Review scoped follow-up** selects its actual
-account/root and rereads the complete source; **Confirm idle follow-up session**
-creates an unsent draft under normal project controls/permissions without
-changing the checkout. Comments, thread resolution, requests for changes,
-push and merge still require their own authorization.
-**Mark inbox item read** is notification read acknowledgement, not resolution.
-Existing sound/banner/privacy preferences apply to source-bound inbox attention.
+Choose a PR to see its description, checks, reviews and threads. **Start a
+session…** reads the PR again and, after **Create session**, makes a chat with an
+unsent draft under the project's usual permissions. Comments, reviews, pushes and
+merges still need their own approval. **Mark as read** only clears the
+notification.
 
 ```sh
 moguri my-work source PROJECT_ID
@@ -4852,10 +4843,14 @@ TUI `/notification-sounds` inspects/removes metadata without terminal playback.
 
 The navigation toolbar starts with **Search**, **Filter** and **Order** icons,
 not a persistent search field. Search opens and focuses the field; Escape clears
-it, then Escape again closes it and returns focus to the icon. Filter supports
-Finished, Error, Needs attention and In progress. Multiple statuses combine;
-nonmatching ancestors remain labeled context so child chats stay reachable.
-Held/idle/stopped work is not silently called successful or running.
+it, then Escape again closes it and returns focus to the icon. Filter offers the
+SDK's statuses: Finished, Error, Needs attention, In progress, Stopped, Queued,
+Idle, Draft and New chat. Queued also finds chats with prompts waiting in their
+queue. Draft finds chats with unsent text or attachments, whatever their status;
+drafts are saved with the chat, so this works across windows and after a restart.
+New chat finds chats nobody used yet. Archived sessions have their own tab and
+match no status. Multiple statuses combine; nonmatching ancestors remain labeled
+context so child chats stay reachable.
 
 Order offers **Newest prompt first** and **Oldest prompt first** using each
 chat's latest sent prompt, not a streaming answer, rename or saved draft.

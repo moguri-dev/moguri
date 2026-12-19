@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { isRecord, MoguriError, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { profileFixture } from "../fixtures/profiles.ts";
-import { focusByKeyboard, openSettingsSection } from "./navigation.ts";
+import { focusByKeyboard, openSettingsSection, waitForWorkspace } from "./navigation.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(process.platform !== "darwin", "Settings and Dashboard use generated hidden macOS windows.");
@@ -158,7 +158,7 @@ test("project configuration has an honest empty state and never lists another pr
     await expect(select.locator(`option[value="${project}"]`)).toHaveCount(0);
     await page.getByRole("navigation", { name: "Profile resources", exact: true }).getByRole("button", { name: "Dashboard", exact: true }).click();
     const active = page.getByRole("region", { name: "Active sessions", exact: true });
-    await expect(active).toContainText("No active sessions in this profile.");
+    await expect(active).toContainText("Nothing is running.");
     await expect(active.getByRole("status")).toContainText("0 active");
     await openSettingsSection(page, "General"); await page.getByLabel("Active profile", { exact: true }).selectOption(profile.id);
     await expect(page.getByRole("button", { name: /^Current profile: / })).toContainText(profile.name);
@@ -257,15 +257,16 @@ test("Dashboard active sessions follow actual waiting/running/stopping events an
     await page.getByRole("navigation", { name: "Profile resources", exact: true }).getByRole("button", { name: "Dashboard", exact: true }).click();
     await page.screenshot({ path: info.outputPath("active-sessions.png"), animations: "disabled" });
     const active = page.getByRole("region", { name: "Active sessions", exact: true });
-    await expect(active).toBeVisible(); await expect(active.getByRole("status")).toContainText("2 active");
-    await expect(active).toContainText("Question needs your answer"); await expect(active).toContainText("Session in progress");
+    await expect(active).toBeVisible(); await expect(active.getByRole("status")).toContainText("1 active");
+    const attention = page.getByRole("region", { name: "Needs attention", exact: true });
+    await expect(attention).toContainText("Question needs your answer"); await expect(active).toContainText("Session in progress");
     await expect(page.getByRole("region", { name: "My work dashboard", exact: true })).toBeVisible();
     const inProgress = page.getByText("In progress", { exact: true }).locator("..").locator("strong");
     await expect(inProgress).toHaveText("2");
     await page.screenshot({ path: info.outputPath("active-sessions.png"), animations: "disabled" });
     await expect(active.getByRole("button", { name: "Open session Generated held, not active", exact: true })).toHaveCount(0);
     await page.getByLabel("Dashboard project", { exact: true }).selectOption(projectId);
-    await expect(active.getByRole("button", { name: "Open session Generated active question", exact: true })).toHaveCount(0);
+    await expect(attention).toHaveCount(0);
     await expect(active.getByRole("button", { name: "Open session Generated active elsewhere", exact: true })).toBeVisible();
     await page.getByLabel("Dashboard date range", { exact: true }).selectOption("custom");
     await page.getByLabel("Dashboard range from", { exact: true }).fill("2024-01-01");
@@ -280,7 +281,7 @@ test("Dashboard active sessions follow actual waiting/running/stopping events an
     await expect(inProgress).toHaveText("1");
     const before = structuredClone(sdk.getState().snapshot!), question = before.sessions.find((session) => session.id === waiting)!;
     await page.screenshot({ path: info.outputPath("active-sessions-filtered.png"), animations: "disabled" });
-    const target = active.getByRole("button", { name: "Open session Generated active question", exact: true });
+    const target = attention.getByRole("button", { name: "Open session Generated active question", exact: true });
     await focusByKeyboard(target); await expect(target).toHaveCSS("outline-style", "solid"); await expect(target).toHaveCSS("outline-width", "2px"); await page.keyboard.press("Enter");
     await expect(page.locator(".session-header h1")).toHaveText("Generated active question");
     await expect(page.locator(".session-header h1")).toBeFocused();
@@ -293,8 +294,33 @@ test("Dashboard active sessions follow actual waiting/running/stopping events an
     await expect(page.getByLabel("Prompt", { exact: true })).toHaveValue("Generated preserved dashboard draft.");
     await page.getByRole("navigation", { name: "Profile resources", exact: true }).getByRole("button", { name: "Dashboard", exact: true }).click();
     await fixture.service.close();
-    await expect(active).toContainText(/Last observed.*not connected/);
-    for (const button of await active.getByRole("button").all()) await expect(button).toBeDisabled();
+    await expect(active).toContainText("Not connected. Showing the last known activity.");
+    await expect(page.getByRole("region", { name: "My work dashboard", exact: true })).toContainText(/Not connected\. Showing data from/); await expect(inProgress).toHaveText("1");
+    for (const button of [...await active.getByRole("button").all(), ...await attention.getByRole("button").all()]) await expect(button).toBeDisabled();
     expect(fixture.requests).toHaveLength(1);
   } finally { gate.resolve(); await close(app); sdk.disconnect(); await fixture.close(); }
+});
+
+test("a dashboard part that can't load says so with Retry while the others stay usable", async () => {
+  const fixture = await setupFixture(), app = await launch(join(fixture.directory, "state"));
+  try {
+    const page = await app.firstWindow(); await waitForWorkspace(page);
+    // Playwright's routing doesn't see this window's service requests.
+    await page.evaluate(() => {
+      const original = window.fetch; document.documentElement.dataset.generatedFailure = "true";
+      window.fetch = (input, init) => document.documentElement.dataset.generatedFailure && String(init?.body ?? "").includes('"dashboard.overview"') ?
+        Promise.reject(new TypeError("Generated failure.")) : original(input, init);
+    });
+    await page.getByRole("navigation", { name: "Profile resources", exact: true }).getByRole("button", { name: "Dashboard", exact: true }).click();
+    const usage = page.getByRole("region", { name: "My work dashboard", exact: true });
+    await expect(usage.getByRole("alert")).toContainText("Couldn't load this.");
+    await expect(page.getByRole("region", { name: "Active sessions", exact: true })).toContainText("Nothing is running.");
+    await expect(page.getByRole("region", { name: "GitHub My Work inbox", exact: true })).toHaveAttribute("data-ready", "true");
+    await page.getByRole("navigation", { name: "Dashboard pages", exact: true }).getByRole("button", { name: "Tools & MCP", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Tools & MCP dashboard", exact: true })).toContainText("No tool or MCP calls in this range");
+    await page.getByRole("navigation", { name: "Dashboard pages", exact: true }).getByRole("button", { name: "My work", exact: true }).click();
+    await expect(usage.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
+    await page.evaluate(() => { delete document.documentElement.dataset.generatedFailure; }); await usage.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect(usage.getByRole("status")).toContainText("Updated"); await expect(usage).toContainText("Estimated spend");
+  } finally { await close(app); await fixture.close(); }
 });

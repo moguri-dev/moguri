@@ -1,15 +1,9 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import type { SessionNavigationStatus, SessionPromptOrder } from "@moguri-dev/sdk";
+import { SESSION_NAVIGATION_STATUSES, type SessionNavigationStatus, type SessionPromptOrder } from "@moguri-dev/sdk";
 import { Icon } from "./Icon.tsx";
+import { SESSION_ORDERS } from "./saved-filters.ts";
 import { WorkspaceContextMenu, type WorkspaceMenuPoint } from "./WorkspaceContextMenu.tsx";
 
-const statuses: Array<{ value: SessionNavigationStatus; label: string }> = [
-  { value: "finished", label: "Finished" }, { value: "error", label: "Error" },
-  { value: "attention", label: "Needs attention" }, { value: "progress", label: "In progress" },
-];
-const orders: Array<{ value: SessionPromptOrder; label: string }> = [
-  { value: "default", label: "Default order" }, { value: "newest", label: "Newest prompt first" }, { value: "oldest", label: "Oldest prompt first" },
-];
 export function SessionNavigationControls({ search, changeSearch, filters, changeFilters, order, changeOrder, statusId, menuChanged, saved, children }: {
   /** The saved-filters dropdown, shown next to Filter. */
   saved?: ReactNode;
@@ -50,10 +44,10 @@ export function SessionNavigationControls({ search, changeSearch, filters, chang
       {search && <button type="button" className="icon-button" aria-label="Clear session search" title="Clear search (Escape)" onClick={() => { changeSearch(""); input.current?.focus(); }}><Icon name="Close" /></button>}
     </search>}
     {menu && <WorkspaceContextMenu label={menu.kind === "filter" ? "Session status filters" : "Session ordering"} point={menu} close={close}>
-      {menu.kind === "filter" ? statuses.map((status) => <button key={status.value} type="button" role="menuitemcheckbox" aria-checked={filters.includes(status.value)}
+      {menu.kind === "filter" ? SESSION_NAVIGATION_STATUSES.map((status) => <button key={status.value} type="button" role="menuitemcheckbox" aria-checked={filters.includes(status.value)}
         onClick={() => changeFilters(filters.includes(status.value) ? filters.filter((value) => value !== status.value) : [...filters, status.value])}>
         <Icon name={filters.includes(status.value) ? "Check" : "Circle"} />{status.label}</button>) :
-        orders.map((option) => <button key={option.value} type="button" role="menuitemradio" aria-checked={order === option.value}
+        SESSION_ORDERS.map((option) => <button key={option.value} type="button" role="menuitemradio" aria-checked={order === option.value}
           onClick={() => changeOrder(option.value)}><Icon name={order === option.value ? "Check" : "Circle"} />{option.label}</button>)}
     </WorkspaceContextMenu>}
   </div>;
