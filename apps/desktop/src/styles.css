@@ -762,6 +762,20 @@ body:has(.opening-workspace), body:has(#root:empty) { background: var(--brand-ni
 .ask-starter-list { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
 .ask-starter { padding: var(--space-1-5) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-pill); background: transparent; color: inherit; font: inherit; font-size: var(--font-size-sm); cursor: pointer; }
 .ask-starter:hover, .ask-starter:focus-visible { border-color: var(--accent); color: var(--accent); }
+/* Ask Moguri: the bug report draft in the conversation and the review of earlier prompts. */
+.ask-starters > .ask-starter { justify-self: center; }
+.moguri-report { display: grid; gap: var(--space-3); margin: var(--space-3) 0; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--subtle); }
+.moguri-report > header, .moguri-report > footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.moguri-report .setting-field, .moguri-report .fine-print { margin: 0; max-width: none; }
+.moguri-report textarea { resize: vertical; }
+.past-prompts h3 { margin: var(--space-5) 0 var(--space-2); font-size: var(--font-size-base); }
+.past-prompts article { padding: var(--space-3) 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.past-prompts article p { margin: 0; }
+.past-prompts article > strong, .past-prompts article > small { display: block; }
+.past-prompts article > small { color: var(--muted); font-size: var(--font-size-xs); }
+.past-prompts article > button { margin-top: var(--space-2); }
+.past-prompts article pre { margin: var(--space-2) 0 0; white-space: pre-wrap; }
+.past-prompts .configuration-proposals { max-height: none; padding-inline: 0; }
 .empty-contract { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--space-4); padding-top: var(--space-6); color: var(--muted); font-size: var(--font-size-xs); }
 .empty-contract span { display: flex; align-items: center; gap: var(--space-1-5); }
 .empty-contract span::before { content: ""; display: inline-block; width: 3px; height: 3px; border-radius: 50%; background: var(--status-neutral); }
@@ -1444,7 +1458,7 @@ summary:hover { color: var(--text); }
 .settings-content h3 { font-size: var(--font-size-base); font-weight: var(--font-weight-semibold); margin: var(--space-6) 0 var(--space-3); }
 .settings-content h4 { font-size: var(--font-size-md); font-weight: 600; margin: var(--space-5) 0 var(--space-2-5); }
 .settings-content h5 { font-size: var(--font-size-sm); font-weight: 600; margin: var(--space-4) 0 var(--space-2); color: var(--muted); }
-/* Page title with an optional scope control on the same row, matching the Suggestions header. */
+/* Page title with an optional scope control on the same row. */
 .settings-page-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2-5) var(--space-5); margin: 0 0 var(--space-4); }
 .settings-page-header > h2, .settings-page-header > .settings-help-row > h2 { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); margin: 0; }
 .settings-content .settings-page-header > .settings-help-row { margin: 0; }
@@ -1910,17 +1924,11 @@ summary:hover { color: var(--text); }
 .update-progress progress { flex: 1; min-width: 80px; height: 6px; accent-color: var(--accent); }
 .update-progress span { white-space: nowrap; }
 .attention-unread-dot { position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--warning-text); }
-.suggestions-panel { min-width: 0; }
-.suggestions-panel > header h2 { flex: 1; min-width: 0; margin: 0; font-size: var(--font-size-lg); }
-.suggestions-panel h3 { margin: var(--space-6) 0 var(--space-2); font-size: var(--font-size-base); }
 .suggestion-hint > strong { display: block; font-size: var(--font-size-md); }
 .suggestion-hint { margin: var(--space-3-5) 0; padding-bottom: var(--space-3-5); border-bottom: 1px solid var(--line); }
 .suggestion-hint p { font-size: var(--font-size-sm); line-height: 1.8; overflow-wrap: anywhere; }
-.suggestion-hint small, .suggestion-sources small { display: block; color: var(--muted); font-size: var(--font-size-2xs); line-height: 1.7; margin: var(--space-1-5) 0; }
+.suggestion-hint small { display: block; color: var(--muted); font-size: var(--font-size-2xs); line-height: 1.7; margin: var(--space-1-5) 0; }
 .suggestion-hint button { margin-top: var(--space-2); font-size: var(--font-size-xs); }
-.suggestion-sources { margin: var(--space-5) 0; }
-.suggestion-sources article { padding: var(--space-3-5) 0; border-bottom: 1px solid var(--line); }
-.suggestion-sources strong { font-size: var(--font-size-xs); overflow-wrap: anywhere; }
 .configuration-proposals { flex-shrink: 0; min-width: 0; max-height: 170px; overflow: auto; padding: var(--space-3) var(--space-5); border-top: 1px solid var(--line); }
 .configuration-proposals h2 { font-size: var(--font-size-sm); margin: 0 0 var(--space-2-5); }
 .configuration-proposal-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; font-size: var(--font-size-xs); }
@@ -2203,16 +2211,6 @@ summary:hover { color: var(--text); }
 @media (max-width: 900px) { .analytics-body { grid-template-columns: minmax(0, 1fr); } .analytics-sessions { position: static; max-height: 260px; } }
 @media (prefers-reduced-motion: reduce) { .analytics-session-title i[data-state="working"] { animation: none; } }
 
-/* Suggested skill improvements in Suggestions. */
-.capability-proposals { margin: var(--space-4) 0 var(--space-6); }
-.capability-proposals h2 { font-size: var(--font-size-base); margin: 0 0 var(--space-1); }
-.capability-proposals ul { list-style: none; margin: var(--space-2-5) 0 0; padding: 0; display: grid; gap: var(--space-2); }
-.capability-proposals li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2) var(--space-3); align-items: center; padding: var(--space-2-5) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
-.capability-proposals li > div:first-child { display: grid; gap: var(--space-0); min-width: 0; }
-.capability-proposals li small { color: var(--muted); font-size: var(--font-size-xs); }
-.capability-proposals li button { padding: var(--space-0) var(--space-3); min-height: 28px; font-size: var(--font-size-sm); }
-.capability-proposal-review { grid-column: 1 / -1; display: grid; gap: var(--space-2-5); }
-.capability-proposal-review pre { max-height: 260px; margin: 0; padding: var(--space-2-5); overflow: auto; border-radius: var(--radius-md); background: var(--code); font-size: var(--font-size-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Skills and tools workspace (protocol 114). */
 .skills-workspace { min-width: 0; }
 .skills-workspace [role="tabpanel"] { padding-top: var(--space-4); }

@@ -1935,7 +1935,7 @@ profile's encrypted event history. The TUI and CLI use
 upgrades in place.
 
 Protocol 59 adds the [workspace experience and skill gateway](architecture/workspace-experience.md).
-The left sidebar has **New**, Dashboard, Suggestions and Automations.
+The left sidebar has **New**, Dashboard, Inbox, Automations, Capabilities and Artifacts.
 **Code change** and **Work item** belong to the right rail and follow
 the selected session, with the protocol-61 GitHub workflows described above.
 Automations later gained one-time scheduled prompts and, at protocol 115,
@@ -1979,13 +1979,8 @@ MCP tools `moguri_find_skills` / `moguri_read_skill`. The existing `moguri mcp
 `use_skill` discovers configured sources on qualified Local turns; loading
 guidance never installs or enables a capability.
 
-**Suggestions** starts with profile-wide local usage-gap checks and bounded
-prior prompts, without creating a hidden chat or calling a model. Optionally
-select a chat to narrow the scope. Review the exact usage gaps, excerpts and
-selected model before generation; configuration proposals still need a separate
-actual-user decision. `/suggestions` defaults to the current project's scope;
-`/suggestions session` preserves the explicit alias and `/suggestions all`
-requests the wider review.
+**Review my past prompts** is in a new Ask Moguri chat, and `/suggestions` opens
+it from any chat. See [below](#project-free-chats-past-prompts-and-ask-moguri).
 
 **Dashboard** has My work and Dependencies queues and Overview, Usage & cost,
 Tools & MCP, Velocity and Live insight pages that share one range and project
@@ -2514,8 +2509,8 @@ Known policy explanations offer **Open ... policy** to the exact Settings
 section. Keyboard users can activate the hint, Tab/Shift+Tab out, or press
 Escape. Links never change policy or discard an unsaved settings/budget edit.
 
-The scrollable left resources are **Dashboard, Suggestions, Automations**.
-Artifacts, Candidates and Sandbox live in Settings. For project and project-group
+The left resources are **Dashboard, Inbox, Automations, Capabilities,
+Artifacts**. Retained documents, Candidates and Sandbox live in Settings. For project and project-group
 sessions the right rail contains **Terminal, Browser, Insights, Code change,
 Files, Plan, Side chat, Work item**, in that order. Project-free chats show only
 **Terminal, Browser, Insights, Plan, Side chat**. Global views are not duplicated
@@ -2936,8 +2931,8 @@ Stainless too and fail before launching if it is not ready (D61). TUI:
 `npm run build && npm run spike:stainless` (headless only, no window or model).
 See the [Stainless contract](architecture/stainless.md).
 
-Protocol 44 introduced these interaction changes. Protocol 60 leaves Dashboard,
-Suggestions and Automations in the left sidebar, removing Global Terminal;
+Protocol 44 introduced these interaction changes. Protocol 60 removed Global
+Terminal from the left sidebar;
 Artifacts/Candidates/Sandbox are Settings sections. The right rail is reserved
 for Terminal, Browser, Insights, Code change, Files, Plan, Side chat and Work
 item; project-free chats keep only Terminal, Browser, Insights, Plan and Side
@@ -4523,7 +4518,7 @@ reconciliation may retain known written bytes without promoting the original
 partial turn to success. Committed snapshots survive session deletion with
 actual Remote boundary/frame provenance.
 
-## Project-free chats, suggestions and ask Moguri
+## Project-free chats, past prompts and ask Moguri
 
 Desktop uses one **New** button. Choose **New chat** for a project-free
 conversation, an existing project for a new session there, **Import local
@@ -4592,12 +4587,13 @@ TUI: `/clone {"repository":"URL","path":"/absolute/new-folder"} confirm-clone`,
 then `/result JOB_ID` after the capability job completes. Existing local folders
 can also be registered with `moguri project add /absolute/folder`.
 
-`/suggestions` opens a local preview of earlier user prompts, with repeated
-phrase hints and source excerpts. A project chat reads only that project;
-a project-free chat reads only prior project-free chats. The **Include all
-projects** choice, or `/suggestions all`, explicitly previews a wider scope.
-The preview makes no model call. Select a model, review the exact sources and
-approve generation to create an ordinary accounted, cancellable settings chat.
+**Review my past prompts** shows what a model would read before it reads
+anything: your earlier prompts, guidance you repeat and setup notes. Choose all
+projects, one project or chats without a project, then agree to send that list
+and choose **Start review**. It opens an ordinary settings chat, and every
+change it proposes waits for your review. **Propose instruction** turns guidance
+you repeat into a proposal without a model. `/suggestions` opens the same dialog
+for the current project, and `/suggestions all` for everything.
 In TUI use the displayed `/suggestions run DIGEST` or `run-all DIGEST`.
 Changing sources requires fresh review. Control/subagent conversations are
 excluded; content is bounded to 12 sessions, eight prompts each, 4,000 Unicode
@@ -4611,6 +4607,34 @@ builds use `dist/moguri-reference` from `npm run build`; set
 `MOGURI_REFERENCE_DIR` to point somewhere else. When the selected chat goes
 away and only Kanban or archived chats remain, the desktop opens one new Ask
 Moguri chat instead of falling back to a project's Kanban board.
+
+Ask Moguri can also find out why something doesn't work. It reads redacted facts
+about this installation: versions, service and store health, failures of the last
+7 days by code, queues, providers and what is set up. It never sees chat text,
+prompts, file contents, paths, or account and repository names, unless you put
+them in the chat. These chats are read-only.
+
+If it looks like a bug in Moguri, it drafts a report in the chat. Private values
+it recognizes are already replaced. Edit the title, text and repository, then
+choose **Open on GitHub** for a prefilled new issue in your browser, or copy the
+text. Nothing is posted until you submit it on GitHub.
+
+## How agents push
+
+**Settings / Integrations / GitHub / Git pushes** chooses how every push leaves
+your Mac:
+
+- **Git over SSH** (default) uses the SSH keys Git already uses.
+- **Git over HTTPS** uses Git's own credential helper.
+- **GitHub CLI (gh)** pushes over HTTPS with the account you signed in to with `gh`.
+
+A project can choose its own under **Settings / Project**. Moguri applies the
+choice to each push and doesn't change the repository's configuration. If the
+method isn't set up, the push stops and says what is missing; it never tries
+another one. Projects that already pushed over HTTPS when you upgraded keep
+HTTPS as their own choice, so they go on working. New projects follow the
+global setting. The clone picker also uses it: an SSH address for SSH, an HTTPS
+address otherwise.
 
 `/meta [REQUEST]` and `/metachat [REQUEST]` let you discuss
 Moguri configuration. Each opens its own top-level chat, not a child of the

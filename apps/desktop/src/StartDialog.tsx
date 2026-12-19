@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { MoguriSdk, Snapshot } from "@moguri-dev/sdk";
+import { gitPushMethod, type MoguriSdk, type Snapshot } from "@moguri-dev/sdk";
 import { Icon } from "./Icon.tsx";
 import { GitHubRepositoryPicker } from "./GitHubPickers.tsx";
 import { PolicyHint } from "./PolicyHint.tsx";
@@ -72,7 +72,7 @@ export function StartDialog({ sdk, snapshot, start, close, modal, openRepositori
       });
     }}>
       <p className="fine-print">Clone into a new Local folder, then start a chat. No hooks, filters, submodules, model calls or automatic login. SSH uses your existing keys and known-hosts verification.</p>
-      <GitHubRepositoryPicker sdk={sdk} selected={repository} disabled={busy || Boolean(jobId)} choose={(value) => { setRepository(value.sshUrl); if (!folder) setFolder(value.fullName.split("/")[1]!); }} />
+      <GitHubRepositoryPicker sdk={sdk} selected={repository} disabled={busy || Boolean(jobId)} choose={(value) => { setRepository(gitPushMethod(snapshot.settings.values) === "ssh" ? value.sshUrl : value.cloneUrl); if (!folder) setFolder(value.fullName.split("/")[1]!); }} />
       <label className="setting-field">Repository URL<input aria-label="Repository URL" placeholder="https://github.com/owner/repository.git" value={repository} disabled={busy || Boolean(jobId)} onChange={(event) => setRepository(event.target.value)} /></label>
       <PathField label="Parent folder" ariaLabel="Clone parent folder" value={parent} onChange={setParent} kind="folder"
         choose={() => window.moguri.chooseProject("clone")} chooseLabel="Choose clone folder" disabled={busy || Boolean(jobId)} placeholder="/path/to/parent or ~/workspace" />

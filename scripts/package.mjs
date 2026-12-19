@@ -37,7 +37,9 @@ const paths = await packager({
   extendInfo: { NSMicrophoneUsageDescription: "Moguri records speech only when you start dictation. Audio is transcribed locally and is never sent to an ASR cloud." },
   platform: "darwin", arch: "arm64", electronVersion, overwrite: true, prune: true,
   asar: false,
-  ignore: [/^\/(?:\.git|\.github|\.moguri|\.native|\.impeccable|\.copilot|\.test-output|release|tests|test-results|playwright-report|apps|packages|scripts|docs)(?:\/|$)/, /^\/(?:README|AGENTS|CONTRIBUTING|SECURITY|CODE_OF_CONDUCT|ACCESSIBILITY)\.md$/, /^\/\.gitleaksignore$/, /^\/dist\/moguri-reference(?:\/|$)/],
+  ignore: [/^\/(?:\.git|\.github|\.moguri|\.native|\.impeccable|\.copilot|\.test-output|release|tests|test-results|playwright-report|apps|packages|scripts|docs)(?:\/|$)/, /^\/(?:README|AGENTS|CONTRIBUTING|SECURITY|CODE_OF_CONDUCT|ACCESSIBILITY)\.md$/, /^\/\.gitleaksignore$/, /^\/dist\/moguri-reference(?:\/|$)/,
+    // Ask Moguri reads its copy of this source from Contents/Resources/moguri-reference.
+    /^\/node_modules\/@moguri-dev\/sdk\/dist\/source(?:\/|$)/],
 });
 const app = resolve(paths[0], "Moguri.app");
 // Packager's icon option always looks for an Icon Composer .icon too and warns without one, so replace the bundled icon directly.

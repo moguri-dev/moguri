@@ -146,7 +146,7 @@ deterministic phrase match, not a model verdict:
 - a suggestion whose name matches an existing script capability is flagged
   `installed`.
 
-`SuggestionPreview.tools` carries the result to Suggestions, Customize / Tools and
+`SuggestionPreview.tools` carries the result to Capabilities / Tools and
 the TUI/CLI `/suggestions` output. It is not part of the preview digest and is
 never sent to a model by itself.
 
@@ -219,7 +219,7 @@ test windows move files into `MOGURI_TEST_TRASH_DIR` instead of the real Trash.
 | List every skill, switch or trust a source skill (D57) | All skills in Skills and Settings / Skills | `/skills list`, `/skills on/off SOURCE PATH`, `/skills trust SOURCE PATH SHA PACKAGE` | `moguri skills list`, `moguri skills on/off SOURCE PATH`, `moguri skills trust SOURCE PATH --digest --package-digest --confirm-review` |
 | Install a source skill | Marketplace **Install** | `/skills install ID SHA [global]` | `moguri skills install ID --digest SHA [--project ID]` |
 | Toolsets | Tools tab | `/tools` (scoped catalogue) | `moguri toolsets` |
-| Repeated-task suggestions | Suggestions, Tools, Inbox | `/suggestions`, `/inbox` | `moguri suggestions preview` |
+| Repeated-task suggestions | Tools, Inbox | `/suggestions`, `/inbox` | `moguri suggestions preview` |
 | Automation | Automations switch and interval | `/settings` JSON editor | `moguri config set SETTINGS.json` |
 | Artifact library | Artifacts tab | `/artifacts library` | `moguri artifact library [--project ID]` |
 | Delete a saved note | Artifacts tab, Settings / Artifacts | Not available | `moguri artifact delete ID --revision N --confirm-remove` |

@@ -1,4 +1,4 @@
-import type { ArtifactExport, BrowserState, Connection, SkillSource } from "@moguri-dev/sdk";
+import type { ArtifactExport, BrowserState, Connection, Proposal, SkillSource } from "@moguri-dev/sdk";
 import type { CliInstallationRequest, CliInstallationStatus } from "./cli-installation.ts";
 import type { StartupContext } from "./startup-cache.ts";
 import type { RendererTrayAction } from "./tray-menu.ts";
@@ -52,7 +52,7 @@ export interface DesktopBridge {
   previewNotificationSound(profileId: string, kind: "needs-input" | "completed", soundId: string): Promise<{ requested: boolean }>;
   onNotificationAudio(listener: (profileId: string, audio: string) => void): () => void;
   onNavigateInbox(listener: (attentionId: string, profileId: string) => void): () => void;
-  onNavigateSuggestions(listener: (profileId: string) => void): () => void;
+  onNavigateProposal(listener: (kind: Proposal["kind"], profileId: string) => void): () => void;
   onTrayAction(listener: (action: RendererTrayAction, profileId: string) => void): () => void;
   takeTrayAction(): Promise<{ action: RendererTrayAction; profileId: string } | null>;
   onNativeError(listener: (profileId: string, message: string) => void): () => void;

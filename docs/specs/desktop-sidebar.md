@@ -16,7 +16,7 @@ RPC responses. Protocol 21 adds sanitized tool/MCP outcomes and key-backed
 retained sizes; protocol 22 adds explicit actual-root GitHub metadata review,
 exact refresh/stop, immutable repository/owner/visibility filtering and
 unassigned-history coverage. None of these grant tools or dispatch a model.
-Current left resources are Dashboard, Inbox, Suggestions, Automations, Skills
+Current left resources are Dashboard, Inbox, Automations, Capabilities
 and Artifacts (protocol 114, see
 [skills, tools and artifacts](../architecture/skills-tools-artifacts.md));
 the retained-document editor, Candidates and Sandbox stay in Settings. The right rail is Terminal, Browser,
@@ -27,7 +27,7 @@ is in the top bar. Protocol 60 removes Global Terminal navigation and its scope
 picker while preserving authenticated inspection/close for retained owners.
 Profile-resource shortcuts open the same independent workspace as the left
 navigation; source-chat selection never creates a hidden session.
-Suggestions use explicit scoped source
+Past prompt reviews use explicit scoped source
 review and configuration proposals; attention read state is not a user answer
 or tool decision. Project-free chats show a project-required state for agent workspace
 panels instead of reusing a previous root. The user-console exception below
@@ -60,7 +60,7 @@ This sidebar is desktop-only. The TUI keeps its own navigation and split-panel p
 
 ## Navigation and layout
 
-The left resources are Dashboard, Suggestions and Automations. Session tools
+The left resources are Dashboard, Inbox, Automations, Capabilities and Artifacts. Session tools
 appear in the right rail as Terminal, Browser, Insights, Code change, Files,
 Plan, Side chat and Work item (project-free chats: Terminal, Browser, Insights,
 Plan, Side chat). The two link panels are per session;
