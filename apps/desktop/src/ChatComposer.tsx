@@ -537,10 +537,11 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
         </button>
         {item("env", "Execution environment", envIcon[session.controls.env], <><h2>Execution environment</h2>{snapshot.capabilities.map((capability) => {
           const policyBlocked = !snapshot.policy.allowedEnvs.includes(capability.env);
-          const groupUnavailable = Boolean(session.repositories && capability.env === "Remote");
+          const groupLocal = Boolean(session.groupRoot && capability.env === "Sandbox");
+          const groupUnavailable = groupLocal || Boolean(session.repositories && capability.env === "Remote");
           const setup = capability.env === "Sandbox" && (!capability.ready || Boolean(session.repositories && !automaticNative));
           return <div className="composer-option-row" key={capability.env}><button className="composer-menu-option" type="button" disabled={setup && Boolean(session.turnId) || !connected || configuring || !capability.ready && !setup || policyBlocked || groupUnavailable} aria-pressed={session.controls.env === capability.env}
-            title={groupUnavailable ? "Captured groups have no qualified SSH execution transport." : capability.reason} onClick={() => {
+            title={groupLocal ? "This group chat works in its own worktrees, so it stays Local." : groupUnavailable ? "Captured groups have no qualified SSH execution transport." : capability.reason} onClick={() => {
               if (setup) { setMenu(null); setSandboxSetup({ revision: session.revision }); }
               else void run(async () => {
                 if (session.turnId) await client.commands.control(session.id, "env", capability.env);
@@ -548,7 +549,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
                 setMenu(null);
               });
             }}>
-            <Icon name={envIcon[capability.env]} /><span>{envLabel(capability.env)}<small>{policyBlocked ? "Blocked by policy" : groupUnavailable ? "Group transport not qualified" : setup ? "Set up SendBox" : capability.env === "Local" ? "Host execution, not sandboxed" : !capability.ready ? "Not ready" : capability.env === "Sandbox" ? session.repositories ? "Private copies of every captured repository" : automaticNative ? "Verified SendBox guest; workspaces managed" : "Verified SendBox guest; private stage required" : "Verified SSH host, not SendBox isolation"}</small></span>{session.controls.env === capability.env && <Icon name="Check" />}</button>
+            <Icon name={envIcon[capability.env]} /><span>{envLabel(capability.env)}<small>{policyBlocked ? "Blocked by policy" : groupLocal ? "Not for chats with worktrees" : groupUnavailable ? "Group transport not qualified" : setup ? "Set up SendBox" : capability.env === "Local" ? "Host execution, not sandboxed" : !capability.ready ? "Not ready" : capability.env === "Sandbox" ? session.repositories ? "Private copies of every captured repository" : automaticNative ? "Verified SendBox guest; workspaces managed" : "Verified SendBox guest; private stage required" : "Verified SSH host, not SendBox isolation"}</small></span>{session.controls.env === capability.env && <Icon name="Check" />}</button>
             {policyBlocked && <PolicyHint label={`Why ${envLabel(capability.env)} is unavailable`} target="environments">Global execution policy excludes {envLabel(capability.env)}. Opening its setting does not widen policy, change this session's Env or restart work.</PolicyHint>}
             {capability.env !== "Local" && <button type="button" className="icon-button quiet composer-env-settings" aria-label={capability.env === "Sandbox" ? "SendBox settings" : "Remote host settings"}
               title={capability.env === "Sandbox" ? "SendBox settings" : "Remote host settings"} onClick={() => { setMenu(null); if (capability.env === "Sandbox") onSandbox(); else onRemote(); }}><Icon name="Settings" /></button>}

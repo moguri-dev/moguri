@@ -8,7 +8,7 @@ import { SessionCoordinationPanel } from "./SessionCoordination.tsx";
 import { ApprovalActions } from "./ApprovalActions.tsx";
 import { ApprovalCall } from "./ApprovalCall.tsx";
 import type { SettingsTab } from "./settings-catalog.ts";
-import { RepositoryPicker } from "./RepositoryPicker.tsx";
+import { RepositoryPicker, useSessionRepository } from "./RepositoryPicker.tsx";
 import { Alert } from "./Alert.tsx";
 import { StainlessBrowserRow } from "./StainlessPanel.tsx";
 import { PanelError, panelFailure, type PanelFailure } from "./PanelFailure.tsx";
@@ -46,7 +46,7 @@ type WorkspaceChanges = { branch: string; status: string; diff: string };
 const workspaceChanges = new RecentCache<WorkspaceChanges>(30);
 
 export function ChangesPanel({ sdk, session }: { sdk: MoguriSdk; session: Session }) {
-  const [repository, setRepository] = useState(""), generation = useRef(0);
+  const [repository, setRepository] = useSessionRepository(session), generation = useRef(0);
   const cacheKey = JSON.stringify([sdk.profileId, session.id, session.workspaceId, repository]);
   const [data, setData] = useState<WorkspaceChanges | null>(() => workspaceChanges.get(cacheKey) ?? null);
   const [error, setError] = useState<PanelFailure | null>(null), [loading, setLoading] = useState(false);
@@ -74,7 +74,7 @@ export function ChangesPanel({ sdk, session }: { sdk: MoguriSdk; session: Sessio
     const timer = setInterval(() => { if (!document.hidden) void refresh(); }, 5000);
     return () => clearInterval(timer);
   }, [session.id, session.turnId, repository]);
-  return <section className="changes-panel" aria-label="Bound workspace changes" aria-busy={loading}><RepositoryPicker session={session} value={repository} change={(value) => { generation.current++; setData(null); setRepository(value); }} label="Changes" /><header className="panel-toolbar"><strong>{data?.branch ?? "File changes"}</strong><button className="icon-button" title="Refresh diff" aria-label="Refresh diff" disabled={loading || Boolean(session.repositories && !repository)} onClick={() => void load()}><Icon name="Refresh" /></button></header>
+  return <section className="changes-panel" aria-label="Bound workspace changes" aria-busy={loading}><RepositoryPicker session={session} value={repository} change={setRepository} label="Changes" /><header className="panel-toolbar"><strong>{data?.branch ?? "File changes"}</strong><button className="icon-button" title="Refresh diff" aria-label="Refresh diff" disabled={loading || Boolean(session.repositories && !repository)} onClick={() => void load()}><Icon name="Refresh" /></button></header>
     {loading && <p className="fine-print" role="status">Loading changes from the bound workspace...</p>}
     <PanelError failure={error} projectId={session.projectId} />
     {data && <>{data.status ? <pre className="git-status" tabIndex={0} role="region" aria-label="Changed files">{data.status}</pre> : <p className="panel-empty-text" role="status">Working tree is clean.</p>}
@@ -83,9 +83,11 @@ export function ChangesPanel({ sdk, session }: { sdk: MoguriSdk; session: Sessio
   </section>;
 }
 export function FilesPanel({ sdk, session }: { sdk: MoguriSdk; session: Session }) {
-  const [repository, setRepository] = useState("");
+  const [repository, setRepository] = useSessionRepository(session), [listed, setListed] = useState(repository);
   const [path, setPath] = useState("."), [entries, setEntries] = useState<string[]>([]), [file, setFile] = useState<{ path: string; text: string } | null>(null);
   const [loading, setLoading] = useState(false), [error, setError] = useState<PanelFailure | null>(null), generation = useRef(0);
+  // The Terminal's picker can change the repository while this panel is open.
+  if (listed !== repository) { setListed(repository); setFile(null); setEntries([]); setPath("."); }
   useEffect(() => {
     const current = ++generation.current; setLoading(true); setError(null); setFile(null);
     if (session.repositories && !repository) { setEntries([]); setLoading(false); return; }
@@ -102,7 +104,7 @@ export function FilesPanel({ sdk, session }: { sdk: MoguriSdk; session: Session 
       .finally(() => { if (generation.current === current) setLoading(false); });
   };
   return <section className="files-panel" aria-label="Bound workspace files"><RepositoryPicker session={session} value={repository}
-    change={(value) => { generation.current++; setFile(null); setEntries([]); setPath("."); setRepository(value); }} label="Files" /><header className="panel-toolbar">
+    change={setRepository} label="Files" /><header className="panel-toolbar">
     <button className="icon-button" aria-label={file ? "Back to folder" : "Parent folder"} title={file ? "Back" : "Parent folder"} disabled={!file && path === "."} onClick={() => { generation.current++; if (file) setFile(null); else setPath(path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "."); }}><Icon name="Back" /></button><strong title={file?.path ?? path}>{file?.path ?? (path === "." ? "Workspace root" : path)}</strong></header>
     {loading && <p role="status">Loading from the bound workspace...</p>}<PanelError failure={error} projectId={session.projectId} />
     {file ? <Suspense fallback={<pre className="workspace-file-content" tabIndex={0}>{file.text}</pre>}><CodeView path={file.path} text={file.text} label={`File ${file.path}`} /></Suspense> : <div className="workspace-file-list">{entries.map((entry) => <button key={entry} onClick={() => open(entry)} disabled={loading}><Icon name={entry.endsWith("/") ? "Files" : "Plan"} /><span>{entry.slice(path === "." ? 0 : path.length + 1)}</span></button>)}{!loading && !error && !entries.length && <p className="fine-print">No allowed files in this directory.</p>}</div>}

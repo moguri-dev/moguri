@@ -1701,8 +1701,9 @@ An expanded project or group with nothing in it shows **No sessions**.
 Edge drops continue to reorder projects.
 
 Folder tools explicitly select a captured repository by ID or original name.
-Files, Code change and Terminal have repository pickers; no first member,
-common-parent directory or HOME console is substituted. Folder sessions are
+Files, Code change and Terminal have repository pickers that share one choice
+per chat until Moguri closes; no first member, common-parent directory or HOME
+console is substituted. Folder sessions are
 currently Local-only. PR, Work item and workspace plan files remain
 single-repository surfaces: open them from an individual member project's chat.
 The folder's Plan panel still shows its own explicit model task checklist.
