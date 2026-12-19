@@ -105,7 +105,8 @@ In an assistant reply of a non-archived chat, a `bash`, `sh`, `zsh`, `shell`,
 `terminal` or `console` block also has **Run in terminal**. A `console` or
 `terminal` block qualifies only when every line is a `$ ` prompt line (prompts
 are dropped), so transcript output is never typed; a block with control
-characters other than newline (tabs included) or Unicode format/bidi characters stays copy-only, and Sandbox chats get no Run button. It opens the Terminal panel on the User tab and, once the chat's
+characters other than newline (tabs included) or Unicode format/bidi characters stays copy-only, and Sandbox chats get no Run button. A reply in the still-running turn
+gets Run only once that turn ends, so a half-streamed command is never typed. It opens the Terminal panel on the User tab and, once the chat's
 selected user console accepts input, types the command and Enter exactly once,
 the same input path as the user's keystrokes. With no running console it opens
 one at the usual root; a group chat waits for the user to pick its repository.
