@@ -1,7 +1,7 @@
 import { DiscoveredConfig } from "./DiscoveredConfig.tsx";
 import { SettingsHelp, SettingsInput, SettingsTextarea } from "./SettingsFields.tsx";
 import { useEffect, useRef, useState } from "react";
-import { defaultProjectConfiguration, defaultProjectSettings, effectivePrTourPrompt, parse, ProjectSettingsSchema, ProjectWorkspaceModeSchema, ProjectPullRequestModeSchema, ProjectScreenshotModeSchema, ProjectInstallerModeSchema, WORKFLOW_GUIDANCE_FIELDS, type InstallerCandidate, type RunnerCandidate, type ProjectRepositoryLayout, type WorkflowGuidance, type MoguriSdk, type Project, type ProjectSettings, type Session, type Snapshot } from "@moguri-dev/sdk";
+import { gitPushMethod, defaultProjectConfiguration, defaultProjectSettings, effectivePrTourPrompt, parse, ProjectSettingsSchema, ProjectWorkspaceModeSchema, ProjectPullRequestModeSchema, ProjectScreenshotModeSchema, ProjectInstallerModeSchema, WORKFLOW_GUIDANCE_FIELDS, type InstallerCandidate, type RunnerCandidate, type ProjectRepositoryLayout, type WorkflowGuidance, type MoguriSdk, type Project, type ProjectSettings, type Session, type Snapshot } from "@moguri-dev/sdk";
 import { Icon } from "./Icon.tsx";
 import { ManagedWorkspacePanel } from "./ManagedWorkspacePanel.tsx";
 import { BoardSettings } from "./BoardSettings.tsx";
@@ -9,6 +9,7 @@ import { RepositoryRemotePanel } from "./RepositoryRemotePanel.tsx";
 import { PathField } from "./PathField.tsx";
 import { RepositoryTrustPanel } from "./RepositoryTrustPanel.tsx";
 import { Alert } from "./Alert.tsx";
+import { GitPushMethodField } from "./GitPushMethod.tsx";
 import { PrAutomationOverrides } from "./PrAutomationSettings.tsx";
 import { PrTourRepositoryPrompt } from "./PrTourSettings.tsx";
 import { usePendingWork } from "./pending-work.ts";
@@ -203,6 +204,7 @@ export function ProjectSettingsPanel({ sdk, project, session, snapshot, onDirty,
         onChange={(event) => automatic("repo", { pullRequests: parse(ProjectPullRequestModeSchema, event.target.value) })}>
         <option value="draft">Open a draft pull request (default)</option><option value="none">Open a PR only when asked</option>
       </select></label>
+      <div><GitPushMethodField value={values.repo.pushMethod} inherited={gitPushMethod(snapshot.settings.values)} onChange={(pushMethod) => automatic("repo", { pushMethod })} /></div>
       <label className="setting-field">Screenshots of UI changes<select aria-label="Screenshots of UI changes" value={values.repo.screenshots ?? "ui-changes"}
         onChange={(event) => automatic("repo", { screenshots: parse(ProjectScreenshotModeSchema, event.target.value) })}>
         <option value="ui-changes">Take them as the UI changes (default)</option><option value="off">Only when asked</option>

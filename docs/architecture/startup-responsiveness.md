@@ -1201,6 +1201,7 @@ limits instead of a single one-second allowance for every action:
 
 | Measured operation | Maximum |
 | --- | ---: |
+| Switching to another chat, from the click to its newest messages and own draft being usable | 200 ms |
 | Create, draft save, ordinary/held Send, inline rename, idle archive | 700 ms each |
 | Settled-session deletion with full retained ciphertext authentication | 1,000 ms |
 | Initial opening window | 1,500 ms |
@@ -1245,6 +1246,31 @@ That attempt is retained as a failure, not a passing budget sample. The same
 recovery fixture in isolation and a fresh complete packed-consumer run pass
 without changing production code, ownership checks or deadlines. No operation
 budget was relaxed to hide that result.
+
+### Switching chats
+
+`tests/e2e/session-switching.spec.ts` switches between six generated chats
+(13,943 events, 58 MB: long Markdown answers, 80 turns with 12 tool calls each,
+and images) in hidden Electron. It measures from the click event to a painted
+frame with the newest rendered answer and the chat's own draft in an enabled
+prompt, until the page handles input again. Every sample must stay within 200
+ms: the first opening, opening again, and leaving a chat with unsaved text while
+the service takes 400 ms to answer.
+
+Measured on 2026-12-19 on a shared development Mac with a load average of 7 to
+10, five rounds (median / p95 in ms):
+
+| Switch | Before | After |
+| --- | ---: | ---: |
+| First opening (30 samples) | 86 / 116 | 34 / 49 |
+| Opening again (60 samples) | 108 / 135 | 34 / 41 |
+| Unsaved text, slow service (6 samples) | 796 / 867 | 32 / 42 |
+
+The snapshot in the app already holds every chat, so no request is needed to
+show one. The time went into waiting for the previous draft's save, rendering
+150 messages before the first frame, and parsing all visible Markdown again with
+every app update. D106 describes the changes. `MOGURI_SWITCH_ROUNDS=5` repeats
+the measurement with more samples.
 
 ## Cache-first desktop opening
 

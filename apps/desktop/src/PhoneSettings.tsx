@@ -4,6 +4,7 @@ import { Alert } from "./Alert.tsx";
 import { CopyButton } from "./CopyButton.tsx";
 import { IntegrationTitle } from "./IntegrationLogo.tsx";
 import { SettingsHelp, SettingsInput } from "./SettingsFields.tsx";
+import { dayTime } from "./times.tsx";
 
 const LOGIN = /^[^\s@]+@[^\s@]+$/;
 const POLL_MS = 5000;
@@ -57,7 +58,8 @@ export function PhoneSettings({ sdk }: { sdk: MoguriSdk }) {
     "On, but not listening.";
   return <section aria-label="Phone">
     <SettingsHelp label="More about this setting" target={<h2><IntegrationTitle id="phone">Phone</IntegrationTitle></h2>}>Steer chats from your phone through
-      Tailscale Serve. A paired phone can read chats, send, steer or queue prompts, stop work and answer questions or one-off approvals. Terminals and
+      Tailscale Serve. A paired phone can read chats, send, steer or queue prompts, stop work and answer questions or one-off approvals. It can also show a chat's
+      changes, files, plan, pull request, GitHub items, side chat and tour, and review, push a new branch or merge after the same confirmations. Terminals and
       notifications are separate switches below, both off until you turn them on. It can't change
       settings, permissions, credentials, autonomy or Envs, and it only reaches Moguri while this Mac is awake and on your tailnet.</SettingsHelp>
     <label className="check-setting"><SettingsInput type="checkbox" aria-label="Let paired phones reach Moguri" checked={settings.enabled}
@@ -69,8 +71,10 @@ export function PhoneSettings({ sdk }: { sdk: MoguriSdk }) {
       It can also read the commands an agent ran. Turn this on only for phones you trust like your keyboard.</p>
     <label className="check-setting"><SettingsInput type="checkbox" aria-label="Notify paired phones" checked={settings.notifications === true}
       disabled={busy} onChange={(event) => void configure({ notifications: event.target.checked })} />Notify paired phones</label>
-    <p className="fine-print">When a session needs input, finishes or fails. A notification never carries a title, prompt, path or output. Each phone also
-      turns notifications on for itself; browsers receive them through their vendor's push service, the Android app through its own connection.</p>
+    <p className="fine-print">When a session needs input, finishes, fails or is stopped, and for CI and automation results. The session name and the
+      start of the response are included only while message previews are on under Notifications, and never on a lock
+      screen that hides sensitive content. Each phone also turns notifications on for itself; browsers receive them through their vendor's push service,
+      the Android app through its own connection.</p>
     {status.diagnostic && <Alert as="p" tone="warning" className="settings-warning">{status.diagnostic}</Alert>}
     {!settings.allowedLogins.length && <p className="fine-print">Add your Tailscale login first. Only these logins can pair or use a phone.</p>}
 
@@ -103,7 +107,7 @@ export function PhoneSettings({ sdk }: { sdk: MoguriSdk }) {
     </div>}
     {pairing && remaining === 0 && <p className="fine-print">That code expired. Pair again for a new one.</p>}
     {devices.length ? <ul className="setting-list" aria-label="Paired phones">{devices.map((device) =>
-      <li key={device.id}><span><strong>{device.name}</strong> <span className="fine-print">{device.login}, paired {new Date(device.pairedAt).toLocaleString()}</span></span>
+      <li key={device.id}><span><strong>{device.name}</strong> <span className="fine-print">{device.login}, paired {dayTime(device.pairedAt)}</span></span>
         {confirmRevoke === device.id ? <span className="button-row">
           <button type="button" className="danger" disabled={busy} onClick={() => void run(() => sdk.application.phone.revoke(device.id), "The phone wasn't unpaired.").then(() => setConfirmRevoke(null))}>Unpair now</button>
           <button type="button" disabled={busy} onClick={() => setConfirmRevoke(null)}>Cancel</button></span> :

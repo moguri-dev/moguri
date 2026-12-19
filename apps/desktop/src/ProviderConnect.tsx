@@ -1,6 +1,7 @@
 import type { MoguriSdk, ProviderState } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { ProviderCard, providerStatus } from "./ProviderLogo.tsx";
+import { clockTime } from "./times.tsx";
 
 export function ProviderConnect({ provider, run, client }: {
   provider: ProviderState; run: (action: () => Promise<unknown>) => Promise<void>; client: MoguriSdk;
@@ -27,7 +28,7 @@ export function ProviderConnect({ provider, run, client }: {
           <button className="primary" disabled={!enabled} onClick={() => void run(() => window.moguri.openExternal(provider.login!.url))}>Open GitHub</button>
           <button className="quiet" onClick={() => void run(() => client.command({ type: "provider.cancel" }))}>Cancel sign-in</button>
         </div>
-        <p className="fine-print">Waiting for authorization. Expires at {new Date(provider.login.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.</p>
+        <p className="fine-print">Waiting for authorization. Expires at {clockTime(provider.login.expiresAt)}.</p>
       </div>}
       {copilot.diagnostic && <Alert as="p" className="inline-error" role="status">{copilot.diagnostic}</Alert>}
     </>}

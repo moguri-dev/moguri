@@ -25,6 +25,8 @@ commits, publishes the draft PR and follows CI and reviews. Optional
 [pull request automation](architecture/pr-automation.md), off by default with
 per-repository overrides, reruns CI jobs that failed for transient reasons after
 checking GitHub Status, and resolves base conflicts while keeping both sides' features.
+**Code change** can detach a pull request from its chat, by hand or, if you turn it
+on, automatically once it merges.
 Optional [Claude Agent, Codex Agent, Antigravity Agent and Gemini CLI Agent](architecture/agent-harnesses.md)
 sessions run your own installed Claude Code, Codex, Antigravity CLI or Gemini CLI
 with your own sign-in, while Moguri approves their tool calls and keeps the
@@ -83,8 +85,9 @@ first, the group shows per-repository preparation, and a group chat's menu
 adds another repository (D92). Fuzzy
 session/settings search and compact settings controls share the
 [session reliability contract](architecture/session-reliability.md).
-The [Dashboard](setup.md#workspace-experience-and-skill-gateway) follows
-active sessions and opens their exact conversations. Its
+The [Dashboard](setup.md#workspace-experience-and-skill-gateway) starts with what
+needs attention, active sessions and usage. Each part loads on its own and keeps
+its last data, with the time, when it can't update. Its
 Overview page answers where cost and tokens went and whether work merged; its
 [Live](architecture/session-analytics.md) page draws running and
 recent turns on a zoomable lane timeline, kept in memory for an hour only. Project settings select
@@ -142,6 +145,13 @@ Closing or quitting the desktop app saves unsent drafts and open queued-prompt
 edits first. Chats a quit, restart or crash interrupted can be
 [continued](architecture/interrupted-sessions.md) one by one, all at once,
 or automatically after every restart.
+
+A chat can wait for a pull request's or commit's checks, a workflow run, a
+release or a time. Moguri does the waiting, also across a restart, and resumes
+the chat with every check's name, conclusion and link. **Automations / Waiting**
+and the chat itself show each wait with its state, its link and **Cancel**.
+Every prompt tells the model the local date, time and zone. See
+[waits, timers and the clock](setup.md#waits-timers-and-the-clock).
 
 [Automations](architecture/automations.md) run a prompt or a declarative
 workflow of prompts and repository-trusted scripts once, every N minutes, daily
@@ -299,6 +309,10 @@ duplicates or silent fallback. The same availability gates `/model`, routing and
 new calls. Disabling the selected model requires a fresh selection, even after
 re-enabling. [Provider/model controls](setup.md#provider-and-model-availability).
 
+**Plan usage** shows what is left of your Claude, Codex and other agent
+subscriptions as one circle beside the profile, with each limit and its reset
+time on a click or with `/usage`. [Plan usage](setup.md#plan-usage)
+
 Isolated **profiles** use immutable SDK clients over the same local authority.
 Desktop's profile selector, TUI **F8** and CLI `--profile ID` preserve separate
 accounts, projects, drafts, memory and artifacts. Global environment policy,
@@ -396,9 +410,9 @@ The [workspace experience](architecture/workspace-experience.md) adds
 chart-first **My work, Usage, Cost and Velocity** dashboard pages and a
 profile-private **skill gateway** for local folders and refreshed remote
 archives. Settings use compact information/copy controls and contain Artifacts,
-Candidates and unified Sandbox management. Suggestions offers global local
-usage-gap checks; `/suggestions` defaults to the current project's scope.
-My work also has the [configured GitHub attention inbox](architecture/my-work.md),
+Candidates and unified Sandbox management. Ask Moguri reviews past
+prompts after you agree; `/suggestions` starts with the current project.
+My work also has the [GitHub section](architecture/my-work.md) for repositories you add,
 with explicit refresh rather than a recurring scheduler.
 Model generation still requires exact source review.
 Alerts have a dismissible X without clearing the underlying work or draft.
@@ -545,7 +559,11 @@ local-folder import or explicit repository clone. General conversations live
 under **Chats**. `/suggestions` previews scoped prior prompts before model analysis;
 **ask Moguri** opens a chat about Moguri itself, working in a private copy of
 the docs and code bundled with the app (no project folder, any harness); the
-desktop also opens a new one when no non-Kanban chat is left to select.
+desktop also opens a new one when no non-Kanban chat is left to select. It reads
+redacted diagnostics to find what isn't working and drafts a bug report you edit
+and open on GitHub yourself.
+Pushes use SSH by default; **Git pushes** in Settings picks SSH, HTTPS or the
+`gh` CLI, globally and per project, and never falls back to another method.
 `/meta` opens a settings chat whose changes require exact human review.
 The session header's **play button** runs the project's run script in a
 terminal; project settings suggest one from package.json, Makefile, Python,
@@ -583,7 +601,8 @@ commands, enforced read-only sessions and parallel question-only side chats.
 Opening Side chat immediately gives the same composer, model/thinking controls
 and voice input with captured main-chat context, permanently read-only.
 Hold **Ctrl+Space** to dictate locally: words stream into the textbox and release
-flushes them without sending. The microphone button instead uses click-to-record,
+flushes them without sending. The microphone opens at once, and words spoken while
+the speech model is still loading are kept. The microphone button instead uses click-to-record,
 click-again-to-confirm, never press-and-hold. Session names and settings support fuzzy search.
 Desktop embeds **Ghostty** through `ghostty-web`, alongside local diffs, plans,
 isolated browser previews, linked PRs and Insights. Double-click a session to
@@ -610,8 +629,12 @@ Stainless integration is on, agent browser automation through the `playwright`
 tool runs in Stainless instead of Chromium, or stops before launching when
 Stainless is not ready ([Stainless](architecture/stainless.md)).
 
-Attachments stay compact in the composer/chat. Clicking an image opens the
-large, uncropped viewer without changing captured context.
+Attachments stay compact in the composer/chat. A chip appears as soon as you
+choose something, and the content loads in the background while you keep typing.
+Clicking an image opens the large, uncropped viewer, where **Copy image** puts
+the image itself on the clipboard. An image you haven't sent yet can also be
+marked up in black or white with a pen or an arrow; sent images never change
+([details](setup.md#image-copy-and-mark-up)).
 
 Project-free sessions can open private HOME consoles without granting model
 workspace access. Project-free Autonomous cannot invent workspace access, and side
@@ -785,7 +808,7 @@ and [Phase 0 evidence and remaining release blockers](architecture/phase-zero.md
 The [session workspace contract](architecture/session-workspace.md) records
 Ghostty qualification, deletion/recovery and project-policy boundaries.
 The [engagement contract](architecture/engagement.md) records OAuth,
-project-free isolation, suggestions, reviewed configuration and notifications.
+project-free isolation, past prompt reviews, reviewed configuration and notifications.
 The [runtime foundation](architecture/runtime-foundation.md) records local
 models/defaults and the genuine SendBox qualification blocker; [typed inputs](architecture/context-inputs.md)
 records snapshot consent and image/source boundaries.
@@ -818,6 +841,6 @@ narrows the rail to the pages with a match. See
 [Settings rail structure](design.md#settings-rail-structure).
 
 The phone gateway (SDK D86) lets a paired phone on your tailnet send prompts,
-approvals, answers and stop through the bundled mobile web app, published by
+approvals, answers and stop, and show a chat's panes, through the bundled mobile web app, published by
 Tailscale Serve. Configure it in **Settings / Integrations / Phone** or with
 `/phone`; see [Phone gateway](setup.md#phone-gateway).

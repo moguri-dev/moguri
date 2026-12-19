@@ -37,9 +37,23 @@ this page keeps the full detail.
   (at most two per round, once per head); if the same checks fail again after a fix, the next turn asks you
   instead of retrying. The PR must track the worktree's current branch.
 - **Suggest skill improvements** is the same switch as Skills / Optional evolution (default off). Proposals
-  appear in Suggestions with a notification; approving installs a disabled copy.
+  appear in Capabilities with a notification; approving installs a disabled copy.
 - These turns use the chat's model, Env, autonomy, approvals and budget. They never merge, force-push,
   rebase shared history or delete branches. See [session lifecycle](../architecture/session-lifecycle.md).
+
+## Git pushes
+
+- **Push with** chooses Git over SSH (default), Git over HTTPS or the GitHub CLI (`gh`) for every push by agents and
+  by Moguri: branch pushes, pull requests, checkpoints and publications. It saves immediately.
+- A project can override it in **Settings / Project**. "Use default" follows this setting again.
+- Moguri passes the choice to each Git command and leaves the repository's remotes and configuration alone. Fetches
+  keep the address the repository has, except for a remote whose explicit `pushurl` equals its fetch address: Git has
+  no push-only rule for that case, so it also fetches with the chosen method. Credentials stay with Git, the SSH agent or `gh`.
+- A missing key, host key, credential helper or `gh` login stops the push with a message that names it. No other
+  method is tried.
+- Upgrade: a project that pushed over HTTPS before this setting existed gets HTTPS as its own choice. Choose "Use
+  default" there to move it to SSH.
+- The review of a push shows the method and the address it uses.
 
 ## Pull request automation
 
@@ -59,6 +73,9 @@ this page keeps the full detail.
 - **Repository exceptions** lists each repository that overrides a default, with its effective value and **Open
   settings**.
 - Neither flag grants merge, force-push, rebase or sign-in. See [pull request automation](../architecture/pr-automation.md).
+- **Detach pull requests when they merge** takes a linked pull request off its chat once it merges, off by default.
+  Nothing changes on GitHub or in the worktree. Pull requests that had already merged stay; use **Detach PR** in Code
+  change for those. Archiving merged chats and the dashboard's merged count still work.
 
 ## PR tour
 

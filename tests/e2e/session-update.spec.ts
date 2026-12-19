@@ -201,12 +201,20 @@ test("dropping a project on another names a folder, starts a captured multi-repo
     await expect(page.getByRole("region", { name: "Model task plan", exact: true })).toContainText("No task plan.");
     await expect(page.getByRole("button", { name: "Open workspace plan file", exact: true })).toHaveCount(0);
     await page.getByRole("navigation", { name: "Sidebar panels", exact: true }).getByRole("button", { name: "Terminal", exact: true }).click();
-    await expect(page.getByRole("combobox", { name: "Terminal repository", exact: true })).toHaveValue("");
-    expect(fixture.service.controller.snapshot().terminals.filter((terminal) => terminal.sessionId === created.id)).toHaveLength(0);
+    // The choice made in Files stays for the whole chat, so this opens that repository's console and no other.
+    await expect(page.getByRole("combobox", { name: "Terminal repository", exact: true })).toHaveValue(fixture.session().projectId!);
+    await expect.poll(() => fixture.service.controller.snapshot().terminals.filter((terminal) => terminal.sessionId === created.id).map((terminal) => terminal.binding?.root))
+      .toEqual([created.repositories!.find((repository) => repository.projectId === fixture.session().projectId)!.root.root]);
     await page.getByRole("navigation", { name: "Sidebar panels", exact: true }).getByRole("button", { name: "Code change", exact: true }).click();
+    await page.getByRole("dialog", { name: "Close terminal pane", exact: true }).getByRole("button", { name: "Hide terminal", exact: true }).click();
     const change = page.getByRole("region", { name: "Session code change", exact: true });
     await expect(change).toHaveAttribute("data-code-change", "changes");
-    await expect(change.getByRole("combobox", { name: "Changes repository", exact: true })).toHaveValue("");
+    const changed = change.getByRole("combobox", { name: "Changes repository", exact: true });
+    await expect(changed).toHaveValue(fixture.session().projectId!);
+    await changed.focus(); await changed.selectOption(added.id!); await expect(changed).toBeFocused();
+    await page.getByRole("navigation", { name: "Sidebar panels", exact: true }).getByRole("button", { name: "Files", exact: true }).click();
+    await expect(repositories).toHaveValue(added.id!);
+    await expect(page.getByRole("region", { name: "Bound workspace files", exact: true })).not.toContainText("fixture.txt");
     await expect(change.locator(".code-change-pr-link")).toHaveCount(0);
     await page.getByRole("button", { name: "Projects menu", exact: true }).click();
     await page.getByRole("menuitem", { name: "Collapse all groups", exact: true }).click();

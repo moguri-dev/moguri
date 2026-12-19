@@ -217,8 +217,8 @@ development-signing limitations remain.
 
 ## Global and session sidebar placement
 
-Protocol 60 leaves the **left** resources as Dashboard, Suggestions and
-Automations, removing Global Terminal. Artifacts/Candidates/Sandbox move to Settings. Code change
+The **left** resources are Dashboard, Inbox, Automations, Capabilities and
+Artifacts; protocol 60 removed Global Terminal. Artifacts/Candidates/Sandbox move to Settings. Code change
 and Work item belong to the **right**, following the selected session; an existing
 linked PR remains accessible without a new linking/write workflow. Automations
 and the issue-link panel are placeholders, not scheduled work or provider-write authority. The

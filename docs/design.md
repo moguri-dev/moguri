@@ -123,7 +123,7 @@ Every Settings page follows one anatomy so pages read alike:
 | Element | Rule |
 | --- | --- |
 | Page title | Each page opens with its group name as the page title (22px). Every item is a section below it, separated by a divider, with its own 16px title; subsections are `h3`, detail groups `h4`/`h5`. |
-| Scope control | A section that acts on a chosen chat (Artifacts, Candidates, Sandbox, Skills) shows its source-chat select on its title row, right-aligned, like the Suggestions scope. It never sits above the title. |
+| Scope control | A section that acts on a chosen chat (Artifacts, Candidates, Sandbox, Skills) shows its source-chat select on its title row, right-aligned. It never sits above the title. |
 | Column | Fields, editors, cards, tables and warnings share one 850px column; running text keeps a 76ch measure. Single-line inputs and selects stop at 480px; text editors use the full column. |
 | Groups | A fieldset with a `legend` is a titled card (subtle surface, 10px radius; nested cards use the main surface). A fieldset without a legend is an invisible wrapper. A titled group that carries its own information button stays unboxed so the title lines up with the button. |
 | Disclosures | In Settings, every `details` is a bordered row: its label on the left and a visible Show/Hide pill on the right; the opened content sits inside the same card. Elsewhere disclosures use one rotating chevron, and rows with their own chevron or folder icon opt out. |

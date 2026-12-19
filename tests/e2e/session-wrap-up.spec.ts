@@ -9,7 +9,7 @@ import { ciTime } from "../fixtures/time-scale.ts";
 const require = createRequire(import.meta.url);
 test.skip(process.platform !== "darwin", "Wrap-up settings and suggestions use generated hidden macOS windows.");
 
-test("wrap-up switches save immediately and a suggested skill improvement is reviewed in Suggestions", async () => {
+test("wrap-up switches save immediately and a suggested skill improvement is reviewed in Capabilities", async () => {
   test.setTimeout(ciTime(60_000));
   const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();
   const settings = () => sdk.getState().snapshot!.settings.values;
@@ -23,16 +23,16 @@ test("wrap-up switches save immediately and a suggested skill improvement is rev
     const page = await app.firstWindow(), errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const nav = page.getByRole("navigation", { name: "Profile resources", exact: true });
-    await expect(nav.getByRole("button", { name: "Suggestions", exact: true })).toHaveAccessibleDescription("1 suggested improvement to review");
-    await nav.getByRole("button", { name: "Suggestions", exact: true }).click();
-    const proposals = page.getByRole("region", { name: "Suggested skill improvements", exact: true });
+    await expect(nav.getByRole("button", { name: "Capabilities", exact: true })).toHaveAccessibleDescription("1 suggested improvement to review");
+    await nav.getByRole("button", { name: "Capabilities", exact: true }).click();
+    const proposals = page.getByRole("region", { name: "Proposals waiting for review", exact: true });
     await proposals.getByRole("button", { name: "Review skill generated-style", exact: true }).click();
     await expect(proposals.locator("pre")).toContainText("Prefer small typed functions.");
     const approve = proposals.getByRole("button", { name: "Approve disabled", exact: true });
     await expect(approve).toBeDisabled();
-    await proposals.getByLabel("I reviewed this content. Approving it doesn't let it run.").check();
+    await proposals.getByLabel("I reviewed this exact source. Approving it doesn't run it.").check();
     await approve.click();
-    await expect(proposals).toHaveCount(0);
+    await expect(proposals.getByRole("status")).toContainText("is installed and off");
     await expect.poll(() => sdk.getState().snapshot!.registry.some((entry) => entry.name === "generated-style" && entry.kind === "skill" && !entry.enabled)).toBe(true);
 
     await openSettingsSection(page, "GitHub");

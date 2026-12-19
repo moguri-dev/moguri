@@ -3,7 +3,7 @@ import type { MoguriSdk, Session, Snapshot } from "@moguri-dev/sdk";
 import { AgentTerminal } from "./AgentTerminal.tsx";
 import { GhosttyTerminal } from "./GhosttyTerminal.tsx";
 import { Tooltip } from "./Tooltip.tsx";
-import { RepositoryPicker } from "./RepositoryPicker.tsx";
+import { RepositoryPicker, useSessionRepository } from "./RepositoryPicker.tsx";
 import type { TerminalCommand } from "./run-command.ts";
 
 export function SessionTerminal({ sdk, session, snapshot, active, visible, autoStart, showAgent = false, onAutoStartHandled, command = null, onCommandHandled, openAgent }: {
@@ -17,7 +17,7 @@ export function SessionTerminal({ sdk, session, snapshot, active, visible, autoS
     setSelected("agent"); onAutoStartHandled?.();
   }, [showAgent, onAutoStartHandled]);
   useEffect(() => { if (command) setSelected("user"); }, [command?.id]);
-  const [repository, setRepository] = useState("");
+  const [repository, setRepository] = useSessionRepository(session);
   // Kept here so switching to Agent and back still types a Run command into the console the user had selected.
   const [consoleId, setConsoleId] = useState<string | null>(null);
   const root = session.repositories?.find((value) => value.projectId === repository)?.root.root;

@@ -1,4 +1,4 @@
-import type { ArtifactExport, BrowserState, Connection, SkillSource } from "@moguri-dev/sdk";
+import type { ArtifactExport, BrowserState, Connection, Proposal, SkillSource } from "@moguri-dev/sdk";
 import type { CliInstallationRequest, CliInstallationStatus } from "./cli-installation.ts";
 import type { StartupContext } from "./startup-cache.ts";
 import type { RendererTrayAction } from "./tray-menu.ts";
@@ -44,7 +44,7 @@ export interface DesktopBridge {
   trashArtifacts(profileId: string, projectId: string | null, paths: string[]): Promise<{ path: string; trashed: boolean; error?: string }[]>;
   globalSkillSources(profileId: string): Promise<Array<Extract<SkillSource, { kind: "local" }>>>;
   createGlobalSkillFolder(profileId: string, id: string): Promise<Extract<SkillSource, { kind: "local" }>>;
-  audioPermission(input: { profileId: string; purpose: "capture" | "devices"; sessionId?: string; jobId?: string }): Promise<string>;
+  audioPermission(input: { profileId: string; purpose: "capture" | "devices"; sessionId?: string }): Promise<string>;
   audioPermission(input: { profileId: string; purpose: "standby"; sessionId: string }): Promise<string | null>;
   releaseAudioPermission(id: string): Promise<void>;
   onAudioStop(listener: () => void): () => void;
@@ -52,7 +52,7 @@ export interface DesktopBridge {
   previewNotificationSound(profileId: string, kind: "needs-input" | "completed", soundId: string): Promise<{ requested: boolean }>;
   onNotificationAudio(listener: (profileId: string, audio: string) => void): () => void;
   onNavigateInbox(listener: (attentionId: string, profileId: string) => void): () => void;
-  onNavigateSuggestions(listener: (profileId: string) => void): () => void;
+  onNavigateProposal(listener: (kind: Proposal["kind"], profileId: string) => void): () => void;
   onTrayAction(listener: (action: RendererTrayAction, profileId: string) => void): () => void;
   takeTrayAction(): Promise<{ action: RendererTrayAction; profileId: string } | null>;
   onNativeError(listener: (profileId: string, message: string) => void): () => void;
@@ -64,6 +64,8 @@ export interface DesktopBridge {
   installUpdate(id: string, expectedDigest: string): Promise<void>;
   onUpdateAvailable(listener: (id: string, version: string) => void): () => void;
   copyText(text: string): Promise<void>;
+  /** Puts one base64 PNG on the clipboard as an image. */
+  copyImage(png: string): Promise<void>;
   /** Tells the main process why the window refuses to close: drafts are saving, or an explicit-save edit is open. */
   unloadBlocked(reason: "drafts" | "edits"): void;
   /** Reports whether drafts saved before closing; on success the original close or quit continues. */

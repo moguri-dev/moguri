@@ -287,10 +287,16 @@ also rejects cancellation-before-admission races. IDs never identify commands,
 model calls, permission grants or durable work; cancellation cannot replay or
 refund any of those. Missing acknowledgement is an explicit client error.
 
-Global suggestions preview profile-wide usage gaps and bounded prior prompts
-without creating a hidden chat or calling a model. Selecting a chat narrows the
+**Review my past prompts** previews usage gaps and bounded prior prompts
+without creating a hidden chat or calling a model. Choosing a project narrows the
 scope. Sending excerpts still requires review of the exact source digest.
 Generated advice cannot apply configuration or authenticate anything.
+
+Every dashboard part reads through the SDK's `useLiveQuery` (SDK D107): one
+request at a time, one follow-up for many changes, the last answer kept with its
+time, and its own error and retry. A changed range, project or profile starts
+over; a changed session only asks for a fresh read. `DashboardLoad.tsx` words the
+load state and `DashboardWork.tsx` chooses what needs attention.
 
 Dashboard pages are two work queues, My work and Dependencies, then the
 insight pages Overview, Usage & cost, Tools & MCP, Velocity and Live (#136).
@@ -304,7 +310,7 @@ project, project-free or unattributed) and models, the most failing tools and
 MCP servers, languages edited, skills used and the slowest first output. The
 session, workspace, language, skill and PR-outcome lists come from the
 service's `dashboard.overview` `insights` (SDK protocol 129). Deltas come from a
-second authoritative `dashboard.overview` / `telemetry.operations` query for
+second `dashboard.overview` / `telemetry.operations` query for
 the previous range; a missing or zero baseline reads "No baseline", never 0%.
 Merged work counts only sessions with a linked PR, by its last observed state.
 Tools & MCP lists every tool/MCP group from `telemetry.operations` ordered by
@@ -353,9 +359,9 @@ is hidden and `.app-shell` carries `data-service-status`. Copilot connection
 status is shown only in Settings / Models / Providers, not the left sidebar.
 
 An empty Ask Moguri chat (D90; detected by its project-free home folder in
-`moguri-reference/<VERSION>`) shows starter prompts grouped as "Improve my
-setup" and "Learn Moguri". Choosing one only fills the composer; the user
-edits and sends it. Starters are renderer-only and add no service API,
+`moguri-reference/<VERSION>`) shows starter prompts grouped as "Fix a
+problem", "Improve my setup" and "Learn Moguri". Choosing one only fills the composer; the user
+edits and sends it. **Review my past prompts** opens its own dialog. Starters are renderer-only and add no service API,
 durable field or protocol change.
 
 Code change opens on the last read it showed in this renderer. The linked

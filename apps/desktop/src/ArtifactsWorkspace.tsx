@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { messageLinks, sessionTitle, type ArtifactFile, type ArtifactLibrary, type Attachment, type MoguriSdk, type RetainedArtifact, type Snapshot } from "@moguri-dev/sdk";
 import { Icon } from "./Icon.tsx";
 import { Alert } from "./Alert.tsx";
-import { ContextImage } from "./ContextAttachments.tsx";
+import { AttachmentPreview, ContextImage } from "./ContextAttachments.tsx";
 import type { SettingsTab } from "./SettingsPanel.tsx";
+import { dayTime } from "./times.tsx";
 
 const filters = [
   { id: "all", label: "All" }, { id: "builds", label: "Builds and installers" }, { id: "documents", label: "Documents" },
@@ -38,7 +39,7 @@ export function ArtifactsWorkspace({ sdk, snapshot, initialProjectId, openSessio
   const owners: (string | null)[] = all ? [...projects.map((value) => value.id), null] : [projectId], ownersKey = JSON.stringify(owners);
   const [library, setLibrary] = useState<{ key: string; values: ArtifactLibrary[] } | null>(null), [loading, setLoading] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [filter, setFilter] = useState<Filter>("all"), [query, setQuery] = useState(""), [limit, setLimit] = useState(PAGE), [revision, setRevision] = useState(0);
-  const [preview, setPreview] = useState<string | null>(null);
+  const [preview, setPreview] = useState<string | null>(null), [opened, setOpened] = useState<string | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set()), [confirming, setConfirming] = useState<Item[] | null>(null), [deleting, setDeleting] = useState(false);
   const projectOf = (id: string | null) => id === null ? undefined : snapshot.projects.find((value) => value.id === id);
   /** Saved notes and files outside a workspace folder's own read-only checkout can be deleted; chat images and links are conversation history. */
@@ -187,8 +188,10 @@ export function ArtifactsWorkspace({ sdk, snapshot, initialProjectId, openSessio
           <span className="artifact-select-placeholder" aria-hidden="true" />}<Icon name={item.icon} />
         <div className="artifact-item-body"><strong title={item.name}>{item.name}</strong><small className="path">{item.detail}</small>
           <small>{all && `${ownerLabel(snapshot, item.projectId)} / `}{session ? <button type="button" className="quiet" onClick={() => void openSession(session.id)}>{sessionTitle(session)}</button> :
-            <span>{item.sessionId ? "Chat removed" : "No linked chat"}</span>} / <time dateTime={item.when}>{new Date(item.when).toLocaleString()}</time></small>
-          {item.type === "image" && preview === item.key && item.sessionId && <div className="artifact-preview"><ContextImage sdk={sdk} sessionId={item.sessionId} attachment={item.attachment} /></div>}</div>
+            <span>{item.sessionId ? "Chat removed" : "No linked chat"}</span>} / <time dateTime={item.when}>{dayTime(item.when)}</time></small>
+          {item.type === "image" && preview === item.key && item.sessionId && <div className="artifact-preview">
+            <button type="button" className="inline-media-open" aria-label={`Open image ${item.name}`} onClick={() => setOpened(item.key)}><ContextImage sdk={sdk} sessionId={item.sessionId} attachment={item.attachment} /></button>
+            {opened === item.key && <AttachmentPreview sdk={sdk} sessionId={item.sessionId} attachment={item.attachment} close={() => setOpened(null)} />}</div>}</div>
         <div className="artifact-item-actions">
           {item.type === "file" && <button type="button" onClick={() => void reveal(item)}>Show in Finder</button>}
           {item.type === "image" && <button type="button" aria-expanded={preview === item.key} onClick={() => setPreview((value) => value === item.key ? null : item.key)}>{preview === item.key ? "Hide" : "Preview"}</button>}

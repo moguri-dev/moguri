@@ -120,11 +120,12 @@ test("Ghostty recovers the same console by itself after transient read and input
   const fixture = await setupFixture({ platform: { terminal: program } }), sdk = await new MoguriSdk(fixture.service.connection).ready();
   const app = await launch(join(fixture.directory, "state")), manager = fixture.service.controller.platform.sessions.terminals;
   const read = manager.read.bind(manager), original = manager.input.bind(manager);
-  let failReads = 0, failInputs = 0, reconciled = 0;
+  let failReads = 0, failInputs = 0, reconciled = 0, held: (() => void)[] | null = null;
+  const release = () => { const waiting = held ?? []; held = null; for (const resume of waiting) resume(); };
   const reconcile = manager.reconcile.bind(manager), received: string[] = [];
   try {
     const page = await app.firstWindow(), failures: string[] = []; page.on("pageerror", (error) => failures.push(error.message));
-    manager.read = async (...args) => { if (failReads > 0) { failReads--; throw new Error("Generated console disconnection."); } return read(...args); };
+    manager.read = async (...args) => { if (failReads > 0) { failReads--; throw new Error("Generated console disconnection."); } if (held) await new Promise<void>((resume) => held!.push(resume)); return read(...args); };
     manager.reconcile = async (...args) => { reconciled++; return reconcile(...args); };
     manager.input = async (request) => {
       if (request.action === "input" && failInputs > 0) { failInputs--; throw new Error("Generated input disconnection."); }
@@ -140,12 +141,18 @@ test("Ghostty recovers the same console by itself after transient read and input
     await expect(panel).not.toContainText("Reconnecting automatically");
     expect(reconciled).toBeGreaterThanOrEqual(1);
     await expect(input).toHaveAttribute("aria-disabled", "false");
+    // The input fails while a read is in flight. That read must not continue beside the recovery read.
+    held = []; await expect.poll(() => held!.length).toBe(1);
     failInputs = 1;
     await input.focus(); await page.keyboard.type("X");
     await expect.poll(() => failInputs).toBe(0);
     await expect(panel).toContainText("Reconnecting automatically");
+    await expect.poll(() => held!.length).toBe(2);
+    release();
     await expect(panel).not.toContainText("Reconnecting automatically");
     await expect(input).toHaveAttribute("aria-disabled", "false");
+    held = []; await expect.poll(() => held!.length).toBeGreaterThan(0);
+    await page.waitForTimeout(600); expect(held).toHaveLength(1); release();
     await input.focus(); await page.keyboard.type("GENERATED_AFTER_DISCONNECT");
     await expect.poll(async () => (await sdk.terminal.read(terminal.id)).data).toContain("GENERATED_AFTER_DISCONNECT");
     expect(received.join("")).toBe("GENERATED_AFTER_DISCONNECT");
@@ -160,5 +167,5 @@ test("Ghostty recovers the same console by itself after transient read and input
     const actual = await sdk.terminal.read(terminal.id);
     expect(actual.terminal.pid).toBe(terminal.pid); expect(fixture.service.controller.snapshot().terminals).toHaveLength(1);
     expect(failures).toEqual([]); expect(fixture.requests).toHaveLength(0);
-  } finally { manager.read = read; manager.input = original; manager.reconcile = reconcile; sdk.disconnect(); await app.close(); await fixture.close(); }
+  } finally { release(); manager.read = read; manager.input = original; manager.reconcile = reconcile; sdk.disconnect(); await app.close(); await fixture.close(); }
 });

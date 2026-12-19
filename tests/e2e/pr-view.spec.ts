@@ -1,6 +1,7 @@
 import { _electron as electron, expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
+import { MoguriSdk } from "@moguri-dev/sdk";
 import { resolve } from "node:path";
 import { githubApplicationFixture } from "../github-workflows-fixture.ts";
 import { fixtureProvider } from "../fixture.ts";
@@ -27,10 +28,11 @@ test("a linked PR opens as tabs: reviewed edits, draft state, files with an agen
   f.addPull(12);
   await f.sdk.sessions.configure(f.sessionId, { ...f.session().controls, modelId: provider.modelId }, f.session().revision);
   const context = await f.sdk.github.project(f.scope);
-  for (const number of [11, 12]) {
+  const link = async (number: number) => {
     const source = await f.sdk.github.source(f.scope, { kind: "pull", repository: context.repository, account: context.account, accountId: context.accountId, number });
     await f.sdk.sessions.associatePr(f.sessionId, { ...source.source, expectedDigest: source.digest });
-  }
+  };
+  for (const number of [11, 12]) await link(number);
   const original = f.session().prUrl;
   const app = await electron.launch({ executablePath: require("electron"), args: ["."],
     env: { ...process.env, MOGURI_STATE_DIR: f.stateDir, MOGURI_TEST_WINDOW: "hidden" } });
@@ -77,6 +79,19 @@ test("a linked PR opens as tabs: reviewed edits, draft state, files with an agen
     await editor.getByRole("button", { name: "Review changes", exact: true }).click();
     await confirm();
     await expect(title).toContainText("Generated renamed pull request");
+
+    // An edit survives its pull request being detached elsewhere while another one stays linked; discarding it shows that one.
+    const second = pane.getByRole("region", { name: "Pull request 12", exact: true }), tabs = pane.getByRole("tablist", { name: "Session pull requests", exact: true }).getByRole("tab");
+    const twelve = f.session().prAssociations!.find((value) => value.pullRequest.number === 12)!.scope.url;
+    await tabs.filter({ hasText: "PR #12" }).click();
+    await second.getByRole("button", { name: "Edit title and description", exact: true }).click();
+    const kept = second.getByLabel("Title", { exact: true }); await kept.fill("Generated kept title");
+    await f.sdk.sessions.detachPr(f.sessionId, twelve);
+    await expect(tabs).toHaveCount(1); await expect(kept).toHaveValue("Generated kept title");
+    await second.getByRole("form", { name: "Edit pull request", exact: true }).getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(second).toHaveCount(0); await expect(title).toContainText("Generated renamed pull request");
+    await link(12); await expect(second).toBeVisible();
+    await tabs.filter({ hasText: "PR #11" }).click(); await expect(view).toBeVisible();
     await expect(editor).toHaveCount(0);
 
     await view.getByRole("button", { name: "Draft. Change pull request state", exact: true }).click();
@@ -184,6 +199,29 @@ test("a linked PR opens as tabs: reviewed edits, draft state, files with an agen
     await expect(pane.getByRole("button", { name: "New pull request", exact: true })).toBeVisible();
     await expect(pane.getByRole("listbox", { name: "Pull request", exact: true })).toHaveCount(0);
     expect(f.session().prUrl).toBe(original);
+
+    const automatic = pane.getByRole("switch", { name: "Detach pull requests when they merge", exact: true });
+    await expect(automatic).not.toBeChecked(); await automatic.click(); await expect(automatic).toBeChecked();
+    expect(f.service.controller.snapshot().settings.values.interactions.detachMergedPrs).toBe(true);
+    const pullTwelve = f.session().prAssociations!.find((value) => value.pullRequest.number === 12)!.scope.url;
+    await pane.getByRole("button", { name: "Detach PR #11", exact: true }).click();
+    await expect(pane.getByRole("status").filter({ hasText: "Pull request #11 was detached" })).toBeVisible();
+    await expect(switcher.getByRole("tab")).toHaveCount(1); await expect.poll(() => f.session().prUrl).toBe(pullTwelve);
+    // Text typed for another pull request blocks detaching here, and survives a detach that comes from elsewhere.
+    const detachTwelve = pane.getByRole("button", { name: "Detach PR #12", exact: true }), opener = pane.locator(".code-change-pr-link"); await expect(detachTwelve).toBeEnabled();
+    if (!await opener.evaluate((element) => (element as HTMLDetailsElement).open)) await opener.locator("summary").click();
+    await opener.getByRole("button", { name: "New pull request", exact: true }).click();
+    const newTitle = opener.getByLabel("Pull request title", { exact: true });
+    await newTitle.fill("Generated unsent title."); await expect(detachTwelve).toBeDisabled();
+    const other = await new MoguriSdk(f.service.connection).ready();
+    try { await other.sessions.detachPr(f.session().id, pullTwelve); } finally { other.disconnect(); }
+    await expect.poll(() => f.session().prUrl ?? null).toBe(null);
+    await expect(newTitle).toHaveValue("Generated unsent title.");
+    await opener.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(pane).toHaveAttribute("data-code-change", "changes"); await expect(pane).toContainText("No pull request is linked yet.");
+    await expect.poll(() => f.session().prDetached?.map((value) => [value.url, value.actor])).toEqual([[original, "user"], [pullTwelve, "user"]]);
+    await pane.getByText("Link or open a pull request", { exact: true }).click();
+    await expect(pane.getByRole("listbox", { name: "Pull request", exact: true })).toBeVisible();
     expect(errors).toEqual([]);
   } finally { await app.close(); await f.close(); await provider.close(); }
 });

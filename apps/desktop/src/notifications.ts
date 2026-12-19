@@ -1,6 +1,6 @@
-import { automationAttentionText, scriptReviewNeedsApproval, type Attention, type Snapshot, type StoredEvent } from "@moguri-dev/sdk";
+import { automationAttentionText, scriptReviewNeedsApproval, type Attention, type Proposal, type Snapshot, type StoredEvent } from "@moguri-dev/sdk";
 
-export interface Banner { id: string; sessionId: string | null; itemId?: string; inbox?: true; suggestions?: true; title: string; body: string; kind: Attention["kind"] }
+export interface Banner { id: string; sessionId: string | null; itemId?: string; inbox?: true; proposal?: Proposal["kind"]; title: string; body: string; kind: Attention["kind"] }
 export type NotificationTone = { sessionId: string; kind: "completed"; soundId: string } |
   { sessionId: string | null; kind: "needs-input"; soundId: string; attentionId: string };
 const bounded = (text: string, limit: number) => Array.from(text.replace(/[\x00-\x1f\x7f]/g, " ")).slice(0, limit).join("");
@@ -52,8 +52,8 @@ export class AttentionNotifier {
       if (event.event_type === "capability.proposed" && event.payload.proposal.actor === "model") {
         if (!preferences.os || focused) continue;
         const proposal = event.payload.proposal;
-        show({ id: `proposal:${proposal.id}`, sessionId: null, suggestions: true, kind: "bell", title: "Moguri",
-          body: `Suggested ${proposal.kind} improvement: ${bounded(proposal.name, 80)}. Review it in Suggestions.` });
+        show({ id: `proposal:${proposal.id}`, sessionId: null, proposal: proposal.kind, kind: "bell", title: "Moguri",
+          body: `Suggested ${proposal.kind} improvement: ${bounded(proposal.name, 80)}. Review it in Capabilities.` });
         continue;
       }
       if (event.event_type !== "attention.raised") continue;

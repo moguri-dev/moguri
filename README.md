@@ -76,9 +76,10 @@ read IDE login files.
   the OpenAI API, a ChatGPT account, Gemini, Vertex AI, Amazon Bedrock, Azure
   OpenAI, xAI, Mistral, Groq, DeepSeek, OpenAI-compatible endpoints and local
   models. **Kupo** can route a task across the models you configured.
-- **Autonomy you choose per session.** Manual (the default) asks before every
-  command and edit. Guided recommends, and you confirm. Autonomous and Autopilot
-  approve tools automatically within hard policy, which always wins.
+- **Autonomy you choose per session.** Manual (the default) asks before shell
+  commands and external tools, and edits project files without asking. Guided
+  recommends, and you confirm. Autonomous and Autopilot approve tools
+  automatically within hard policy, which always wins.
 - **Explicit execution boundaries.** Run on your Mac (Local), in a SendBox VM
   (Sandbox) or on your own SSH machine (Remote host). Moguri never silently falls
   back to Local.
@@ -181,7 +182,7 @@ flowchart LR
 | [moguri-tui](https://github.com/moguri-dev/moguri-tui) | `@moguri-dev/tui`: OpenTUI terminal UI and the `moguri` CLI, pins the SDK | Beta | npm package on GitHub Packages, a patch release on every merge |
 | [moguri-mobile-client](https://github.com/moguri-dev/moguri-mobile-client) | `@moguri-dev/mobile-client`: the phone web app (PWA) served by the phone gateway, pins the SDK | Alpha | npm package on GitHub Packages, released when a merged PR bumps its version |
 | [moguri](https://github.com/moguri-dev/moguri) (this repository) | Electron desktop app, product docs, end-to-end tests and packaging; pins the SDK, TUI and mobile client | Beta | DMG and Homebrew cask, released on every merge by the Auto release workflow (`scripts/release.sh` is the local fallback) |
-| [moguri-android](https://github.com/moguri-dev/moguri-android) | Kotlin WebView shell that loads the mobile client from your own phone gateway | Skeleton | Signed APK on GitHub releases from a `vX.Y.Z` tag |
+| [moguri-android](https://github.com/moguri-dev/moguri-android) | Android app: loads the mobile client from each paired computer and shows its notifications | Alpha | Signed APK on GitHub releases, when a merged PR bumps its version; installable with Obtainium |
 | [moguri.synctune.it](https://github.com/moguri-dev/moguri.synctune.it) | The [website](https://moguri.synctune.it): landing page, downloads, user guide and developer docs, with this repository's docs synced into `vendor/moguri/` | Live | GitHub Pages on every merge to `main` |
 | [.github](https://github.com/moguri-dev/.github) | Organization profile and project directory | Live | Organization profile |
 | [moguri-ios](https://github.com/moguri-dev/moguri-ios) | iOS app | Placeholder | Nothing yet |

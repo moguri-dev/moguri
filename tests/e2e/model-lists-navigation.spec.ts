@@ -115,7 +115,9 @@ test("with only a Kanban chat left, the desktop opens one new Ask Moguri chat in
   try {
     const page = await app.firstWindow();
     await expect(page.getByRole("heading", { name: "Ask Moguri anything", exact: true })).toBeVisible({ timeout: ciTime(20_000) });
-    const created = sdk.getState().snapshot!.sessions.filter((session) => !before.has(session.id));
+    const added = () => sdk.getState().snapshot!.sessions.filter((session) => !before.has(session.id));
+    await expect.poll(() => added().length).toBe(1);
+    const created = added();
     expect(created.map((session) => [session.projectId, session.homeRoot?.root.includes("moguri-reference")])).toEqual([[null, true]]);
     expect(created[0]!.id).not.toBe(board.id);
     await expect(page.getByText("Loading project Kanban...")).toHaveCount(0);

@@ -124,7 +124,7 @@ Text controls have an adjacent Save action. Neither search nor navigation
 discards edits or commits unrelated fields.
 
 The scrollable left navigation owns New and profile-wide Dashboard, Inbox,
-Suggestions and Automations. Global Terminal was removed in protocol 60;
+Automations, Capabilities and Artifacts. Global Terminal was removed in protocol 60;
 Automations now lists service-owned one-time schedules, not recurring/declarative
 workflows. Code change and Work item live in the right rail, bound to the selected
 session, not global resources. Independently retained

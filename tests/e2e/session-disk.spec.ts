@@ -28,6 +28,9 @@ test("the session disk shows a live usage bar in the sidebar and Settings, warns
     await expect.poll(async () => (await status()).disk?.status, { timeout: ciTime(10_000) }).toBe("ready");
     await expect(sidebar).toHaveAccessibleName("Session disk: 10.0 GB used of 50.0 GB, 40.0 GB free. Open Retention settings");
     await expect(sidebar.locator(".disk-usage-bar")).toHaveAttribute("data-disk-tone", "ready");
+    const row = await page.locator(".profile-actions").boundingBox(), bar = await sidebar.locator(".disk-usage-bar").boundingBox();
+    expect(bar!.y, "the bar is below the profile button").toBeGreaterThanOrEqual(row!.y + row!.height);
+    expect(bar!.width, "the bar spans the sidebar").toBeGreaterThan(row!.width * 0.8);
 
     space.freeBytes = 20 * GiB;
     await expect(sidebar).toHaveAccessibleName(/^Session disk: 30\.0 GB used of 50\.0 GB, 20\.0 GB free/, { timeout: ciTime(5000) });

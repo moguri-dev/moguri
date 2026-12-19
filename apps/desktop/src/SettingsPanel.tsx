@@ -27,6 +27,7 @@ import { listMicrophones, type MicrophoneChoice } from "./browser-audio.ts";
 import { ShortcutEditor } from "./ShortcutEditor.tsx";
 import { NotificationSettings } from "./NotificationSettings.tsx";
 import { ApplicationSettings } from "./ApplicationSettings.tsx";
+import { InstructionsSourceSettings, SettingsFileSettings } from "./PortableSettings.tsx";
 import { OtlpSettings } from "./OtlpSettings.tsx";
 import { StorageSettings } from "./StorageSettings.tsx";
 import { VirtualDiskSettings } from "./VirtualDiskSettings.tsx";
@@ -55,9 +56,11 @@ import { WebAllowlistPanel } from "./WebAllowlistPanel.tsx";
 import { PolicyHint, policyLocations, type PolicyFocusRequest } from "./PolicyHint.tsx";
 import { ReorderList } from "./ReorderList.tsx";
 import { Alert } from "./Alert.tsx";
+import { GitPushMethodField } from "./GitPushMethod.tsx";
 import { StainlessSettingsPanel } from "./StainlessPanel.tsx";
 import { PathField, localPath } from "./PathField.tsx";
 import { usePendingWork } from "./pending-work.ts";
+import { clockTime } from "./times.tsx";
 
 export type { SettingsTab } from "./settings-catalog.ts";
 const modelBoundary = (model: ModelInfo) => model.endpointBoundary === "loopback" ? "execution-host loopback" : "network/hosted";
@@ -67,7 +70,7 @@ const GROUP_SLUGS = Object.fromEntries(SETTINGS_GROUPS.map((group) => [group.lab
 /** Sections whose choices save as soon as they change. Written values (text, numbers, JSON) keep an explicit Save. */
 const harnessDefaults = (key: "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent") =>
   key === "claudeAgent" ? defaultClaudeAgentSettings() : key === "codexAgent" ? defaultCodexAgentSettings() : defaultAcpAgentSettings();
-type AutomaticSection = "scriptReview" | "compaction" | "appearance" | "memory" | "subagents" | "evolution" | "voice" | "retention" | "artifacts" | "notifications" | "kupo" | "permissions" | "lifecycle" | "shortcuts" | "sandboxManagement" | "budgets" | "toolPreferences" | "interactions" | "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent" | "chatTitles" | "wrapUp" | "prAutomation";
+type AutomaticSection = "git" | "scriptReview" | "compaction" | "appearance" | "memory" | "subagents" | "evolution" | "voice" | "retention" | "artifacts" | "notifications" | "kupo" | "permissions" | "lifecycle" | "shortcuts" | "sandboxManagement" | "budgets" | "toolPreferences" | "interactions" | "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent" | "chatTitles" | "wrapUp" | "prAutomation";
 export function SettingsPanel({ sdk, snapshot, session, project, configurationProjectId, selectConfigurationProject, restartOnboarding, initialTab = "general", policyFocus = null, artifactRequest = null, onArtifactRequestHandled = () => {}, onBack, onUnsavedChange, openTerminal, openSession, onSwitchProfile, prepareMaintenance }: {
   sdk: MoguriSdk; snapshot: Snapshot; session?: Session; project?: Project; initialTab?: SettingsTab; onBack: () => void; restartOnboarding: () => void; onUnsavedChange: (unsaved: boolean) => void; openTerminal: () => void; openSession: (id: string) => void;
   configurationProjectId: string | null; selectConfigurationProject: (id: string) => void;
@@ -84,6 +87,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
   const [integrationDirty, setIntegrationDirty] = useState(false);
   const [soundsBusy, setSoundsBusy] = useState(false);
   const [applicationBusy, setApplicationBusy] = useState(false);
+  const [settingsFileBusy, setSettingsFileBusy] = useState(false), [instructionsSourceDirty, setInstructionsSourceDirty] = useState(false);
   const [exportDirty, setExportDirty] = useState(false);
   const [storageBusy, setStorageBusy] = useState(false);
   const [updateBusy, setUpdateBusy] = useState(false);
@@ -179,7 +183,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
     return () => cancelAnimationFrame(frame);
   }, [policyFocus?.id, groupKey]);
   useEffect(() => { if (shows("memory")) { setOutput(""); setError(""); } }, [memoryKey, groupKey]);
-  const nonWebNestedDirty = projectDirty || repositoriesDirty || profileBudgetDirty || globalBudgetDirty || lineageDirty || lineageBusy || modelProfileDirty || modelProfileBusy || profilesDirty || sessionsDirty || integrationDirty || soundsBusy || applicationBusy || modelsBusy || capabilityBusy;
+  const nonWebNestedDirty = settingsFileBusy || instructionsSourceDirty || projectDirty || repositoriesDirty || profileBudgetDirty || globalBudgetDirty || lineageDirty || lineageBusy || modelProfileDirty || modelProfileBusy || profilesDirty || sessionsDirty || integrationDirty || soundsBusy || applicationBusy || modelsBusy || capabilityBusy;
   const otherNestedDirty = nonWebNestedDirty || webBusy || webDirty;
   const nestedDirty = otherNestedDirty || storageBusy || updateBusy || sandboxDraftDirty || resourceDirty || exportDirty;
   /** Shows an item's section: inside the open page it only scrolls; another page first needs nested edits saved. */
@@ -219,7 +223,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
   }, [activeGroup, tab, scrollRequest]);
   const railSection = inView && activeGroup.items.some((item) => item.id === inView) ? inView : tab;
   useEffect(() => { sqlGeneration.current++; setSql(null); }, [sdk, JSON.stringify(committed.integrations)]);
-  usePendingWork(saving || sandboxBusy || devicesBusy || lineageBusy || soundsBusy || applicationBusy || modelsBusy || capabilityBusy || webBusy);
+  usePendingWork(saving || settingsFileBusy || sandboxBusy || devicesBusy || lineageBusy || soundsBusy || applicationBusy || modelsBusy || capabilityBusy || webBusy);
   useEffect(() => { onUnsavedChange(dirty || saving || sandboxBusy || devicesBusy || nestedDirty); return () => onUnsavedChange(false); }, [dirty, saving, sandboxBusy, devicesBusy, nestedDirty, onUnsavedChange]);
   useEffect(() => () => deviceRequest.current?.abort(), [sdk, groupKey]);
   useEffect(() => {
@@ -481,6 +485,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
             onChange={(event) => change("user", event.target.value.trim() ? { ...draft.user, name: event.target.value } : {})} /></label>{saveButton("user", "Save your name")}</div>
           <button type="button" disabled={saving || dirty || nestedDirty} onClick={restartOnboarding}>Restart Getting started</button>
           <ApplicationSettings sdk={sdk} revision={snapshot.profileCatalogRevision ?? 0} onBusy={setApplicationBusy} />
+          <SettingsFileSettings sdk={sdk} revision={snapshot.profileCatalogRevision ?? 0} onBusy={setSettingsFileBusy} />
           <OtlpSettings key={sdk.profileId} sdk={sdk} configuration={snapshot.telemetryExport} disabled={dirty || saving || otherNestedDirty || updateBusy || storageBusy} onDirty={setExportDirty} />
           <UpdateSettings sdk={sdk} revision={snapshot.profileCatalogRevision ?? 0} disabled={dirty || saving || otherNestedDirty || storageBusy || exportDirty} onBusy={setUpdateBusy} prepareMaintenance={prepareMaintenance} /><SettingsHelp label="About profiles" target={<h3>Profiles</h3>}>Each profile owns its accounts, projects, instructions and appearance. Switching never moves running work or copies credentials.</SettingsHelp>
           <ProfileSwitcher key={sdk.profileId} sdk={sdk} snapshot={snapshot} disabled={dirty || saving || projectDirty || profileBudgetDirty || globalBudgetDirty || lineageDirty || lineageBusy || exportDirty} expanded={profilesExpanded} setExpanded={setProfilesExpanded} onSwitch={onSwitchProfile} onDirty={setProfilesDirty} /></>}</>;
@@ -593,7 +598,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
               <p className="fine-print">For a day after wrapping up, Moguri checks the PR every few minutes. It fixes a failing check once and asks you if the same failure comes back.</p>
               <label className="check-setting"><SettingsInput type="checkbox" role="switch" checked={draft.evolution.enabled} disabled={saving} onChange={(event) =>
                 automatic("evolution", { enabled: event.target.checked })} />Suggest skill improvements</label>
-              <p className="fine-print">When a skill used in the request was wrong or incomplete, Moguri proposes a fix. You review it in Suggestions; nothing installs on its own.</p>
+              <p className="fine-print">When a skill used in the request was wrong or incomplete, Moguri proposes a fix. You review it in Capabilities; nothing installs on its own.</p>
             </section>
             <PrAutomationDefaults values={draft.prAutomation} snapshot={snapshot} disabled={saving}
               onChange={(patch) => automatic("prAutomation", patch, false, DEFAULT_PR_AUTOMATION)}
@@ -601,6 +606,9 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
                 if (dirty || nestedDirty) { setError("Save or reload this settings edit before opening a repository's settings."); return; }
                 selectConfigurationProject(projectId); openSection("project");
               }} />
+            <label className="check-setting"><SettingsInput type="checkbox" role="switch" checked={draft.interactions.detachMergedPrs === true} disabled={saving}
+              onChange={(event) => automatic("interactions", { detachMergedPrs: event.target.checked })} />Detach pull requests when they merge</label>
+            <p className="fine-print">When a linked pull request merges, Moguri takes it off its chat. Nothing changes on GitHub or in the worktree, and you can link it again. Pull requests that had already merged stay.</p>
             <PrTourPromptSettings value={draft.prTour?.prompt} saved={committed.prTour?.prompt} snapshot={snapshot} disabled={saving}
               change={(prompt) => change("prTour", { prompt })}
               save={() => {
@@ -612,15 +620,19 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
                 if (dirty || nestedDirty) { setError("Save or reload this settings edit before opening a repository's settings."); return; }
                 selectConfigurationProject(projectId); openSection("project");
               }} />
+            <section aria-label="Git pushes">
+              <SettingsHelp label="About Git pushes" target={<h3>Git pushes</h3>}>Applies to every push by agents and by Moguri, whatever address the repository uses. Your repository's configuration isn't changed. A project can override this in its own settings.</SettingsHelp>
+              <GitPushMethodField value={draft.git?.pushMethod} disabled={saving} onChange={(pushMethod) => automatic("git", { pushMethod })} />
+            </section>
             <section aria-label="Branch names">
               <SettingsHelp label="About branch names" target={<h3>Branch names</h3>}>Applies to branches Moguri creates for new tasks, Kanban work and suggested worktrees. Existing branches keep their names.</SettingsHelp>
               <form className="branch-prefix-form" onSubmit={(event) => {
                 event.preventDefault();
                 if (!valid || prefix === saved) return;
-                void write({ ...committedValues.current, git: prefix ? { branchPrefix: prefix } : undefined }, () => setDraft((current) => ({ ...current, git: prefix ? { branchPrefix: prefix } : undefined })));
+                void write({ ...committedValues.current, git: { ...committedValues.current.git, branchPrefix: prefix || undefined } }, () => setDraft((current) => ({ ...current, git: { ...committedValues.current.git, branchPrefix: prefix || undefined } })));
               }}>
                 <label className="setting-field">Branch name prefix<SettingsInput aria-label="Branch name prefix" value={prefix} placeholder="yourname/" maxLength={60} spellCheck={false}
-                  onChange={(event) => change("git", { branchPrefix: event.target.value })} /></label>
+                  onChange={(event) => change("git", { ...draft.git, branchPrefix: event.target.value })} /></label>
                 <button type="submit" className="primary" aria-label="Save branch name prefix" disabled={saving || !valid || prefix === saved}>Save</button>
               </form>
               {!valid ? <Alert as="p" className="inline-error" role="alert">Use letters, numbers, ".", "_" and "-", with "/" between parts, such as yourname/ or team-.</Alert> :
@@ -861,6 +873,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
           <button onClick={() => void reset("startup")} aria-label="Restore profile startup defaults">Restore profile</button>
           <button disabled={dirty || saving || nestedDirty || !profileCatalog} onClick={() => void run(async () => { if (!profileCatalog) throw new Error("Load the actual global preference revision first."); await sdk.profiles.defaults({}, profileCatalog.globalDefaults.revision); return "Shared global startup defaults restored. Existing chats are unchanged."; })} aria-label="Restore global defaults">Restore global</button></>}</>;
       case "instructions": return <>{<><SettingsHelp label="More about this setting" target={<h2>Global user guidance</h2>}>Applies to every chat and project in this profile. Guidance can't change permissions or approve tools.</SettingsHelp><label className="setting-field">User guidance<SettingsTextarea aria-label="Global user guidance" value={draft.instructions} onChange={(event) => change("instructions", event.target.value)} /></label><div className="button-row">{saveButton("instructions", "Save user guidance")}<button onClick={() => void reset("instructions")} aria-label="Restore defaults for user guidance">Restore defaults</button></div>
+          <InstructionsSourceSettings sdk={sdk} revision={snapshot.profileCatalogRevision ?? 0} onBusy={setInstructionsSourceDirty} />
           <SettingsHelp label="More about this setting" target={<h3>Structured instruction templates</h3>}>Each field saves on its own and applies to new turns. Don't put secrets here.</SettingsHelp>
           <button type="button" onClick={() => change("guidance", { ...readinessGuidance, ...draft.guidance })} aria-label="Load starter for readiness into draft">Load starter</button>
           {GUIDANCE_GROUPS.map((group) => <section className="guidance-group" key={group.label} aria-label={group.label}><h3>{group.label}</h3>{group.fields.map(({ key, label }) => <div className="setting-editor" key={key}>
@@ -901,7 +914,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
             const tailMinutes = draft.lifecycle?.tailMinutes ?? 5;
             void write({ ...committedValues.current, lifecycle: { keepAwake: committedValues.current.lifecycle?.keepAwake ?? false, tailMinutes } }, () => {});
           }}>Save</button>
-          <p className="fine-print" role="status">Idle-sleep helper: {runtime?.power.status ?? "unobserved"}{runtime?.power.until ? ` until ${new Date(runtime.power.until).toLocaleTimeString()}` : ""}. {runtime?.power.diagnostic ?? "Closing the lid or sleeping manually still works."}</p>
+          <p className="fine-print" role="status">Idle-sleep helper: {runtime?.power.status ?? "unobserved"}{runtime?.power.until ? ` until ${clockTime(runtime.power.until)}` : ""}. {runtime?.power.diagnostic ?? "Closing the lid or sleeping manually still works."}</p>
           {runtime?.power.status === "failed" && <button onClick={() => void run(() => sdk.runtime.retryPower())} aria-label="Retry the owned idle-sleep helper">Retry</button>}
           <SettingsHelp label="More about this setting" target={<h3>Automatic retention</h3>}>Only finished sessions qualify; drafts, queued prompts, running subsessions or open consoles keep a session open. Both options start off, with a 7-day default.</SettingsHelp>
           <label className="check-setting"><SettingsInput type="checkbox" checked={draft.retention.confirmArchive ?? true} onChange={(event) => automatic("retention", { confirmArchive: event.target.checked })} />Confirm before archiving a session</label>
@@ -932,6 +945,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
       case "cache": return <>{<>{session && session.controls.env !== "Local" && <Alert as="p" tone="warning" className="settings-warning">This manages the Local project cache, not packages in the {envLabel(session.controls.env)} environment.</Alert>}<DependencyCachePanel key={`${project?.id}-${session?.workspaceId}`} sdk={sdk} project={project} workspaceId={session?.projectId === project?.id ? session?.workspaceId ?? undefined : undefined} /></>}</>;
       case "appearance": return <>{<><SettingsHelp label="About appearance" target={<h2>Appearance</h2>}>Dark is Moguri's default theme. System follows your operating system, and the terminal UI shares this choice.</SettingsHelp>
           <label className="setting-field">Theme<select aria-label="Theme" value={draft.appearance.theme} onChange={(event) => automatic("appearance", { theme: event.target.value === "light" ? "light" : event.target.value === "system" ? "system" : "dark" })}><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></label>
+          <label className="setting-field">Clock<select aria-label="Clock" value={draft.interactions.clock ?? "12h"} disabled={saving} onChange={(event) => automatic("interactions", { clock: event.target.value === "24h" ? "24h" : "12h" })}><option value="12h">12-hour</option><option value="24h">24-hour</option></select></label>
           <label className="setting-field">Color palette<select aria-label="Color palette" value={draft.appearance.palette ?? "moguri"} onChange={(event) => {
             const palette = themePalettes.find((palette) => palette.id === event.target.value);
             if (palette) automatic("appearance", { palette: palette.id });
