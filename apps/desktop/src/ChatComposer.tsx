@@ -151,6 +151,13 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
   const transcriptPreview = useDictationTranscript(client, session.id, transcript?.id);
   const voiceFinalizing = finishingVoice || dictation.state.phase === "transcribing" || Boolean(voiceJob?.progress?.startsWith("Finalizing"));
   const voicePreparing = voiceJob?.kind === "voice.record" && Boolean(voiceJob.progress?.startsWith("Preparing"));
+  // Listening is claimed only from the first real microphone audio, never from an admitted job or an opening device.
+  const listening = dictation.state.phase === "recording" || Boolean(voiceJob && voiceJob.id !== dictation.state.id && !voicePreparing);
+  const voiceStatus = dictation.state.cleanupPending ? "Original audio cleanup is unconfirmed. Retry discard before starting another microphone." :
+    dictation.state.phase === "transcribing" ? "Writing down the last words." :
+    dictation.state.phase === "starting" ? "Opening the microphone. Wait for Listening before you speak." :
+    dictation.state.phase === "recording" ? voiceJob?.progress?.startsWith("Streaming") ? "Listening." : "Listening. The speech model is still loading; your words are kept." :
+    voiceJob?.progress ?? "";
   const voiceShortcut = snapshot.settings.values.voice.shortcut ?? "Control+Space";
   const voiceActive = Boolean(voiceJob) || ["starting", "recording", "transcribing"].includes(dictation.state.phase) || dictation.state.cleanupPending;
   const isSlash = draft.text.startsWith("/");
@@ -525,7 +532,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
     {attachmentTrigger?.prefix === "@" && <PersonaSuggestions personas={personaOptions} selected={personaOption} id={personaListId} choose={choosePersona} />}
     {attachmentTrigger && attachmentTrigger.prefix !== "@" && <button className="attachment-trigger-hint quiet" type="button" onClick={chooseAttachmentTrigger}>{attachmentTrigger.prefix} {attachmentTriggers[attachmentTrigger.prefix]}<small>Tab to choose; text stays literal until selection</small></button>}
     {draft.error && <div className="draft-error"><Alert as="p" role="alert">{draft.error}</Alert><div className="button-row">{draft.conflict ? <><button type="button" onClick={() => editor.reload()}>Reload saved draft</button><button type="button" onClick={() => void run(() => editor.keepMine())}>Keep my draft</button></> : <button type="button" onClick={() => void run(() => editor.flush())}>Retry save</button>}</div></div>}
-    {(voiceJob || dictation.state.phase === "starting" || dictation.state.cleanupPending) && <p className="composer-voice-status fine-print" role="status">{dictation.state.cleanupPending ? "Original audio cleanup is unconfirmed. Retry discard before starting another microphone." : dictation.state.phase === "transcribing" ? "Flushing the original local audio buffer. Inserted words are preserved." : voiceJob?.progress || "Preparing the exact local microphone; Stop cancels pending startup."}
+    {voiceActive && <p className="composer-voice-status fine-print" role="status">{voiceStatus}
       <button type="button" className="quiet" onClick={() => { if (voiceJob && voiceJob.id !== dictation.state.id) void run(() => client.jobs.cancel(voiceJob.id)); else void dictation.cancel(); }}>Cancel and discard dictation</button></p>}
     {!dictation.modelChanged && dictation.state.error && dictation.state.error !== voiceOutcome?.error && <Alert as="p" className="composer-voice-status inline-error" role="alert">{dictation.state.error}</Alert>}
     {dictation.modelChanged ? <Alert as="p" className="composer-voice-status inline-error" role="alert">Your trusted dictation model file changed, so dictation is blocked until you review it again.
@@ -582,8 +589,8 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
       </div>
       <div className="composer-trailing">
         {item("budget", "Budget and usage", session.controls.budget.kind === "unlimited" && !hardBudget ? "Infinity" : "Dollar", <UsageMenu key={session.id} sdk={client} session={session} snapshot={snapshot} />)}
-        <DictationButton state={dictation.state} recording={Boolean(voiceJob)} armed={dictation.standbyReady}
-          label={voiceFinalizing ? "Finalizing local dictation" : voicePreparing ? "Cancel local dictation setup" : voiceJob || dictation.state.phase === "starting" ? "Stop local dictation" : "Start local dictation"}
+        <DictationButton recording={listening} armed={dictation.standbyReady}
+          label={voiceFinalizing ? "Finalizing local dictation" : voicePreparing ? "Cancel local dictation setup" : voiceActive ? "Stop local dictation" : "Start local dictation"}
           disabled={voiceFinalizing || dictation.state.cleanupPending || dictation.state.phase === "transcribing" || !connected || session.status === "archived" || snapshot.settings.values.voice.enabled === false}
           title={snapshot.settings.values.voice.enabled === false ? "Enable local dictation in Settings / Voice, after reviewing its model license." : dictation.readinessDiagnostic ? `Set up local dictation in Settings / Voice. ${dictation.readinessDiagnostic}` : `Click to record; click again to confirm. ${voiceShortcut === "none" ? "No push-to-talk shortcut is assigned." : voiceShortcutMode(snapshot.settings.values.voice) === "hold" ?
             `Hold ${shortcutLabel(voiceShortcut)} for push-to-talk.` : `Press ${shortcutLabel(voiceShortcut)} to record; press again to finish.`}`}
