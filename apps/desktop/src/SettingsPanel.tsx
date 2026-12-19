@@ -27,6 +27,7 @@ import { listMicrophones, type MicrophoneChoice } from "./browser-audio.ts";
 import { ShortcutEditor } from "./ShortcutEditor.tsx";
 import { NotificationSettings } from "./NotificationSettings.tsx";
 import { ApplicationSettings } from "./ApplicationSettings.tsx";
+import { InstructionsSourceSettings, SettingsFileSettings } from "./PortableSettings.tsx";
 import { OtlpSettings } from "./OtlpSettings.tsx";
 import { StorageSettings } from "./StorageSettings.tsx";
 import { VirtualDiskSettings } from "./VirtualDiskSettings.tsx";
@@ -84,6 +85,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
   const [integrationDirty, setIntegrationDirty] = useState(false);
   const [soundsBusy, setSoundsBusy] = useState(false);
   const [applicationBusy, setApplicationBusy] = useState(false);
+  const [settingsFileBusy, setSettingsFileBusy] = useState(false), [instructionsSourceDirty, setInstructionsSourceDirty] = useState(false);
   const [exportDirty, setExportDirty] = useState(false);
   const [storageBusy, setStorageBusy] = useState(false);
   const [updateBusy, setUpdateBusy] = useState(false);
@@ -179,7 +181,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
     return () => cancelAnimationFrame(frame);
   }, [policyFocus?.id, groupKey]);
   useEffect(() => { if (shows("memory")) { setOutput(""); setError(""); } }, [memoryKey, groupKey]);
-  const nonWebNestedDirty = projectDirty || repositoriesDirty || profileBudgetDirty || globalBudgetDirty || lineageDirty || lineageBusy || modelProfileDirty || modelProfileBusy || profilesDirty || sessionsDirty || integrationDirty || soundsBusy || applicationBusy || modelsBusy || capabilityBusy;
+  const nonWebNestedDirty = settingsFileBusy || instructionsSourceDirty || projectDirty || repositoriesDirty || profileBudgetDirty || globalBudgetDirty || lineageDirty || lineageBusy || modelProfileDirty || modelProfileBusy || profilesDirty || sessionsDirty || integrationDirty || soundsBusy || applicationBusy || modelsBusy || capabilityBusy;
   const otherNestedDirty = nonWebNestedDirty || webBusy || webDirty;
   const nestedDirty = otherNestedDirty || storageBusy || updateBusy || sandboxDraftDirty || resourceDirty || exportDirty;
   /** Shows an item's section: inside the open page it only scrolls; another page first needs nested edits saved. */
@@ -219,7 +221,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
   }, [activeGroup, tab, scrollRequest]);
   const railSection = inView && activeGroup.items.some((item) => item.id === inView) ? inView : tab;
   useEffect(() => { sqlGeneration.current++; setSql(null); }, [sdk, JSON.stringify(committed.integrations)]);
-  usePendingWork(saving || sandboxBusy || devicesBusy || lineageBusy || soundsBusy || applicationBusy || modelsBusy || capabilityBusy || webBusy);
+  usePendingWork(saving || settingsFileBusy || sandboxBusy || devicesBusy || lineageBusy || soundsBusy || applicationBusy || modelsBusy || capabilityBusy || webBusy);
   useEffect(() => { onUnsavedChange(dirty || saving || sandboxBusy || devicesBusy || nestedDirty); return () => onUnsavedChange(false); }, [dirty, saving, sandboxBusy, devicesBusy, nestedDirty, onUnsavedChange]);
   useEffect(() => () => deviceRequest.current?.abort(), [sdk, groupKey]);
   useEffect(() => {
@@ -481,6 +483,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
             onChange={(event) => change("user", event.target.value.trim() ? { ...draft.user, name: event.target.value } : {})} /></label>{saveButton("user", "Save your name")}</div>
           <button type="button" disabled={saving || dirty || nestedDirty} onClick={restartOnboarding}>Restart Getting started</button>
           <ApplicationSettings sdk={sdk} revision={snapshot.profileCatalogRevision ?? 0} onBusy={setApplicationBusy} />
+          <SettingsFileSettings sdk={sdk} revision={snapshot.profileCatalogRevision ?? 0} onBusy={setSettingsFileBusy} />
           <OtlpSettings key={sdk.profileId} sdk={sdk} configuration={snapshot.telemetryExport} disabled={dirty || saving || otherNestedDirty || updateBusy || storageBusy} onDirty={setExportDirty} />
           <UpdateSettings sdk={sdk} revision={snapshot.profileCatalogRevision ?? 0} disabled={dirty || saving || otherNestedDirty || storageBusy || exportDirty} onBusy={setUpdateBusy} prepareMaintenance={prepareMaintenance} /><SettingsHelp label="About profiles" target={<h3>Profiles</h3>}>Each profile owns its accounts, projects, instructions and appearance. Switching never moves running work or copies credentials.</SettingsHelp>
           <ProfileSwitcher key={sdk.profileId} sdk={sdk} snapshot={snapshot} disabled={dirty || saving || projectDirty || profileBudgetDirty || globalBudgetDirty || lineageDirty || lineageBusy || exportDirty} expanded={profilesExpanded} setExpanded={setProfilesExpanded} onSwitch={onSwitchProfile} onDirty={setProfilesDirty} /></>}</>;
@@ -861,6 +864,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
           <button onClick={() => void reset("startup")} aria-label="Restore profile startup defaults">Restore profile</button>
           <button disabled={dirty || saving || nestedDirty || !profileCatalog} onClick={() => void run(async () => { if (!profileCatalog) throw new Error("Load the actual global preference revision first."); await sdk.profiles.defaults({}, profileCatalog.globalDefaults.revision); return "Shared global startup defaults restored. Existing chats are unchanged."; })} aria-label="Restore global defaults">Restore global</button></>}</>;
       case "instructions": return <>{<><SettingsHelp label="More about this setting" target={<h2>Global user guidance</h2>}>Applies to every chat and project in this profile. Guidance can't change permissions or approve tools.</SettingsHelp><label className="setting-field">User guidance<SettingsTextarea aria-label="Global user guidance" value={draft.instructions} onChange={(event) => change("instructions", event.target.value)} /></label><div className="button-row">{saveButton("instructions", "Save user guidance")}<button onClick={() => void reset("instructions")} aria-label="Restore defaults for user guidance">Restore defaults</button></div>
+          <InstructionsSourceSettings sdk={sdk} revision={snapshot.profileCatalogRevision ?? 0} onBusy={setInstructionsSourceDirty} />
           <SettingsHelp label="More about this setting" target={<h3>Structured instruction templates</h3>}>Each field saves on its own and applies to new turns. Don't put secrets here.</SettingsHelp>
           <button type="button" onClick={() => change("guidance", { ...readinessGuidance, ...draft.guidance })} aria-label="Load starter for readiness into draft">Load starter</button>
           {GUIDANCE_GROUPS.map((group) => <section className="guidance-group" key={group.label} aria-label={group.label}><h3>{group.label}</h3>{group.fields.map(({ key, label }) => <div className="setting-editor" key={key}>

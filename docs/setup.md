@@ -2685,6 +2685,14 @@ settings; an explicit empty override disables that inherited field. All
 guidance enters future recorded prompts, never grants permissions or rewrites
 an in-flight turn.
 
+**Instructions / User guidance / Instructions from Git** keeps
+`~/.moguri/AGENTS.md` equal to one file of a Git repository (default branch and
+`AGENTS.md` unless you choose others). It applies to all profiles, projects and
+project-free Local chats. Moguri checks at start, every 30 minutes and on
+**Check now**, using your own Git credentials. When you are offline or the file
+can't be read, the last copy stays in use and the reason is shown. Text you
+wrote there yourself is kept as `AGENTS.backup-<time>.md` before it is replaced.
+
 **Appearance** offers Moguri, Ocean, Orchid and Custom palettes in dark/light
 modes. Each custom element color saves when you pick it and is validated with
 the other saved colors against measured text, focus, control, selection and
@@ -4692,6 +4700,16 @@ create a real menu-bar item. Its menu lists open chats grouped by project with
 "Working" or "Needs you", per-chat Open, Stop and Archive, then Create
 Session, New Chat, New Project, Open Moguri (Shift+Cmd+O from any app; change it
 in **Settings / Interface / Keyboard shortcuts**), Settings and Quit.
+
+**Settings / General / Settings file** shows `~/.moguri/settings.json`, where
+Moguri saves every setting of every profile as you change it. After a clean
+install Moguri restores that file on its first start; for a new Mac, copy it to
+`~/.moguri` first. **Export** saves a copy anywhere and **Import** replaces the
+settings of the profiles in a file after you review them. API keys, sign-ins,
+phone pairings and the virtual disk are not in the file, and the section lists
+what is left to do after a restore. Projects whose folder isn't on this Mac yet
+get their settings back when you add them. A Moguri started with its own
+`MOGURI_STATE_DIR` leaves `~/.moguri` alone.
 
 **Settings / General / GitHub updates** checks the upstream Moguri release
 repository (`moguri-dev/moguri`, formerly `mbianchidev/moguri`). Without a saved token it reads public releases anonymously, contacting
