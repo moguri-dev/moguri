@@ -44,7 +44,7 @@ test("desktop expands original operations and public reasoning, copies only the 
     await expect(read.getByRole("region", { name: "Operation result", exact: true })).toContainText("generated original");
     await expect(read.getByRole("region", { name: "Operation arguments", exact: true }).locator("header")).not.toContainText("UTF-8 bytes");
     await expect(read.getByRole("region", { name: "Operation result", exact: true }).locator("header")).not.toContainText("UTF-8 bytes");
-    await expect(read.locator(".activity-metrics")).toContainText(/Started .+ - .+/);
+    await expect(read.locator(".activity-metrics")).toContainText(/Started \w{3} \d{1,2} \w{3} .*\d{1,2}:\d{2} (AM|PM)/);
     await expect(read.locator(".activity-metrics")).toContainText(/Duration \d/);
     await expect(read.locator(".activity-metrics")).toContainText(/Output \d/);
     const thought = transcript.locator(".activity-row[data-kind='thought']");
