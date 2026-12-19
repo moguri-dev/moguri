@@ -15,8 +15,9 @@ export function loadNote({ value, loadedAt, error }: Pick<LiveQueryState<unknown
   return { text: from ? `Updated ${from}` : "Loading…", stale: false };
 }
 
-export function LoadStatus({ query, connected, label }: { query: LiveQueryState<unknown> & { retry(): void }; connected: boolean; label: string }) {
+/** `named` also shows the label, for a part whose place on the page does not say what it is. */
+export function LoadStatus({ query, connected, label, named }: { query: LiveQueryState<unknown> & { retry(): void }; connected: boolean; label: string; named?: boolean }) {
   const note = loadNote(query, connected), role = connected && query.error ? "alert" : "status";
-  return <p key={role} className="load-status" data-stale={note.stale || undefined} aria-label={`${label} status`} role={role}><span title={query.error ?? undefined}>{note.text}</span>
+  return <p key={role} className="load-status" data-stale={note.stale || undefined} aria-label={`${label} status`} role={role}><span title={query.error ?? undefined}>{named && `${label}: `}{note.text}</span>
     {connected && query.error && <><small>{query.error}</small><button type="button" className="quiet" disabled={query.loading} onClick={query.retry}>Retry</button></>}</p>;
 }

@@ -322,5 +322,14 @@ test("a dashboard part that can't load says so with Retry while the others stay 
     await expect(usage.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
     await page.evaluate(() => { delete document.documentElement.dataset.generatedFailure; }); await usage.getByRole("button", { name: "Retry", exact: true }).click();
     await expect(usage.getByRole("status")).toContainText("Updated"); await expect(usage).toContainText("Estimated spend");
+
+    await page.getByRole("navigation", { name: "Dashboard pages", exact: true }).getByRole("button", { name: "Overview", exact: true }).click();
+    const insights = page.getByRole("region", { name: "Overview dashboard", exact: true }), previous = insights.getByLabel("Previous range status", { exact: true });
+    await expect(insights.getByLabel("Overview status", { exact: true })).toContainText("Updated"); await expect(previous).toHaveCount(0);
+    // A comparison that can't be refreshed keeps its last values and says from when they are.
+    await page.evaluate(() => { document.documentElement.dataset.generatedFailure = "true"; });
+    const sdk = await new MoguriSdk(fixture.service.connection).ready(); await sdk.sessions.create(null, "Generated change"); sdk.disconnect();
+    await expect(previous).toContainText("Previous range: Couldn't update. Showing data from");
+    await expect(previous.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
   } finally { await close(app); await fixture.close(); }
 });

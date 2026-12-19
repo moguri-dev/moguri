@@ -21,17 +21,20 @@ export function DependencyRoundup({ sdk, snapshot, connected, openItem, initialF
 }) {
   const settings = snapshot.dependencyRoundup, latest = snapshot.dependencyRoundupRuns[0] ?? null, active = snapshot.dependencyRoundupRuns.find(activeRoundupRun);
   const [filters, setFilters] = useState<RoundupFilters>(initialFilters ?? {}), [reload, setReload] = useState(0);
-  const [result, setResult] = useState<{ key: string; value?: RoundupResponse; error?: string } | null>(null);
+  const [result, setResult] = useState<{ sdk: MoguriSdk; selection: string; value?: RoundupResponse; error?: string } | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [editing, setEditing] = useState(false);
   const pending = useRef(false);
   useEffect(() => { if (initialFilters) setFilters(initialFilters); }, [initialFilters]);
-  const key = JSON.stringify([filters, reload, connected, settings?.revision, snapshot.dependencyRoundupRuns.map((run) => [run.id, run.revision]),
+  const selection = JSON.stringify(filters);
+  const key = JSON.stringify([selection, reload, connected, settings?.revision, snapshot.dependencyRoundupRuns.map((run) => [run.id, run.revision]),
     snapshot.myWorkSources.map((source) => [source.id, source.revision]), snapshot.myWorkRefreshes.map((record) => [record.id, record.revision])]);
   useEffect(() => {
     const abort = new AbortController();
-    if (!connected) { setResult((previous) => ({ key, value: previous?.value, error: "Not connected. Updates may have changed since." })); return; }
-    void sdk.roundups.query(filters, abort.signal).then((value) => { if (!abort.signal.aborted) setResult({ key, value }); })
-      .catch((cause: unknown) => { if (!abort.signal.aborted) setResult((previous) => ({ key, value: previous?.value, error: `Couldn't update. ${cause instanceof Error ? cause.message : ""}`.trim() })); });
+    // The last answer stays only while it still answers the same question.
+    const keep = (error: string) => setResult((previous) => ({ sdk, selection, value: previous?.sdk === sdk && previous.selection === selection ? previous.value : undefined, error }));
+    if (!connected) { keep("Not connected. Updates may have changed since."); return; }
+    void sdk.roundups.query(filters, abort.signal).then((value) => { if (!abort.signal.aborted) setResult({ sdk, selection, value }); })
+      .catch((cause: unknown) => { if (!abort.signal.aborted) keep(`Couldn't update. ${cause instanceof Error ? cause.message : ""}`.trim()); });
     return () => abort.abort();
   }, [sdk, key]);
   const act = async (operation: () => Promise<unknown>) => {
@@ -40,8 +43,8 @@ export function DependencyRoundup({ sdk, snapshot, connected, openItem, initialF
     try { await operation(); } catch (cause) { setError(cause instanceof Error ? cause.message : "The roundup action failed. Nothing else changed."); }
     finally { pending.current = false; setBusy(false); }
   };
-  const data = result?.value, updates = new Map(data?.updates.map((update) => [update.itemId, update]) ?? []);
-  const ecosystems = [...new Set(data?.updates.flatMap((update) => update.packages.flatMap((entry) => entry.ecosystem ? [entry.ecosystem] : [])) ?? [])].sort();
+  const current = result?.sdk === sdk && result.selection === selection ? result : null, data = current?.value, updates = new Map(data?.updates.map((update) => [update.itemId, update]) ?? []);
+  const ecosystems = [...new Set([...filters.ecosystem ? [filters.ecosystem] : [], ...data?.updates.flatMap((update) => update.packages.flatMap((entry) => entry.ecosystem ? [entry.ecosystem] : [])) ?? []])].sort();
   return <section className="dependency-roundup" aria-label="Dependency updates" data-ready={data ? "true" : "false"} data-filters={JSON.stringify(filters)}>
     <header className="dashboard-page-heading"><h2>Dependency updates</h2>
       {settings && <span>{settings.schedule ? `${describeAutomationSchedule(settings.schedule)}${settings.status === "active" ? `, next ${at(settings.nextAt)}` : ", schedule off"}` : "Manual roundups"}</span>}</header>
@@ -59,11 +62,12 @@ export function DependencyRoundup({ sdk, snapshot, connected, openItem, initialF
       {latest.diagnostic && <span className="fine-print"> {latest.diagnostic}</span>}</p>}
     {editing && <RoundupSetup sdk={sdk} snapshot={snapshot} close={() => setEditing(false)} />}
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
-    {result?.error && <Alert as="p" className="inline-error" role="alert">{result.error}</Alert>}
+    {current?.error && <Alert as="p" className="inline-error" role="alert">{current.error}</Alert>}
+    {!current && <p className="fine-print" role="status">Loading…</p>}
     {data && !data.settings && !editing && <p>Choose My Work sources and update bots to start a roundup.</p>}
     {data && data.sources.some((source) => source.problem) && <ul className="roundup-sources" aria-label="Source problems">{data.sources.filter((source) => source.problem).map((source) =>
       <li key={source.sourceId}><strong>{source.repository ?? source.sourceId.slice(0, 12)}</strong> {problemText[source.problem!]}{source.diagnostic && <span className="fine-print"> {source.diagnostic}</span>}</li>)}</ul>}
-    {data?.settings && <div className="dashboard-filters" role="group" aria-label="Roundup filters">
+    {settings && <div className="dashboard-filters" role="group" aria-label="Roundup filters">
       <label>State<select aria-label="Roundup PR state" value={filters.state ?? "open"} onChange={(event) => setFilters((value) => ({ ...value, state: event.target.value as RoundupFilters["state"] }))}>
         <option value="open">Open</option><option value="closed">Closed</option><option value="merged">Merged</option><option value="all">All</option></select></label>
       <label>Ecosystem<select aria-label="Roundup ecosystem" value={filters.ecosystem ?? ""} onChange={(event) => setFilters(({ ecosystem: _, ...value }) => event.target.value ? { ...value, ecosystem: event.target.value } : value)}>

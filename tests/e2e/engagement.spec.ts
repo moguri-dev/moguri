@@ -58,7 +58,7 @@ test("project-free chats review scoped past prompts, reviewed metachat and share
     await review.getByLabel("I reviewed this exact scope and change, and approve the configuration risk.").check();
     await review.getByRole("button", { name: "Apply", exact: true }).click();
     await expect.poll(() => sdk.settings.get()!.values.instructions).toContain("generated headless checks");
-    await prompts.getByLabel("Send these prompts and setup notes to the selected model").check();
+    await prompts.getByLabel("Send these prompts and setup notes to Generated Copilot model").check();
     await prompts.getByRole("button", { name: "Start review", exact: true }).click();
     await expect(prompts).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Moguri suggestions", exact: true })).toBeVisible();

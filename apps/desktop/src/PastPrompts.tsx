@@ -49,6 +49,7 @@ export function PastPromptsDialog({ sdk, snapshot, session: owner, allProjects, 
     setBusy(true); setError("");
     void operation().catch((failure: unknown) => setError(failure instanceof Error ? failure.message : fallback)).finally(() => setBusy(false));
   };
+  const model = preview?.modelId ? snapshot.provider.models.find((entry) => entry.id === preview.modelId)?.name ?? preview.modelId : null;
   const propose = (hint: SuggestionPreview["repeated"][number]) => act(async () => {
     if (!session) return;
     const before = session.projectId ? (await sdk.projects.sources(session.projectId)).instructions ?? "" : snapshot.settings.values.instructions;
@@ -80,7 +81,7 @@ export function PastPromptsDialog({ sdk, snapshot, session: owner, allProjects, 
         <strong>{source.title}</strong><small>{source.projectId ? snapshot.projects.find((project) => project.id === source.projectId)?.name ?? "Project" : "No project"}</small><pre>{source.text}</pre></article>)}</details>
       {!preview.sources.length && !preview.gaps.length ? <p className="fine-print">No earlier prompts here yet.</p> : !preview.modelId ?
         <p className="fine-print">Choose a model in a chat, or set a startup model, first.</p> : <>
-          <label className="check-setting"><input type="checkbox" checked={confirmed} disabled={busy} onChange={(event) => setConfirmed(event.target.checked)} />Send these prompts and setup notes to the selected model</label>
+          <label className="check-setting"><input type="checkbox" checked={confirmed} disabled={busy} onChange={(event) => setConfirmed(event.target.checked)} />Send these prompts and setup notes to {model}</label>
           <footer><button type="button" className="primary" disabled={busy || !confirmed} onClick={review}>Start review</button></footer></>}
     </>}
   </dialog>;

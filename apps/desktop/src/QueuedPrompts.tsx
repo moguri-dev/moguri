@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { addCapture, AttachmentCaptures, isRecord, type Attachment, type AttachmentOptions, type AttachmentSource, type Command, type DraftEditor, type MoguriSdk, type Session, type Snapshot } from "@moguri-dev/sdk";
 import { queuesBehindTurn, useSentInput } from "./sent-input.ts";
 import { Alert } from "./Alert.tsx";
@@ -13,6 +13,8 @@ import { registerUnsavedWork } from "./unsaved-work.ts";
 
 type QueueItem = Session["queue"][number];
 interface QueueEdit { id: string; text: string; attachments: Attachment[] }
+/** What the open editor is still attaching. `finish` waits for all of it except what needs the user's review. */
+interface EditCaptures { waiting(): boolean; finish(): Promise<Attachment[]> }
 const message = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
 const editable = (item: QueueItem) => !item.scheduledPromptId && !item.lifecycle;
 
@@ -34,18 +36,18 @@ export function Queue({ session: owner, snapshot, command, client, modal, editor
   const [edit, setEdit] = useState<QueueEdit | null>(null), [error, setError] = useState(""), [lost, setLost] = useState<string | null>(null);
   const total = session.queue.length + (queuing ? 1 : 0);
   const count = `${total} queued ${total === 1 ? "message" : "messages"}`;
-  const latest = useRef({ edit, session });
+  const latest = useRef({ edit, session }), capturing = useRef<EditCaptures | null>(null);
   latest.current = { edit, session };
   useEffect(() => registerUnsavedWork({
     // An open in-place edit that differs from the queued prompt is saved when the window closes (D51).
     dirty: () => {
       const { edit: current, session: owner } = latest.current, item = current && owner.queue.find((value) => value.id === current.id);
-      return Boolean(item && current && (item.text !== current.text || JSON.stringify(item.attachments) !== JSON.stringify(current.attachments)));
+      return Boolean(item && current && (capturing.current?.waiting() || item.text !== current.text || JSON.stringify(item.attachments) !== JSON.stringify(current.attachments)));
     },
     save: async () => {
-      const { edit: current, session: owner } = latest.current;
+      const attachments = await capturing.current?.finish(), { edit: current, session: owner } = latest.current;
       if (!current) return;
-      await client.prompts.edit(owner.id, current.id, current.text, current.attachments, owner.queueRevision);
+      await client.prompts.edit(owner.id, current.id, current.text, attachments ?? current.attachments, owner.queueRevision);
       setEdit((value) => value?.id === current.id ? null : value);
     },
   }), [client]);
@@ -76,7 +78,7 @@ export function Queue({ session: owner, snapshot, command, client, modal, editor
       <ReorderList items={session.queue} scope={`${client.profileId}:queue:${session.id}`} label="Queued prompt order" name={(_item, index) => `queued message ${index + 1}`} disabled={edit !== null}
         change={async (items) => { await client.command({ type: "queue.reorder", sessionId: session.id, expectedRevision: session.queueRevision, messageIds: [...(starting ? [starting] : []), ...items.map((item) => item.id)] }); }}>
         {(item, index) => edit?.id === item.id ?
-          <QueuedPromptEditor sdk={client} session={session} snapshot={snapshot} index={index} edit={edit} update={setEdit} modal={modal} expanded={expanded}
+          <QueuedPromptEditor sdk={client} session={session} snapshot={snapshot} index={index} edit={edit} update={setEdit} capturing={capturing} modal={modal} expanded={expanded}
             close={() => setEdit(null)} /> :
           <QueuedPrompt sdk={client} session={session} item={item} index={index} modal={modal} sendNow={() => sendNow(item)}
             remove={() => void command({ type: "queue.remove", sessionId: session.id, messageId: item.id, expectedRevision: session.queueRevision })}
@@ -114,12 +116,13 @@ function QueuedPrompt({ sdk, session, item, index, modal, sendNow, remove, edit 
 }
 
 /** Edits one queued prompt in place. Attachments are staged for this prompt and saved only with Save; nothing is sent. */
-function QueuedPromptEditor({ sdk, session, snapshot, index, edit, update, modal, expanded, close }: {
+function QueuedPromptEditor({ sdk, session, snapshot, index, edit, update, capturing, modal, expanded, close }: {
   sdk: MoguriSdk; session: Session; snapshot: Snapshot; index: number; edit: QueueEdit; update: Dispatch<SetStateAction<QueueEdit | null>>;
-  modal: (open: boolean) => void; expanded: boolean; close: () => void;
+  capturing: RefObject<EditCaptures | null>; modal: (open: boolean) => void; expanded: boolean; close: () => void;
 }) {
   const [menu, setMenu] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const [captures] = useState(() => new AttachmentCaptures(sdk, { sessionId: session.id, queueItemId: edit.id }, () => setPending(captures.pending)));
+  const progress = useRef(() => {}), failed = useRef(false);
+  const [captures] = useState(() => new AttachmentCaptures(sdk, { sessionId: session.id, queueItemId: edit.id }, () => { setPending(captures.pending); progress.current(); }));
   const [pending, setPending] = useState(captures.pending), attaching = useRef(new Set<Promise<unknown>>()), attachments = useRef(edit.attachments);
   const attachButton = useRef<HTMLButtonElement>(null), project = snapshot.projects.find((value) => value.id === session.projectId);
   useEffect(() => { if (!expanded) setMenu(false); }, [expanded]);
@@ -137,10 +140,23 @@ function QueuedPromptEditor({ sdk, session, snapshot, index, edit, update, modal
       if (capture.cancelled || !added.length) return [];
       keep(addCapture(attachments.current, added, capture.replace));
       return added;
-    }).finally(() => { attaching.current.delete(task); captures.settle(capture); });
+    }, (error: unknown) => { failed.current ||= !capture.cancelled; throw error; }).finally(() => { attaching.current.delete(task); captures.settle(capture); });
     attaching.current.add(task);
     return task;
   };
+  useEffect(() => {
+    const waiting = () => captures.pending.some(({ status }) => status !== "review");
+    const owner: EditCaptures = { waiting, finish: async () => {
+      failed.current = false;
+      await new Promise<void>((resolve) => { progress.current = () => { if (!waiting()) resolve(); }; progress.current(); });
+      progress.current = () => {};
+      if (failed.current) throw new Error("An attachment of the queued prompt you're editing couldn't be added. Your edit is still open.");
+      return attachments.current;
+    } };
+    capturing.current = owner;
+    // A closed editor's captures must not reach the next edit of the same prompt.
+    return () => { if (capturing.current === owner) capturing.current = null; for (const { id } of captures.pending) captures.cancel(id); };
+  }, [captures, capturing]);
   const { attach, reviewing, review } = useAttach({ sdk, sessionId: session.id, start, fail });
   useEffect(() => { if (!reviewing) return; modal(true); return () => modal(false); }, [reviewing, modal]);
   const save = async () => {

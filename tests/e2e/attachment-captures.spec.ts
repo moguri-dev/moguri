@@ -102,3 +102,47 @@ test("a queued prompt's editor attaches in the background and saves the result w
     await waitFor(() => fixture.session().queue[0]!.attachments.length === 1);
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });
+
+test("a queued prompt's slow attachment never reaches a later edit, and closing the window saves it", async () => {
+  const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();
+  await fixture.configure(); await sdk.refresh();
+  await sdk.prompts.add(fixture.sessionId, "Generated held prompt.", { held: true });
+  const path = join(fixture.directory, "slow-notes.txt"); await writeFile(path, "Generated slow notes.");
+  const app = await launch(fixture.directory);
+  try {
+    const page = await app.firstWindow(), editor = page.locator(".queued-prompt-editor");
+    await app.evaluate(({ dialog }, path) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }); }, path);
+    // Holds back every file capture until the page is told to let them go.
+    await page.evaluate(() => {
+      const original = window.fetch, held = document.documentElement.dataset; held.generatedCaptures = "0";
+      window.fetch = async (input, init) => {
+        if (String(init?.body ?? "").includes('"attachment.file.add"')) {
+          held.generatedCaptures = String(Number(held.generatedCaptures) + 1);
+          await new Promise<void>((resolve) => document.addEventListener("generated-release", () => resolve(), { once: true }));
+        }
+        return original(input, init);
+      };
+    });
+    const release = () => page.evaluate(() => { document.dispatchEvent(new Event("generated-release")); });
+    const attach = async (count: string) => {
+      await page.getByRole("button", { name: "Edit queued message 1", exact: true }).click();
+      await page.getByRole("button", { name: "Attach to queued message 1", exact: true }).click();
+      await page.getByRole("button", { name: /^Local file/ }).click();
+      await expect(page.locator("html")).toHaveAttribute("data-generated-captures", count);
+    };
+    await attach("1");
+    await page.getByRole("button", { name: "Cancel editing queued message 1", exact: true }).click();
+    await page.getByRole("button", { name: "Edit queued message 1", exact: true }).click();
+    const finished = page.waitForResponse((response) => response.request().postData()?.includes('"attachment.file.add"') ?? false).catch(() => null);
+    await release(); await Promise.race([finished, page.waitForTimeout(1000)]);
+    await expect(editor.locator(".attachment-chip")).toHaveCount(0);
+    await page.getByRole("button", { name: "Cancel editing queued message 1", exact: true }).click();
+
+    await attach("2");
+    const closed = app.waitForEvent("close");
+    await app.evaluate(({ BrowserWindow }) => { setTimeout(() => BrowserWindow.getAllWindows()[0]!.close(), 0); });
+    await page.waitForTimeout(500); expect(fixture.session().queue[0]!.attachments).toHaveLength(0);
+    await release(); await closed;
+    expect(fixture.session().queue[0]!.attachments.map((attachment) => attachment.path.split("/").at(-1))).toEqual(["slow-notes.txt"]);
+  } finally { await app.close().catch(() => undefined); sdk.disconnect(); await fixture.close(); }
+});

@@ -31,7 +31,7 @@ export function OperationalUsage({ sdk, snapshot, connected, filters }: { sdk: M
       {open && <section aria-label="Tool and MCP outcomes" aria-busy={loading}>
         <p className="fine-print">Uses the selected dates and source filters, not calendar buckets. Actual MCP attempts are separate from ordinary tools and gateway discovery. Explicit user plan saves have their own history.</p>
         <label className="setting-field">Attempt family<select aria-label="Operation family filter" value={family} onChange={(event) => { const value = event.target.value; if (value === "" || value === "tool" || value === "mcp") setFamily(value); }}><option value="">Tools and MCP, counted once</option><option value="tool">Tools and gateway metadata</option><option value="mcp">MCP tool attempts</option></select></label>
-        {(outcomes.error || !operations) && <LoadStatus query={outcomes} connected={connected} label="Tool outcomes" />}
+        {(outcomes.error || !operations || !connected) && <LoadStatus query={outcomes} connected={connected} label="Tool outcomes" />}
         {operations && <>
           <dl className="facts"><dt>Retained attempts</dt><dd>{operations.totals.attempts}</dd><dt>Observed starts</dt><dd>{operations.totals.started}</dd>
             <dt>Failure rate</dt><dd>{failureRate(operations.totals)}</dd><dt>Completed / failed</dt><dd>{operations.totals.completed} / {operations.totals.failed}</dd>

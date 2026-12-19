@@ -94,7 +94,7 @@ function UsagePlans({ sdk, filters, changed, connected }: { sdk: MoguriSdk; filt
   const query = useLiveQuery(sdk, JSON.stringify([sdk.profileId, filters, offset, status]), () => sdk.budgets.plans({ ...filters, offset, limit: 20, ...(status ? { status } : {}) }), { changed, enabled: connected }), { value: page, loading } = query;
   return <section aria-label="Planned model reservations" aria-busy={loading}>
     <label className="setting-field">Reservation state<select aria-label="Planned reservation state" value={status} onChange={(event) => { setStatus((["held", "consumed", "released"] as const).find((value) => value === event.target.value) ?? ""); setOffset(0); }}><option value="held">Held, not dispatched</option><option value="consumed">Transferred to a model call</option><option value="released">Released without dispatch</option><option value="">All retained states</option></select></label>
-    {(query.error || !page) && <LoadStatus query={query} connected={connected} label="Reservations" />}
+    {(query.error || !page || !connected) && <LoadStatus query={query} connected={connected} label="Reservations" />}
     {page?.plans.map((plan) => <div className="call-record" key={plan.id}><strong>{plan.role} / {plan.modelId}</strong><small>{envLabel(plan.env)} / {plan.status} / {plan.createdAt}</small>
       <span>{plan.inputBound.toLocaleString()} input + {plan.outputBound.toLocaleString()} output tokens reserved; {plan.usdMicros === null ? "USD estimate unknown" : dollars(plan.usdMicros / 1_000_000) + " captured estimate"}</span>
       <small>Owning session {plan.ownerSessionId}; turn {plan.turnId}</small>
@@ -108,7 +108,7 @@ function UsagePlans({ sdk, filters, changed, connected }: { sdk: MoguriSdk; filt
 
 function UsageCalls({ sdk, filters, changed, connected, onTurn }: { sdk: MoguriSdk; filters: CallFilters; changed: string; connected: boolean; onTurn: (id: string) => void }) {
   const [offset, setOffset] = useState(0), query = useLiveQuery(sdk, JSON.stringify([sdk.profileId, filters, offset]), () => sdk.budgets.calls({ ...filters, offset, limit: 20 }), { changed, enabled: connected }), { value: result, loading } = query;
-  return <div aria-label="Accounted model calls" aria-busy={loading}>{(query.error || !result) && <LoadStatus query={query} connected={connected} label="Calls" />}
+  return <div aria-label="Accounted model calls" aria-busy={loading}>{(query.error || !result || !connected) && <LoadStatus query={query} connected={connected} label="Calls" />}
     {result?.calls.map((call) => <div className="call-record" key={call.id}><strong>{call.modelId}</strong><small>{call.role} / {envLabel(call.env)} / {call.status} / {call.outcome}</small>
       <span>{call.imported && call.timeBasis !== "model-start" || call.timeBasis === "unknown" ? "Unverified historical request time" : call.createdAt}</span>
       <small>{call.repository ? `${call.repository.fullName} / ${call.repository.ownerKind} / ${call.repository.visibility} / metadata ${call.repository.observedAt}` : `Repository unassigned${call.repositoryDiagnostic ? ` / ${call.repositoryDiagnostic}` : ""}`}</small>
