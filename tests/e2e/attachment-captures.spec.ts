@@ -173,7 +173,7 @@ test("closing the window flattens a drawing on a queued prompt's image before it
     const preview = page.locator(".queued-prompt-editor").getByRole("button", { name: "Preview attachment queued-image.png", exact: true });
     await expect(preview).toBeVisible(); await page.getByRole("button", { name: "Save queued message 1", exact: true }).click();
     await waitFor(() => attachments().length === 1); const original = attachments()[0]!.digest;
-    await edit.click(); await preview.click();
+    await edit.click(); await page.getByRole("textbox", { name: "Edit queued message", exact: true }).fill("Generated edited prompt."); await preview.click();
     const dialog = page.getByRole("dialog", { name: "Attachment preview queued-image.png", exact: true });
     await dialog.getByRole("button", { name: "Mark up", exact: true }).click();
     const canvas = dialog.getByRole("application", { name: "Draw on queued-image.png" }); await expect(canvas).toBeFocused();
@@ -183,7 +183,7 @@ test("closing the window flattens a drawing on a queued prompt's image before it
     const closed = app.waitForEvent("close");
     await app.evaluate(({ BrowserWindow }) => { setTimeout(() => BrowserWindow.getAllWindows()[0]!.close(), 0); });
     await closed;
-    expect(attachments()).toHaveLength(1); expect(attachments()[0]!.digest).not.toBe(original);
+    expect(attachments()).toHaveLength(1); expect(attachments()[0]!.digest).not.toBe(original); expect(fixture.session().queue[0]!.text).toBe("Generated edited prompt.");
   } finally { await app.close().catch(() => undefined); sdk.disconnect(); await fixture.close(); }
 });
 
