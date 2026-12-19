@@ -1,0 +1,104 @@
+import { _electron as electron, expect, test, type Page } from "@playwright/test";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { writeFile } from "node:fs/promises";
+import { MoguriSdk } from "@moguri-dev/sdk";
+import { setupFixture, waitFor } from "../fixture.ts";
+import { assertOperationLatency, LATENCY_SAMPLES } from "../fixtures/latency-budgets.ts";
+
+const require = createRequire(import.meta.url);
+test.skip(process.platform !== "darwin", "Background attachments are qualified in hidden macOS Electron.");
+const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
+  env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
+
+/** Double-clicks the first suggested session inside the page and times the first sign of it and the finished chip. */
+const doubleClickSession = (page: Page, name: string) => page.evaluate(async (name) => {
+  const option = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Active context sessions"] [role="option"]')].find((entry) => entry.textContent?.includes(name));
+  if (!option) throw new Error("The generated session is not suggested.");
+  const until = (selector: string) => new Promise<number>((resolve) => {
+    const check = () => { if ([...document.querySelectorAll(selector)].some((entry) => entry.textContent?.includes(name))) { observer.disconnect(); resolve(performance.now()); } };
+    const observer = new MutationObserver(check); observer.observe(document.body, { subtree: true, childList: true, characterData: true }); check();
+  });
+  const began = performance.now(), visible = until(".composer .attachment-chip"), finished = until(".composer .attachment-chip:not(.attachment-chip-pending)");
+  option.click(); option.click();
+  return { visibleMs: await visible - began, finishedMs: await finished - began };
+}, name);
+
+test("a double-clicked session is visible at once, attached once and never reported as a draft conflict", async () => {
+  const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();
+  for (let index = 0; index < LATENCY_SAMPLES; index++) await sdk.sessions.create(null, `generated-source-${index}`);
+  const settings = sdk.settings.get()!;
+  await sdk.settings.update({ ...settings.values, interactions: { ...settings.values.interactions, confirmSessionAttachments: false } }, settings.revision);
+  const app = await launch(fixture.directory);
+  try {
+    const page = await app.firstWindow(), prompt = page.getByLabel("Prompt", { exact: true });
+    for (let index = 0; index < LATENCY_SAMPLES; index++) {
+      await prompt.fill(`Generated note ${index} :generated-source-${index}`);
+      await expect(page.getByRole("listbox", { name: "Active context sessions" })).toBeVisible();
+      const timing = await doubleClickSession(page, `generated-source-${index}`);
+      console.log(JSON.stringify({ attachment: "session", ...timing }));
+      assertOperationLatency("attachment.visible", timing.visibleMs);
+      assertOperationLatency("attachment.finished", timing.finishedMs);
+      await expect(prompt).toHaveValue(`Generated note ${index}`);
+      await expect.poll(() => fixture.session().draft.attachments.length).toBe(index + 1);
+    }
+    await expect(page.locator(".draft-error")).toHaveCount(0);
+    await expect(page.getByRole("alert").filter({ hasText: /changed/ })).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: "Draft saved" })).toHaveText("Draft saved");
+  } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
+});
+
+test("a slow GitHub reference leaves the composer usable, joins a repeated request and can be cancelled", async () => {
+  let release = Promise.withResolvers<void>(), reads = 0;
+  const issue = { number: 7, html_url: "https://github.com/generated/example/issues/7", title: "Generated slow issue", body: "Generated body.", state: "open", updated_at: "2026-01-01T00:00:00Z" };
+  const fixture = await setupFixture({ platform: { integrations: { githubCliRead: async () => { reads++; await release.promise; return issue; } } } });
+  const app = await launch(fixture.directory);
+  try {
+    const page = await app.firstWindow(), prompt = page.getByLabel("Prompt", { exact: true }), cancel = page.getByRole("button", { name: /^Cancel attaching generated\/example/ });
+    const request = async () => {
+      await page.getByRole("button", { name: "Attach", exact: true }).click();
+      const menu = page.getByRole("dialog", { name: "Attach", exact: true });
+      await menu.getByRole("button", { name: /^Issue or pull request/ }).click();
+      await menu.getByLabel("GitHub attachment reference").fill(issue.html_url);
+      await menu.getByRole("button", { name: "Preview reference", exact: true }).click();
+    };
+    await request(); await expect(cancel).toBeVisible();
+    await request(); await expect(cancel).toHaveCount(1);
+    await prompt.fill("Generated text typed while the reference loads.");
+    await expect.poll(() => fixture.session().draft.text).toBe("Generated text typed while the reference loads.");
+    expect(reads).toBe(1);
+    await cancel.click(); await expect(cancel).toHaveCount(0);
+    release.resolve(); release = Promise.withResolvers<void>(); release.resolve();
+    await request();
+    const review = page.getByRole("dialog", { name: "Review attachment", exact: true });
+    await expect(review).toContainText("Generated slow issue");
+    await review.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(cancel).toHaveCount(0);
+    expect(fixture.session().draft.attachments).toHaveLength(0);
+    await request(); await review.getByLabel("I reviewed this source snapshot and destination.").check();
+    await review.getByRole("button", { name: "Attach", exact: true }).click();
+    await expect.poll(() => fixture.session().draft.attachments.map((attachment) => attachment.kind)).toEqual(["github_issue"]);
+    await expect(prompt).toHaveValue("Generated text typed while the reference loads.");
+  } finally { release.resolve(); await app.close(); await fixture.close(); }
+});
+
+test("a queued prompt's editor attaches in the background and saves the result with the edit", async () => {
+  const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();
+  await fixture.configure(); await sdk.refresh();
+  await sdk.prompts.add(fixture.sessionId, "Generated held prompt.", { held: true });
+  const path = join(fixture.directory, "queued-notes.txt"); await writeFile(path, "Generated queued notes.");
+  const app = await launch(fixture.directory);
+  try {
+    const page = await app.firstWindow();
+    await app.evaluate(({ dialog }, path) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }); }, path);
+    await page.getByRole("button", { name: "Edit queued message 1", exact: true }).click();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await page.getByRole("button", { name: "Attach to queued message 1", exact: true }).click();
+      await page.getByRole("button", { name: /^Local file/ }).click();
+      await expect(page.locator(".queued-prompt-editor").getByRole("button", { name: "Preview attachment queued-notes.txt", exact: true })).toHaveCount(1);
+    }
+    expect(fixture.session().queue[0]!.attachments).toHaveLength(0);
+    await page.getByRole("button", { name: "Save queued message 1", exact: true }).click();
+    await waitFor(() => fixture.session().queue[0]!.attachments.length === 1);
+  } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
+});

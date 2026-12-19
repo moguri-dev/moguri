@@ -609,8 +609,12 @@ Stainless integration is on, agent browser automation through the `playwright`
 tool runs in Stainless instead of Chromium, or stops before launching when
 Stainless is not ready ([Stainless](architecture/stainless.md)).
 
-Attachments stay compact in the composer/chat. Clicking an image opens the
-large, uncropped viewer without changing captured context.
+Attachments stay compact in the composer/chat. A chip appears as soon as you
+choose something, and the content loads in the background while you keep typing.
+Clicking an image opens the large, uncropped viewer, where **Copy image** puts
+the image itself on the clipboard. An image you haven't sent yet can also be
+marked up in black or white with a pen or an arrow; sent images never change
+([details](setup.md#image-copy-and-mark-up)).
 
 Project-free sessions can open private HOME consoles without granting model
 workspace access. Project-free Autonomous cannot invent workspace access, and side

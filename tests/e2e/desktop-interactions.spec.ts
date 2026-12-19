@@ -102,9 +102,11 @@ test("dragging sessions attaches reviewed JSON, remembers opt-out and the colon 
     const choices = page.getByRole("listbox", { name: "Active context sessions" });
     await expect(choices).toContainText("remove-component"); await expect(choices).not.toContainText("remove-archived");
     await prompt.press("Tab");
-    await expect.poll(() => fixture.session().draft.attachments.length).toBe(2);
     await expect(prompt).toHaveValue("");
     await expect(page.getByRole("status").filter({ hasText: "Draft saved" })).toHaveText("Draft saved");
+    // The same unchanged session is already attached, so choosing it again adds no second copy.
+    await expect.poll(() => fixture.session().draft.text).toBe("");
+    expect(fixture.session().draft.attachments).toHaveLength(1);
     expect(fixture.requests).toHaveLength(1);
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });

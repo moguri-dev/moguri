@@ -94,6 +94,7 @@ const bridge: DesktopBridge = {
     return () => ipcRenderer.removeListener("moguri:open-settings", receive);
   },
   copyText: (text) => ipcRenderer.invoke("moguri:copy-text", text),
+  copyImage: (png) => ipcRenderer.invoke("moguri:copy-image", png),
   unloadBlocked: (reason) => { ipcRenderer.sendSync("moguri:unload-blocked", reason); },
   draftsSettled: (result) => ipcRenderer.send("moguri:drafts-settled", result),
   saveDocument: (document) => ipcRenderer.invoke("moguri:save-document", document),

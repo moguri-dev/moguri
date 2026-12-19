@@ -1,9 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ComponentProps } from "react";
+import { createPortal } from "react-dom";
 import { mediaBlob, workspaceMediaPath } from "./workspace-media.ts";
 import { remarkReferenceLinks } from "./reference-links.ts";
 import Markdown, { type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CopyButton } from "./CopyButton.tsx";
+import { ImageViewer } from "./ImageViewer.tsx";
 
 /** `external` is true when the user held Cmd/Ctrl (or middle-clicked): open in their default browser instead of Moguri's. */
 export type OpenLink = (href: string, external: boolean) => void;
@@ -35,7 +37,7 @@ function CodeBlock({ node, children, ...props }: ComponentProps<"pre"> & ExtraPr
 /** An image or video the model referenced by its workspace path. Remote images are never fetched. */
 function RichMedia({ src, alt }: ComponentProps<"img">) {
   const load = useContext(LoadMediaContext), media = useMemo(() => workspaceMediaPath(typeof src === "string" ? src : undefined), [src]);
-  const [url, setUrl] = useState<string | null>(null), [failure, setFailure] = useState("");
+  const [url, setUrl] = useState<string | null>(null), [failure, setFailure] = useState(""), [open, setOpen] = useState(false);
   useEffect(() => {
     if (!load || !media) return;
     let current = true, created: string | null = null;
@@ -50,7 +52,8 @@ function RichMedia({ src, alt }: ComponentProps<"img">) {
   if (failure) return <span className="inline-media-failure" role="note">[{media.path} couldn't be shown: {failure}]</span>;
   if (!url) return <span className="inline-media-loading" role="status">Loading {media.path}…</span>;
   return media.kind === "video" ? <video className="inline-media" src={url} controls preload="metadata" aria-label={alt || media.path} /> :
-    <img className="inline-media" src={url} alt={alt || media.path} />;
+    <><button type="button" className="inline-media-open" aria-label={`Open image ${alt || media.path}`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); setOpen(true); }}><img className="inline-media" src={url} alt={alt || media.path} /></button>
+      {open && createPortal(<ImageViewer name={alt || media.path} label={`Image ${alt || media.path}`} source={url} close={() => setOpen(false)} />, document.body)}</>;
 }
 const components = { a: RichLink, pre: CodeBlock, img: RichMedia };
 

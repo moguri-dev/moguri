@@ -3,7 +3,8 @@ import { useVirtualDisk } from "./VirtualDiskSettings.tsx";
 import { agentHarnessOf, agentHarnessProduct, autonomyLabel, autonomyValues, envLabel, hostedProvider, configuredReadinessModels, continueWorkInput, parseShellCommand, resolveSessionReference, sessionReferences, DraftEditor, isRecord, KUPO_MODEL_ID, kupoModes, RECOVERY_DELAYS_MS, retryFailure, modelContextWindows, supportsModelContextWindow, pasteLineCount, sentPromptHistory, sessionTitle, slashCommands, isSharedSlash, parseSlash, attachmentTriggers, parseAttachmentTrigger, shortcutLabel, voiceShortcutMode, type DraftDictation, type Controls, type ModelInfo, type ModelOptions, type MoguriSdk, type Project, type Session, type Snapshot, type SlashSuggestion, type GatewaySkill, type ThinkingEffort, type Persona, type KupoMode, type KupoModeAvailability, type KupoOptionsReport, type QueueableControlCommand } from "@moguri-dev/sdk";
 import { Icon, modelIcon } from "./Icon.tsx";
 import { personaMentionText, PersonaSuggestions } from "./ComposerMentions.tsx";
-import { AttachmentChip, AttachmentMenu, AttachmentReview, captureReviewed, matchingContextSessions, SESSION_DRAG_TYPE, clipboardImage, type AttachmentReviewRequest } from "./ContextAttachments.tsx";
+import { AttachmentChip, AttachmentMenu, matchingContextSessions, SESSION_DRAG_TYPE } from "./ContextAttachments.tsx";
+import { PendingAttachments, useAttach } from "./use-attach.tsx";
 import { BudgetLimitEditor, BudgetSummary, useBudgetStatus } from "./BudgetControls.tsx";
 import { ContextCompactionReview } from "./ContextCompaction.tsx";
 import { ModelEvidencePanel } from "./ModelEvidencePanel.tsx";
@@ -86,9 +87,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
   const [slashCatalog, setSlashCatalog] = useState<{ scope: string; entries: SlashSuggestion[]; error: string }>({ scope: "", entries: [], error: "" });
   const [slashOption, setSlashOption] = useState(0), slashList = useRef<HTMLDivElement>(null), slashListId = useId();
   const decisions = useDecisionStatus(client, session, snapshot, menu === "autonomy" || session.controls.autonomy === "Autopilot Max");
-  const [attachmentReview, setAttachmentReview] = useState<AttachmentReviewRequest | null>(null);
   const literalMentions = useRef<{ text: string; ids: Set<string> }>({ text: "", ids: new Set() });
-  const mentionPending = useRef(false);
   const chosenSkill = useRef<GatewaySkill | null>(null);
   const recalled = useRef<{ index: number; text: string } | null>(null);
   /** Up on an empty draft (or while browsing) recalls earlier sent prompts; Down walks back toward the empty draft. */
@@ -121,7 +120,6 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
   const [sessionOption, setSessionOption] = useState(0), [dismissedTrigger, setDismissedTrigger] = useState<string | null>(null);
   const [dismissedSlash, setDismissedSlash] = useState<string | null>(null);
   const [finishingVoice, setFinishingVoice] = useState(false);
-  const [documentCapture, setDocumentCapture] = useState<{ id: string; name: string } | null>(null), [documentError, setDocumentError] = useState("");
   const heldModifier = useQueueModifier();
   const [configurationCount, setConfigurationCount] = useState(0), [configurationError, setConfigurationError] = useState("");
   const configuring = configurationCount > 0;
@@ -167,7 +165,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
   const requiresDocuments = Boolean(session.sideContext?.documents.length) || draft.attachments.some((attachment) => attachment.kind === "document") || session.messages.some((message) => message.attachments?.some((attachment) => attachment.kind === "document"));
   const documentBlocked = requiresDocuments && (model?.toolInput === false || session.kind === "metachat" || session.kind === "subagent");
   const held = heldModifier;
-  const holdingNext = heldPending || held && Boolean(draft.text.trim() || draft.attachments.length);
+  const holdingNext = heldPending || held && Boolean(draft.text.trim() || draft.attachments.length || draft.pendingAttachments.length);
   const hardBudget = Boolean(snapshot.budgetPolicy.limit || snapshot.globalBudgetPolicy?.limit);
   const pendingQuestion = snapshot.questions.find((question) => question.id === session.pendingQuestionId && question.status === "open");
   // A batch is answered only from its question card, so the composer keeps queueing ordinary input while one waits.
@@ -187,7 +185,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
   const resumeAction = needsResume && !retryAction && !isSlash && !held && !heldPending;
   const canRetry = connected && !busy && !configuring && !retrying && !voiceActive;
   const canResume = connected && !busy && !configuring && !resuming && session.status !== "archived";
-  const canQueueDraft = (value: ReturnType<DraftEditor["getState"]>) => connected && !busy && !configuring && !resuming && !retrying && !voiceActive && session.status !== "archived" && Boolean(value.text.trim() || value.attachments.length) && !value.conflict && !value.pendingInput;
+  const canQueueDraft = (value: ReturnType<DraftEditor["getState"]>) => connected && !busy && !configuring && !resuming && !retrying && !voiceActive && session.status !== "archived" && Boolean(value.text.trim() || value.attachments.length || value.pendingAttachments.length) && !value.conflict && !value.pendingInput;
   const canSendDraft = (value: ReturnType<DraftEditor["getState"]>) => question && (delivery === "queue" || delivery === "auto") && !value.text.startsWith("/") ?
     canQueueDraft(value) && Boolean(value.text.trim()) && Boolean(question.allowFreeform || question.choices.includes(value.text)) :
     canQueueDraft(value) && snapshot.provider.status === "connected" && eligibleModel && !needsNativeStage && (session.controls.autonomy !== "Autopilot Max" || decisions.ready) &&
@@ -235,7 +233,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
       return await onSlash(session, editor, text, hold);
     }
     if (!(hold ? canQueueDraft : canSendDraft)(editor.getState())) throw new Error("This chat can't send right now (check the model, Env and connection). The skill was not loaded; your draft was preserved.");
-    await editor.flush();
+    await editor.ready();
     const current = client.getState().snapshot?.sessions.find((entry) => entry.id === session.id);
     if (!current || editor.getState().text !== text || current.draft.text !== text) throw new Error("The draft changed while saving. The newer text was preserved; send it again.");
     await client.skills.use(session.id, skill.id, skill.digest, current.draft.revision, prompt);
@@ -244,50 +242,24 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
     chosenSkill.current = null;
     return await editor.send(hold ? "queue" : delivery, hold);
   };
-  useEffect(() => { onMenuChange(menu !== null || sandboxSetup !== null || attachmentReview !== null || previewOpen || contextReview || scheduleReview !== null); return () => onMenuChange(false); }, [menu, sandboxSetup, attachmentReview, previewOpen, contextReview, scheduleReview, onMenuChange]);
+  const { attach, reviewing, review: attachmentReview } = useAttach({
+    sdk: client, sessionId: session.id, start: (source, options) => editor.attach(source, options), fail: (error) => void run(async () => { throw error; }),
+    claim: () => {
+      const trigger = triggerRef.current;
+      setTrigger(null);
+      return () => {
+        const { text } = editor.getState(), current = trigger && parseAttachmentTrigger(text);
+        if (trigger && current && current.start === trigger.start && current.prefix === trigger.prefix && current.query === trigger.query) editor.edit(text.slice(0, trigger.start).trimEnd());
+      };
+    },
+  });
+  useEffect(() => { onMenuChange(menu !== null || sandboxSetup !== null || reviewing || previewOpen || contextReview || scheduleReview !== null); return () => onMenuChange(false); }, [menu, sandboxSetup, reviewing, previewOpen, contextReview, scheduleReview, onMenuChange]);
   useEffect(() => { onPendingChange?.(configuring || heldPending || resuming || retrying); return () => onPendingChange?.(false); }, [configuring, heldPending, resuming, retrying, onPendingChange]);
-  const adopt = async (saved: Session["draft"]) => {
-    const text = editor.getState().text;
-    editor.receive(saved);
-    const pending = triggerRef.current, current = parseAttachmentTrigger(text);
-    if (pending && current?.start === pending.start && current.prefix === pending.prefix && current.query === pending.query) {
-      editor.edit(text.slice(0, pending.start).trimEnd(), saved.attachments);
-      await editor.flush();
-    }
-    setTrigger(null);
+  const attachSession = async (sourceId: string) => {
+    const attached = await attach.session(sourceId);
+    // A declined session stays plain text instead of being offered again on the next send.
+    if (attached?.length === 0) literalMentions.current.ids.add(sourceId);
   };
-  const capture: Run = (work) => run(async () => {
-    const ids = new Set(editor.getState().attachments.map((attachment) => attachment.id));
-    await editor.flush(); await work();
-    const saved = client.getState().snapshot?.sessions.find((session) => session.id === editor.sessionId)?.draft;
-    if (saved) { if (saved.attachments.some((attachment) => !ids.has(attachment.id))) await adopt(saved); else editor.receive(saved); }
-  });
-  const attachFile = async (path: string) => {
-    if (/\.(pdf|xlsx|docx)$/i.test(path)) {
-      const id = crypto.randomUUID(); setDocumentCapture({ id, name: path.split(/[\\/]/).at(-1) ?? "Selected document" }); setDocumentError("");
-      try { await client.attachments.document(session.id, path, { captureId: id }); } finally { setDocumentCapture(null); }
-    } else await client.attachments.file(session.id, path);
-  };
-  const selectFile = () => { void capture(async () => { const path = await window.moguri.chooseAttachment("file"); if (path) await attachFile(path); }); };
-  const reviewAttachment = async (request: AttachmentReviewRequest) => {
-    if (request.kind === "session" && client.settings.get()?.values.interactions.confirmSessionAttachments === false) {
-      await editor.flush();
-      await client.attachments.session(session.id, request.sourceSessionId, request.preview.digest, true);
-      const saved = client.getState().snapshot?.sessions.find((value) => value.id === session.id)?.draft;
-      if (saved) await adopt(saved);
-    } else setAttachmentReview(request);
-    setMenu(null);
-  };
-  const attachPath = async (path: string) => {
-    const selected = await client.attachments.localPath(session.id, path);
-    if (selected.kind === "folder") await reviewAttachment({ kind: "folder", path: selected.path, preview: (await client.attachments.folderPreview(session.id, selected.path)).preview });
-    else await attachFile(selected.path);
-  };
-  const attachSession = (sourceId: string) => capture(async () => {
-    const state = client.getState().snapshot, source = state?.sessions.find((value) => value.id === sourceId);
-    if (!source || source.id === session.id) throw new Error("Choose another retained session in this profile. No content was attached.");
-    await reviewAttachment({ kind: "session", sourceSessionId: source.id, preview: (await client.attachments.sessionPreview(session.id, source.id)).preview });
-  });
   const removeAttachment = async (id: string) => {
     const current = editor.getState();
     editor.edit(current.text, current.attachments.filter((value) => value.id !== id)); await editor.flush();
@@ -332,7 +304,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
       const source = others.find((source) => ids.has(source.id) &&
         !literalMentions.current.ids.has(source.id) && !editor.getState().attachments.some((attachment) => attachment.kind === "session" && attachment.source.location === source.id));
       if (source) {
-        if (!mentionPending.current) { mentionPending.current = true; void attachSession(source.id).finally(() => { mentionPending.current = false; }); }
+        void attachSession(source.id);
         return;
       }
     }
@@ -421,7 +393,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
     if (attachmentTrigger.prefix === "@") { if (personaOptions[personaOption]) choosePersona(personaOptions[personaOption]); return; }
     setTrigger(attachmentTrigger);
     if (attachmentTrigger.prefix === ":" && sessionOptions[sessionOption]) { void attachSession(sessionOptions[sessionOption]!.id); return; }
-    if (attachmentTrigger.prefix === "^" && attachmentTrigger.query) { void capture(() => attachPath(attachmentTrigger.query)); return; }
+    if (attachmentTrigger.prefix === "^" && attachmentTrigger.query) { void run(() => attach.path(attachmentTrigger.query)); return; }
     setMenu("attach");
   };
   const close = (value: Menu) => setMenu((current) => current === value ? null : current);
@@ -445,8 +417,6 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
     aria-description={retryAction ? "Enter retries the original failed model request without sending or clearing this draft. Earlier tools and hooks are not replayed." : resumeAction ? "Enter resumes existing work without sending this draft. Inspect unconfirmed effects first. Shift+Enter adds a line. Cmd/Ctrl+Enter queues without resuming." : answering ? "Enter answers. Shift+Enter adds a line. Cmd/Ctrl+Enter queues without answering." : "Enter sends. Shift+Enter adds a line. Cmd/Ctrl+Enter holds or schedules without starting work."}>
     {failedRequest && <Alert as="p" className="composer-context-warning" role="status">{failedRequest.status === "exhausted" ? "Automatic recovery exhausted all four rounds. Retry remains an explicit action." :
       failedRequest.status === "blocked" ? failedRequest.diagnostic : nextRecoveryAt ? `Automatic recovery round ${recoveryCycle!.round + 1} is scheduled for ${nextRecoveryAt.toLocaleTimeString()}. Retry now leaves that countdown unchanged unless the response succeeds.` : failedRequest.diagnostic} Your unsent draft and queued prompts are preserved.</Alert>}
-    {documentCapture && <div className="document-capture"><p role="status">Extracting {documentCapture.name} locally. No model call; your draft is preserved.</p><progress aria-label="Local document extraction" /><button type="button" onClick={() => void client.attachments.cancelDocument(session.id, documentCapture.id).catch((error: unknown) => setDocumentError(error instanceof Error ? error.message : "Capture stop is unconfirmed. Inspect the saved draft."))}>Cancel extraction</button></div>}
-    {documentError && <Alert as="p" className="inline-error" role="alert">{documentError}</Alert>}
     {fallback && <div className="composer-context-warning composer-offer" role="group" aria-label="Default model unavailable">
       <span>Your default model {fallback.retiredModelId} is no longer available, so this chat uses {session.controls.modelId} from your latest chat. Make it the new default?</span>
       {fallback.scope !== "project" && <button type="button" disabled={busy} onClick={() => void run(adoptFallbackDefault)}>Make default</button>}
@@ -468,7 +438,9 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
     {session.localFinishing && <p className="local-finishing">Local finishing. New Local turns are blocked by policy.</p>}
     {needsNativeStage && <button type="button" className="setup-hint" onClick={onSandbox}>Review a private native workspace before starting a turn. Your draft and held queue are preserved.<Icon name="Box" /></button>}
     {session.controls.autonomy === "Autopilot Max" && !decisions.ready && <button type="button" className="setup-hint" onClick={onDecisions}>{decisions.reason}<Icon name="Rocket" /></button>}
-    {draft.attachments.length > 0 && <div className="attachment-list">{draft.attachments.map((attachment) => <AttachmentChip key={attachment.id} sdk={client} sessionId={session.id} attachment={attachment} remove={() => removeAttachment(attachment.id)} onOpenChange={setPreviewOpen} />)}</div>}
+    {draft.attachments.length + draft.pendingAttachments.length > 0 && <div className="attachment-list">{draft.attachments.map((attachment) => <AttachmentChip key={attachment.id} sdk={client} sessionId={session.id} attachment={attachment} remove={() => removeAttachment(attachment.id)}
+      replace={async (data) => (await editor.attach({ kind: "image", data, name: attachment.path }, { replace: attachment.id }))[0]} onOpenChange={setPreviewOpen} />)}
+      <PendingAttachments pending={draft.pendingAttachments} cancel={(id) => editor.cancelAttachment(id)} /></div>}
     {dragging && <p className="session-drop-hint" role="status">Drop to attach this session's content</p>}
     <label className="sr-only" htmlFor={`prompt-${session.id}`}>{inputLabel}</label>
     <div className="composer-input">
@@ -488,7 +460,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
             return;
           }
           event.preventDefault();
-          void capture(async () => { if (files.length !== 1) throw new Error("Paste one image at a time. No clipboard files were attached or sent."); const file = files[0]!; await client.attachments.image(session.id, await clipboardImage(file), (file.name || "Clipboard image").slice(0, 100)); });
+          attach.image(files);
         }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -538,7 +510,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
       <button type="button" disabled={!transcriptPreview?.text} onClick={() => void run(() => insertTranscript(transcript.id))}>Insert</button></div>}
     <div className="composer-toolbar">
       <div className="composer-leading">
-        {item("attach", "Attach", "Plus", <AttachmentMenu sdk={client} session={session} project={project} snapshot={snapshot} run={run} capture={capture} selectFile={selectFile} attachPath={attachPath} initial={pendingTrigger} close={() => setMenu(null)} review={reviewAttachment} />)}
+        {item("attach", "Attach", "Plus", <AttachmentMenu sdk={client} session={session} project={project} snapshot={snapshot} run={run} attach={attach} initial={pendingTrigger} close={() => setMenu(null)} />)}
         <button className="composer-mode" type="button" role="switch" aria-label="Agent mode"
           aria-checked={(session.pendingMode ?? session.mode) === "agent"} disabled={busy || !connected || session.status === "archived" || session.kind === "side" || session.kind === "subagent"}
           title={session.pendingMode ? "Requested mode applies at the next safe boundary" : (session.mode === "agent" ? "Agent: switch to read-only" : "Read-only: switch to agent")}
@@ -589,7 +561,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
             `Hold ${shortcutLabel(voiceShortcut)} for push-to-talk.` : `Press ${shortcutLabel(voiceShortcut)} to record; press again to finish.`}`}
           toggle={() => void dictate()} />
         <div className="composer-send-group">
-          {session.turnId && !holdingNext && (draft.text.trim() || draft.attachments.length > 0) && !commandSlash &&
+          {session.turnId && !holdingNext && (draft.text.trim() || draft.attachments.length + draft.pendingAttachments.length > 0) && !commandSlash &&
             <button className="primary icon-button composer-send" type="button" aria-label={sendLabel} title={isShell ? "Run this line in the chat's terminal. The agent's turn is not affected." : "Send to the active agent at its next safe boundary. The current operation is not cancelled."} disabled={isShell ? !canRunShell(draft) : !canSend} onClick={() => submit(undefined, false)}><Icon name={isShell ? "Terminal" : "Send"} /></button>}
           {session.turnId && !holdingNext ? <button className="icon-button composer-send composer-stop" type="button" aria-label={session.status === "stopping" ? "Stopping turn" : "Stop turn"} title="Stop the current turn and hold queued work. Your unsent draft is preserved." disabled={!connected || session.status === "stopping"} onClick={() => void run(() => client.command({ type: "session.stop", sessionId: session.id }))}><Icon name="Stop" /></button> :
             <button className="primary icon-button composer-send" type="submit" aria-label={sendLabel} aria-busy={resuming || retrying || undefined} title={isShell ? "Run this line in the chat's terminal. No model call." : retryAction ? "Retry the exact failed model request. Earlier tools/hooks are not replayed; your new draft is not sent or cleared." : resumeAction ? "Resume this session after inspecting unconfirmed effects. Your draft is not sent, and cleanup is not marked successful." : held || heldPending ? session.turnId ? "Queue without starting (Cmd/Ctrl+Enter)" : "Schedule this idle prompt (Cmd/Ctrl+Enter)" : `${sendLabel}. Hold Cmd/Ctrl to queue without starting.`} disabled={heldPending || resuming || retrying || (isShell ? !canRunShell(draft) : retryAction ? !canRetry : resumeAction ? !canResume : commandSlash || held ? !canQueue : !canSend)} onClick={(event) => { event.preventDefault(); submit(undefined, (event.metaKey || event.ctrlKey || held) && !commandSlash); }}><Icon name={isShell ? "Terminal" : held || heldPending ? "Clock" : retryAction ? "Refresh" : resumeAction ? "Play" : "Send"} /></button>}
@@ -604,14 +576,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
     </div>
     {sandboxSetup && <Suspense fallback={<p role="status">Opening SendBox setup...</p>}><SandboxSetupDialog sdk={client} snapshot={snapshot} sessionId={session.id} expectedRevision={sandboxSetup.revision}
       close={() => { setSandboxSetup(null); input.current?.form?.querySelector<HTMLButtonElement>('[data-composer-control="env"]')?.focus(); }} /></Suspense>}
-    {attachmentReview && <AttachmentReview sdk={client} request={attachmentReview} attach={async (request) => {
-      await editor.flush(); await captureReviewed(client, session.id, request);
-      const saved = client.getState().snapshot?.sessions.find((value) => value.id === session.id)?.draft;
-      if (saved) await adopt(saved);
-    }} close={() => {
-      if (attachmentReview.kind === "session") literalMentions.current.ids.add(attachmentReview.sourceSessionId);
-      setAttachmentReview(null);
-    }} />}
+    {attachmentReview}
     {contextReview && <ContextCompactionReview sdk={client} session={session} snapshot={snapshot} close={() => { setContextReview(false); document.getElementById(`prompt-${session.id}`)?.focus(); }} />}
     {scheduleReview && <SchedulePromptDialog sdk={client} session={session} editor={editor} initial={scheduleReview} close={() => setScheduleReview(null)} />}
   </form>;

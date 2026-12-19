@@ -64,6 +64,8 @@ export interface DesktopBridge {
   installUpdate(id: string, expectedDigest: string): Promise<void>;
   onUpdateAvailable(listener: (id: string, version: string) => void): () => void;
   copyText(text: string): Promise<void>;
+  /** Puts one base64 PNG on the clipboard as an image. */
+  copyImage(png: string): Promise<void>;
   /** Tells the main process why the window refuses to close: drafts are saving, or an explicit-save edit is open. */
   unloadBlocked(reason: "drafts" | "edits"): void;
   /** Reports whether drafts saved before closing; on success the original close or quit continues. */

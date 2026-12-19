@@ -47,7 +47,7 @@ import { UpdateReadyPrompt } from "./UpdateReadyPrompt.tsx";
 import { ProjectFolderActions, type ProjectFolderAction } from "./PanelFailure.tsx";
 import { GhostPrompts, ScheduledPromptsPanel } from "./ScheduledPrompts.tsx";
 import { AutomationsPanel } from "./Automations.tsx";
-import { hasUnsavedWork, saveUnsavedWork } from "./unsaved-work.ts";
+import { draftUnsaved, hasUnsavedWork, saveDraft, saveUnsavedWork } from "./unsaved-work.ts";
 import { InterruptedNotice, InterruptedWorkPrompt } from "./InterruptedWork.tsx";
 import { SkillsWorkspace, type SkillsTab } from "./SkillsWorkspace.tsx";
 import { ArtifactsWorkspace } from "./ArtifactsWorkspace.tsx";
@@ -337,14 +337,14 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   }, [JSON.stringify(snapshot?.settings.values.appearance)]);
   const closingSave = useRef<Promise<void> | null>(null), settledForClose = useRef(false);
   useEffect(() => {
-    const pendingDrafts = () => hasUnsavedWork() || [...editors.current.values()].some((editor) => editor.getState().dirty || editor.getState().saving);
+    const pendingDrafts = () => hasUnsavedWork() || [...editors.current.values()].some(draftUnsaved);
     // Drafts and queued-prompt edits are saved before closing instead of asking (D51); explicit-save edits still ask.
     // Requests in flight settle first, and an edit flag gets one settle pass before it can refuse the close: a panel's flag reaches
     // this component through effect renders, so it can still read dirty just after a save. The retried close then asks only about
     // edits that are still unsaved. A timer, not an animation frame, because hidden windows may pause frames.
     const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 250));
     const saveDrafts = async (settling: boolean) => {
-      await Promise.race([pendingWorkSettled().then(() => settling ? settle() : undefined).then(() => Promise.all([...[...editors.current.values()].map((editor) => editor.flush()), saveUnsavedWork()])),
+      await Promise.race([pendingWorkSettled().then(() => settling ? settle() : undefined).then(() => Promise.all([...[...editors.current.values()].map(saveDraft), saveUnsavedWork()])),
         new Promise((_resolve, reject) => setTimeout(() => reject(new Error("Saving didn't finish within 10 seconds.")), 10_000))]);
       if (pendingDrafts()) throw new Error("A draft changed or conflicts with another client while saving.");
     };
