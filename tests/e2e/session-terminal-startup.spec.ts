@@ -5,6 +5,7 @@ import { realpath } from "node:fs/promises";
 import { isRecord, MoguriError, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { remoteFixture } from "../fixtures/remote-service.ts";
+import { ciTime } from "../fixtures/time-scale.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
@@ -206,4 +207,25 @@ test("one delayed startup owns the gate, a definite refusal stays visible withou
     expect(calls).toBe(2); await expect.poll(() => sdk.getState().snapshot!.terminals.length).toBe(1);
     expect(fixture.requests).toHaveLength(0);
   } finally { gate.resolve(); fixture.service.controller.dispatch = dispatch; await app.close(); sdk.disconnect(); await fixture.close(); }
+});
+
+test("a shell block's Run button opens this chat's user console and types the command as the user would", async () => {
+  const command = "cd generated-run && echo GENERATED_RUN_FROM_CHAT";
+  const fixture = await setupFixture({ responseMode: "text", replyText: `Run this:\n\n\`\`\`bash\n${command}\n\`\`\`\n\nAnd this is not a command:\n\n\`\`\`ts\nconst generated = 1;\n\`\`\`` });
+  await fixture.configure(); await fixture.send("Generated command request."); await fixture.terminal();
+  const sdk = await new MoguriSdk(fixture.service.connection).ready(), app = await launch(fixture.directory);
+  try {
+    const page = await app.firstWindow(), response = page.locator(".message.assistant").last();
+    const runs = response.getByRole("button", { name: "Run in terminal", exact: true });
+    await expect(runs).toHaveCount(1);
+    await expect(response.getByRole("note")).toContainText("Moves the terminal to generated-run");
+    expect(sdk.getState().snapshot!.terminals).toHaveLength(0);
+    await runs.click();
+    await expect(page.getByRole("textbox", { name: "Ghostty terminal", exact: true })).toHaveAttribute("aria-disabled", "false");
+    const opened = await waitFor(() => sdk.getState().snapshot!.terminals.find((entry) => entry.sessionId === fixture.sessionId));
+    // The generated console echoes its input: the exact command arrives once, followed by Enter.
+    await expect.poll(async () => (await sdk.terminal.read(opened.id)).data.split(`${command}\r`).length - 1, { timeout: ciTime(10_000) }).toBe(1);
+    expect(sdk.getState().snapshot!.terminals.filter((entry) => entry.sessionId === fixture.sessionId)).toHaveLength(1);
+    expect(fixture.requests).toHaveLength(1);
+  } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });

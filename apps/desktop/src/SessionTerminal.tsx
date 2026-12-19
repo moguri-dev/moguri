@@ -4,16 +4,19 @@ import { AgentTerminal } from "./AgentTerminal.tsx";
 import { GhosttyTerminal } from "./GhosttyTerminal.tsx";
 import { Tooltip } from "./Tooltip.tsx";
 import { RepositoryPicker } from "./RepositoryPicker.tsx";
+import type { TerminalCommand } from "./run-command.ts";
 
-export function SessionTerminal({ sdk, session, snapshot, active, visible, autoStart, showAgent = false, onAutoStartHandled, openAgent }: {
+export function SessionTerminal({ sdk, session, snapshot, active, visible, autoStart, showAgent = false, onAutoStartHandled, command = null, onCommandHandled, openAgent }: {
   sdk: MoguriSdk; session: Session; snapshot: Snapshot; active: boolean; visible: boolean; autoStart: boolean; onAutoStartHandled?: () => void;
   showAgent?: boolean; openAgent?: (id: string) => Promise<void>;
+  command?: TerminalCommand | null; onCommandHandled?: (id: string) => void;
 }) {
   const [selected, setSelected] = useState<"user" | "agent">(showAgent ? "agent" : "user"), id = useId();
   useEffect(() => {
     if (!showAgent) return;
     setSelected("agent"); onAutoStartHandled?.();
   }, [showAgent, onAutoStartHandled]);
+  useEffect(() => { if (command) setSelected("user"); }, [command?.id]);
   const [repository, setRepository] = useState("");
   const root = session.repositories?.find((value) => value.projectId === repository)?.root.root;
   const user = useRef<HTMLButtonElement>(null), agent = useRef<HTMLButtonElement>(null);
@@ -33,8 +36,8 @@ export function SessionTerminal({ sdk, session, snapshot, active, visible, autoS
     </div>
     {selected === "user" && <RepositoryPicker session={session} value={repository} change={setRepository} label="Terminal" />}
     <div className="terminal-owned-panel" id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${selected}`}>
-      {selected === "user" ? session.repositories && !root ? <p className="fine-print">Select the exact repository for this private console. No HOME or common-parent shell is opened.</p> :
-        <GhosttyTerminal key={`${session.id}:${root ?? ""}`} sdk={sdk} session={session} snapshot={snapshot} active={active} visible={visible} autoStart={autoStart} requestedRoot={root} onAutoStartHandled={onAutoStartHandled} /> :
+      {selected === "user" ? session.repositories && !root ? <p className="fine-print">Select the exact repository for this private console{command ? " to run the command" : ""}. No HOME or common-parent shell is opened.</p> :
+        <GhosttyTerminal key={`${session.id}:${root ?? ""}`} sdk={sdk} session={session} snapshot={snapshot} active={active} visible={visible} autoStart={autoStart} requestedRoot={root} onAutoStartHandled={onAutoStartHandled} command={command} onCommandHandled={onCommandHandled} /> :
         <AgentTerminal sdk={sdk} session={session} snapshot={snapshot} active={active} openAgent={openAgent} />}
     </div>
   </section>;

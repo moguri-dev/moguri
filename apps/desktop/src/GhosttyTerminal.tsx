@@ -6,6 +6,7 @@ import { Icon } from "./Icon.tsx";
 import { CopyButton } from "./CopyButton.tsx";
 import { Tooltip } from "./Tooltip.tsx";
 import { Alert } from "./Alert.tsx";
+import { terminalKeystrokes, type TerminalCommand } from "./run-command.ts";
 
 let ghostty: Promise<Ghostty> | undefined;
 /**
@@ -95,8 +96,10 @@ export function GhosttyOutput({ text, active, scope }: { text: string; active: b
   return <>{error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}<div ref={host} className="ghostty-host agent-ghostty-host" aria-label="Agent terminal output" aria-readonly="true" />
     <pre className="sr-only" aria-label="Agent command transcript" aria-live="off">{text}</pre></>;
 }
-export function GhosttyTerminal({ sdk, session, snapshot, active, visible = active, autoStart = false, onAutoStartHandled, requestedRoot }: {
+export function GhosttyTerminal({ sdk, session, snapshot, active, visible = active, autoStart = false, onAutoStartHandled, requestedRoot, command = null, onCommandHandled }: {
   sdk: MoguriSdk; session: Session; snapshot: Snapshot; active: boolean; visible?: boolean; autoStart?: boolean; onAutoStartHandled?: () => void; requestedRoot?: string;
+  /** Typed into the selected running console once it accepts input, then reported handled. Never queued across consoles or replayed. */
+  command?: TerminalCommand | null; onCommandHandled?: (id: string) => void;
 }) {
   const env = session.controls.env;
   const terminals = snapshot.terminals.filter((terminal) => terminal.sessionId === session.id && terminal.status !== "closed" &&
@@ -177,6 +180,15 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
       .catch((error: unknown) => { if (current) setError(error instanceof Error ? error.message : "Remote console build status is unavailable. No Local fallback."); });
     return () => { current = false; };
   }, [sdk, env, connected, active, snapshot.settings.revision, snapshot.capabilities.find((capability) => capability.env === "Remote")?.ready]);
+  const sentCommand = useRef<string | null>(null);
+  useEffect(() => {
+    if (!command || sentCommand.current === command.id || !canInput || !terminal || actionPending.current) return;
+    sentCommand.current = command.id;
+    void run(async () => {
+      try { await sdk.terminal.input(terminal.id, terminalKeystrokes(command.text)); }
+      finally { onCommandHandled?.(command.id); }
+    });
+  }, [command?.id, canInput, terminal?.id, busy]);
   // A lost control channel (sleep, a slow broker reply) marks a still-running shell unconfirmed. Reconcile the same owner,
   // exactly like the Reconnect button, a few times before leaving it for manual inspection.
   const autoReconciles = useRef(new Map<string, number>());
