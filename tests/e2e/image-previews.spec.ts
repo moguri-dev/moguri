@@ -139,6 +139,11 @@ test("sent images stay compact until clicked without gaining draft removal or ne
       await expect(viewer.getByRole("button", { name: "Mark up", exact: true })).toHaveCount(0);
       await page.keyboard.press("Escape"); await expect(viewer).toHaveCount(0); await expect(open).toBeFocused();
     };
+    await page.getByRole("button", { name: "Open image Generated chart", exact: true }).click(); await expect(viewer).toHaveCount(1);
+    // App shortcuts wait while the image is open, like behind any other dialog.
+    await page.keyboard.press("Meta+k"); await page.waitForTimeout(200); await expect(viewer).toHaveCount(1);
+    await page.keyboard.press("Escape"); await expect(viewer).toHaveCount(0);
+    await page.keyboard.press("Meta+k"); await expect(viewer).toHaveCount(1); await page.keyboard.press("Escape"); await expect(viewer).toHaveCount(0);
     await viewAndClose("Generated chart");
     await page.getByRole("button", { name: "Artifacts", exact: true }).click();
     const library = page.getByRole("region", { name: "Artifacts library", exact: true });

@@ -52,7 +52,7 @@ import { ProjectFolderActions, type ProjectFolderAction } from "./PanelFailure.t
 import { GhostPrompts, ScheduledPromptsPanel } from "./ScheduledPrompts.tsx";
 import { SessionWaits, WaitsPanel } from "./Waits.tsx";
 import { AutomationsPanel } from "./Automations.tsx";
-import { draftUnsaved, hasUnsavedWork, saveUnsavedWork } from "./unsaved-work.ts";
+import { draftUnsaved, hasUnsavedWork, saveUnsavedWork, saveWithin } from "./unsaved-work.ts";
 import { InterruptedNotice, InterruptedWorkPrompt } from "./InterruptedWork.tsx";
 import { SkillsWorkspace, proposalTab, type SkillsTab } from "./SkillsWorkspace.tsx";
 import { ArtifactsWorkspace } from "./ArtifactsWorkspace.tsx";
@@ -355,8 +355,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     // Saving also never starts inside the event itself: no image loads while it is dispatched, so a drawing couldn't be flattened.
     const settle = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
     const saveDrafts = async (settling: boolean) => {
-      await Promise.race([pendingWorkSettled().then(() => settle(settling ? 250 : 0)).then(() => saveUnsavedWork(editors.current.values())),
-        new Promise((_resolve, reject) => setTimeout(() => reject(new Error("Saving didn't finish within 10 seconds.")), 10_000))]);
+      await saveWithin(pendingWorkSettled().then(() => settle(settling ? 250 : 0)).then(() => saveUnsavedWork(editors.current.values())));
       if (pendingDrafts()) throw new Error("A draft changed or conflicts with another client while saving.");
     };
     const beforeUnload = (event: BeforeUnloadEvent) => {
@@ -478,8 +477,11 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     switchingProfile.current = true; setBusy(true); setProfilePending(true);
     let next: MoguriSdk | undefined;
     try {
-      // Disposing an editor drops what it is still attaching, so everything that can finish is saved first.
-      await saveUnsavedWork(editors.current.values());
+      // Disposing an editor drops what it is still attaching, so everything that can finish is saved first. The whole window is inert
+      // meanwhile, so a stalled attachment ends the switch and can then be cancelled.
+      await saveWithin(saveUnsavedWork(editors.current.values())).catch((error: unknown) => {
+        throw new Error(`The profile was not switched. ${error instanceof Error ? error.message : "Your work could not be saved."} Wait for attachments or cancel them, then switch again.`);
+      });
       next = await client.profiles.open(id);
       if (targetSessionId && !next.getState().snapshot?.sessions.some((session) => session.id === targetSessionId)) throw new Error("The notification's session was removed from its actual profile.");
       await window.moguri.profile(id);
@@ -1088,7 +1090,7 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
       data-tone={message.role === "notice" ? outcomeLabel(message.outcome).tone : undefined} aria-label={message.role === "user" ? "User prompt" : undefined} data-conversation-anchor={promptAnchors.get(message.id)} tabIndex={message.role === "user" ? -1 : undefined}>
         <header><strong>{message.role === "user" ? "You" : message.role === "assistant" ? "Moguri" : "Session"}</strong><MessageTime at={message.timestamp} />{message.outcome && message.role !== "assistant" && <StatusBadge className="outcome" status={outcomeLabel(message.outcome)} />}
           {message.role !== "notice" && <CopyButton className="message-copy" title="Copy message" label={`Copy ${message.role === "user" ? "sent prompt" : "message"} ${message.id}`} text={message.text} />}</header>
-        {shownText && <div className="markdown"><Suspense fallback={<p>{shownText}</p>}><RichMessage text={shownText} repository={repository} openLink={openLink} loadMedia={message.role === "assistant" ? loadMedia : null} runCommand={message.role === "assistant" && !(session.turnId && message.turnId === session.turnId) ? runCommand : null} /></Suspense></div>}
+        {shownText && <div className="markdown"><Suspense fallback={<p>{shownText}</p>}><RichMessage text={shownText} repository={repository} openLink={openLink} loadMedia={message.role === "assistant" ? loadMedia : null} modal={modal} runCommand={message.role === "assistant" && !(session.turnId && message.turnId === session.turnId) ? runCommand : null} /></Suspense></div>}
         {message.reasoning && !entries.some((entry) => entry.messageId === message.id && entry.kind === "thought") && <details><summary>Provider-exposed reasoning</summary><div className="reasoning markdown"><Suspense fallback={<p>{message.reasoning}</p>}><RichMessage text={message.reasoning} repository={repository} openLink={openLink} /></Suspense></div></details>}
         {message.attachments?.some((attachment) => attachment.kind === "image") && <div className="message-images">{message.attachments.filter((attachment) => attachment.kind === "image").map((attachment) => <AttachmentChip sdk={client} sessionId={session.id} attachment={attachment} key={attachment.id} onOpenChange={modal} />)}</div>}
         {message.attachments?.filter((attachment): attachment is Extract<typeof attachment, { kind: "html" }> => attachment.kind === "html")

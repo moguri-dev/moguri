@@ -4712,8 +4712,8 @@ choice to each push and doesn't change the repository's configuration. If the
 method isn't set up, the push stops and says what is missing; it never tries
 another one. Projects that already pushed over HTTPS when you upgraded keep
 HTTPS as their own choice, so they go on working. New projects follow the
-global setting. The clone picker also uses it: an SSH address for SSH, an HTTPS
-address otherwise.
+global setting. It doesn't change how Moguri clones: the repository picker fills
+in the SSH address.
 
 `/meta [REQUEST]` and `/metachat [REQUEST]` let you discuss
 Moguri configuration. Each opens its own top-level chat, not a child of the

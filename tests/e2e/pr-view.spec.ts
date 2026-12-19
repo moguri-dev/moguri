@@ -28,10 +28,11 @@ test("a linked PR opens as tabs: reviewed edits, draft state, files with an agen
   f.addPull(12);
   await f.sdk.sessions.configure(f.sessionId, { ...f.session().controls, modelId: provider.modelId }, f.session().revision);
   const context = await f.sdk.github.project(f.scope);
-  for (const number of [11, 12]) {
+  const link = async (number: number) => {
     const source = await f.sdk.github.source(f.scope, { kind: "pull", repository: context.repository, account: context.account, accountId: context.accountId, number });
     await f.sdk.sessions.associatePr(f.sessionId, { ...source.source, expectedDigest: source.digest });
-  }
+  };
+  for (const number of [11, 12]) await link(number);
   const original = f.session().prUrl;
   const app = await electron.launch({ executablePath: require("electron"), args: ["."],
     env: { ...process.env, MOGURI_STATE_DIR: f.stateDir, MOGURI_TEST_WINDOW: "hidden" } });
@@ -78,6 +79,19 @@ test("a linked PR opens as tabs: reviewed edits, draft state, files with an agen
     await editor.getByRole("button", { name: "Review changes", exact: true }).click();
     await confirm();
     await expect(title).toContainText("Generated renamed pull request");
+
+    // An edit survives its pull request being detached elsewhere while another one stays linked; discarding it shows that one.
+    const second = pane.getByRole("region", { name: "Pull request 12", exact: true }), tabs = pane.getByRole("tablist", { name: "Session pull requests", exact: true }).getByRole("tab");
+    const twelve = f.session().prAssociations!.find((value) => value.pullRequest.number === 12)!.scope.url;
+    await tabs.filter({ hasText: "PR #12" }).click();
+    await second.getByRole("button", { name: "Edit title and description", exact: true }).click();
+    const kept = second.getByLabel("Title", { exact: true }); await kept.fill("Generated kept title");
+    await f.sdk.sessions.detachPr(f.sessionId, twelve);
+    await expect(tabs).toHaveCount(1); await expect(kept).toHaveValue("Generated kept title");
+    await second.getByRole("form", { name: "Edit pull request", exact: true }).getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(second).toHaveCount(0); await expect(title).toContainText("Generated renamed pull request");
+    await link(12); await expect(second).toBeVisible();
+    await tabs.filter({ hasText: "PR #11" }).click(); await expect(view).toBeVisible();
     await expect(editor).toHaveCount(0);
 
     await view.getByRole("button", { name: "Draft. Change pull request state", exact: true }).click();

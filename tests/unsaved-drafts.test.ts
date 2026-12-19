@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { draftUnsaved, registerUnsavedWork, saveDraft, saveUnsavedWork } from "../apps/desktop/src/unsaved-work.ts";
+import { draftUnsaved, registerUnsavedWork, saveDraft, saveUnsavedWork, saveWithin } from "../apps/desktop/src/unsaved-work.ts";
 
 type Draft = Parameters<typeof saveDraft>[0];
 const draft = (...statuses: ("reading" | "review" | "attaching")[]) => {
@@ -40,4 +40,10 @@ test("a drawing is saved before the draft and the queued edit that receive it, e
     drawing.resolve(); await saved;
     assert.equal(order[0], "drawing"); assert.deepEqual(order.slice(1).sort(), ["draft", "queued edit"]);
   } finally { for (const remove of stop) remove(); }
+});
+
+test("a save that stalls stops being waited for, while one that ends in time keeps its own result", async () => {
+  await assert.rejects(saveWithin(new Promise(() => {}), 20), /didn't finish within 0\.02 seconds/);
+  await saveWithin(Promise.resolve(), 20);
+  await assert.rejects(saveWithin(Promise.reject(new Error("Generated failure.")), 20), /Generated failure/);
 });

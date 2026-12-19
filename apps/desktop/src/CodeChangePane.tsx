@@ -17,8 +17,8 @@ export function CodeChangePane({ sdk, session, snapshot, onDirty, chooseSession,
   const [editing, setEditing] = useState(false), [opening, setOpening] = useState(false), dirty = editing || opening, [detached, setDetached] = useState<{ number: string } | null>(null);
   useEffect(() => { onDirty(dirty); return () => onDirty(false); }, [dirty, onDirty]);
   const linked = selected && urls.includes(selected) ? selected : urls[0] ?? null, shown = useRef(linked);
-  // A PR that detaches itself while something is being typed here stays shown until that edit is saved or discarded.
-  const actual = linked ?? (dirty ? shown.current : null);
+  // A PR detached elsewhere while something is being typed here stays shown until that edit is saved or discarded, or another PR is chosen.
+  const actual = dirty && shown.current && !urls.includes(shown.current) ? shown.current : linked;
   useEffect(() => { shown.current = actual; }, [actual]);
   const detachedNote = detached && <p className="fine-print" role="status">Pull request #{detached.number} was detached from this chat. Nothing changed on GitHub or in the worktree.</p>;
   // A newly linked PR becomes the one shown.
@@ -35,7 +35,7 @@ export function CodeChangePane({ sdk, session, snapshot, onDirty, chooseSession,
   </section>;
   return <section aria-label="Session code change" data-session-id={session.id} data-code-change="pull-request">
     <h2 className="sr-only">Code change{urls.length > 1 ? ` (${urls.length} PRs)` : ""}</h2>
-    <PullRequestSwitcher urls={urls} states={[...Object.values(live), ...sessionPullRequestStates(session, snapshot).filter((link) => !live[link.url])]} selected={actual} select={setSelected} />
+    <PullRequestSwitcher urls={urls} states={[...Object.values(live), ...sessionPullRequestStates(session, snapshot).filter((link) => !live[link.url])]} selected={actual} select={(url) => { shown.current = url; setSelected(url); }} />
     <DetachPullRequest key={`detach:${actual}`} sdk={sdk} session={session} snapshot={snapshot} url={actual} editing={dirty} done={setDetached} />
     {detachedNote}
     <LinkedPullRequest key={`${sdk.profileId}:${actual}`} sdk={sdk} session={session} snapshot={snapshot} url={actual} onDirty={setEditing} openSettings={openSettings}

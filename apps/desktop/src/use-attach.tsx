@@ -17,10 +17,12 @@ export interface Attach {
  * The attach actions of a composer or a queued prompt's editor. `start` lists the attachment at once and captures it in the
  * background; nothing here waits for a capture before the user can go on.
  */
-export function useAttach({ sdk, sessionId, start, fail, claim }: {
+export function useAttach({ sdk, sessionId, start, fail, claim, resolving }: {
   sdk: MoguriSdk; sessionId: string; start: (source: AttachmentSource, options: AttachmentOptions) => Promise<Attachment[]>; fail: (error: unknown) => void;
   /** Returns what removes the shortcut text (such as `:name`) that asked for this attachment, which in turn returns what puts it back. */
   claim?: () => () => (() => void) | undefined;
+  /** Follows a chosen path from before it is looked up until its attachment is listed, for an editor that must not save or close past it. */
+  resolving?: (work: () => Promise<void>) => Promise<void>;
 }): { attach: Attach; reviewing: boolean; review: ReactNode } {
   type Review = { preview: ContextPreview; settle: (approved: boolean) => void };
   const [reviews, setReviews] = useState<Review[]>([]), open = useRef<Review[]>([]), mounted = useRef(false);
@@ -50,9 +52,12 @@ export function useAttach({ sdk, sessionId, start, fail, claim }: {
       return attached;
     } catch (error) { restore?.(); fail(error); return null; }
   };
-  const path: Attach["path"] = async (path) => {
-    const selected = await sdk.attachments.localPath(sessionId, path);
-    void source(selected.kind === "folder" ? { kind: "folder", path: selected.path } : { kind: "file", path: selected.path });
+  const path: Attach["path"] = (path) => {
+    const work = async () => {
+      const selected = await sdk.attachments.localPath(sessionId, path);
+      void source(selected.kind === "folder" ? { kind: "folder", path: selected.path } : { kind: "file", path: selected.path });
+    };
+    return resolving ? resolving(work) : work();
   };
   const attach: Attach = {
     source, path,

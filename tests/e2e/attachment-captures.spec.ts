@@ -156,6 +156,46 @@ test("a queued prompt's slow attachment never reaches a later edit, and closing 
   } finally { await app.close().catch(() => undefined); sdk.disconnect(); await fixture.close(); }
 });
 
+test("a file still being looked up for a queued prompt is saved with the edit, and dropped when the edit closes", async () => {
+  const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();
+  await fixture.configure(); await sdk.refresh();
+  await sdk.prompts.add(fixture.sessionId, "Generated held prompt.", { held: true });
+  const path = join(fixture.directory, "looked-up-notes.txt"); await writeFile(path, "Generated looked up notes.");
+  const app = await launch(fixture.directory);
+  try {
+    const page = await app.firstWindow(), editor = page.locator(".queued-prompt-editor"), html = page.locator("html");
+    await app.evaluate(({ dialog }, path) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }); }, path);
+    // Holds back the lookup that tells a file from a folder.
+    await page.evaluate(() => {
+      const original = window.fetch, held = document.documentElement.dataset; held.generatedLookups = "0";
+      window.fetch = async (input, init) => {
+        if (!String(init?.body ?? "").includes('"attachment.local.path"')) return original(input, init);
+        await new Promise<void>((resolve) => {
+          document.addEventListener("generated-release", () => resolve(), { once: true }); held.generatedLookups = String(Number(held.generatedLookups) + 1);
+        });
+        const response = await original(input, init); held.generatedFinished = held.generatedLookups; return response;
+      };
+    });
+    const release = () => page.evaluate(() => { document.dispatchEvent(new Event("generated-release")); });
+    const edit = page.getByRole("button", { name: "Edit queued message 1", exact: true });
+    const attach = async (count: string) => {
+      await edit.click(); await page.getByRole("button", { name: "Attach to queued message 1", exact: true }).click();
+      await page.getByRole("button", { name: /^Local file/ }).click(); await expect(html).toHaveAttribute("data-generated-lookups", count);
+    };
+    await attach("1");
+    await page.getByRole("button", { name: "Cancel editing queued message 1", exact: true }).click(); await edit.click();
+    await release(); await expect(html).toHaveAttribute("data-generated-finished", "1"); await page.waitForTimeout(500);
+    await expect(editor.locator(".attachment-chip")).toHaveCount(0);
+    await page.getByRole("button", { name: "Cancel editing queued message 1", exact: true }).click();
+
+    await attach("2");
+    await page.getByRole("button", { name: "Save queued message 1", exact: true }).click();
+    await page.waitForTimeout(300); await expect(editor).toHaveCount(1);
+    await release(); await expect(editor).toHaveCount(0);
+    expect(fixture.session().queue[0]!.attachments.map((attachment) => attachment.path.split("/").at(-1))).toEqual(["looked-up-notes.txt"]);
+  } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
+});
+
 test("closing the window flattens a drawing on a queued prompt's image before it saves the edit", async () => {
   const fixture = await setupFixture({ imageInput: true }), sdk = await new MoguriSdk(fixture.service.connection).ready();
   await fixture.configure(); await sdk.refresh();

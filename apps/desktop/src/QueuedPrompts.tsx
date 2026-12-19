@@ -121,7 +121,7 @@ function QueuedPromptEditor({ sdk, session, snapshot, index, edit, update, captu
   capturing: RefObject<EditCaptures | null>; modal: (open: boolean) => void; expanded: boolean; close: () => void;
 }) {
   const [menu, setMenu] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const progress = useRef(new Set<() => void>()), failed = useRef(false);
+  const progress = useRef(new Set<() => void>()), failed = useRef(false), lookups = useRef(0), closed = useRef(false);
   const [captures] = useState(() => new AttachmentCaptures(sdk, { sessionId: session.id, queueItemId: edit.id }, () => { setPending(captures.pending); for (const check of progress.current) check(); }));
   const [pending, setPending] = useState(captures.pending), attachments = useRef(edit.attachments);
   const attachButton = useRef<HTMLButtonElement>(null), project = snapshot.projects.find((value) => value.id === session.projectId);
@@ -133,6 +133,7 @@ function QueuedPromptEditor({ sdk, session, snapshot, index, edit, update, captu
   const fail = (error: unknown) => setError(message(error, "That couldn't be attached. Your edit is preserved."));
   const run = async (work: () => Promise<unknown>) => { setError(""); try { await work(); } catch (error) { fail(error); } };
   const start = async (source: AttachmentSource, options: AttachmentOptions) => {
+    if (closed.current) return [];
     setError("");
     const { capture, joined } = captures.start(source, options);
     if (joined) return [];
@@ -146,7 +147,12 @@ function QueuedPromptEditor({ sdk, session, snapshot, index, edit, update, captu
       failed.current = true; throw error;
     } finally { captures.settle(capture); }
   };
-  const waiting = (reviews = false) => captures.pending.some(({ status }) => reviews || status !== "review");
+  const resolving = async (work: () => Promise<void>) => {
+    lookups.current++;
+    try { await work(); } catch (error) { if (closed.current) return; failed.current = true; throw error; }
+    finally { lookups.current--; for (const check of progress.current) check(); }
+  };
+  const waiting = (reviews = false) => lookups.current > 0 || captures.pending.some(({ status }) => reviews || status !== "review");
   /** Resolves once nothing is attaching any more: false when something failed. A cancelled attachment is not waited for, and one the user still has to review only with `reviews`. */
   const settled = async (reviews = false) => {
     failed.current = false;
@@ -161,11 +167,11 @@ function QueuedPromptEditor({ sdk, session, snapshot, index, edit, update, captu
       if (!await settled()) throw new Error("An attachment of the queued prompt you're editing couldn't be added. Your edit is still open.");
       return attachments.current;
     } };
-    capturing.current = owner;
+    capturing.current = owner; closed.current = false;
     // A closed editor's captures must not reach the next edit of the same prompt.
-    return () => { if (capturing.current === owner) capturing.current = null; for (const { id } of captures.pending) captures.cancel(id); };
+    return () => { closed.current = true; if (capturing.current === owner) capturing.current = null; for (const { id } of captures.pending) captures.cancel(id); };
   }, [captures, capturing]);
-  const { attach, reviewing, review } = useAttach({ sdk, sessionId: session.id, start, fail });
+  const { attach, reviewing, review } = useAttach({ sdk, sessionId: session.id, start, fail, resolving });
   useEffect(() => { if (!reviewing) return; modal(true); return () => modal(false); }, [reviewing, modal]);
   const save = async () => {
     if (busy) return;

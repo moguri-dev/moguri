@@ -138,7 +138,7 @@ test("native profile startup and preview partitions reject foreign sessions and 
   } finally { await app.close(); await fixture.close(); server.closeAllConnections(); await new Promise<void>((resolve) => server.close(() => resolve())); }
 });
 
-test("switching profiles waits for an attachment that is still being captured and keeps it in its own chat", async () => {
+test("switching profiles waits for an attachment that is still being captured, gives up on a stalled one and keeps it in its own chat", async () => {
   const fixture = await profileFixture(undefined, packagedWorker), { client: beta } = await fixture.create("Generated second profile");
   const a = await fixture.sdk.sessions.create(null, "Generated capturing chat"), b = await beta.sessions.create(null, "Generated other profile chat");
   const path = join(fixture.stateDir, "..", "generated-profile-notes.txt"); await writeFile(path, "Generated profile notes.");
@@ -151,15 +151,22 @@ test("switching profiles waits for an attachment that is still being captured an
     await page.evaluate(() => {
       const original = window.fetch;
       window.fetch = async (input, init) => {
-        if (String(init?.body ?? "").includes('"attachment.file.add"')) await new Promise<void>((resolve) => document.addEventListener("generated-release", () => resolve(), { once: true }));
+        if (String(init?.body ?? "").includes('"attachment.file.add"')) await new Promise<void>((resolve) => {
+          document.addEventListener("generated-release", () => resolve(), { once: true }); document.documentElement.dataset.generatedHeld = "true";
+        });
         return original(input, init);
       };
     });
     const prompt = page.getByLabel("Prompt", { exact: true }); await prompt.fill("^"); await prompt.press("Tab");
     await page.getByRole("dialog", { name: "Attach", exact: true }).getByRole("button", { name: /^Local file/ }).click();
     await expect(page.getByRole("button", { name: "Cancel attaching generated-profile-notes.txt", exact: true })).toBeVisible();
-    await app.evaluate(({ BrowserWindow }, { id, profileId }) => BrowserWindow.getAllWindows()[0]!.webContents.send("moguri:navigate-session", id, profileId), { id: b.id!, profileId: beta.profileId });
-    await page.waitForTimeout(500); await expect(current).toContainText("Default"); expect(attachments()).toEqual([]);
+    await expect(page.locator("html")).toHaveAttribute("data-generated-held", "true");
+    const inert = page.locator("[inert]").filter({ has: page.locator(".main-pane") });
+    const switchProfile = () => app.evaluate(({ BrowserWindow }, { id, profileId }) => BrowserWindow.getAllWindows()[0]!.webContents.send("moguri:navigate-session", id, profileId), { id: b.id!, profileId: beta.profileId });
+    await switchProfile(); await expect(inert).toHaveCount(1);
+    await expect(page.getByRole("alert").filter({ hasText: "The profile was not switched." })).toBeVisible({ timeout: 15_000 });
+    await expect(inert).toHaveCount(0); await expect(page.getByRole("button", { name: "Cancel attaching generated-profile-notes.txt", exact: true })).toBeEnabled();
+    await switchProfile(); await expect(inert).toHaveCount(1); expect(attachments()).toEqual([]);
     await page.evaluate(() => { document.dispatchEvent(new Event("generated-release")); });
     await expect(current).toContainText("Generated second profile");
     await fixture.sdk.refresh(); expect(attachments()).toEqual(["generated-profile-notes.txt"]);

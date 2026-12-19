@@ -16,6 +16,8 @@ const OpenLinkContext = createContext<OpenLink | null>(null);
 /** Reads an image or video from the session's own workspace. Absent outside a session's assistant messages. */
 export type LoadMedia = (path: string) => Promise<{ mimeType: string; data: string }>;
 const LoadMediaContext = createContext<LoadMedia | null>(null);
+/** Told when an image opens in a dialog, which hides native views and holds shortcuts back. */
+const ModalContext = createContext<((open: boolean) => void) | null>(null);
 /** Types a command into this chat's user terminal and presses Enter. Absent where no session terminal exists; `pending` while an earlier Run has not reached the terminal. */
 export type RunCommand = { run: (command: string) => void; pending: boolean };
 const RunCommandContext = createContext<RunCommand | null>(null);
@@ -47,7 +49,7 @@ function CodeBlock({ node, children, ...props }: ComponentProps<"pre"> & ExtraPr
 }
 /** An image or video the model referenced by its workspace path. Remote images are never fetched. */
 function RichMedia({ src, alt }: ComponentProps<"img">) {
-  const load = useContext(LoadMediaContext), media = useMemo(() => workspaceMediaPath(typeof src === "string" ? src : undefined), [src]);
+  const load = useContext(LoadMediaContext), modal = useContext(ModalContext), media = useMemo(() => workspaceMediaPath(typeof src === "string" ? src : undefined), [src]);
   const [url, setUrl] = useState<string | null>(null), [failure, setFailure] = useState(""), [open, setOpen] = useState(false);
   useEffect(() => {
     if (!load || !media) return;
@@ -59,6 +61,8 @@ function RichMedia({ src, alt }: ComponentProps<"img">) {
     }, (error: unknown) => { if (current) setFailure(error instanceof Error ? error.message : "The file couldn't be read."); });
     return () => { current = false; if (created) URL.revokeObjectURL(created); };
   }, [load, media?.path]);
+  const viewing = open && url !== null;
+  useEffect(() => { if (!viewing) return; modal?.(true); return () => modal?.(false); }, [viewing, modal]);
   if (!load || !media) return <span>[Image omitted: {alt || "remote image"}]</span>;
   if (failure) return <span className="inline-media-failure" role="note">[{media.path} couldn't be shown: {failure}]</span>;
   if (!url) return <span className="inline-media-loading" role="status">Loading {media.path}…</span>;
@@ -69,10 +73,10 @@ function RichMedia({ src, alt }: ComponentProps<"img">) {
 const components = { a: RichLink, pre: CodeBlock, img: RichMedia };
 
 /** `repository` (`owner/name`) lets bare `#12`, commit hashes and CI runs link to GitHub. */
-export default function RichMessage({ text, openLink, repository = null, loadMedia = null, runCommand = null }: { text: string; openLink: OpenLink; repository?: string | null; loadMedia?: LoadMedia | null; runCommand?: RunCommand | null }) {
+export default function RichMessage({ text, openLink, repository = null, loadMedia = null, modal = null, runCommand = null }: { text: string; openLink: OpenLink; repository?: string | null; loadMedia?: LoadMedia | null; modal?: ((open: boolean) => void) | null; runCommand?: RunCommand | null }) {
   const plugins = useMemo(() => [remarkGfm, [remarkReferenceLinks, { repository }]] as ComponentProps<typeof Markdown>["remarkPlugins"], [repository]);
   // Parsing is the expensive part of showing a message; every app update renders the visible messages again with the same text.
   const content = useMemo(() => <Markdown remarkPlugins={plugins} components={components}>{text}</Markdown>, [plugins, text]);
-  return <OpenLinkContext.Provider value={openLink}><LoadMediaContext.Provider value={loadMedia}><RunCommandContext.Provider value={runCommand}>
-    {content}</RunCommandContext.Provider></LoadMediaContext.Provider></OpenLinkContext.Provider>;
+  return <OpenLinkContext.Provider value={openLink}><LoadMediaContext.Provider value={loadMedia}><ModalContext.Provider value={modal}><RunCommandContext.Provider value={runCommand}>
+    {content}</RunCommandContext.Provider></ModalContext.Provider></LoadMediaContext.Provider></OpenLinkContext.Provider>;
 }

@@ -26,6 +26,12 @@ export async function saveDraft(editor: Draft): Promise<void> {
   try { await Promise.race([editor.ready(), onlyReviews]); } finally { stop(); }
   await editor.flush();
 }
+/** Stops waiting for a save after a while; the save itself goes on. */
+export async function saveWithin(saving: Promise<void>, ms = 10_000): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error(`Saving didn't finish within ${ms / 1000} seconds.`)), ms); });
+  try { await Promise.race([saving, late]); } finally { clearTimeout(timer); }
+}
 /** Saves every draft and in-place edit, with drawings on their attachments first. */
 export async function saveUnsavedWork(drafts: Iterable<Draft>): Promise<void> {
   const save = (attachment: boolean) => [...pending].filter((work) => Boolean(work.attachment) === attachment && work.dirty()).map((work) => work.save());
