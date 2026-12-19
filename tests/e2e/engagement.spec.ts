@@ -77,7 +77,7 @@ test("project-free chats review scoped past prompts, reviewed metachat and share
     await openSettingsSection(page, "Notifications");
     await expect(page.getByLabel("Show in-app attention dots and icons")).toBeChecked();
     await expect(page.getByLabel("Show OS banners when Moguri is in the background")).not.toBeChecked();
-    await expect(page.getByLabel("Include session title and message preview in OS banners")).not.toBeChecked();
+    await expect(page.getByLabel("Include session title and message preview in OS banners and phone notifications")).not.toBeChecked();
     await page.getByLabel("Show OS banners when Moguri is in the background").check();
     await expect.poll(() => sdk.settings.get()!.values.notifications.os).toBe(true);
     expect(failures).toEqual([]);
