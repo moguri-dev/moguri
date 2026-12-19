@@ -1,11 +1,14 @@
 import type { DraftEditor } from "@moguri-dev/sdk";
 
 /** In-place edits (such as a queued prompt being edited) that closing the window saves before it closes (D51). */
-export interface UnsavedWork { dirty(): boolean; save(): Promise<void> }
+export interface UnsavedWork {
+  dirty(): boolean; save(): Promise<void>;
+  /** A drawing on an attachment: saving it changes a draft or a queued edit, so it is saved before those. */
+  attachment?: boolean;
+}
 const pending = new Set<UnsavedWork>();
 export const registerUnsavedWork = (work: UnsavedWork) => { pending.add(work); return () => { pending.delete(work); }; };
 export const hasUnsavedWork = () => [...pending].some((work) => work.dirty());
-export const saveUnsavedWork = () => Promise.all([...pending].filter((work) => work.dirty()).map((work) => work.save())).then(() => undefined);
 
 type Draft = Pick<DraftEditor, "getState" | "subscribe" | "ready" | "flush">;
 /** An attachment still waiting for the user's review isn't part of the message yet, so closing neither waits for it nor keeps it. */
@@ -22,4 +25,10 @@ export async function saveDraft(editor: Draft): Promise<void> {
   });
   try { await Promise.race([editor.ready(), onlyReviews]); } finally { stop(); }
   await editor.flush();
+}
+/** Saves every draft and in-place edit, with drawings on their attachments first. */
+export async function saveUnsavedWork(drafts: Iterable<Draft>): Promise<void> {
+  const save = (attachment: boolean) => [...pending].filter((work) => Boolean(work.attachment) === attachment && work.dirty()).map((work) => work.save());
+  await Promise.all(save(true));
+  await Promise.all([...[...drafts].map(saveDraft), ...save(false)]);
 }

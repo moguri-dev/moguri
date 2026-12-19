@@ -52,7 +52,7 @@ import { ProjectFolderActions, type ProjectFolderAction } from "./PanelFailure.t
 import { GhostPrompts, ScheduledPromptsPanel } from "./ScheduledPrompts.tsx";
 import { SessionWaits, WaitsPanel } from "./Waits.tsx";
 import { AutomationsPanel } from "./Automations.tsx";
-import { draftUnsaved, hasUnsavedWork, saveDraft, saveUnsavedWork } from "./unsaved-work.ts";
+import { draftUnsaved, hasUnsavedWork, saveUnsavedWork } from "./unsaved-work.ts";
 import { InterruptedNotice, InterruptedWorkPrompt } from "./InterruptedWork.tsx";
 import { SkillsWorkspace, proposalTab, type SkillsTab } from "./SkillsWorkspace.tsx";
 import { ArtifactsWorkspace } from "./ArtifactsWorkspace.tsx";
@@ -352,9 +352,10 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     // Requests in flight settle first, and an edit flag gets one settle pass before it can refuse the close: a panel's flag reaches
     // this component through effect renders, so it can still read dirty just after a save. The retried close then asks only about
     // edits that are still unsaved. A timer, not an animation frame, because hidden windows may pause frames.
-    const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 250));
+    // Saving also never starts inside the event itself: no image loads while it is dispatched, so a drawing couldn't be flattened.
+    const settle = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
     const saveDrafts = async (settling: boolean) => {
-      await Promise.race([pendingWorkSettled().then(() => settling ? settle() : undefined).then(() => Promise.all([...[...editors.current.values()].map(saveDraft), saveUnsavedWork()])),
+      await Promise.race([pendingWorkSettled().then(() => settle(settling ? 250 : 0)).then(() => saveUnsavedWork(editors.current.values())),
         new Promise((_resolve, reject) => setTimeout(() => reject(new Error("Saving didn't finish within 10 seconds.")), 10_000))]);
       if (pendingDrafts()) throw new Error("A draft changed or conflicts with another client while saving.");
     };
@@ -611,8 +612,13 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   /** Saves every draft before whole-store maintenance such as installing an update and restarting. */
   const prepareMaintenance = async () => {
     if (panelDirty || switchingProfile.current) throw new Error("Finish the actual panel edit or profile switch before whole-store maintenance.");
-    for (const editor of editors.current.values()) await editor.flush();
-    if ([...editors.current.values()].some((editor) => editor.getState().dirty || editor.getState().saving)) throw new Error("A saved draft is still pending. No application restart was requested.");
+    await saveUnsavedWork(editors.current.values());
+    if (hasUnsavedWork() || [...editors.current.values()].some(draftUnsaved)) throw new Error("A saved draft is still pending. No application restart was requested.");
+  };
+  // Settings checks its own edits before it restarts anything; the logo and the update prompt can't see them.
+  const prepareRestart = async () => {
+    if (settingsUnsavedRef.current || profilePending) throw new Error("Save or reload your open Settings changes first. Moguri was not restarted.");
+    await prepareMaintenance();
   };
   const applySlash = async (result: SlashResult) => {
     if (result.kind === "github-view") throw new Error("This retained GitHub picker belongs to its actual TUI binding, not a replacement desktop view.");
@@ -860,7 +866,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     data-profile-id={client.profileId} data-session-id={selectedId ?? ""} data-side-session-id={sideSessionId ?? ""} data-service-status={status}
     className={`app-shell ${navOpen ? "nav-open" : ""} ${panelVisible ? "context-open" : ""} ${panelExpanded ? "context-maximized" : ""}`}>
     <header className="titlebar">
-      <AboutPopover sdk={client} prepareMaintenance={prepareMaintenance} openDetails={() => openSettings("about")} />
+      <AboutPopover sdk={client} disabled={panelDirty || settingsUnsaved || profilePending} prepareMaintenance={prepareRestart} openDetails={() => openSettings("about")} />
       <span className="titlebar-project">{globalView ? globalLabel(globalView) : project?.name ?? "Chats"}</span>
     </header>
     <nav id="project-navigation" className="project-nav" aria-label="Projects and sessions">
@@ -894,7 +900,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       </div>
     </nav>
     <main className="main-pane" inert={panelExpanded} style={panelExpanded ? { display: "none" } : undefined}>
-      <UpdateReadyPrompt sdk={client} prepareMaintenance={prepareMaintenance} />
+      <UpdateReadyPrompt sdk={client} prepareMaintenance={prepareRestart} />
       {(notice || connectionError) && <Alert className={`notice ${notice?.info && !connectionError ? "info" : "error"}`} role={notice?.info && !connectionError ? "status" : "alert"} onDismiss={() => setNotice(null)}>{connectionError ?? notice?.text}</Alert>}
       {boardOpen && snapshot && project ? <Suspense fallback={<div className="loading-state" role="status">Loading project Kanban...</div>}><ProjectBoard key={project.id} sdk={client} project={project} snapshot={snapshot} onBack={leaveSurface} onUnsavedChange={reportSettingsUnsaved} onSettings={() => projectSettings(project.id)} openSession={chooseSession}>{chatContent}</ProjectBoard></Suspense> :
       settingsTab && snapshot ? <Suspense fallback={<div className="loading-state" role="status">Loading shared SDK settings...</div>}><SettingsPanel sdk={client} snapshot={snapshot} restartOnboarding={() => { if (leaveSettings()) setOnboardingOpen(true); }} session={(session?.projectId ?? null) === (project?.id ?? null) ? session : undefined} project={project} configurationProjectId={settingsProjectId} selectConfigurationProject={setSettingsProjectId} initialTab={settingsTab} policyFocus={policyFocus} artifactRequest={artifactRequest} onArtifactRequestHandled={() => setArtifactRequest(null)} onBack={leaveSettings} onUnsavedChange={reportSettingsUnsaved} onSwitchProfile={async (id) => { await openProfile(id); }} openSession={(id) => { void chooseSession(id); }} prepareMaintenance={prepareMaintenance} openTerminal={() => { setTerminalIntent({ panel: "Terminal", sessionId: session?.id ?? null }); setSettingsTab(null); reportSettingsUnsaved(false); setPanel("Terminal"); setPanelOpen(true); }} /></Suspense> :

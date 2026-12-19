@@ -1,8 +1,9 @@
 import { _electron as electron, expect, test, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { writeFile } from "node:fs/promises";
-import { MoguriSdk } from "@moguri-dev/sdk";
+import { rm, writeFile } from "node:fs/promises";
+import sharp from "sharp";
+import { MoguriError, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { assertOperationLatency, LATENCY_SAMPLES } from "../fixtures/latency-budgets.ts";
 
@@ -138,11 +139,87 @@ test("a queued prompt's slow attachment never reaches a later edit, and closing 
     await expect(editor.locator(".attachment-chip")).toHaveCount(0);
     await page.getByRole("button", { name: "Cancel editing queued message 1", exact: true }).click();
 
+    // Cancelling a slow attachment lets the edit be saved at once.
     await attach("2");
+    await editor.getByRole("textbox", { name: "Edit queued message", exact: true }).fill("Generated edited prompt.");
+    await editor.getByRole("button", { name: "Cancel attaching slow-notes.txt", exact: true }).click();
+    await page.getByRole("button", { name: "Save queued message 1", exact: true }).click();
+    await expect(editor).toHaveCount(0); await waitFor(() => fixture.session().queue[0]!.text === "Generated edited prompt.");
+    expect(fixture.session().queue[0]!.attachments).toHaveLength(0);
+
+    await attach("3");
     const closed = app.waitForEvent("close");
     await app.evaluate(({ BrowserWindow }) => { setTimeout(() => BrowserWindow.getAllWindows()[0]!.close(), 0); });
     await page.waitForTimeout(500); expect(fixture.session().queue[0]!.attachments).toHaveLength(0);
     await release(); await closed;
     expect(fixture.session().queue[0]!.attachments.map((attachment) => attachment.path.split("/").at(-1))).toEqual(["slow-notes.txt"]);
   } finally { await app.close().catch(() => undefined); sdk.disconnect(); await fixture.close(); }
+});
+
+test("closing the window flattens a drawing on a queued prompt's image before it saves the edit", async () => {
+  const fixture = await setupFixture({ imageInput: true }), sdk = await new MoguriSdk(fixture.service.connection).ready();
+  await fixture.configure(); await sdk.refresh();
+  await sdk.prompts.add(fixture.sessionId, "Generated held prompt.", { held: true });
+  const path = join(fixture.directory, "queued-image.png");
+  await sharp({ create: { width: 1200, height: 800, channels: 3, background: { r: 40, g: 90, b: 60 } } }).png().toFile(path);
+  const app = await launch(fixture.directory);
+  try {
+    const page = await app.firstWindow(), attachments = () => fixture.session().queue[0]!.attachments;
+    await app.evaluate(({ dialog }, path) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }); }, path);
+    const edit = page.getByRole("button", { name: "Edit queued message 1", exact: true });
+    await edit.click();
+    await page.getByRole("button", { name: "Attach to queued message 1", exact: true }).click();
+    await page.getByRole("button", { name: /^Local file/ }).click();
+    const preview = page.locator(".queued-prompt-editor").getByRole("button", { name: "Preview attachment queued-image.png", exact: true });
+    await expect(preview).toBeVisible(); await page.getByRole("button", { name: "Save queued message 1", exact: true }).click();
+    await waitFor(() => attachments().length === 1); const original = attachments()[0]!.digest;
+    await edit.click(); await preview.click();
+    const dialog = page.getByRole("dialog", { name: "Attachment preview queued-image.png", exact: true });
+    await dialog.getByRole("button", { name: "Mark up", exact: true }).click();
+    const canvas = dialog.getByRole("application", { name: "Draw on queued-image.png" }); await expect(canvas).toBeFocused();
+    await expect.poll(() => dialog.locator(".image-markup img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth)).toBe(1200);
+    await page.keyboard.press("Space"); for (let step = 0; step < 4; step++) await page.keyboard.press("Shift+ArrowRight"); await page.keyboard.press("Space");
+    await expect(dialog.getByRole("status").filter({ hasText: "1 mark" })).toHaveCount(1);
+    const closed = app.waitForEvent("close");
+    await app.evaluate(({ BrowserWindow }) => { setTimeout(() => BrowserWindow.getAllWindows()[0]!.close(), 0); });
+    await closed;
+    expect(attachments()).toHaveLength(1); expect(attachments()[0]!.digest).not.toBe(original);
+  } finally { await app.close().catch(() => undefined); sdk.disconnect(); await fixture.close(); }
+});
+
+test("a typed path comes back when its attachment fails, and a review ready only after leaving the chat is dropped", async () => {
+  const release = Promise.withResolvers<void>(); let reads = 0;
+  const fixture = await setupFixture({ platform: { integrations: {
+    githubCliRead: async () => { throw new MoguriError("github_cli_unavailable", "Generated unavailable account.", 403); },
+    fetch: async () => { reads++; await release.promise; return Response.json({ number: 7, html_url: "https://github.com/generated/example/issues/7", title: "Generated late issue", body: "Generated body.", state: "open", updated_at: "2026-01-01T00:00:00Z" }); },
+  } } });
+  const sdk = await new MoguriSdk(fixture.service.connection).ready();
+  await sdk.sessions.create(null, "Generated other chat");
+  const path = join(fixture.directory, "typed-notes.txt"); await writeFile(path, "Generated typed notes.");
+  const app = await launch(fixture.directory);
+  try {
+    const page = await app.firstWindow(), prompt = page.getByLabel("Prompt", { exact: true });
+    const chat = (name: string) => page.getByRole("button", { name, exact: true });
+    await page.evaluate(() => {
+      const original = window.fetch;
+      window.fetch = async (input, init) => {
+        if (!String(init?.body ?? "").includes('"attachment.file.add"')) return original(input, init);
+        await new Promise<void>((resolve) => document.addEventListener("generated-release", () => resolve(), { once: true }));
+        return original(input, init);
+      };
+    });
+    await prompt.fill(`Read ^${path}`); await prompt.press("Tab");
+    await expect(page.getByRole("button", { name: "Cancel attaching typed-notes.txt", exact: true })).toBeVisible(); await expect(prompt).toHaveValue("Read");
+    await prompt.fill("Read and compare");
+    await rm(path); await page.evaluate(() => { document.dispatchEvent(new Event("generated-release")); });
+    await expect(prompt).toHaveValue(`Read ^${path} and compare`);
+
+    await prompt.fill("#https://github.com/generated/example/issues/7"); await prompt.press("Tab");
+    await page.getByRole("dialog", { name: "Attach", exact: true }).getByRole("button", { name: "Preview reference", exact: true }).click();
+    const pending = page.getByRole("button", { name: /^Cancel attaching / }); await expect(pending).toHaveCount(1); await waitFor(() => reads === 1);
+    await chat("Generated other chat").click(); await expect(pending).toHaveCount(0);
+    release.resolve(); await page.waitForTimeout(500);
+    await chat("New session").click(); await expect(prompt).toHaveValue("#https://github.com/generated/example/issues/7");
+    await expect(pending).toHaveCount(0); await expect(page.getByRole("dialog", { name: "Review attachment", exact: true })).toHaveCount(0);
+  } finally { release.resolve(); await app.close(); sdk.disconnect(); await fixture.close(); }
 });

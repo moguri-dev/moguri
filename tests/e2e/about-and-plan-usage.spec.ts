@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defaultCodexAgentSettings, MoguriSdk, SDK_BUILD } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
+import { openSettingsSection } from "./navigation.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
 
 const require = createRequire(import.meta.url);
@@ -33,6 +34,14 @@ test("the logo opens the versions and the sidebar circle opens each plan's limit
     await expect(about.getByRole("button", { name: "Check for updates now", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(about).toHaveCount(0); await expect(logo).toBeFocused();
+
+    // An update restarts Moguri, so the logo offers none while a Settings edit is open.
+    await page.getByRole("button", { name: "Settings", exact: true }).click(); await openSettingsSection(page, "User guidance");
+    const guidance = page.getByLabel("Global user guidance", { exact: true }), unsaved = about.getByText("Save or reload your open changes before you update.", { exact: true });
+    await guidance.fill("Generated open edit."); await logo.click();
+    await expect(unsaved).toBeVisible(); await expect(about.getByRole("button", { name: "Check for updates now", exact: true })).toBeDisabled();
+    await page.keyboard.press("Escape"); await guidance.fill(""); await logo.click();
+    await expect(about).toBeVisible(); await expect(unsaved).toHaveCount(0); await page.keyboard.press("Escape");
 
     const settings = sdk.settings.get()!;
     await sdk.settings.update({ ...settings.values, codexAgent: { ...defaultCodexAgentSettings(), enabled: true } }, settings.revision);

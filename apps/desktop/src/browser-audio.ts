@@ -16,24 +16,36 @@ const checkMicrophone = (stream: MediaStream, deviceId: string) => {
   if (tracks.length !== 1 || stream.getVideoTracks().length || tracks[0]?.readyState !== "live" ||
     deviceId !== "default" && tracks[0]?.getSettings().deviceId !== deviceId) throw new Error("The audio stream did not match the exact selected microphone. No input was substituted.");
 };
+/** Everyone closing a microphone shares one release of its grant, and a release that failed can be tried again. */
+function microphoneGrant() {
+  let held: string | undefined, releasing: Promise<void> | undefined;
+  return {
+    hold: (id: string | undefined) => { held = id; },
+    release: (): Promise<void> => {
+      const id = held;
+      if (id === undefined) return Promise.resolve();
+      return releasing ??= window.moguri.releaseAudioPermission(id).then(() => { held = undefined; }).finally(() => { releasing = undefined; });
+    },
+  };
+}
 export interface BrowserMicrophonePreparation {
   claim(profileId: string, sessionId: string, deviceId: string, signal: AbortSignal): Promise<MediaStream>;
   close(): Promise<void>;
 }
 export async function prepareBrowserMicrophone(profileId: string, sessionId: string, deviceId: string, signal: AbortSignal): Promise<BrowserMicrophonePreparation | undefined> {
-  let permission: string | undefined, stream: MediaStream | undefined, transferred = false;
+  const permission = microphoneGrant();
+  let stream: MediaStream | undefined, transferred = false;
   const close = async () => {
     signal.removeEventListener("abort", abort);
     if (!transferred) stopTracks(stream);
-    const owned = permission; permission = undefined;
-    if (owned) await window.moguri.releaseAudioPermission(owned);
+    await permission.release();
   };
   const abort = () => { void close().catch((error: unknown) => console.error("Original standby microphone cleanup failed:", error instanceof Error ? error.message : "unconfirmed cleanup")); };
   signal.addEventListener("abort", abort, { once: true });
   try {
     active(signal);
     const grant = await window.moguri.audioPermission({ profileId, sessionId, purpose: "standby" });
-    permission = grant ?? undefined; active(signal);
+    permission.hold(grant ?? undefined); active(signal);
     if (grant === null) { await close(); return; }
     stream = await navigator.mediaDevices.getUserMedia(microphoneConstraints(deviceId)); active(signal);
     checkMicrophone(stream, deviceId);
@@ -82,7 +94,8 @@ function monoSamples(data: AudioData): Float32Array {
  */
 export async function captureBrowserAudio(profileId: string, sessionId: string, deviceId: string, signal: AbortSignal, failed: (error: Error) => void,
   received: (samples: Float32Array) => void, microphone?: BrowserMicrophonePreparation): Promise<CaptureRecorder> {
-  let permission: string | undefined, stream: MediaStream | undefined;
+  const permission = microphoneGrant();
+  let stream: MediaStream | undefined;
   let reader: ReadableStreamDefaultReader<AudioData> | undefined, finalizing: Promise<Float32Array> | undefined;
   let startup: ReturnType<typeof setTimeout> | undefined, tail: ReturnType<typeof setTimeout> | undefined;
   let resampler: SpeechResampler | undefined, pending = new Float32Array(FRAME_SAMPLES), buffered = 0, samples = 0;
@@ -94,8 +107,7 @@ export async function captureBrowserAudio(profileId: string, sessionId: string, 
     clearTimeout(startup); clearTimeout(tail); signal.removeEventListener("abort", abort);
     for (const track of stream?.getTracks() ?? []) track.removeEventListener("ended", disconnected);
     stopTracks(stream); pending.fill(0);
-    const owned = permission; permission = undefined;
-    await Promise.all([reader?.cancel().catch(() => {}), owned && window.moguri.releaseAudioPermission(owned)]);
+    await Promise.all([reader?.cancel().catch(() => {}), permission.release()]);
   };
   const end = (reason: Error) => {
     if (error) return;
@@ -138,7 +150,7 @@ export async function captureBrowserAudio(profileId: string, sessionId: string, 
     active(signal);
     if (microphone) stream = await microphone.claim(profileId, sessionId, deviceId, signal);
     else {
-      permission = await window.moguri.audioPermission({ profileId, sessionId, purpose: "capture" }); active(signal);
+      permission.hold(await window.moguri.audioPermission({ profileId, sessionId, purpose: "capture" })); active(signal);
       stream = await navigator.mediaDevices.getUserMedia(microphoneConstraints(deviceId)); active(signal);
     }
     checkMicrophone(stream, deviceId);
@@ -151,7 +163,7 @@ export async function captureBrowserAudio(profileId: string, sessionId: string, 
       ready: started.promise,
       finish: () => finalizing ??= (async () => {
         stopAt = performance.now() + TAIL_MS;
-        tail = setTimeout(() => ended.resolve(), TAIL_DEADLINE_MS);
+        tail = setTimeout(() => end(new Error("The microphone stopped sending audio before the end of your dictation, so the last words are missing. Dictate them again.")), TAIL_DEADLINE_MS);
         await ended.promise;
         if (error) throw error;
         if (resampler) write(resampler.flush());

@@ -245,3 +245,37 @@ test("a released shortcut cannot finish or cancel a newer click-owned recording"
     controller.observe("generated-capture-2", "completed", null);
   } finally { controller.dispose(); }
 });
+
+test("a dictation queued behind one whose late lease can't be cancelled is discarded instead of admitted", async () => {
+  const first = Promise.withResolvers<CaptureLease>(); let begun = 0, opened = 0, discarded = 0, refuse = true;
+  const controller = new SpeechCaptureController({
+    begin: () => { begun++; return first.promise; },
+    acquire: async () => { opened++; return { ready: Promise.resolve(), finish: async () => new Float32Array(160), discard: async () => { discarded++; } }; },
+    upload: async () => {}, cancel: async (lease) => { assert.equal(lease.id, "generated-first"); if (refuse) throw new Error("Generated cancel failure."); },
+  });
+  try {
+    await controller.start(); await controller.cancel(); await controller.start();
+    assert.equal(opened, 2); assert.equal(controller.getState().phase, "recording");
+    first.resolve({ id: "generated-first", token: "generated-lease" }); await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(begun, 1); assert.equal(discarded, 2);
+    assert.deepEqual([controller.getState().phase, controller.getState().cleanupPending], ["failed", true]);
+    assert.match(controller.getState().error ?? "", /not confirmed as discarded/);
+    refuse = false; await controller.cancel();
+    assert.deepEqual(controller.getState(), { phase: "idle", id: null, error: null, cleanupPending: false });
+  } finally { controller.dispose(); }
+});
+
+test("audio that waited for admission is wiped as soon as the dictation is cancelled", async (t) => {
+  const wiped: number[] = [], fill = Uint8Array.prototype.fill;
+  t.mock.method(Uint8Array.prototype, "fill", function (this: Uint8Array, ...args: Parameters<Uint8Array["fill"]>) { if (args[0] === 0 && this.some(Boolean)) wiped.push(this.length); return fill.apply(this, args); });
+  let receive: (samples: Float32Array) => void = () => {};
+  const controller = new SpeechCaptureController({
+    begin: () => new Promise<never>(() => {}),
+    acquire: async (_device, _signal, _failed, received) => { receive = received; return { ready: Promise.resolve(), finish: async () => new Float32Array(), discard: async () => {} }; },
+    upload: async () => {}, append: async () => assert.fail("Nothing was admitted."), read: async () => ({ text: "", revision: 0 }), finishStream: async () => "", cancel: async () => {},
+  });
+  await controller.start(); receive(Float32Array.of(0.5, 0.25)); assert.deepEqual(wiped, []);
+  await controller.cancel(); assert.deepEqual(wiped, [4]);
+  const late = Float32Array.of(0.5); receive(late); assert.deepEqual([...late], [0]);
+  controller.dispose();
+});

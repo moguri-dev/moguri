@@ -33,10 +33,10 @@ function generatedMicrophone(t: TestContext, options: { latencyMs: number; openM
   const grants = { open: 0, constraints: undefined as MediaStreamConstraints | undefined };
   const track = Object.assign(new EventTarget(), { readyState: "live", getSettings: () => ({ deviceId: "default" }), stop() { this.readyState = "ended"; } });
   const stream = { getTracks: () => [track], getAudioTracks: () => [track], getVideoTracks: () => [] };
-  const voice = { level: 0.5 };
+  const voice = { level: 0.5, stalled: false, releaseFails: false };
   Object.defineProperty(globalThis, "window", { configurable: true, value: { moguri: {
     audioPermission: async (input: unknown) => { assert.deepEqual(input, { profileId: "generated-profile", sessionId: "generated-chat", purpose: "capture" }); grants.open++; return "generated-grant"; },
-    releaseAudioPermission: async () => { grants.open--; },
+    releaseAudioPermission: async () => { await new Promise((resolve) => setImmediate(resolve)); if (voice.releaseFails) throw new Error("Generated release failure."); grants.open--; },
   } } });
   Object.defineProperty(globalThis, "navigator", { configurable: true, value: { mediaDevices: { getUserMedia: async (constraints: MediaStreamConstraints) => {
     grants.constraints = constraints; await new Promise((resolve) => setTimeout(resolve, options.openMs ?? 0)); return stream;
@@ -45,6 +45,7 @@ function generatedMicrophone(t: TestContext, options: { latencyMs: number; openM
     readable = new ReadableStream<unknown>({ start(controller) {
       let at = performance.now();
       const timer = setInterval(() => {
+        if (voice.stalled) return;
         for (; at + 10 + options.latencyMs <= performance.now(); at += 10) {
           const level = voice.level;
           controller.enqueue({ timestamp: at * 1000, duration: 10_000, sampleRate: 48_000, numberOfFrames: 480, numberOfChannels: 2, close() {},
@@ -83,4 +84,22 @@ test("a capture cancelled while the device opens closes the late microphone and 
   await assert.rejects(opening, { name: "AbortError" });
   await new Promise((resolve) => setTimeout(resolve, 60));
   assert.equal(microphone.track.readyState, "ended"); assert.equal(microphone.grants.open, 0);
+});
+
+test("a microphone that stalls before the end of the dictation is reported instead of finishing with words missing", { timeout: ciTime(10_000) }, async (t) => {
+  const microphone = generatedMicrophone(t, { latencyMs: 0 });
+  const recorder = await captureBrowserAudio("generated-profile", "generated-chat", "default", new AbortController().signal, () => assert.fail("The stop itself reports the failure."), () => {});
+  await recorder.ready; microphone.voice.stalled = true;
+  await assert.rejects(recorder.finish(), /stopped sending audio before the end/);
+  await recorder.discard();
+  assert.equal(microphone.track.readyState, "ended"); assert.equal(microphone.grants.open, 0);
+});
+
+test("discarding reports a microphone grant that was not released, and discarding again releases it once", async (t) => {
+  const microphone = generatedMicrophone(t, { latencyMs: 0 });
+  const recorder = await captureBrowserAudio("generated-profile", "generated-chat", "default", new AbortController().signal, (error) => assert.fail(error), () => {});
+  await recorder.ready; microphone.voice.releaseFails = true;
+  await assert.rejects(recorder.discard(), /Generated release failure/); assert.equal(microphone.grants.open, 1);
+  microphone.voice.releaseFails = false;
+  await Promise.all([recorder.discard(), recorder.discard()]); assert.equal(microphone.grants.open, 0);
 });

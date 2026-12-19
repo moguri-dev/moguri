@@ -307,8 +307,8 @@ test("a dashboard part that can't load says so with Retry while the others stay 
     const page = await app.firstWindow(); await waitForWorkspace(page);
     // Playwright's routing doesn't see this window's service requests.
     await page.evaluate(() => {
-      const original = window.fetch; document.documentElement.dataset.generatedFailure = "true";
-      window.fetch = (input, init) => document.documentElement.dataset.generatedFailure && String(init?.body ?? "").includes('"dashboard.overview"') ?
+      const original = window.fetch; document.documentElement.dataset.generatedFailure = "dashboard.overview";
+      window.fetch = (input, init) => document.documentElement.dataset.generatedFailure && String(init?.body ?? "").includes(`"${document.documentElement.dataset.generatedFailure}"`) ?
         Promise.reject(new TypeError("Generated failure.")) : original(input, init);
     });
     await page.getByRole("navigation", { name: "Profile resources", exact: true }).getByRole("button", { name: "Dashboard", exact: true }).click();
@@ -323,11 +323,17 @@ test("a dashboard part that can't load says so with Retry while the others stay 
     await page.evaluate(() => { delete document.documentElement.dataset.generatedFailure; }); await usage.getByRole("button", { name: "Retry", exact: true }).click();
     await expect(usage.getByRole("status")).toContainText("Updated"); await expect(usage).toContainText("Estimated spend");
 
+    // Without its tool results the overview can't claim that nothing happened.
+    await page.evaluate(() => { document.documentElement.dataset.generatedFailure = "telemetry.operations"; });
     await page.getByRole("navigation", { name: "Dashboard pages", exact: true }).getByRole("button", { name: "Overview", exact: true }).click();
     const insights = page.getByRole("region", { name: "Overview dashboard", exact: true }), previous = insights.getByLabel("Previous range status", { exact: true });
+    const tools = insights.getByLabel("Tools status", { exact: true }), idle = insights.getByRole("heading", { name: "No activity in this range yet", exact: true });
+    await expect(tools).toContainText("Couldn't load this."); await expect(idle).toHaveCount(0);
+    await page.evaluate(() => { delete document.documentElement.dataset.generatedFailure; }); await tools.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect(idle).toBeVisible(); await expect(tools).toHaveCount(0);
     await expect(insights.getByLabel("Overview status", { exact: true })).toContainText("Updated"); await expect(previous).toHaveCount(0);
     // A comparison that can't be refreshed keeps its last values and says from when they are.
-    await page.evaluate(() => { document.documentElement.dataset.generatedFailure = "true"; });
+    await page.evaluate(() => { document.documentElement.dataset.generatedFailure = "dashboard.overview"; });
     const sdk = await new MoguriSdk(fixture.service.connection).ready(); await sdk.sessions.create(null, "Generated change"); sdk.disconnect();
     await expect(previous).toContainText("Previous range: Couldn't update. Showing data from");
     await expect(previous.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();

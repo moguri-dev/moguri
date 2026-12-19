@@ -18,7 +18,7 @@ export function ImageMarkup({ name, source, save, done, leave }: {
   const [image, setImage] = useState<Size | null>(null), [tool, setTool] = useState<MarkupTool>("pen"), [color, setColor] = useState<MarkupColor>("black");
   const [marks, setMarks] = useState<Mark[]>([]), [discard, setDiscard] = useState<(() => void) | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const active = useRef<Mark | null>(null), cursor = useRef<Point | null>(null), typing = useRef(false), saving = useRef(false), frame = useRef(0);
+  const active = useRef<Mark | null>(null), cursor = useRef<Point | null>(null), typing = useRef(false), saving = useRef<Promise<void> | null>(null), frame = useRef(0);
   const latest = useRef({ marks, image }); latest.current = { marks, image };
 
   const paint = () => {
@@ -50,16 +50,17 @@ export function ImageMarkup({ name, source, save, done, leave }: {
     const mark = active.current; active.current = null; typing.current = false;
     if (mark && image && visibleMark(mark, image)) setMarks((current) => [...current, mark]); else repaint();
   };
-  const finishSave = async () => {
-    if (saving.current || !latest.current.marks.length) return;
-    saving.current = true; setBusy(true); setError("");
+  const finishSave = (): Promise<void> => saving.current ??= flatten().finally(() => { saving.current = null; });
+  const flatten = async () => {
+    if (!latest.current.marks.length) return;
+    setBusy(true); setError("");
     const drawn = latest.current.marks;
     try { await save(await imagePng(source, (context, size) => { for (const mark of drawn) drawMark(context, mark, size); })); }
     catch (error) { setError(error instanceof Error ? error.message : "The marked image couldn't be saved. Your drawing is still here."); throw error; }
-    finally { saving.current = false; setBusy(false); }
+    finally { setBusy(false); }
   };
   const saver = useRef(finishSave); saver.current = finishSave;
-  useEffect(() => registerUnsavedWork({ dirty: () => latest.current.marks.length > 0, save: () => saver.current() }), []);
+  useEffect(() => registerUnsavedWork({ attachment: true, dirty: () => latest.current.marks.length > 0, save: () => saver.current() }), []);
   useEffect(() => {
     leave.current = (then) => {
       if (saving.current) return;

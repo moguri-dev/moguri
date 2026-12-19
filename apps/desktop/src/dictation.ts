@@ -19,6 +19,8 @@ interface Attempt {
   abort: AbortController; gesture?: symbol; lease?: CaptureLease; recorder?: CaptureRecorder;
   discard?: Promise<void>; cancellation?: Promise<void>; finalizing?: Promise<void>;
   admission: Promise<void>; audio: Promise<void>; sequence: number; revision: number; reading?: boolean; text: string;
+  /** Audio that has not reached the service yet. */
+  unsent: Set<Uint8Array>; unconfirmed?: boolean;
   observed?: { status: string; error: string | null };
 }
 export interface CaptureState { phase: "idle" | "starting" | "recording" | "transcribing" | "failed"; id: string | null; error: string | null; cleanupPending: boolean }
@@ -44,10 +46,13 @@ export class SpeechCaptureController {
   private async cleanup(owner: Attempt, cancel = true): Promise<void> {
     this.cleanupOwners.add(owner);
     owner.abort.abort();
+    for (const bytes of owner.unsent) bytes.fill(0);
+    owner.unsent.clear();
     if (owner.recorder) owner.discard ??= owner.recorder.discard().catch((error: unknown) => { owner.discard = undefined; throw error; });
     if (cancel && owner.lease) owner.cancellation ??= this.ports.cancel(owner.lease).catch((error: unknown) => { owner.cancellation = undefined; throw error; });
     const results = await Promise.allSettled([owner.discard, owner.cancellation]);
     const errors = results.filter((result) => result.status === "rejected").map((result) => result.reason);
+    owner.unconfirmed = errors.length > 0;
     if (errors.length) throw new AggregateError(errors, errors.map((error) => error instanceof Error ? error.message : "Original capture cleanup is unconfirmed.").join(" "));
     this.cleanupOwners.delete(owner);
   }
@@ -60,16 +65,17 @@ export class SpeechCaptureController {
   }
   private receive(owner: Attempt, samples: Float32Array): void {
     if (!this.ports.append) return;
+    if (!this.current(owner)) { samples.fill(0); return; }
     let bytes: Uint8Array;
     try { bytes = encodeSpeechPcm(samples); }
     catch (error) { void this.failed(owner, error); return; }
     finally { samples.fill(0); }
-    const sequence = ++owner.sequence;
+    const sequence = ++owner.sequence; owner.unsent.add(bytes);
     owner.audio = owner.audio.then(async () => {
       try {
         if (this.owner !== owner || owner.abort.signal.aborted || !owner.lease) return;
         await this.ports.append!(owner.lease, sequence, bytes);
-      } finally { bytes.fill(0); }
+      } finally { bytes.fill(0); owner.unsent.delete(bytes); }
     }).catch(async (error: unknown) => { if (this.owner === owner && !owner.abort.signal.aborted) await this.failed(owner, error); });
   }
   private read(owner: Attempt): void {
@@ -86,6 +92,10 @@ export class SpeechCaptureController {
   private current(owner: Attempt): boolean { return this.owner === owner && !owner.abort.signal.aborted; }
   private async admit(owner: Attempt): Promise<void> {
     if (!this.current(owner)) return;
+    if ([...this.cleanupOwners].some((previous) => previous !== owner && previous.unconfirmed)) {
+      await this.failed(owner, new Error("The previous dictation is not confirmed as discarded. Discard it before you start another one."));
+      return;
+    }
     try {
       owner.lease = await this.ports.begin(owner.abort.signal);
       if (!this.current(owner)) { await this.failed(owner, new DOMException("The original capture ended before it was admitted.", "AbortError")); return; }
@@ -95,7 +105,7 @@ export class SpeechCaptureController {
   }
   async start(deviceId = "default", gesture?: symbol): Promise<void> {
     if (this.disposed || this.owner || this.cleanupOwners.size) throw new Error("Finish or confirm discard of the original capture before starting another microphone.");
-    const owner: Attempt = { abort: new AbortController(), gesture, admission: Promise.resolve(), audio: Promise.resolve(), sequence: 0, revision: -1, text: "" };
+    const owner: Attempt = { abort: new AbortController(), gesture, admission: Promise.resolve(), audio: Promise.resolve(), sequence: 0, revision: -1, text: "", unsent: new Set() };
     this.owner = owner; this.publish("starting");
     // A capture released before its admission still owns the service lease until it is cancelled, so the next one queues behind it.
     owner.admission = this.admissions = this.admissions.then(() => this.admit(owner));

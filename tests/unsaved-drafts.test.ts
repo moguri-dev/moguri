@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { draftUnsaved, saveDraft } from "../apps/desktop/src/unsaved-work.ts";
+import { draftUnsaved, registerUnsavedWork, saveDraft, saveUnsavedWork } from "../apps/desktop/src/unsaved-work.ts";
 
 type Draft = Parameters<typeof saveDraft>[0];
 const draft = (...statuses: ("reading" | "review" | "attaching")[]) => {
@@ -27,4 +27,17 @@ test("closing waits for an attachment that is being saved and reports its failur
   mixed.set("review"); await saved; assert.equal(mixed.flushes(), 1);
   const failing = draft("attaching"), failed = saveDraft(failing.editor);
   failing.work.reject(new Error("Generated failure.")); await assert.rejects(failed, /Generated failure/); assert.equal(failing.flushes(), 0);
+});
+
+test("a drawing is saved before the draft and the queued edit that receive it, even when only the drawing made them unsaved", async () => {
+  const order: string[] = [], drawing = Promise.withResolvers<void>(), message = draft(); let edited = false;
+  message.work.resolve(); Object.assign(message.editor, { flush: async () => { order.push("draft"); } });
+  const stop = [registerUnsavedWork({ dirty: () => edited, save: async () => { order.push("queued edit"); } }),
+    registerUnsavedWork({ attachment: true, dirty: () => !edited, save: async () => { await drawing.promise; edited = true; order.push("drawing"); } })];
+  try {
+    const saved = saveUnsavedWork([message.editor]);
+    await new Promise((resolve) => setImmediate(resolve)); assert.deepEqual(order, []);
+    drawing.resolve(); await saved;
+    assert.equal(order[0], "drawing"); assert.deepEqual(order.slice(1).sort(), ["draft", "queued edit"]);
+  } finally { for (const remove of stop) remove(); }
 });

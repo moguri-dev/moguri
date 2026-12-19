@@ -259,7 +259,14 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
       setTrigger(null);
       return () => {
         const { text } = editor.getState(), current = trigger && parseAttachmentTrigger(text);
-        if (trigger && current && current.start === trigger.start && current.prefix === trigger.prefix && current.query === trigger.query) editor.edit(text.slice(0, trigger.start).trimEnd());
+        if (trigger && current && current.start === trigger.start && current.prefix === trigger.prefix && current.query === trigger.query) {
+          const kept = text.slice(0, trigger.start).trimEnd();
+          editor.edit(kept);
+          return () => {
+            const { text: now } = editor.getState(), typed = now.startsWith(kept) ? now.slice(kept.length).trimStart() : null;
+            editor.edit(typed === null ? `${now} ${text.slice(trigger.start)}` : `${text}${typed && ` ${typed}`}`);
+          };
+        }
       };
     },
   });

@@ -42,7 +42,8 @@ export function Overview({ sdk, data, projectId, changed, connected, navigate, o
   const { outcomes, sessions, workspaces, languages, skills } = data.insights, linked = outcomes.sessions - outcomes.withoutPullRequest;
   const ratio = cacheRatio(data.totals), priorRatio = prior ? cacheRatio(prior.totals) : null;
   const failure = ops?.totals.failureRate ?? null;
-  const empty = data.totals.calls === 0 && !data.totals.plannedHolds && !(ops?.totals.attempts);
+  const idle = data.totals.calls === 0 && !data.totals.plannedHolds && !(ops?.totals.attempts);
+  const toolStatus = (operations.error || !ops || !connected) && <LoadStatus query={operations} connected={connected} label="Tools" named={idle} />;
   return <>
     <div className="dashboard-metrics dashboard-kpis">
       <Metric label="Estimated cost" value={data.totals.calls ? dollars(data.totals.knownEstimatedUsd) : "No model calls"} detail={data.totals.unpricedCalls ? "Some calls have no price" : undefined}
@@ -66,7 +67,7 @@ export function Overview({ sdk, data, projectId, changed, connected, navigate, o
       {previous && (priorOperations.error || !connected) && <LoadStatus query={priorOperations} connected={connected} label="Previous tool results" named />}
       <AboutNumbers>Costs are estimates from the price at the time of each call, not bills. Changes compare with the same number of days before ({baseline ?? "none"}, UTC). Calls without a token, price or cache report are left out, not counted as zero. Merged work counts sessions with a linked PR, as last seen on GitHub.</AboutNumbers>
     </div>
-    {empty ? <div className="dashboard-empty-state"><h3>No activity in this range yet</h3><p>Start a session with New, or widen the range. Cost, tokens and tool outcomes appear here as soon as a model call is recorded.</p></div> : <>
+    {idle ? ops ? <>{toolStatus}<div className="dashboard-empty-state"><h3>No activity in this range yet</h3><p>Start a session with New, or widen the range. Cost, tokens and tool outcomes appear here as soon as a model call is recorded.</p></div></> : toolStatus : <>
       <Trend title="Estimated cost (USD)" money values={data.days.map((value) => ({ date: value.date, value: value.totals.estimatedUsd }))} />
       <div className="dashboard-breakdowns">
         <Breakdown title="Most expensive sessions" limit={5} format={dollars} empty="No priced session calls in this range."
@@ -76,7 +77,7 @@ export function Overview({ sdk, data, projectId, changed, connected, navigate, o
           })} />
         <Breakdown title="Most expensive workspaces" limit={5} format={dollars} empty="No priced calls in this range." rows={workspaces.map((value) => costRow(value.key, value.name, value.totals))} />
         <Breakdown title="Most expensive models" limit={5} format={dollars} empty="No priced calls in this range." rows={data.models.map((value) => costRow(value.modelId, value.name, value.totals))} />
-        <div>{(operations.error || !ops || !connected) && <LoadStatus query={operations} connected={connected} label="Tools" />}
+        <div>{toolStatus}
           {ops && <Breakdown title="Most failing tools and MCP servers" limit={5} format={count} empty="No failed tool or MCP calls in this range." rows={failingRows(ops)} />}</div>
         <Breakdown title="Languages edited" limit={5} format={count} empty="No file edits in this range."
           rows={languages.map((value) => ({ id: value.language, name: value.language, value: value.edits, note: `${value.extensions.join(", ")}${value.failed ? ` · ${value.failed} failed` : ""}` }))} />

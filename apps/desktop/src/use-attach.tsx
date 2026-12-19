@@ -19,28 +19,36 @@ export interface Attach {
  */
 export function useAttach({ sdk, sessionId, start, fail, claim }: {
   sdk: MoguriSdk; sessionId: string; start: (source: AttachmentSource, options: AttachmentOptions) => Promise<Attachment[]>; fail: (error: unknown) => void;
-  /** Returns what removes the shortcut text (such as `:name`) that asked for this attachment, once it is certain. */
-  claim?: () => () => void;
+  /** Returns what removes the shortcut text (such as `:name`) that asked for this attachment, which in turn returns what puts it back. */
+  claim?: () => () => (() => void) | undefined;
 }): { attach: Attach; reviewing: boolean; review: ReactNode } {
   type Review = { preview: ContextPreview; settle: (approved: boolean) => void };
-  const [reviews, setReviews] = useState<Review[]>([]), open = useRef<Review[]>([]);
+  const [reviews, setReviews] = useState<Review[]>([]), open = useRef<Review[]>([]), mounted = useRef(false);
   const update = (next: Review[]) => { open.current = next; setReviews(next); };
-  useEffect(() => () => { for (const review of open.current) review.settle(false); open.current = []; }, []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; for (const review of open.current) review.settle(false); open.current = []; };
+  }, []);
   const ask = (preview: ContextPreview) => new Promise<boolean>((resolve) => {
+    // Nobody can answer a review that is ready only after the user left this chat.
+    if (!mounted.current) { resolve(false); return; }
     const review: Review = { preview, settle: (approved) => { update(open.current.filter((entry) => entry !== review)); resolve(approved); } };
     update([...open.current, review]);
   });
   const source: Attach["source"] = async (source, label) => {
     const reviewed = source.kind === "folder" || source.kind === "github" || source.kind === "session" && sdk.settings.get()?.values.interactions.confirmSessionAttachments !== false;
     const accept = claim?.();
-    if (!reviewed) accept?.();
+    // The shortcut leaves the text at once, so a message sent meanwhile doesn't carry it, and comes back if nothing was attached.
+    let restore = reviewed ? undefined : accept?.();
     try {
-      return await start(source, { ...(label ? { label } : {}), ...(reviewed ? { review: async (preview: ContextPreview) => {
+      const attached = await start(source, { ...(label ? { label } : {}), ...(reviewed ? { review: async (preview: ContextPreview) => {
         const approved = await ask(preview);
-        if (approved) accept?.();
+        if (approved) restore = accept?.();
         return approved;
       } } : {}) });
-    } catch (error) { fail(error); return null; }
+      if (!attached.length) restore?.();
+      return attached;
+    } catch (error) { restore?.(); fail(error); return null; }
   };
   const path: Attach["path"] = async (path) => {
     const selected = await sdk.attachments.localPath(sessionId, path);
