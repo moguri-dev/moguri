@@ -2284,7 +2284,7 @@ Historical source qualifications below are not relabeled as this integrated run.
 
 On supported Apple-silicon macOS with Apple Containerization available, the app
 includes reviewed SendBox **0.2.7**, a versioned no-script installer, and a compatible
-digest-pinned Linux image containing Moguri's worker, Node 26.12.0 and native
+digest-pinned Linux image containing Moguri's worker, Node 26.15.1 and native
 dependencies. You do not run a build, container command or SHA command to use it.
 The installer also carries the pinned public Apple init image used by the
 qualified Apple Containerization 0.10.0 runtime. It is imported with the worker
