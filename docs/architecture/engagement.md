@@ -86,12 +86,12 @@ confidential client, including an exact registered
 falling back to a new registration. No confidential secret enters settings,
 shell arguments, events or the model.
 
-## Suggestions and metachat
+## Past prompts and metachat
 
-Protocol 59's `/suggestions` and desktop Suggestions page default to a global
-profile preview of deterministic usage gaps and bounded prior user prompts.
+Protocol 59's `/suggestions` and the desktop's **Review my past prompts** dialog
+start from a preview of deterministic usage gaps and bounded prior user prompts.
 Opening it creates no hidden session, downloads no source and makes no model
-call. Selecting a source chat, or `/suggestions session`, narrows the scope;
+call. Choosing a project, or `/suggestions session`, narrows the scope;
 explicit non-null SDK session previews retain project/project-free scoping.
 Cross-project model analysis still requires exact source/model preview and
 consent, not automatic sending or configuration changes. Generation uses the shared
@@ -106,7 +106,34 @@ and the selected model/environment; changed settings or sources require review
 again. Gap checks inspect only this profile's actual saved configuration and
 accounting, never claim a quality score, and do not enable optional features.
 
-The desktop **ask Moguri** action, `/meta` and `/metachat` create a settings-focused conversation for the chosen
+### Where the Suggestions page went (D108)
+
+| On the old page | Now |
+| --- | --- |
+| Proposed skills, memory and hooks | Capabilities / Skills, with a dot on Capabilities while some wait |
+| Proposed scripts, repeated tasks | Capabilities / Tools |
+| Usage gaps | Ask Moguri, **Review my setup** (the `setup` diagnostics), and the setup notes in the past prompts dialog |
+| Repeated guidance, **Propose instruction** | Past prompts dialog |
+| Source prompts, consent, **Generate suggestions** | Past prompts dialog, **Start review** |
+| Pending configuration review | Past prompts dialog, and the settings chat that proposed it |
+| Scope select, all-projects switch | **Prompts from** in the past prompts dialog |
+
+The `suggestions.preview` and `suggestions.generate` queries, the CLI and the TUI
+command are unchanged, and stored proposals stay readable. A saved sidebar
+layout that still names the page opens the default panel.
+
+### Ask Moguri diagnostics and reports (D108)
+
+The service redacts everything before a model or the desktop sees it; the
+contract is in moguri-sdk's `docs/architecture/engagement.md`. The bundled
+reference holds this version's docs, the desktop source and the SDK, protocol and
+service source that the SDK package ships, so answers match what is installed and
+work offline. `scripts/moguri-reference.mjs` copies it, and the app package
+leaves out the SDK's own copy. The desktop turns a `moguri_report` result into an
+editable card. Only a click opens GitHub's new-issue page, with the text in the
+URL. A text too long for a URL can only be copied.
+
+`/meta` and `/metachat` create a settings-focused conversation for the chosen
 scope. It always opens a new top-level chat in the current project (or project-free), never a child of the chat
 that was open. Its tools read non-secret configuration or create exact reviewed
 proposals. They cannot edit files, execute commands, authenticate MCPs or

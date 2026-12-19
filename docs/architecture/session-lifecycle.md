@@ -95,8 +95,8 @@ finished turn (a wrap-up is not required).
 ## Skill suggestions
 
 `propose_skill` is available only with **Suggest skill improvements** (Skills / Optional evolution) on,
-which stays off by default. Proposals are pending `capability.proposed` records. Suggestions lists them with
-a review step and **Approve disabled** / **Reject**; the Suggestions nav item shows a dot while some wait.
+which stays off by default. Proposals are pending `capability.proposed` records. Capabilities lists them with
+a review step and **Approve disabled** / **Reject**; its nav item shows a dot while some wait.
 The desktop shows an OS notification for each model proposal when notifications are on and the window is
 not focused.
 
@@ -114,4 +114,4 @@ its counters come from durable queue history, so a restart neither forgets nor r
 
 `tests/session-wrap-up.test.ts` covers drift, guidance, follow-up decisions, the wrap-up in a generated
 managed worktree, the watcher end to end with a stubbed PR and title refresh. `tests/e2e/session-wrap-up.spec.ts`
-covers the switches and the Suggestions review.
+covers the switches and the Capabilities review.

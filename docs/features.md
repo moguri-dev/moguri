@@ -395,8 +395,8 @@ The [workspace experience](architecture/workspace-experience.md) adds
 chart-first **My work, Usage, Cost and Velocity** dashboard pages and a
 profile-private **skill gateway** for local folders and refreshed remote
 archives. Settings use compact information/copy controls and contain Artifacts,
-Candidates and unified Sandbox management. Suggestions offers global local
-usage-gap checks; `/suggestions` defaults to the current project's scope.
+Candidates and unified Sandbox management. Ask Moguri reviews past
+prompts after you agree; `/suggestions` starts with the current project.
 My work also has the [configured GitHub attention inbox](architecture/my-work.md),
 with explicit refresh rather than a recurring scheduler.
 Model generation still requires exact source review.
@@ -544,7 +544,11 @@ local-folder import or explicit repository clone. General conversations live
 under **Chats**. `/suggestions` previews scoped prior prompts before model analysis;
 **ask Moguri** opens a chat about Moguri itself, working in a private copy of
 the docs and code bundled with the app (no project folder, any harness); the
-desktop also opens a new one when no non-Kanban chat is left to select.
+desktop also opens a new one when no non-Kanban chat is left to select. It reads
+redacted diagnostics to find what isn't working and drafts a bug report you edit
+and open on GitHub yourself.
+Pushes use SSH by default; **Git pushes** in Settings picks SSH, HTTPS or the
+`gh` CLI, globally and per project, and never falls back to another method.
 `/meta` opens a settings chat whose changes require exact human review.
 The session header's **play button** runs the project's run script in a
 terminal; project settings suggest one from package.json, Makefile, Python,
@@ -784,7 +788,7 @@ and [Phase 0 evidence and remaining release blockers](architecture/phase-zero.md
 The [session workspace contract](architecture/session-workspace.md) records
 Ghostty qualification, deletion/recovery and project-policy boundaries.
 The [engagement contract](architecture/engagement.md) records OAuth,
-project-free isolation, suggestions, reviewed configuration and notifications.
+project-free isolation, past prompt reviews, reviewed configuration and notifications.
 The [runtime foundation](architecture/runtime-foundation.md) records local
 models/defaults and the genuine SendBox qualification blocker; [typed inputs](architecture/context-inputs.md)
 records snapshot consent and image/source boundaries.

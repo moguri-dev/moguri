@@ -25,6 +25,12 @@ this page keeps the full detail.
 - The draft PR default is workflow guidance only. It never grants publication (push), authentication or merge permission; ordinary approvals still apply.
 - Contract: `docs/architecture/repository-workflow-defaults.md`, `docs/architecture/managed-workspaces.md`, `docs/setup.md` (New Local Git tasks section).
 
+## Push with
+
+- "Use default" follows **Settings / Integrations / GitHub / Git pushes** and names the method it inherits. Any other
+  choice applies to this project only and saves immediately.
+- Projects that pushed over HTTPS before the setting existed start with "Git over HTTPS".
+
 ## Fix broken CI / Automatic conflict resolution
 
 - Each select offers "Use the global default (on/off)", "On for this repository" and "Off for this repository", and

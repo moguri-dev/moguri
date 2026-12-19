@@ -949,7 +949,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
         await client.commands.choose(owned.context.clientId, owned.context.claim, choice);
         owned.settle({ outcome: "completed" });
       } : undefined} />}
-    {pastPrompts && snapshot && <PastPromptsDialog key={client.profileId} sdk={client} snapshot={snapshot} session={snapshot.sessions.find((value) => value.id === pastPrompts.sessionId)} allProjects={pastPrompts.allProjects}
+    {pastPrompts && snapshot && <PastPromptsDialog key={`past-prompts:${client.profileId}`} sdk={client} snapshot={snapshot} session={snapshot.sessions.find((value) => value.id === pastPrompts.sessionId)} allProjects={pastPrompts.allProjects}
       openSession={chooseSession} modal={setNativeModal} close={() => setPastPrompts(null)} />}
     {snapshot && <InterruptedWorkPrompt key={client.profileId} sdk={client} snapshot={snapshot} open={(id) => void chooseSession(id)} modal={setNativeModal} />}
     {startOpen && snapshot && <Suspense fallback={<p className="sr-only" role="status">Opening Start...</p>}><StartDialog key={startMode} initialMode={startMode} sdk={client} snapshot={snapshot} start={startSession} close={closeStart} modal={setNativeModal} openRepositories={() => openSettings("repositories", undefined, closeStart)} /></Suspense>}
