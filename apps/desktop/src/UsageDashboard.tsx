@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
-import { envLabel, API_EQUIVALENT_NOTICE, isModelRole, type BudgetBucket, type BudgetPlan, type BudgetQuery, type BudgetResponse, type BudgetTotals, type MoguriSdk, type Snapshot } from "@moguri-dev/sdk";
+import { useState } from "react";
+import { useLiveQuery } from "@moguri-dev/sdk/react";
+import { envLabel, API_EQUIVALENT_NOTICE, isModelRole, type BudgetBucket, type BudgetPlan, type BudgetQuery, type BudgetTotals, type MoguriSdk, type Snapshot } from "@moguri-dev/sdk";
 import { callEstimate, dollars } from "./BudgetControls.tsx";
 import { OperationalUsage } from "./OperationalUsage.tsx";
 import { RepositoryMetadata } from "./RepositoryMetadata.tsx";
 import { Alert } from "./Alert.tsx";
+import { LoadStatus } from "./DashboardLoad.tsx";
 import { AboutNumbers } from "./DashboardCharts.tsx";
 
-type Result = Extract<BudgetResponse, { type: "budget.dashboard" }>;
 type Filters = Omit<Extract<BudgetQuery, { type: "budget.dashboard" }>, "type">;
 type CallFilters = Omit<Extract<BudgetQuery, { type: "budget.calls" }>, "type">;
 type PlanFilters = Omit<Extract<BudgetQuery, { type: "budget.plans" }>, "type">;
@@ -14,15 +15,10 @@ const tokens = (totals: BudgetTotals) => totals.reportedTokens === null ? `${tot
 const detail = (value: number | null | undefined) => value === null || value === undefined ? "Not reported" : value.toLocaleString();
 const dayPresets = [7, 30, 60, 90, 365] as const;
 const buckets: BudgetBucket[] = ["day", "week", "month", "all"];
-export function UsageDashboard({ sdk, snapshot, initialFilters = {} }: { sdk: MoguriSdk; snapshot: Snapshot; initialFilters?: Filters }) {
-  const [filters, setFilters] = useState<Filters>(initialFilters), [queryResult, setResult] = useState<Result | null>(null), [error, setError] = useState(""), [loading, setLoading] = useState(false);
-  const [resultOwner, setResultOwner] = useState<{ sdk: MoguriSdk; key: string } | null>(null);
-  const today = new Date().toISOString().slice(0, 10), currentYear = new Date().getUTCFullYear();
-  const [custom, setCustom] = useState({ from: today, to: today }), [showCalls, setShowCalls] = useState(false), [showPlans, setShowPlans] = useState(false);
-  const stamp = JSON.stringify([snapshot.budgetEntries.map((entry) => [entry.id, entry.status, entry.reportedTokens, entry.estimatedUsdMicros, entry.inputTokens, entry.outputTokens, entry.cacheReadTokens, entry.cacheWriteTokens, entry.stream?.firstOutputMs, entry.stream?.streamMs, entry.stream?.outputEvents, entry.createdAt, entry.timeBasis, entry.ownerTurnId]),
-    snapshot.budgetPlans.map((plan) => [plan.id, plan.revision])]);
-  const resultKey = JSON.stringify([filters, stamp, snapshot.budgetPolicy.revision]), resultCurrent = resultOwner?.sdk === sdk && resultOwner.key === resultKey;
-  const result = resultCurrent ? queryResult : null;
+export function UsageDashboard({ sdk, snapshot, connected, initialFilters = {} }: { sdk: MoguriSdk; snapshot: Snapshot; connected: boolean; initialFilters?: Filters }) {
+  const [filters, setFilters] = useState<Filters>(initialFilters), [custom, setCustom] = useState(() => { const today = new Date().toISOString().slice(0, 10); return { from: today, to: today }; });
+  const currentYear = new Date().getUTCFullYear(), [showCalls, setShowCalls] = useState(false), [showPlans, setShowPlans] = useState(false);
+  const changed = String(snapshot.seq), query = useLiveQuery(sdk, JSON.stringify([sdk.profileId, filters]), () => sdk.budgets.dashboard(filters), { changed, enabled: connected }), { value: result, loading } = query;
   const choose = <K extends keyof Filters>(key: K, value: Filters[K]) => setFilters((filters) => ({ ...filters, [key]: value, ...(key === "offset" ? {} : { offset: 0 }) }));
   const subjects = [...snapshot.budgetEntries, ...snapshot.budgetPlans];
   const years = [...new Set([currentYear, ...subjects.flatMap((entry) => { const year = new Date(entry.createdAt).getUTCFullYear(); return Number.isInteger(year) && year >= 1970 && year <= 9999 ? [year] : []; })])].sort((left, right) => right - left);
@@ -33,11 +29,6 @@ export function UsageDashboard({ sdk, snapshot, initialFilters = {} }: { sdk: Mo
     else if (value === "custom") choose("range", { kind: "custom", ...custom });
     else { const days = dayPresets.find((days) => String(days) === value); if (days) choose("range", { kind: "days", days }); }
   };
-  useEffect(() => {
-    let current = true; setResultOwner({ sdk, key: resultKey }); setLoading(true); setError(""); setResult(null);
-    void sdk.budgets.dashboard(filters).then((result) => { if (current) setResult(result); }).catch((error: unknown) => { if (current) { setResult(null); setError(error instanceof Error ? error.message : "Usage totals are unavailable. No zero-usage fallback was used."); } }).finally(() => { if (current) setLoading(false); });
-    return () => { current = false; };
-  }, [sdk, JSON.stringify(filters), stamp, snapshot.budgetPolicy.revision]);
   const models = [...new Set(subjects.map((entry) => entry.modelId))], providers = [...new Set(subjects.flatMap((entry) => entry.providerId ? [entry.providerId] : []))], roles = [...new Set(subjects.map((entry) => entry.role))];
   const repositories = new Map(snapshot.budgetEntries.flatMap((entry) => entry.repository ? [[entry.repository.id, entry.repository.fullName] as const] : []));
   for (const observation of snapshot.repositoryObservations) if (observation.repository) repositories.set(observation.repository.id, observation.repository.fullName);
@@ -45,7 +36,7 @@ export function UsageDashboard({ sdk, snapshot, initialFilters = {} }: { sdk: Mo
   const { bucket: _bucket, offset: _offset, limit: _limit, ...callFilters } = filters;
   const { repositoryId: _repository, organization: _organization, visibility: _visibility, ...planFilters } = callFilters;
   const repositoryFiltered = filters.repositoryId !== undefined || filters.organization !== undefined || filters.visibility !== undefined;
-  return <section aria-label="Profile usage dashboard" aria-busy={loading || !resultCurrent}><header className="usage-heading"><h2>Usage dashboard</h2><AboutNumbers>{snapshot.profile?.name ?? sdk.profileId} profile. All model roles and held unknowns. Estimates are not bills. Deleting a source never refunds its accounting. Cached/category tokens are not added again to provider totals. Summed request wall time is not session wall time or active generation throughput. Repository/owner/visibility values are immutable admission snapshots of explicitly observed metadata, not today's GitHub state. Other profiles' private task data is not combined here.</AboutNumbers></header>
+  return <section aria-label="Profile usage dashboard" aria-busy={loading}><header className="usage-heading"><h2>Usage dashboard</h2><AboutNumbers>{snapshot.profile?.name ?? sdk.profileId} profile. All model roles and held unknowns. Estimates are not bills. Deleting a source never refunds its accounting. Cached/category tokens are not added again to provider totals. Summed request wall time is not session wall time or active generation throughput. Repository/owner/visibility values are immutable admission snapshots of explicitly observed metadata, not today's GitHub state. Other profiles' private task data is not combined here.</AboutNumbers></header>
     <div className="usage-filters">
     <label className="setting-field">Date range<select aria-label="Usage date range" value={rangeValue} onChange={(event) => range(event.target.value)}><option value="all">All time</option>{dayPresets.map((days) => <option key={days} value={String(days)}>Past {days} UTC days</option>)}<option value="year">Calendar year</option><option value="custom">Custom inclusive UTC dates</option></select></label>
     {filters.range?.kind === "year" && <label className="setting-field">Year<select aria-label="Usage calendar year" value={filters.range.year} onChange={(event) => choose("range", { kind: "year", year: Number(event.target.value) })}>{years.map((year) => <option key={year} value={year}>{year}</option>)}</select></label>}
@@ -65,7 +56,7 @@ export function UsageDashboard({ sdk, snapshot, initialFilters = {} }: { sdk: Mo
       <label className="setting-field">Provider<select aria-label="Usage provider filter" value={filters.providerId ?? ""} onChange={(event) => choose("providerId", event.target.value || undefined)}><option value="">All / includes unknown</option>{providers.map((provider) => <option key={provider}>{provider}</option>)}</select></label>
       <label className="setting-field">Role<select aria-label="Usage role filter" value={filters.role ?? ""} onChange={(event) => { const value = event.target.value; if (!value) choose("role", undefined); else if (isModelRole(value)) choose("role", value); }}><option value="">All actual roles</option>{roles.map((role) => <option key={role}>{role}</option>)}</select></label>
     </details>
-    {resultCurrent && error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}{(loading || !resultCurrent) && <p role="status">Updating authoritative totals...</p>}
+    <LoadStatus query={query} connected={connected} label="Usage details" />
     {result && <><p className="fine-print">{result.window.from ? `${result.window.from} through ${result.window.to}, inclusive UTC.` : "All recorded dates, including calls with uncertain historical times."} Date filters never reduce cumulative budget charges.</p>
       {result.window.excludedUncertainTimeCalls > 0 && <Alert as="p" tone="warning" className="settings-warning">{result.window.excludedUncertainTimeCalls} calls have no verified request time and are excluded from this dated view. All time includes them.</Alert>}
       {result.repositoryCoverage.unattributedCalls > 0 && <p className="fine-print">{result.repositoryCoverage.unattributedCalls} calls in this source/date view lack repository attribution{filters.repositoryId || filters.organization || filters.visibility ? " and are excluded by repository filters" : ""}. Earlier deleted or unverified history is not reconstructed.</p>}
@@ -85,34 +76,25 @@ export function UsageDashboard({ sdk, snapshot, initialFilters = {} }: { sdk: Mo
       </div>)}{!result.pricing.length && <p className="fine-print">No captured model-call rates. Planned estimates are shown with their reservations. Missing prices are not free.</p>}<p className="fine-print">{API_EQUIVALENT_NOTICE} Historical rates are captured at admission, never silently repriced.</p></details>
     </>}
     <RepositoryMetadata sdk={sdk} snapshot={snapshot} />
-    <OperationalUsage sdk={sdk} snapshot={snapshot} filters={callFilters} />
+    <OperationalUsage sdk={sdk} snapshot={snapshot} connected={connected} filters={callFilters} />
     {result && <>
       {!result.groups.length && <p>No calls or held plans match this filter. Unknown historical costs are not fabricated.</p>}
       {result.groups.map((group) => <div className="call-record" key={JSON.stringify([group.role, group.modelId, group.providerId])}><strong>{snapshot.provider.models.find((model) => model.id === group.modelId)?.name ?? group.modelId}</strong><small>{group.role} / {group.providerId ?? "unknown provider"}</small><span>{group.totals.calls} calls / {tokens(group.totals)} tokens</span>{group.totals.plannedHolds > 0 && <span>Undispatched holds: {group.totals.plannedHolds} / {detail(group.totals.plannedHeldTokens)} tokens held</span>}<span>{callEstimate(group.totals)}{group.totals.calls > 0 ? " estimated" : ""}</span></div>)}
       <div className="button-row">{Boolean(filters.offset) && <button type="button" disabled={loading} onClick={() => choose("offset", Math.max(0, (filters.offset ?? 0) - 50))}>Previous roles</button>}{result.nextOffset !== null && <button type="button" disabled={loading} onClick={() => choose("offset", result.nextOffset!)}>Next roles</button>}</div>
     </>}
-    <details onToggle={(event) => setShowCalls(event.currentTarget.open)}><summary>Per-call history</summary>{showCalls && <UsageCalls key={JSON.stringify(callFilters)} sdk={sdk} filters={callFilters} stamp={stamp} onTurn={(turnId) => choose("turnId", turnId)} />}</details>
+    <details onToggle={(event) => setShowCalls(event.currentTarget.open)}><summary>Per-call history</summary>{showCalls && <UsageCalls key={JSON.stringify(callFilters)} sdk={sdk} filters={callFilters} changed={changed} connected={connected} onTurn={(turnId) => choose("turnId", turnId)} />}</details>
     <details onToggle={(event) => setShowPlans(event.currentTarget.open)}><summary>Planned model reservations</summary><p className="fine-print">Reserved capacity is not a model call, usage report or bill. Only provably undispatched holds are released when their owner ends; unknown dispatched usage stays held. Plans have no call-time repository attribution.</p>
-      {showPlans && (repositoryFiltered ? <p className="fine-print">Clear repository, organization and visibility filters to inspect planned reservations.</p> : <UsagePlans key={JSON.stringify([sdk.profileId, planFilters])} sdk={sdk} filters={planFilters} stamp={stamp} />)}
+      {showPlans && (repositoryFiltered ? <p className="fine-print">Clear repository, organization and visibility filters to inspect planned reservations.</p> : <UsagePlans key={JSON.stringify([sdk.profileId, planFilters])} sdk={sdk} filters={planFilters} changed={changed} connected={connected} />)}
     </details>
   </section>;
 }
 
-function UsagePlans({ sdk, filters, stamp }: { sdk: MoguriSdk; filters: PlanFilters; stamp: string }) {
+function UsagePlans({ sdk, filters, changed, connected }: { sdk: MoguriSdk; filters: PlanFilters; changed: string; connected: boolean }) {
   const [offset, setOffset] = useState(0), [status, setStatus] = useState<BudgetPlan["status"] | "">("held");
-  const [result, setResult] = useState<Extract<BudgetResponse, { type: "budget.plans" }> | null>(null), [error, setError] = useState(""), [loading, setLoading] = useState(false);
-  const [owner, setOwner] = useState<{ sdk: MoguriSdk; key: string } | null>(null), key = JSON.stringify([filters, offset, status, stamp]);
-  const current = owner?.sdk === sdk && owner.key === key, page = current ? result : null;
-  useEffect(() => {
-    let active = true; setOwner({ sdk, key }); setLoading(true); setError(""); setResult(null);
-    void sdk.budgets.plans({ ...filters, offset, limit: 20, ...(status ? { status } : {}) }).then((value) => { if (active) setResult(value); })
-      .catch((error: unknown) => { if (active) setError(error instanceof Error ? error.message : "Planned reservations are unavailable. No empty success was assumed."); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [sdk, key]);
-  return <section aria-label="Planned model reservations" aria-busy={loading || !current}>
+  const query = useLiveQuery(sdk, JSON.stringify([sdk.profileId, filters, offset, status]), () => sdk.budgets.plans({ ...filters, offset, limit: 20, ...(status ? { status } : {}) }), { changed, enabled: connected }), { value: page, loading } = query;
+  return <section aria-label="Planned model reservations" aria-busy={loading}>
     <label className="setting-field">Reservation state<select aria-label="Planned reservation state" value={status} onChange={(event) => { setStatus((["held", "consumed", "released"] as const).find((value) => value === event.target.value) ?? ""); setOffset(0); }}><option value="held">Held, not dispatched</option><option value="consumed">Transferred to a model call</option><option value="released">Released without dispatch</option><option value="">All retained states</option></select></label>
-    {(loading || !current) && <p role="status">Loading planned reservations...</p>}{current && error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
+    {(query.error || !page) && <LoadStatus query={query} connected={connected} label="Reservations" />}
     {page?.plans.map((plan) => <div className="call-record" key={plan.id}><strong>{plan.role} / {plan.modelId}</strong><small>{envLabel(plan.env)} / {plan.status} / {plan.createdAt}</small>
       <span>{plan.inputBound.toLocaleString()} input + {plan.outputBound.toLocaleString()} output tokens reserved; {plan.usdMicros === null ? "USD estimate unknown" : dollars(plan.usdMicros / 1_000_000) + " captured estimate"}</span>
       <small>Owning session {plan.ownerSessionId}; turn {plan.turnId}</small>
@@ -124,16 +106,9 @@ function UsagePlans({ sdk, filters, stamp }: { sdk: MoguriSdk; filters: PlanFilt
   </section>;
 }
 
-function UsageCalls({ sdk, filters, stamp, onTurn }: { sdk: MoguriSdk; filters: CallFilters; stamp: string; onTurn: (id: string) => void }) {
-  const [offset, setOffset] = useState(0), [result, setResult] = useState<Extract<BudgetResponse, { type: "budget.calls" }> | null>(null), [error, setError] = useState(""), [loading, setLoading] = useState(false);
-  useEffect(() => {
-    let current = true; setLoading(true); setError(""); setResult(null);
-    void sdk.budgets.calls({ ...filters, offset, limit: 20 }).then((value) => { if (current) setResult(value); })
-      .catch((error: unknown) => { if (current) setError(error instanceof Error ? error.message : "Call history is unavailable; no empty success was assumed."); })
-      .finally(() => { if (current) setLoading(false); });
-    return () => { current = false; };
-  }, [sdk, JSON.stringify(filters), offset, stamp]);
-  return <div aria-label="Accounted model calls" aria-busy={loading}>{loading && <p role="status">Loading retained calls...</p>}{error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
+function UsageCalls({ sdk, filters, changed, connected, onTurn }: { sdk: MoguriSdk; filters: CallFilters; changed: string; connected: boolean; onTurn: (id: string) => void }) {
+  const [offset, setOffset] = useState(0), query = useLiveQuery(sdk, JSON.stringify([sdk.profileId, filters, offset]), () => sdk.budgets.calls({ ...filters, offset, limit: 20 }), { changed, enabled: connected }), { value: result, loading } = query;
+  return <div aria-label="Accounted model calls" aria-busy={loading}>{(query.error || !result) && <LoadStatus query={query} connected={connected} label="Calls" />}
     {result?.calls.map((call) => <div className="call-record" key={call.id}><strong>{call.modelId}</strong><small>{call.role} / {envLabel(call.env)} / {call.status} / {call.outcome}</small>
       <span>{call.imported && call.timeBasis !== "model-start" || call.timeBasis === "unknown" ? "Unverified historical request time" : call.createdAt}</span>
       <small>{call.repository ? `${call.repository.fullName} / ${call.repository.ownerKind} / ${call.repository.visibility} / metadata ${call.repository.observedAt}` : `Repository unassigned${call.repositoryDiagnostic ? ` / ${call.repositoryDiagnostic}` : ""}`}</small>

@@ -1,32 +1,23 @@
 import { useEffect, useState } from "react";
+import { useLiveQuery } from "@moguri-dev/sdk/react";
 import type { MoguriSdk, OperationEntry, ProfileStorage, Snapshot, TelemetryQuery, TelemetryResponse, UsageFilters } from "@moguri-dev/sdk";
 import { envLabel } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
+import { LoadStatus } from "./DashboardLoad.tsx";
 
 type Operations = Extract<TelemetryResponse, { type: "telemetry.operations" }>;
 type Family = OperationEntry["family"] | "";
 const failureRate = (value: Operations["totals"]) => value.failureRate === null ? "Unavailable: no definitive results" : `${(value.failureRate * 100).toFixed(1)}% (${value.failed}/${value.knownResults} definitive results)`;
 const bytes = (value: number) => `${value.toLocaleString()} bytes`;
-export function OperationalUsage({ sdk, snapshot, filters }: { sdk: MoguriSdk; snapshot: Snapshot; filters: UsageFilters }) {
+export function OperationalUsage({ sdk, snapshot, connected, filters }: { sdk: MoguriSdk; snapshot: Snapshot; connected: boolean; filters: UsageFilters }) {
   const [open, setOpen] = useState(false), [family, setFamily] = useState<Family>(""), [page, setPage] = useState({ scope: "", offset: 0 });
-  const [operationResult, setOperations] = useState<Operations | null>(null), [operationError, setOperationError] = useState(""), [loading, setLoading] = useState(false);
-  const [operationOwner, setOperationOwner] = useState<{ sdk: MoguriSdk; key: string } | null>(null);
   const [storageOpen, setStorageOpen] = useState(false), [storageResult, setStorage] = useState<ProfileStorage | null>(null), [storageError, setStorageError] = useState(""), [measuring, setMeasuring] = useState(false), [refresh, setRefresh] = useState(0);
   const [storageOwner, setStorageOwner] = useState<{ sdk: MoguriSdk; refresh: number } | null>(null);
   const query: Omit<Extract<TelemetryQuery, { type: "telemetry.operations" }>, "type"> = { ...filters, ...(family ? { family } : {}), limit: 20 };
   const scope = JSON.stringify(query), offset = page.scope === scope ? page.offset : 0;
-  const stamp = snapshot.operationEntries.map((entry) => `${entry.id}:${entry.revision}:${entry.sourceSeq}`).join("|");
-  const operationKey = JSON.stringify([scope, offset, stamp]), operationCurrent = operationOwner?.sdk === sdk && operationOwner.key === operationKey;
   const storageCurrent = storageOwner?.sdk === sdk && storageOwner.refresh === refresh;
-  const operations = operationCurrent ? operationResult : null, storage = storageCurrent ? storageResult : null;
-  useEffect(() => {
-    if (!open) return;
-    let current = true; setOperationOwner({ sdk, key: operationKey }); setLoading(true); setOperationError(""); setOperations(null);
-    void sdk.telemetry.operations({ ...query, offset }).then((result) => { if (current) setOperations(result); })
-      .catch((error: unknown) => { if (current) setOperationError(error instanceof Error ? error.message : "Operation outcomes are unavailable. No zero-failure fallback was used."); })
-      .finally(() => { if (current) setLoading(false); });
-    return () => { current = false; };
-  }, [sdk, open, scope, offset, stamp]);
+  const storage = storageCurrent ? storageResult : null;
+  const outcomes = useLiveQuery(sdk, JSON.stringify([sdk.profileId, scope, offset]), (signal) => sdk.telemetry.operations({ ...query, offset }, signal), { changed: String(snapshot.seq), enabled: open && connected }), { value: operations, loading } = outcomes;
   useEffect(() => {
     if (!storageOpen) return;
     let current = true; setStorageOwner({ sdk, refresh }); setMeasuring(true); setStorageError(""); setStorage(null);
@@ -37,10 +28,10 @@ export function OperationalUsage({ sdk, snapshot, filters }: { sdk: MoguriSdk; s
   }, [sdk, storageOpen, refresh]);
   return <>
     <details onToggle={(event) => setOpen(event.currentTarget.open)}><summary>Tool and MCP outcomes</summary>
-      {open && <section aria-label="Tool and MCP outcomes" aria-busy={loading || !operationCurrent}>
+      {open && <section aria-label="Tool and MCP outcomes" aria-busy={loading}>
         <p className="fine-print">Uses the selected dates and source filters, not calendar buckets. Actual MCP attempts are separate from ordinary tools and gateway discovery. Explicit user plan saves have their own history.</p>
         <label className="setting-field">Attempt family<select aria-label="Operation family filter" value={family} onChange={(event) => { const value = event.target.value; if (value === "" || value === "tool" || value === "mcp") setFamily(value); }}><option value="">Tools and MCP, counted once</option><option value="tool">Tools and gateway metadata</option><option value="mcp">MCP tool attempts</option></select></label>
-        {(loading || !operationCurrent) && <p role="status">Loading retained outcomes...</p>}{operationCurrent && operationError && <Alert as="p" className="inline-error" role="alert">{operationError}</Alert>}
+        {(outcomes.error || !operations) && <LoadStatus query={outcomes} connected={connected} label="Tool outcomes" />}
         {operations && <>
           <dl className="facts"><dt>Retained attempts</dt><dd>{operations.totals.attempts}</dd><dt>Observed starts</dt><dd>{operations.totals.started}</dd>
             <dt>Failure rate</dt><dd>{failureRate(operations.totals)}</dd><dt>Completed / failed</dt><dd>{operations.totals.completed} / {operations.totals.failed}</dd>

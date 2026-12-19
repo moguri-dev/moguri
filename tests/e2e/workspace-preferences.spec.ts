@@ -81,7 +81,29 @@ test("a session filter is saved under a name, found by typing and applied again"
     await expect(page.getByRole("searchbox", { name: "Search sessions", exact: true })).toHaveValue("zzz-generated-no-match");
     await expect(page.getByRole("button", { name: "Saved filters", exact: true })).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "Saved filters", exact: true }).click();
-    await dialog.getByRole("button", { name: "Delete saved filter Generated nothing", exact: true }).click();
+    const id = saved()[0]!.id, action = async (filter: string, name: string) => {
+      await dialog.getByRole("button", { name: `Actions for saved filter ${filter}`, exact: true }).press("Enter");
+      const menu = page.getByRole("menu", { name: `Actions for saved filter ${filter}`, exact: true });
+      await expect(menu.getByRole("menuitem")).toHaveText(["Rename", "Edit", "Remove"]);
+      await menu.getByRole("menuitem", { name, exact: true }).press("Enter");
+    };
+    await action("Generated nothing", "Rename");
+    const rename = dialog.getByLabel("New name for Generated nothing", { exact: true });
+    await expect(rename).toBeFocused(); await rename.fill("Generated renamed"); await page.keyboard.press("Enter");
+    await expect.poll(saved).toEqual([{ id, name: "Generated renamed", query: "zzz-generated-no-match" }]);
+    await action("Generated renamed", "Edit");
+    await page.getByRole("searchbox", { name: "Search sessions", exact: true }).fill("");
+    await page.getByRole("button", { name: "Filter sessions", exact: true }).click();
+    const statuses = page.getByRole("menu", { name: "Session status filters", exact: true });
+    await expect(statuses.getByRole("menuitemcheckbox")).toHaveText(["Finished", "Error", "Needs attention", "In progress", "Stopped", "Queued", "Idle", "Draft", "New chat"]);
+    await statuses.getByRole("menuitemcheckbox", { name: "Draft", exact: true }).click();
+    await expect(dialog.getByLabel("Filter name", { exact: true })).toHaveValue("Generated renamed");
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(saved).toEqual([{ id, name: "Generated renamed", query: "status:draft" }]);
+    await action("Generated renamed", "Remove");
     await expect.poll(saved).toEqual([]);
+    const undo = dialog.getByRole("button", { name: "Undo", exact: true });
+    await expect(undo).toBeFocused(); await page.keyboard.press("Enter");
+    await expect.poll(saved).toEqual([{ id, name: "Generated renamed", query: "status:draft" }]);
   } finally { await close(app); await fixture.close(); }
 });
