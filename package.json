@@ -1,6 +1,6 @@
 {
   "name": "moguri",
-  "version": "0.33.2",
+  "version": "0.33.3",
   "private": true,
   "license": "MIT",
   "description": "A local-first AI coding workspace for terminal and desktop",
@@ -26,7 +26,7 @@
   },
   "dependencies": {
     "@moguri-dev/sdk": "0.32.21",
-    "@moguri-dev/tui": "0.32.13",
+    "@moguri-dev/tui": "0.32.14",
     "@pierre/diffs": "1.6.4",
     "@types/node": "26.6.5",
     "ghostty-web": "0.4.0",
