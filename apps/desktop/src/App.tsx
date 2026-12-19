@@ -818,14 +818,14 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     </section>}
     <Timeline key={JSON.stringify([client.profileId, session.id])} session={session} editor={editorFor(session)} snapshot={snapshot} run={run} client={client} modal={setNativeModal}
       openInBrowser={async (url) => { await client.sessions.browser(session.id, url); await showPanel("Browser"); }}
-      runCommand={session.status === "archived" || !sessionPanels.includes("Terminal") ? undefined : { pending: Boolean(terminalCommand), run: (text) => {
+      runCommand={session.status === "archived" || !sessionPanels.includes("Terminal") || !["Local", "Remote"].includes(session.controls.env) ? undefined : { pending: Boolean(terminalCommand), run: (text) => {
         // Arm the command only once its chat's Terminal is actually shown; a refused navigation leaves nothing behind to run later.
         if (terminalCommand) return;
         if (!(panelVisible && shownPanel === "Terminal")) {
           if (!leaveSurface()) return;
           setPanel("Terminal"); setPanelOpen(true);
         }
-        setTerminalIntent({ panel: "Terminal", sessionId: session.id });
+        // No ordinary auto-start intent: the command owns opening its console, so a failed start discards it instead of retrying.
         setTerminalCommand({ id: crypto.randomUUID(), sessionId: session.id, env: session.controls.env, text });
       } }} />
     {pendingQuestion && <QuestionCard key={pendingQuestion.batch?.id ?? pendingQuestion.id} sdk={client} question={pendingQuestion} questions={snapshot.questions} onDirty={questionDirtyChanged}

@@ -11,11 +11,12 @@ test("only fenced shell blocks offer a runnable command, and console prompts are
   assert.equal(runnableCommand("bash", "\n\n"), null);
 });
 
-test("console transcripts with output and blocks with hidden control characters stay copy-only", () => {
+test("console transcripts with output and blocks with tabs or hidden control characters stay copy-only", () => {
   assert.equal(runnableCommand("console", "$ echo 'touch generated-marker'\ntouch generated-marker"), null);
   assert.equal(runnableCommand("terminal", "npm test"), null);
   assert.equal(runnableCommand("bash", "echo generated\u0015rm -rf generated"), null);
   assert.equal(runnableCommand("bash", "echo generated\u001b[2K"), null);
+  assert.equal(runnableCommand("bash", "printf 'generated\tvalue'"), null);
   assert.equal(runnableCommand("bash", "printf '%s\\t' generated"), "printf '%s\\t' generated");
 });
 
