@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { sessionPullRequestStates, sessionPullRequestUrls, type MoguriSdk, type PullRequestLink, type Session, type Snapshot } from "@moguri-dev/sdk";
 import { GitHubStateIcon, githubStateMark } from "./GitHubPickers.tsx";
 import { SessionGitHub } from "./SessionGitHub.tsx";
@@ -13,10 +13,13 @@ export function CodeChangePane({ sdk, session, snapshot, onDirty, chooseSession,
 }) {
   const urls = session.repositories ? [] : sessionPullRequestUrls(session, snapshot), [selected, setSelected] = useState<string | null>(urls[0] ?? null);
   const [linking, setLinking] = useState(false);
-  const actual = selected && urls.includes(selected) ? selected : urls[0] ?? null;
   const known = useRef(urls.length), [live, setLive] = useState<Record<string, PullRequestLink>>({});
-  const [editing, setEditing] = useState(false), [detached, setDetached] = useState<{ number: string } | null>(null);
-  const viewDirty = useCallback((dirty: boolean) => { setEditing(dirty); onDirty(dirty); }, [onDirty]);
+  const [editing, setEditing] = useState(false), [opening, setOpening] = useState(false), dirty = editing || opening, [detached, setDetached] = useState<{ number: string } | null>(null);
+  useEffect(() => { onDirty(dirty); return () => onDirty(false); }, [dirty, onDirty]);
+  const linked = selected && urls.includes(selected) ? selected : urls[0] ?? null, shown = useRef(linked);
+  // A PR that detaches itself while something is being typed here stays shown until that edit is saved or discarded.
+  const actual = linked ?? (dirty ? shown.current : null);
+  useEffect(() => { shown.current = actual; }, [actual]);
   const detachedNote = detached && <p className="fine-print" role="status">Pull request #{detached.number} was detached from this chat. Nothing changed on GitHub or in the worktree.</p>;
   // A newly linked PR becomes the one shown.
   useEffect(() => { if (urls.length > known.current && known.current > 0) setSelected(urls.at(-1)!); known.current = urls.length; }, [urls.length]);
@@ -27,15 +30,15 @@ export function CodeChangePane({ sdk, session, snapshot, onDirty, chooseSession,
     {changes}
     {!session.repositories && <details className="code-change-pr-link" open={linking} onToggle={(event) => setLinking(event.currentTarget.open)}>
       <summary>Link or open a pull request</summary>
-      {linking && <SessionGitHub sdk={sdk} session={session} snapshot={snapshot} kind="pull" selectedUrl={null} onDirty={onDirty} chooseSession={chooseSession} />}
+      {linking && <SessionGitHub sdk={sdk} session={session} snapshot={snapshot} kind="pull" selectedUrl={null} onDirty={setOpening} chooseSession={chooseSession} />}
     </details>}
   </section>;
   return <section aria-label="Session code change" data-session-id={session.id} data-code-change="pull-request">
     <h2 className="sr-only">Code change{urls.length > 1 ? ` (${urls.length} PRs)` : ""}</h2>
     <PullRequestSwitcher urls={urls} states={[...Object.values(live), ...sessionPullRequestStates(session, snapshot).filter((link) => !live[link.url])]} selected={actual} select={setSelected} />
-    <DetachPullRequest key={`detach:${actual}`} sdk={sdk} session={session} snapshot={snapshot} url={actual} editing={editing} done={setDetached} />
+    <DetachPullRequest key={`detach:${actual}`} sdk={sdk} session={session} snapshot={snapshot} url={actual} editing={dirty} done={setDetached} />
     {detachedNote}
-    <LinkedPullRequest key={`${sdk.profileId}:${actual}`} sdk={sdk} session={session} snapshot={snapshot} url={actual} onDirty={viewDirty} openSettings={openSettings}
+    <LinkedPullRequest key={`${sdk.profileId}:${actual}`} sdk={sdk} session={session} snapshot={snapshot} url={actual} onDirty={setEditing} openSettings={openSettings}
       observed={(item) => { const state = item.state; if (item.number && item.url && (state === "open" || state === "closed" || state === "merged")) setLive((values) => ({ ...values,
         [actual]: { url: actual, repo: item.url!.split("/").slice(3, 5).join("/"), number: item.number!, state, draft: item.draft ?? false, checkedAt: new Date().toISOString(), diagnostic: null } })); }} />
     <details className="code-change-workspace" open><summary>Current workspace changes</summary>{changes}</details>
@@ -44,7 +47,7 @@ export function CodeChangePane({ sdk, session, snapshot, onDirty, chooseSession,
       <PrAutomationPanel sdk={sdk} session={session} snapshot={snapshot} url={actual} />
     </div>
     <details className="code-change-pr-link"><summary>{session.prDetached?.length ? "Link or open another pull request" : "Open another pull request"}</summary>
-      <SessionGitHub sdk={sdk} session={session} snapshot={snapshot} kind="pull" selectedUrl={null} onDirty={onDirty} chooseSession={chooseSession} createOnly={!session.prDetached?.length} /></details>
+      <SessionGitHub sdk={sdk} session={session} snapshot={snapshot} kind="pull" selectedUrl={null} onDirty={setOpening} chooseSession={chooseSession} createOnly={!session.prDetached?.length} /></details>
     <p className="fine-print">A linked pull request stays with this session until you detach it. Open another one to work on more changes; switch between them above.</p>
   </section>;
 }

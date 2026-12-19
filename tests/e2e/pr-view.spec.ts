@@ -1,6 +1,7 @@
 import { _electron as electron, expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
+import { MoguriSdk } from "@moguri-dev/sdk";
 import { resolve } from "node:path";
 import { githubApplicationFixture } from "../github-workflows-fixture.ts";
 import { fixtureProvider } from "../fixture.ts";
@@ -192,9 +193,18 @@ test("a linked PR opens as tabs: reviewed edits, draft state, files with an agen
     await pane.getByRole("button", { name: "Detach PR #11", exact: true }).click();
     await expect(pane.getByRole("status").filter({ hasText: "Pull request #11 was detached" })).toBeVisible();
     await expect(switcher.getByRole("tab")).toHaveCount(1); await expect.poll(() => f.session().prUrl).toBe(pullTwelve);
-    await pane.getByRole("button", { name: "Detach PR #12", exact: true }).click();
+    // Text typed for another pull request blocks detaching here, and survives a detach that comes from elsewhere.
+    const detachTwelve = pane.getByRole("button", { name: "Detach PR #12", exact: true }), opener = pane.locator(".code-change-pr-link"); await expect(detachTwelve).toBeEnabled();
+    if (!await opener.evaluate((element) => (element as HTMLDetailsElement).open)) await opener.locator("summary").click();
+    await opener.getByRole("button", { name: "New pull request", exact: true }).click();
+    const newTitle = opener.getByLabel("Pull request title", { exact: true });
+    await newTitle.fill("Generated unsent title."); await expect(detachTwelve).toBeDisabled();
+    const other = await new MoguriSdk(f.service.connection).ready();
+    try { await other.sessions.detachPr(f.session().id, pullTwelve); } finally { other.disconnect(); }
+    await expect.poll(() => f.session().prUrl ?? null).toBe(null);
+    await expect(newTitle).toHaveValue("Generated unsent title.");
+    await opener.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(pane).toHaveAttribute("data-code-change", "changes"); await expect(pane).toContainText("No pull request is linked yet.");
-    await expect(pane.getByRole("status").filter({ hasText: "Pull request #12 was detached" })).toBeVisible();
     await expect.poll(() => f.session().prDetached?.map((value) => [value.url, value.actor])).toEqual([[original, "user"], [pullTwelve, "user"]]);
     await pane.getByText("Link or open a pull request", { exact: true }).click();
     await expect(pane.getByRole("listbox", { name: "Pull request", exact: true })).toBeVisible();

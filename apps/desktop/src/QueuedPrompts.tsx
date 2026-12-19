@@ -146,12 +146,12 @@ function QueuedPromptEditor({ sdk, session, snapshot, index, edit, update, captu
       failed.current = true; throw error;
     } finally { captures.settle(capture); }
   };
-  const waiting = () => captures.pending.some(({ status }) => status !== "review");
-  /** Resolves once nothing is attaching any more: false when something failed. A cancelled attachment is not waited for. */
-  const settled = async () => {
+  const waiting = (reviews = false) => captures.pending.some(({ status }) => reviews || status !== "review");
+  /** Resolves once nothing is attaching any more: false when something failed. A cancelled attachment is not waited for, and one the user still has to review only with `reviews`. */
+  const settled = async (reviews = false) => {
     failed.current = false;
     await new Promise<void>((resolve) => {
-      const check = () => { if (!waiting()) { progress.current.delete(check); resolve(); } };
+      const check = () => { if (!waiting(reviews)) { progress.current.delete(check); resolve(); } };
       progress.current.add(check); check();
     });
     return !failed.current;
@@ -171,7 +171,7 @@ function QueuedPromptEditor({ sdk, session, snapshot, index, edit, update, captu
     if (busy) return;
     setBusy(true); setError("");
     // An attachment that fails says so itself; the edit then stays open instead of being saved without it.
-    if (!await settled()) { setBusy(false); return; }
+    if (!await settled(true)) { setBusy(false); return; }
     try { await sdk.prompts.edit(session.id, edit.id, edit.text, attachments.current, session.queueRevision); close(); }
     catch (error) { setError(message(error, "The queued prompt couldn't be saved. Your edit is preserved.")); }
     finally { setBusy(false); }
@@ -181,7 +181,7 @@ function QueuedPromptEditor({ sdk, session, snapshot, index, edit, update, captu
     onKeyDown={(event) => {
       // Keys inside attachment previews, the attach menu or a review dialog belong to them, not to this editor.
       if (event.nativeEvent.isComposing || menu || reviewing || event.target instanceof Element && event.target.closest("dialog, [popover]")) return;
-      if (event.key === "Escape") { event.preventDefault(); close(); }
+      if (event.key === "Escape") { event.preventDefault(); if (!busy) close(); }
       else if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void save(); }
     }}
     onDragOver={(event) => { if (event.dataTransfer.types.includes(SESSION_DRAG_TYPE)) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }}

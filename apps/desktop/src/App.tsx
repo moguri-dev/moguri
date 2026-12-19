@@ -478,7 +478,8 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     switchingProfile.current = true; setBusy(true); setProfilePending(true);
     let next: MoguriSdk | undefined;
     try {
-      for (const editor of editors.current.values()) await editor.flush();
+      // Disposing an editor drops what it is still attaching, so everything that can finish is saved first.
+      await saveUnsavedWork(editors.current.values());
       next = await client.profiles.open(id);
       if (targetSessionId && !next.getState().snapshot?.sessions.some((session) => session.id === targetSessionId)) throw new Error("The notification's session was removed from its actual profile.");
       await window.moguri.profile(id);

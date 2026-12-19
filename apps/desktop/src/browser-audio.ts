@@ -107,6 +107,8 @@ export async function captureBrowserAudio(profileId: string, sessionId: string, 
     clearTimeout(startup); clearTimeout(tail); signal.removeEventListener("abort", abort);
     for (const track of stream?.getTracks() ?? []) track.removeEventListener("ended", disconnected);
     stopTracks(stream); pending.fill(0);
+    // Nothing happens here once audio has arrived; otherwise whoever waits for the first frame must not wait forever.
+    started.reject(error ?? new Error("The microphone closed before any audio arrived."));
     await Promise.all([reader?.cancel().catch(() => {}), permission.release()]);
   };
   const end = (reason: Error) => {
