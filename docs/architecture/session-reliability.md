@@ -111,6 +111,10 @@ no working-branch CI or personal authorization was triggered.
 
 ## Push-to-talk audio onset
 
+**Replaced by D106 (2026-12-19).** The desktop no longer builds an audio graph or
+waits for the service before it opens the microphone. The rest of this section
+records the earlier design and its measurements.
+
 The Ctrl+Space follow-up reuses the existing browser AudioContext/AudioWorklet
 and local SDK/capture lease with Node/React/TypeBox under their existing MIT
 notices; the installed NeMo-Speech runtime and model licenses are unchanged.

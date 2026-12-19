@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { createGlobalSkillFolder, ensureConnection, sdkServicePath, globalSkillSources, loadNotificationSoundFile, readConnection, restartMoguriService, reviewServiceStartup, saveArtifactExport, ServiceUpgradeCancelled, stateDirectory, stopMoguriService, waitForStartupService, waitForStorageRelocation, waitForUpdateInstallArm, LoopDelay } from "@moguri-dev/sdk/node";
 import {
   audioBase64, browserUrl, ClientError, defaultNotificationWav, GLOBAL_PROFILE_ID, HtmlPreviewInputSchema, isRecord, MoguriSdk, parse, PROFILE_ID,
-  COMMAND_TIMEOUT_MS, queryTimeoutMs, QUERY_REPLY_GRACE_MS, sessionLocalFolder, shortcutLabel, type Connection, type NotificationToneKind,
+  COMMAND_TIMEOUT_MS, queryTimeoutMs, QUERY_REPLY_GRACE_MS, sessionLocalFolder, shortcutLabel, type Connection, type NotificationToneKind, type Snapshot,
 } from "@moguri-dev/sdk";
 import { AttentionNotifier, notificationToneAllowed, type NotificationTone } from "./notifications.ts";
 import { BrowserAttachmentCleanupError, SessionBrowserHost } from "./agent-browser.ts";
@@ -30,7 +30,7 @@ let attentionClient: MoguriSdk | undefined;
 let activeProfileId = process.env.MOGURI_PROFILE_ID ?? PROFILE_ID;
 let profileEpoch = 0;
 const htmlPreview = new HtmlPreviewHost();
-let audioGrant: { id: string; profileId: string; epoch: number; expires: number; sessionId: string | null; jobId: string | null; purpose: "capture" | "devices" | "standby" } | null = null;
+let audioGrant: { id: string; profileId: string; epoch: number; expires: number; sessionId: string | null; purpose: "capture" | "devices" | "standby" } | null = null;
 const audioRequests = new AudioRequestQueue();
 let tray: Tray | null = null;
 let trayMenuKey = "", trayRefresh: ReturnType<typeof setTimeout> | null = null;
@@ -70,6 +70,8 @@ const startupStatus = (): DesktopStartupStatus => {
 };
 void nativeReady.promise.catch(() => console.error("Native startup did not complete; the startup window retains its connection diagnostic."));
 const generatedAudio = () => process.env.MOGURI_TEST_WINDOW === "hidden" && app.commandLine.hasSwitch("use-fake-device-for-media-stream");
+const dictationAllowed = (snapshot: Snapshot | null | undefined, sessionId: unknown) => snapshot?.settings.values.voice.enabled !== false &&
+  Boolean(snapshot?.sessions.some((session) => session.id === sessionId && session.status !== "archived"));
 const audioGranted = () => {
   const grant = audioGrant, state = attentionClient?.getState();
   return Boolean(grant && grant.profileId === activeProfileId && grant.epoch === profileEpoch && Date.now() < grant.expires &&
@@ -77,7 +79,7 @@ const audioGranted = () => {
       (generatedAudio() || process.platform === "darwin" && systemPreferences.getMediaAccessStatus("microphone") === "granted") &&
       state.snapshot?.settings.values.voice.enabled !== false &&
       state.snapshot?.settings.values.voice.standby && state.snapshot.sessions.some((session) => session.id === grant.sessionId && session.status !== "archived")) &&
-    (!grant.jobId || state.snapshot?.jobs.some((job) => job.id === grant.jobId && job.sessionId === grant.sessionId && job.kind === "voice.capture" && job.status === "running")));
+    (grant.purpose !== "capture" || dictationAllowed(state.snapshot, grant.sessionId)));
 };
 const banners = new Map<string, Notification>();
 let preview: { view: WebContentsView; storage: Electron.Session; profileId: string; sessionId: string; url: string; host?: SessionBrowserHost; registration?: Promise<void>; parked?: boolean } | null = null;
@@ -916,22 +918,20 @@ else {
     ipcMain.handle("moguri:audio-permission", async (event, input: unknown) => {
       trusted(event);
       if (!isRecord(input) || input.profileId !== activeProfileId || input.purpose !== "capture" && input.purpose !== "devices" && input.purpose !== "standby" ||
-        Object.keys(input).some((key) => !["profileId", "purpose", "sessionId", "jobId"].includes(key)) ||
-        input.purpose === "devices" && (input.sessionId !== undefined || input.jobId !== undefined) ||
-        input.purpose === "standby" && input.jobId !== undefined) throw new Error("Choose an explicit audio-only action in the active profile.");
+        Object.keys(input).some((key) => !["profileId", "purpose", "sessionId"].includes(key)) ||
+        input.purpose === "devices" && input.sessionId !== undefined) throw new Error("Choose an explicit audio-only action in the active profile.");
       const purpose = input.purpose;
       const scoped = attentionClient, epoch = profileEpoch;
       return audioRequests.run(async () => {
         if (!scoped) throw new Error("The actual profile is not connected.");
-        await scoped.refresh();
+        // Dictation starts now. The live state normally knows the chat, and a full refresh would cost the first words.
+        if (purpose !== "capture" || !dictationAllowed(scoped.getState().snapshot, input.sessionId)) await scoped.refresh();
         const generated = generatedAudio();
         const validCapture = () => purpose === "devices" || purpose === "standby" ?
           purpose === "devices" || typeof input.sessionId === "string" && (generated || mainWindow?.isFocused()) &&
             scoped.getState().snapshot?.settings.values.voice.enabled !== false && scoped.getState().snapshot?.settings.values.voice.standby === true &&
             scoped.getState().snapshot?.sessions.some((session) => session.id === input.sessionId && session.status !== "archived") :
-          typeof input.sessionId === "string" && typeof input.jobId === "string" &&
-          scoped.getState().snapshot?.sessions.some((session) => session.id === input.sessionId && session.status !== "archived") &&
-          scoped.getState().snapshot?.jobs.some((job) => job.id === input.jobId && job.sessionId === input.sessionId && job.kind === "voice.capture" && job.status === "running");
+          typeof input.sessionId === "string" && dictationAllowed(scoped.getState().snapshot, input.sessionId);
         if (attentionClient !== scoped || epoch !== profileEpoch || !validCapture()) throw new Error("The original audio owner changed. No microphone access was granted.");
         if (!await audioRequests.released(audioGranted)) throw new Error("Another explicit microphone permission request is still owned. Finish or cancel it first.");
         if (process.env.MOGURI_TEST_WINDOW === "hidden" && !generated) throw new Error("Hidden audio checks require Chromium's generated media device. No real microphone permission was requested.");
@@ -945,7 +945,7 @@ else {
         if (event.sender !== mainWindow?.webContents || attentionClient !== scoped || epoch !== profileEpoch || !validCapture()) throw new Error("Audio permission finished for a stale owner. No late microphone was opened.");
         const id = randomUUID();
         audioGrant = { id, profileId: activeProfileId, epoch, expires: Date.now() + 30_000,
-          sessionId: purpose === "devices" ? null : String(input.sessionId), jobId: purpose === "capture" ? String(input.jobId) : null, purpose };
+          sessionId: purpose === "devices" ? null : String(input.sessionId), purpose };
         return id;
       });
     });

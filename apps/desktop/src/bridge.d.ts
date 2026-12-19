@@ -44,7 +44,7 @@ export interface DesktopBridge {
   trashArtifacts(profileId: string, projectId: string | null, paths: string[]): Promise<{ path: string; trashed: boolean; error?: string }[]>;
   globalSkillSources(profileId: string): Promise<Array<Extract<SkillSource, { kind: "local" }>>>;
   createGlobalSkillFolder(profileId: string, id: string): Promise<Extract<SkillSource, { kind: "local" }>>;
-  audioPermission(input: { profileId: string; purpose: "capture" | "devices"; sessionId?: string; jobId?: string }): Promise<string>;
+  audioPermission(input: { profileId: string; purpose: "capture" | "devices"; sessionId?: string }): Promise<string>;
   audioPermission(input: { profileId: string; purpose: "standby"; sessionId: string }): Promise<string | null>;
   releaseAudioPermission(id: string): Promise<void>;
   onAudioStop(listener: () => void): () => void;

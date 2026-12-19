@@ -1,6 +1,7 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { activeDecision, automaticApprovalsEnabled, kupoModeLabel, outcomeLabel, sessionStatusLabel, sentPromptText, sessionShortId, activeProjectWork, appearanceColors, continueWorkInput, conversationNavigation, sessionIndicatorColors, sessionPullRequestUrl, themeVariable, shortcutMatches, DraftEditor, isRecord, sessionTitle as title, type ActivityEntry, type ContinueWorkReview, type ConversationNavigationEntry, type PublicMessage, type MoguriSdk, type Command, type Project, type Session, type Snapshot, type StoredEvent, type SessionPanel, type SlashResult, type ArtifactEditorRequest } from "@moguri-dev/sdk";
 import { useMoguri, useSessionActivity } from "@moguri-dev/sdk/react";
+import { HISTORY_PAGE, useRecentStart } from "./recent-messages.ts";
 import mascot from "../../../assets/moguri.svg";
 import type { SettingsTab } from "./SettingsPanel.tsx";
 import type { DesktopStartupStatus } from "./bridge.d.ts";
@@ -434,8 +435,8 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const chooseSession = (id: string, ownership?: "agent") => run(async () => {
     if (!canNavigate() || (globalView || id !== session?.id) && !await confirmTerminalNavigation()) return;
     if (!leaveSurface()) return;
-    // A draft that cannot be saved right now (for example while reconnecting) stays in its chat's editor and saves later.
-    await editor?.flush().catch((error: unknown) => console.error("The previous chat's draft will be saved after reconnecting:", error instanceof Error ? error.message : error));
+    // The switch never waits for the service: an unsaved draft stays in its own chat's editor, which saves it now or after reconnecting.
+    void editor?.flush().catch((error: unknown) => console.error("The previous chat's draft will be saved after reconnecting:", error instanceof Error ? error.message : error));
     const target = client.getState().snapshot?.sessions.find((session) => session.id === id);
     if (!target) throw new Error("This session was removed.");
     selectMainSession(id, target.projectId, ownership); setBoardOpen(target.purpose === "kanban"); setNavOpen(false); setSideSessionId(null);
@@ -1020,7 +1021,7 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
   const [commandLimit, setCommandLimit] = useState(10);
   const commands = snapshot.commandExecutions.filter((entry) => entry.sessionId === session.id)
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id.localeCompare(b.id));
-  const start = historyStart ?? Math.max(0, session.messages.length - 150);
+  const recent = useRecentStart(session.messages), start = historyStart ?? recent.start;
   const navigation = useMemo(() => conversationNavigation(snapshot, session.id), [snapshot.profileId, session.id, session.messages, snapshot.questions]);
   const promptAnchors = new Map(navigation.filter((entry) => entry.kind === "prompt").map((entry) => [entry.messageId, entry.id]));
   const answers = new Map<string, Array<Extract<ConversationNavigationEntry, { kind: "answer" }>>>();
@@ -1085,7 +1086,7 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
   return <><div className="conversation-history"><div ref={scroll} className={`timeline${empty ? " timeline-empty" : ""}`} role="log" aria-label={label} onScroll={scrolled}><div ref={content} className="timeline-content">
     {empty && <div className="session-empty"><img className="welcome-mascot small" src={mascot} alt="Moguri face and bat-wing mascot" /><h2>{session.kind === "metachat" ? "Make Moguri work for you" : askMoguri ? "Ask Moguri anything" : `What are we working on${snapshot.settings.values.user?.name ? `, ${snapshot.settings.values.user.name}` : ""}?`}</h2><p>{session.kind === "metachat" ? "Discuss settings or request a change. You review every exact proposal before it applies." : askMoguri ? "Ask about features, setup or a problem. Moguri answers from its bundled docs and code. Pick a starter to draft a prompt." : session.projectId || session.repositories ? <>Ask a question, explore {session.repositories ? "these repositories" : "this project"}, or make a change.<br />{automaticApprovalsEnabled(session.controls) ? "Tools and commands are approved automatically within hard policy." : "Approve an action once, or remember it for later."}</> : "Ask a question without a workspace. Files, commands and repository memory are unavailable."}</p><div className="empty-contract"><span>{session.kind === "metachat" ? "Reviewed proposals" : askMoguri ? "Moguri docs and code" : session.projectId || session.repositories ? `${envLabel(session.controls.env)} execution` : "No workspace access"}</span>{session.repositories && <span>{session.repositories.length} captured repositories</span>}<span>{session.controls.autonomy === "Manual" ? "Manual approvals" : session.controls.autonomy}</span><span>Durable history</span></div>
       {askMoguri && <AskMoguriStarters choose={(prompt) => { editor.edit(prompt); document.getElementById(`prompt-${session.id}`)?.focus(); }} />}</div>}
-    {start > 0 && <button className="load-history" onClick={() => setHistoryStart(Math.max(0, start - 150))}>Show earlier messages ({start})</button>}
+    {start > 0 && (historyStart !== null || !recent.filling) && <button className="load-history" onClick={() => setHistoryStart(Math.max(0, start - HISTORY_PAGE))}>Show earlier messages ({start})</button>}
     {commands.length > commandLimit && <button className="load-history" onClick={() => setCommandLimit((value) => value + 10)}>Show earlier command responses</button>}
     {activity.activity?.nextBefore !== null && activity.activity?.nextBefore !== undefined && <button className="load-history" disabled={activity.earlierLoading} onClick={() => void activity.loadEarlier()}>Show earlier activity</button>}
     {activity.error && <Alert as="p" className="inline-error activity-read-error" role="alert">{activity.error}</Alert>}

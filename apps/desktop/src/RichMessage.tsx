@@ -68,6 +68,8 @@ const components = { a: RichLink, pre: CodeBlock, img: RichMedia };
 /** `repository` (`owner/name`) lets bare `#12`, commit hashes and CI runs link to GitHub. */
 export default function RichMessage({ text, openLink, repository = null, loadMedia = null, runCommand = null }: { text: string; openLink: OpenLink; repository?: string | null; loadMedia?: LoadMedia | null; runCommand?: RunCommand | null }) {
   const plugins = useMemo(() => [remarkGfm, [remarkReferenceLinks, { repository }]] as ComponentProps<typeof Markdown>["remarkPlugins"], [repository]);
+  // Parsing is the expensive part of showing a message; every app update renders the visible messages again with the same text.
+  const content = useMemo(() => <Markdown remarkPlugins={plugins} components={components}>{text}</Markdown>, [plugins, text]);
   return <OpenLinkContext.Provider value={openLink}><LoadMediaContext.Provider value={loadMedia}><RunCommandContext.Provider value={runCommand}>
-    <Markdown remarkPlugins={plugins} components={components}>{text}</Markdown></RunCommandContext.Provider></LoadMediaContext.Provider></OpenLinkContext.Provider>;
+    {content}</RunCommandContext.Provider></LoadMediaContext.Provider></OpenLinkContext.Provider>;
 }

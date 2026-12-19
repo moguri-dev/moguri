@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { parseShortcut, shortcutMatches, shortcutModifiersHeld, voiceShortcutMode, type MoguriSdk, type Session, type Snapshot } from "@moguri-dev/sdk";
-import { captureBrowserAudio, prepareBrowserAudio, prepareBrowserMicrophone, type BrowserAudioPreparation, type BrowserMicrophonePreparation } from "./browser-audio.ts";
+import { captureBrowserAudio, prepareBrowserMicrophone, type BrowserMicrophonePreparation } from "./browser-audio.ts";
 import { SpeechCaptureController } from "./dictation.ts";
 
 export function useDictation(sdk: MoguriSdk, session: Session | undefined, snapshot: Snapshot, options: {
@@ -14,26 +14,21 @@ export function useDictation(sdk: MoguriSdk, session: Session | undefined, snaps
   const standbyPending = useRef<Promise<BrowserMicrophonePreparation | undefined> | undefined>(undefined);
   const [standbyReady, setStandbyReady] = useState(false), [preparationError, setPreparationError] = useState("");
   const [readinessDiagnostic, setReadinessDiagnostic] = useState<string | null>(null), [modelChanged, setModelChanged] = useState(false);
-  const [readiness, setReadiness] = useState<{ sdk: MoguriSdk; key: string; ready: boolean } | null>(null);
-  const driver = useMemo(() => {
+  const usable = useRef(true); usable.current = readinessDiagnostic === null;
+  const controller = useMemo(() => {
     const id = () => { if (!sessionId) throw new Error("Choose an actual chat before dictating. No hidden session was created."); return sessionId; };
-    let preparation: BrowserAudioPreparation | undefined, warmed: BrowserAudioPreparation | undefined;
-    const warm = () => { if (!warmed || warmed.context.state === "closed") warmed = prepareBrowserAudio(new AbortController().signal); };
-    const controller = new SpeechCaptureController({
+    return new SpeechCaptureController({
+      usable: () => usable.current,
       begin: async (signal) => {
-        signal.throwIfAborted();
-        preparation = warmed ?? prepareBrowserAudio(signal); warmed = undefined;
-        preparation.claim(signal);
-        const resumed = preparation.context.resume();
-        await Promise.all([resumed, Promise.resolve().then(() => before.current?.())]); signal.throwIfAborted();
+        await before.current?.(); signal.throwIfAborted();
         return sdk.voice.startCapture(id(), undefined, { streaming: true });
       },
-      acquire: async (lease, device, signal, failed, received) => {
+      acquire: async (device, signal, failed, received) => {
         const microphone = standby.current ?? await standbyPending.current;
         if (signal.aborted) { await microphone?.close(); signal.throwIfAborted(); }
         if (standby.current === microphone) standby.current = undefined;
         setStandbyReady(false);
-        return captureBrowserAudio(sdk.profileId, id(), lease, device, signal, failed, received, preparation, microphone);
+        return captureBrowserAudio(sdk.profileId, id(), device, signal, failed, received, microphone);
       },
       upload: (lease, bytes) => sdk.voice.uploadCapture(id(), lease.id, lease.token, bytes),
       cancel: (lease) => sdk.voice.cancelCapture(id(), lease.id, lease.token),
@@ -48,9 +43,7 @@ export function useDictation(sdk: MoguriSdk, session: Session | undefined, snaps
       },
       changed: (lease, text, final) => transcript.current?.(text, lease.id, final),
     });
-    return { controller, warm, close: () => { const original = warmed; warmed = undefined; return original?.close(); } };
   }, [sdk, sessionId]);
-  const controller = driver.controller;
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
   const job = snapshot.jobs.find((job) => job.id === state.id);
   const start = useCallback((gesture?: symbol) => controller.start(snapshot.settings.values.voice.inputDeviceId ?? "default", gesture), [controller, snapshot.settings.values.voice.inputDeviceId]);
@@ -85,22 +78,14 @@ export function useDictation(sdk: MoguriSdk, session: Session | undefined, snaps
   const pushToTalk = voiceShortcutMode(snapshot.settings.values.voice) === "hold";
   const lifecycle = snapshot.jobs.findLast((job) => ["voice.download", "voice.disable"].includes(job.kind));
   const selectedModel = snapshot.settings.values.voice.model;
-  const readinessKey = JSON.stringify([snapshot.settings.values.voice.backend, lifecycle?.id, lifecycle?.status, selectedModel?.sha256, selectedModel?.trustedAt]);
-  useEffect(() => {
-    if (voiceEnabled && connected && options.active !== false && sessionId && readiness?.sdk === sdk && readiness.key === readinessKey &&
-      readiness.ready && ["idle", "failed"].includes(state.phase)) driver.warm();
-    return () => { void driver.close()?.catch((error: unknown) => console.error("Original audio warm-up cleanup failed:", error instanceof Error ? error.message : "unconfirmed graph cleanup")); };
-  }, [driver, connected, options.active, sessionId, state.phase, voiceEnabled, sdk, readiness, readinessKey]);
   useEffect(() => { if (!voiceEnabled) void cancel("Voice dictation was disabled. Raw audio was discarded; inserted words were preserved."); }, [voiceEnabled, cancel]);
   useEffect(() => { if (!connected) void cancel("The original control plane disconnected. Microphone capture stopped; inserted words were preserved."); }, [connected, cancel]);
   useEffect(() => {
     if (!voiceEnabled || !connected || options.active === false || lifecycle?.kind === "voice.download" && lifecycle.status !== "completed") return;
     let current = true;
     setPreparationError("");
-    setReadiness({ sdk, key: readinessKey, ready: false });
     void sdk.voice.status().then(async ({ voice }) => {
       if (!current) return;
-      setReadiness({ sdk, key: readinessKey, ready: voice.runtimeReady && voice.modelReady });
       if (!voice.runtimeReady || !voice.modelReady) { setReadinessDiagnostic(voice.diagnostic); return; }
       setReadinessDiagnostic(null);
       const result = await sdk.voice.prepare();

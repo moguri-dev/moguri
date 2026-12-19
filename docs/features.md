@@ -588,7 +588,8 @@ commands, enforced read-only sessions and parallel question-only side chats.
 Opening Side chat immediately gives the same composer, model/thinking controls
 and voice input with captured main-chat context, permanently read-only.
 Hold **Ctrl+Space** to dictate locally: words stream into the textbox and release
-flushes them without sending. The microphone button instead uses click-to-record,
+flushes them without sending. The microphone opens at once, and words spoken while
+the speech model is still loading are kept. The microphone button instead uses click-to-record,
 click-again-to-confirm, never press-and-hold. Session names and settings support fuzzy search.
 Desktop embeds **Ghostty** through `ghostty-web`, alongside local diffs, plans,
 isolated browser previews, linked PRs and Insights. Double-click a session to

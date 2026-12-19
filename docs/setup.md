@@ -5440,18 +5440,25 @@ and audio fingerprints do not enter durable events, command receipts or model
 context. Private crash staging is removed before another capture; unknown or
 changed staging entries are retained and block capture with a diagnostic.
 
-**Hold Ctrl+Space, wait for Recording, speak, release.** Recognized words
+**Hold Ctrl+Space, speak once the composer says Listening, release.** Recognized words
 appear directly in the owning main or side-chat textbox. Finish flushes the
 original buffer and replaces its provisional text once; it never sends a chat
 message. **Hold shortcut to talk** is on by default; unchecking it explicitly
 selects tap-to-start/tap-to-finish for the shortcut only.
 Terminals, dialogs and unrelated composers do not acquire its capture.
 Voice/Accessibility settings share an editable shortcut.
-Recording no longer waits for an unrelated draft-save acknowledgement or an
-extra SDK conversation refresh. Its input-free audio processor and local
-recognizer prepare in advance while voice is enabled, before live microphone
-capture, and connect immediately so
-the opening audio is not lost during worklet startup or permission-release IPC.
+The microphone opens with the keypress or click. It does not wait for the local
+service, the speech model or a draft save: audio is kept in order in the app and
+handed over once they are ready (D106). **Listening** appears only when the
+first real microphone audio has arrived. After the release the microphone stays
+open for about 0.2 seconds so the last word is complete, then it closes.
+Audio is read without echo cancellation, noise suppression or automatic gain,
+which are made for calls and can swallow quiet first words.
+The time the device itself needs to open cannot be recovered, and it is longer
+for Bluetooth headsets. Only a microphone that is already open closes that gap,
+so it stays the separate opt-in described below.
+The speech model loads in advance and stays loaded after a cancelled dictation
+or one without words.
 The dictation feature defaults on, preserving explicit saved off choices. No
 microphone opens or model weights download merely because it is enabled.
 No microphone standby is implicit. **Prepare microphone while a composer
@@ -5465,11 +5472,8 @@ cancellation close standby. First-time OS authorization still requires the user;
 recording highlight if permission or device startup is pending. Standby marks
 the microphone icon/accessible description instead of repeating an armed
 notice in every chat.
-Already acquired physical capture is now distinct from its readiness
-acknowledgement. Releasing while that acknowledgement is pending flushes the
-actual opening PCM and final transcript rather than discarding words. Partial
-text can update while readiness settles. Releasing before hardware exists
-still cannot recover uncaptured speech or start a late microphone. Streaming
+Releasing before the microphone has opened discards the attempt and says so.
+Streaming
 dictation does not create a WAV file; its owned buffers are wiped. Batch WAV
 spools remain transient and are removed after use, with failed cleanup retained
 explicitly.
@@ -5488,8 +5492,7 @@ exact authenticated local listener instead of waiting for that log to flush.
 Capture errors retain the original recognizer diagnostic rather than a second
 misleading missing-capture message. Use matching current clients/service
 for this repair; upgrading preserves existing history and model preferences.
-Releasing before admission never opens a late microphone and explains why no
-audio was captured, instead of silently returning to idle. A genuinely empty
+A genuinely empty
 recognition result remains an explicit error and preserves the existing draft;
 it is never replaced with invented text or a cloud/backend retry.
 Repeated keydown and stop requests do not duplicate frames or finalization.
