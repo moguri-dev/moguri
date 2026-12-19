@@ -44,6 +44,8 @@ import { InstallerPreference } from "./InstallerPreference.tsx";
 import { AnsweredQuestion, ConversationNavigation } from "./ConversationNavigation.tsx";
 import { Alert } from "./Alert.tsx";
 import { UpdateReadyPrompt } from "./UpdateReadyPrompt.tsx";
+import { AboutPopover } from "./AboutPopover.tsx";
+import { PlanUsageButton } from "./PlanUsage.tsx";
 import { ProjectFolderActions, type ProjectFolderAction } from "./PanelFailure.tsx";
 import { GhostPrompts, ScheduledPromptsPanel } from "./ScheduledPrompts.tsx";
 import { AutomationsPanel } from "./Automations.tsx";
@@ -840,7 +842,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     data-profile-id={client.profileId} data-session-id={selectedId ?? ""} data-side-session-id={sideSessionId ?? ""} data-service-status={status}
     className={`app-shell ${navOpen ? "nav-open" : ""} ${panelVisible ? "context-open" : ""} ${panelExpanded ? "context-maximized" : ""}`}>
     <header className="titlebar">
-      <div className="wordmark"><img className="brand-mascot" src={mascot} alt="" /><strong>moguri</strong><span className="release-stage">beta</span></div>
+      <AboutPopover sdk={client} prepareMaintenance={prepareMaintenance} openDetails={() => openSettings("about")} />
       <span className="titlebar-project">{globalView ? globalLabel(globalView) : project?.name ?? "Chats"}</span>
     </header>
     <nav id="project-navigation" className="project-nav" aria-label="Projects and sessions">
@@ -865,6 +867,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
             try { await openProfile(id); }
             catch (error) { setNotice(`The new profile was created. ${error instanceof Error ? error.message : "Switch to it from the sidebar."}`); }
           }} />}
+        {snapshot && <PlanUsageButton sdk={client} snapshot={snapshot} />}
         <Tooltip content="Ask Moguri"><button className="icon-button" aria-label="ask Moguri" onClick={() => void run(async () => { if (!canNavigate()) return; const result = await client.sessions.askMoguri(); await chooseSession(result.id!); })}><img className="ask-mascot" src={mascot} alt="" /></button></Tooltip>
         <Tooltip content="Settings"><button className="icon-button" aria-label="Settings" aria-pressed={settingsTab !== null} onClick={() => { if (settingsTab) leaveSettings(); else openSettings("general"); }}><Icon name="Settings" /></button></Tooltip>
         </div>

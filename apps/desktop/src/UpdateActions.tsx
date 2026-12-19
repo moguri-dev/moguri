@@ -60,7 +60,7 @@ export function UpdateActions({ sdk, disabled, prepareMaintenance, onBusy }: {
     finally { setBusy(false); }
   };
   const ready = operation?.status === "ready";
-  return <div className="update-actions">
+  return <div className="update-actions" data-update-status={operation?.status}>
     <p role="status">{updateSummary(status)}{operation?.diagnostic && !["failed", "partial"].includes(operation.status) ? ` ${operation.diagnostic}` : ""}</p>
     {status?.progress && owned && <div className="update-progress">
       <progress max={100} value={status.progress.totalBytes > 0 ? status.progress.percent : undefined} aria-label="Update progress" aria-valuetext={updateProgressText(status.progress)} />

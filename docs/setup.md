@@ -919,6 +919,10 @@ entries with `moguri inbox list` and `/inbox`.
 
 ## About Moguri
 
+Click the Moguri logo at the top left for the app, TUI and CLI, SDK and protocol
+versions and the update state. A downloaded update is highlighted there with the
+same **Install update** steps as in Settings, also after you snoozed it.
+
 **Settings / About** lists the installed Moguri desktop, the bundled
 `@moguri-dev/tui` and the `@moguri-dev/sdk` it uses, each with its exact
 version and full Git commit, plus the protocol, Electron, Chromium, Node.js and
@@ -929,6 +933,31 @@ same details, and `moguri about` prints them from the command line.
 Installing or updating the app also updates the `moguri` command and TUI it
 bundles, and that command's `moguri --version` prints the app's version. Only a
 standalone TUI (npm or Homebrew) has its own version.
+
+## Plan usage
+
+The circle next to the profile name shows how much is left of the subscriptions
+you're signed in to: Claude, Codex, Antigravity, Gemini CLI, GitHub Copilot and
+ChatGPT. It is hidden without one; an API key has no plan limit.
+
+- With one known plan it follows that plan's most used limit. With several it is
+  their average, each counted the same, and labelled an estimate: using half of
+  one of two plans takes off a quarter.
+- A plan that reports nothing is left out and counted in the label, for example
+  "50% left, 1 of 2 plans reported". A dashed circle means nothing is known.
+- Click it for each plan's 5-hour, weekly and per-model limits, reset times, when
+  each value was reported and where it comes from.
+- **Warn when a limit reaches** sets when the circle and the limit turn yellow
+  (80% unless changed).
+
+Codex is read when Codex Agent connects and when you open or refresh the details.
+Claude Code reports only while Claude Agent works, often without a percentage.
+Antigravity CLI 1.5.31 or newer gives a text report, shown as it is. Gemini CLI,
+GitHub Copilot and ChatGPT report no limits to Moguri. The numbers are the
+providers' own, not Moguri's cost estimates.
+
+Type `/usage` in any chat or the TUI for the same report, and `/usage warn 90` to
+change the warning.
 
 ## Dependency update roundups
 
@@ -4814,8 +4843,9 @@ backup instead of deleting state or forcing a stale writer.
 worktrees on a fixed-size macOS disk image that Moguri creates and mounts under
 its resource folder with `hdiutil`; no root is needed. When it fills, Moguri
 removes the oldest archived worktrees that are clean and fully pushed, then
-pauses work on the disk until there's room. While it's on, Settings and the
-sidebar show a live usage bar and the TUI status line shows its usage. CLI `storage disk status`,
+pauses work on the disk until there's room. While it's on, Settings and a thin
+line below the sidebar's profile button show its live usage, and the TUI status
+line shows it too. Click the line to open these settings. CLI `storage disk status`,
 `storage disk size GB` and `storage disk off`, and TUI `/runtime disk`,
 `/runtime disk-size GB` and `/runtime disk-off`, use the same SDK calls. The
 disk stays mounted while the service is stopped; eject it from Finder only

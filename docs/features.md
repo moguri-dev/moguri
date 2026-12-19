@@ -298,6 +298,10 @@ duplicates or silent fallback. The same availability gates `/model`, routing and
 new calls. Disabling the selected model requires a fresh selection, even after
 re-enabling. [Provider/model controls](setup.md#provider-and-model-availability).
 
+**Plan usage** shows what is left of your Claude, Codex and other agent
+subscriptions as one circle beside the profile, with each limit and its reset
+time on a click or with `/usage`. [Plan usage](setup.md#plan-usage)
+
 Isolated **profiles** use immutable SDK clients over the same local authority.
 Desktop's profile selector, TUI **F8** and CLI `--profile ID` preserve separate
 accounts, projects, drafts, memory and artifacts. Global environment policy,
