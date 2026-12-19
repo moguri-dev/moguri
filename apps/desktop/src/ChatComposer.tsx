@@ -152,7 +152,9 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
   const voiceFinalizing = finishingVoice || dictation.state.phase === "transcribing" || Boolean(voiceJob?.progress?.startsWith("Finalizing"));
   const voicePreparing = voiceJob?.kind === "voice.record" && Boolean(voiceJob.progress?.startsWith("Preparing"));
   // Listening is claimed only from the first real microphone audio, never from an admitted job or an opening device.
-  const listening = dictation.state.phase === "recording" || Boolean(voiceJob && voiceJob.id !== dictation.state.id && !voicePreparing);
+  // This composer's own job can arrive before its ID does, so a job counts as someone else's only while no dictation runs here.
+  const listening = dictation.state.phase === "recording" ||
+    Boolean(["idle", "failed"].includes(dictation.state.phase) && voiceJob && voiceJob.id !== dictation.state.id && !voicePreparing);
   const voiceStatus = dictation.state.cleanupPending ? "Original audio cleanup is unconfirmed. Retry discard before starting another microphone." :
     dictation.state.phase === "transcribing" ? "Writing down the last words." :
     dictation.state.phase === "starting" ? "Opening the microphone. Wait for Listening before you speak." :

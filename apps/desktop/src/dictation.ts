@@ -116,7 +116,7 @@ export class SpeechCaptureController {
   async finish(gesture?: symbol): Promise<void> {
     const owner = this.owner;
     if (!owner || gesture !== undefined && owner.gesture !== gesture) return;
-    if (this.state.phase === "starting" && !owner.recorder) return this.cancel("Recording stopped before the microphone was ready. No audio was captured. Wait for Recording before speaking.", gesture);
+    if (this.state.phase === "starting" && !owner.recorder) return this.cancel("Recording stopped before the microphone was ready. No audio was captured. Wait for Listening before you speak.", gesture);
     if (owner.finalizing) return owner.finalizing;
     const recorder = owner.recorder;
     if (!recorder) return;
