@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { ANALYTICS_LANES, outcomeLabel, sessionStatusLabel, type StatusLabel, type AnalyticsEvent, type AnalyticsLane, type AnalyticsOverview, type AnalyticsSessionDetail, type AnalyticsSessionSummary, type MoguriSdk } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { StatusBadge } from "./StatusBadge.tsx";
+import { twelveHour } from "./times.tsx";
 
 const LANES: Record<AnalyticsLane, string> = { prompt: "Prompts", answer: "Answers", thinking: "Thinking", command: "Commands", file: "Files", web: "Web", tool: "Tools", context: "Context" };
 // Analytics states use the shared status vocabulary so they read the same as navigation and Insights.
@@ -12,7 +13,7 @@ const TICKS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1_800, 3_600].map((s
 type Range = { from: number; to: number };
 type Mark = { kind: "bar"; event: AnalyticsEvent; x: number; w: number } | { kind: "dot"; event: AnalyticsEvent; x: number } | { kind: "cluster"; events: AnalyticsEvent[]; x: number };
 
-const clock = (time: number) => new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+const clock = (time: number) => new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: twelveHour() });
 const duration = (ms: number) => ms < 1_000 ? `${Math.max(0, Math.round(ms))} ms` : ms < 60_000 ? `${(ms / 1_000).toFixed(ms < 10_000 ? 1 : 0)} s` :
   ms < 3_600_000 ? `${Math.floor(ms / 60_000)} min ${Math.round(ms % 60_000 / 1_000)} s` : `${(ms / 3_600_000).toFixed(1)} h`;
 const ago = (ms: number) => ms < 60_000 ? "just now" : ms < 3_600_000 ? `${Math.floor(ms / 60_000)} min ago` : `${Math.floor(ms / 3_600_000)} h ago`;

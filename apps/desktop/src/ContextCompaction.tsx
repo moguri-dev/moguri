@@ -3,6 +3,7 @@ import type { CompactionPreview, CompactionResponse, ContextCompaction, MoguriSd
 import { envLabel, isAgentHarnessModel } from "@moguri-dev/sdk";
 import { Icon } from "./Icon.tsx";
 import { Alert } from "./Alert.tsx";
+import { dayTime } from "./times.tsx";
 
 type ContextState = Extract<CompactionResponse, { type: "compaction.state" }>;
 const count = (value: number) => new Intl.NumberFormat().format(value);
@@ -49,7 +50,7 @@ export function ContextCompactionReview({ sdk, session, snapshot, close }: { sdk
   };
   const validProposal = Boolean(selected && ["proposed", "restored"].includes(selected.status) && selected.replacementDigest);
   const stale = Boolean(selected && state && selected.sourceDigest !== state.sourceDigest);
-  const title = (entry: ContextCompaction) => `${new Date(entry.createdAt).toLocaleString()} / ${entry.status}${entry.id === state?.activeId ? " / active" : ""}`;
+  const title = (entry: ContextCompaction) => `${dayTime(entry.createdAt)} / ${entry.status}${entry.id === state?.activeId ? " / active" : ""}`;
   return <dialog ref={dialog} className="workspace-dialog context-review" aria-label="Context review" onClose={close} onKeyDown={(event) => {
     if (event.key === "Enter") { event.stopPropagation(); if (!(event.target instanceof Element) || !event.target.closest("button,summary,select")) event.preventDefault(); }
   }}>

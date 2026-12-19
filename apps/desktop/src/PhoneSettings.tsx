@@ -4,6 +4,7 @@ import { Alert } from "./Alert.tsx";
 import { CopyButton } from "./CopyButton.tsx";
 import { IntegrationTitle } from "./IntegrationLogo.tsx";
 import { SettingsHelp, SettingsInput } from "./SettingsFields.tsx";
+import { dayTime } from "./times.tsx";
 
 const LOGIN = /^[^\s@]+@[^\s@]+$/;
 const POLL_MS = 5000;
@@ -103,7 +104,7 @@ export function PhoneSettings({ sdk }: { sdk: MoguriSdk }) {
     </div>}
     {pairing && remaining === 0 && <p className="fine-print">That code expired. Pair again for a new one.</p>}
     {devices.length ? <ul className="setting-list" aria-label="Paired phones">{devices.map((device) =>
-      <li key={device.id}><span><strong>{device.name}</strong> <span className="fine-print">{device.login}, paired {new Date(device.pairedAt).toLocaleString()}</span></span>
+      <li key={device.id}><span><strong>{device.name}</strong> <span className="fine-print">{device.login}, paired {dayTime(device.pairedAt)}</span></span>
         {confirmRevoke === device.id ? <span className="button-row">
           <button type="button" className="danger" disabled={busy} onClick={() => void run(() => sdk.application.phone.revoke(device.id), "The phone wasn't unpaired.").then(() => setConfirmRevoke(null))}>Unpair now</button>
           <button type="button" disabled={busy} onClick={() => setConfirmRevoke(null)}>Cancel</button></span> :

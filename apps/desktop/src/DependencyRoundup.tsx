@@ -5,8 +5,9 @@ import {
 } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { StatusBadge } from "./StatusBadge.tsx";
+import { dayTime } from "./times.tsx";
 
-const at = (time: string | null) => time ? new Date(time).toLocaleString() : "Not observed";
+const at = (time: string | null) => time ? dayTime(time) : "Not observed";
 const problemText = { failed: "Read failed", partial: "Incomplete", stale: "Stale", unobserved: "Not read yet", disabled: "Disabled in My Work", missing: "Removed source" } as const;
 const runLabel = (status: string) => status === "skipped" ? { label: "Skipped", tone: "neutral" as const } :
   status === "starting" || status === "running" ? { label: "Reading", tone: "running" as const } : outcomeLabel(status);

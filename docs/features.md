@@ -143,6 +143,13 @@ edits first. Chats a quit, restart or crash interrupted can be
 [continued](architecture/interrupted-sessions.md) one by one, all at once,
 or automatically after every restart.
 
+A chat can wait for a pull request's or commit's checks, a workflow run, a
+release or a time. Moguri does the waiting, also across a restart, and resumes
+the chat with every check's name, conclusion and link. **Automations / Waiting**
+and the chat itself show each wait with its state, its link and **Cancel**.
+Every prompt tells the model the local date, time and zone. See
+[waits, timers and the clock](setup.md#waits-timers-and-the-clock).
+
 [Automations](architecture/automations.md) run a prompt or a declarative
 workflow of prompts and repository-trusted scripts once, every N minutes, daily
 or on chosen weekdays. Each run starts a new chat in its project with captured

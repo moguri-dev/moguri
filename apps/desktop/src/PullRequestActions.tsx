@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ClientError, PR_ACTION_KINDS, PR_ACTION_LABELS, prActionPrompt, type MoguriSdk, type PrAction, type PrStatus, type Session } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { Icon } from "./Icon.tsx";
+import { clockTime } from "./times.tsx";
 
 /**
  * Address-review, fix-conflicts and fix-CI actions for one linked PR. A fresh read decides which apply; a click queues that workflow
@@ -50,7 +51,7 @@ export function PullRequestActions({ sdk, session, url }: { sdk: MoguriSdk; sess
   return <section aria-label="Pull request follow-up" aria-busy={checking || undefined}>
     <header className="panel-toolbar"><strong>Follow-up</strong>
       <button type="button" className="icon-button" aria-label="Refresh pull request status" title="Refresh pull request status" disabled={checking} onClick={() => void load()}><Icon name="Refresh" /></button></header>
-    {status && <p className="fine-print" role="status">{`Checked ${new Date(status.checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}: ${status.state} on ${status.headRef}; ` +
+    {status && <p className="fine-print" role="status">{`Checked ${clockTime(status.checkedAt)}: ${status.state} on ${status.headRef}; ` +
       `${status.totalChecks} check${status.totalChecks === 1 ? "" : "s"} (${status.failedChecks.length} failing, ${status.runningChecks} running).`}</p>}
     <div className="button-row">{actions.map((action) => <button key={action.kind} type="button" disabled={checking || queuing || archived || !action.available}
       title={archived ? "Restore this chat first." : action.reason} onClick={() => void start(action)}>{PR_ACTION_LABELS[action.kind]}</button>)}</div>

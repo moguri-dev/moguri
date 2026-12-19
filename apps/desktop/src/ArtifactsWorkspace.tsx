@@ -4,6 +4,7 @@ import { Icon } from "./Icon.tsx";
 import { Alert } from "./Alert.tsx";
 import { ContextImage } from "./ContextAttachments.tsx";
 import type { SettingsTab } from "./SettingsPanel.tsx";
+import { dayTime } from "./times.tsx";
 
 const filters = [
   { id: "all", label: "All" }, { id: "builds", label: "Builds and installers" }, { id: "documents", label: "Documents" },
@@ -187,7 +188,7 @@ export function ArtifactsWorkspace({ sdk, snapshot, initialProjectId, openSessio
           <span className="artifact-select-placeholder" aria-hidden="true" />}<Icon name={item.icon} />
         <div className="artifact-item-body"><strong title={item.name}>{item.name}</strong><small className="path">{item.detail}</small>
           <small>{all && `${ownerLabel(snapshot, item.projectId)} / `}{session ? <button type="button" className="quiet" onClick={() => void openSession(session.id)}>{sessionTitle(session)}</button> :
-            <span>{item.sessionId ? "Chat removed" : "No linked chat"}</span>} / <time dateTime={item.when}>{new Date(item.when).toLocaleString()}</time></small>
+            <span>{item.sessionId ? "Chat removed" : "No linked chat"}</span>} / <time dateTime={item.when}>{dayTime(item.when)}</time></small>
           {item.type === "image" && preview === item.key && item.sessionId && <div className="artifact-preview"><ContextImage sdk={sdk} sessionId={item.sessionId} attachment={item.attachment} /></div>}</div>
         <div className="artifact-item-actions">
           {item.type === "file" && <button type="button" onClick={() => void reveal(item)}>Show in Finder</button>}

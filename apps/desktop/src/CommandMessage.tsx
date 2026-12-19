@@ -3,6 +3,7 @@ import type { CommandExecution, MoguriSdk, SlashResult } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { CopyButton } from "./CopyButton.tsx";
 import { Icon } from "./Icon.tsx";
+import { MessageTime } from "./times.tsx";
 
 const response = (result: SlashResult) => result.kind === "text" ? result.text : result.kind === "ok" ? result.message : JSON.stringify(result, null, 2);
 
@@ -28,7 +29,7 @@ export function CommandMessage({ sdk, execution, stop }: { sdk: MoguriSdk; execu
   const current = read.key === key, active = ["running", "waiting-client", "claimed"].includes(execution.status);
   return <article className={`message command-message command-${execution.status}`} aria-label={`Command /${execution.name}`} data-command-id={execution.id}>
     <header><Icon name="Terminal" /><strong>/{execution.name}</strong>
-      <time>{new Date(execution.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>
+      <MessageTime at={execution.createdAt} />
       <span className="outcome" role="status">{execution.status === "waiting-client" ? `Waiting for a compatible ${execution.client} view` : execution.status}</span>
       {current && read.text !== null && <CopyButton className="message-copy" label={`Copy /${execution.name} command response`} text={read.text} />}
     </header>

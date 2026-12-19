@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { MoguriSdk, MyWorkEntry, MyWorkFilters, MyWorkResponse, MyWorkSourcePreview, Snapshot } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
+import { dayTime } from "./times.tsx";
 
 type Inbox = Extract<MyWorkResponse, { type: "my_work.query" }>;
 type Followup = Extract<MyWorkResponse, { type: "my_work.followup" }>;
 const labels = { "open-pr": "Open PR", "pending-review": "Review requested", "failed-ci": "Failed CI", "unresolved-thread": "Unresolved threads" } as const;
-const at = (time: string | null) => time ? new Date(time).toLocaleString() : "Not observed";
+const at = (time: string | null) => time ? dayTime(time) : "Not observed";
 const short = (head: string | null) => head?.slice(0, 12) ?? "Unobserved head";
 
 export function MyWorkInbox({ sdk, snapshot, connected, openSession, initialItemId, initialFilters, projectId, onDirty }: {

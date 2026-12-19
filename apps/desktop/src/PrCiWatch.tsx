@@ -5,6 +5,7 @@ import {
 } from "@moguri-dev/sdk";
 import type { GithubSelection } from "./GitHubPickers.tsx";
 import { Alert } from "./Alert.tsx";
+import { dayTime } from "./times.tsx";
 
 type View = Extract<GithubResponse, { type: "github.ci" }>;
 type Read = Extract<GithubResponse, { type: "github.read" }>;
@@ -78,7 +79,7 @@ export function PrCiWatch({ sdk, scope, snapshot, selection, reloadSource }: {
     <p className="fine-print">Two-minute original watch, retained across views. No model, rerun, push or merge. Notifications follow your existing settings; a new head needs a fresh review.</p>
     {!data && !sourceError && <p role="status">Verifying the current PR source; no original watcher is restarted.</p>}
     {sourceError && <Alert as="p" role="alert">Current CI source unavailable: {sourceError} Retained results are historical.</Alert>}
-    {data && <p className="fine-print path">PR source verified {new Date(data.verifiedAt).toLocaleString()} / {data.accountId} / current head {data.item.headSha ?? "unavailable"}.</p>}
+    {data && <p className="fine-print path">PR source verified {dayTime(data.verifiedAt)} / {data.accountId} / current head {data.item.headSha ?? "unavailable"}.</p>}
     {data && !verified && <Alert as="p" role="alert">The selected PR head changed or the PR closed. Prior observations are historical, not current CI.
       <button type="button" disabled={busy} onClick={() => void run(reloadSource)}>Reload selected PR</button></Alert>}
     <button type="button" disabled={busy || !verified || record?.status === "running"} onClick={() => void run(async () => {
@@ -108,13 +109,13 @@ export function PrCiWatch({ sdk, scope, snapshot, selection, reloadSource }: {
         {record.ci.deadlineReached ? " Watch deadline reached; GitHub work was not timed out or cancelled by Moguri." : ""}
         {record.ci.complete ? "" : " No complete collection was observed."}
       </p>}
-      {record.ci?.observedAt && <p className="fine-print">Last refresh {new Date(record.ci.observedAt).toLocaleString()}.</p>}
+      {record.ci?.observedAt && <p className="fine-print">Last refresh {dayTime(record.ci.observedAt)}.</p>}
       {record.ci?.cleanupUnconfirmed && <Alert as="p" role="alert">Original process cleanup remains unconfirmed. Inspection or a new view does not clear it.</Alert>}
       {record.status === "running" && <button type="button" disabled={busy} onClick={() => void run(() => sdk.github.cancel(record.id).then(() => {}))}>Cancel original CI watch</button>}
       <p className="fine-print">Original report: <code>moguri github read {record.id}</code>. No source root is needed to inspect retained evidence.</p>
     </>}
     {observation && <details><summary>Original watch observations ({observation.items.length})</summary>
-      <p className="fine-print">Captured {new Date(observation.at).toLocaleString()}; normalized metadata, not raw logs. Showing {visible.length} of {observation.items.length} retained observations.</p>
+      <p className="fine-print">Captured {dayTime(observation.at)}; normalized metadata, not raw logs. Showing {visible.length} of {observation.items.length} retained observations.</p>
       {visible.map((item) => <article className="pr-observation" key={`${item.kind}:${item.id}`}><strong>{item.title || `Unnamed ${item.kind} ${item.id}`}</strong>
         <p>{item.state} / {item.conclusion ?? "unknown conclusion"}</p>{item.body && <pre>{item.body}</pre>}
         {item.url ? <button type="button" disabled={busy} onClick={() => void run(() => window.moguri.openExternal(item.url!))}>Open original {item.kind} link</button> :

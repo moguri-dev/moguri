@@ -869,6 +869,43 @@ stages may be reused; failed/rolled-back stages cannot be restored or transferre
 by scheduling. Disabled managed preparation remains a visible setup gate, never
 a base-checkout fallback.
 
+## Waits, timers and the clock
+
+Ask the agent to continue when CI is done, when a release is out or at a later
+time, for example "in 2 hours" or "tomorrow at 9". It registers a wait and ends
+its turn. You can also set one yourself:
+
+| Command | What it does |
+| --- | --- |
+| `/waits checks [PR, SHA or link] [note]` | Waits for CI. Without a target it uses the chat's pull request, then its branch. |
+| `/waits run ID or link [note]` | Waits for one workflow run. |
+| `/waits release [tag or link] [note]` | Waits for that release, or for the next one. |
+| `/timer 2h check the deploy` | Resumes the chat then. Also `90m`, `tomorrow 9:00`, `fri 18:30` and `2026-12-20 09:00`. |
+| `/waits` and `/waits cancel ID` | Lists this chat's waits, or cancels one. |
+
+**Automations / Waiting** lists the waits of every chat, with the last five that
+ended. A wait also shows in its own chat. Both have **Open on GitHub** and
+**Cancel**. **Stop** and archiving a chat end its waits.
+
+When a wait ends, the chat continues with what GitHub reported: each check by
+name, conclusion and link. Failed, cancelled, skipped, timed out and "no checks
+found" are told apart. If GitHub cannot be read, the wait says so and tries
+again; it never counts as a pass. By default a wait gives up after 6 hours, or
+24 hours for a release, and says that no result is known.
+
+Waiting for GitHub works in Local chats. It uses the GitHub CLI account that the
+pull request view uses for the chat's own repositories, and public reads for any
+other. Timers work in every chat. A timer can also run a script of a trusted
+repository, under the chat's permissions at that time.
+
+Moguri must be running. A timer that came due while the Mac slept or Moguri was
+closed fires once afterwards and says it is late.
+
+**Settings / Interface / Appearance / Clock** switches between the 12-hour
+(default) and 24-hour clock, for the app and for the time each prompt gives the
+model. `/clock 24h` does the same. Chat messages show their time, and their day
+too after 24 hours.
+
 ## Automations: recurring schedules and workflows
 
 Protocol 115 adds automations ([contract](architecture/automations.md)). An

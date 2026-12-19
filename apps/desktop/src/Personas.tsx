@@ -7,10 +7,11 @@ import { Alert } from "./Alert.tsx";
 import { AnchoredMenu } from "./AnchoredMenu.tsx";
 import { Icon } from "./Icon.tsx";
 import { StatusBadge } from "./StatusBadge.tsx";
+import { dayTime } from "./times.tsx";
 
 type Run = (operation: () => Promise<unknown>) => Promise<void>;
 const presetNames: Record<PersonaPreset, string> = { "product-manager": "Product Manager", maintenance: "Maintenance", docs: "Docs" };
-const when = (value: string) => new Date(value).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const when = (value: string) => dayTime(value);
 const statusLabel = (persona: Persona) => persona.status === "enabled" ? { label: "On", tone: "running" as const } :
   persona.status === "paused" ? { label: "Paused", tone: "neutral" as const } : { label: "Off", tone: "neutral" as const };
 const budgetText = (definition: PersonaDefinition) => !definition.budget || definition.budget.kind === "unlimited" ? "the chat's budget" :

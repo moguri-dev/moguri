@@ -52,7 +52,7 @@ export const SETTINGS_GROUPS = [
     { id: "memory", label: "Repository memory", keywords: "index vectors context snippets symbols" },
   ] },
   { label: "Interface", items: [
-    { id: "appearance", label: "Appearance", keywords: "theme light dark mode system palettes custom colors contrast" },
+    { id: "appearance", label: "Appearance", keywords: "theme light dark mode system palettes custom colors contrast", aliases: ["clock time format 12-hour 24-hour"] },
     { id: "accessibility", label: "Keyboard shortcuts", keywords: "keybindings mapping remap actions accessibility" },
     { id: "voice", label: "Voice dictation", keywords: "microphone input device shortcut push to talk speech transcription language backend" },
     { id: "notifications", label: "Notifications", keywords: "sound needs input completed custom audio desktop banners attention" },

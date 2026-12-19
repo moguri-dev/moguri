@@ -58,6 +58,7 @@ import { Alert } from "./Alert.tsx";
 import { StainlessSettingsPanel } from "./StainlessPanel.tsx";
 import { PathField, localPath } from "./PathField.tsx";
 import { usePendingWork } from "./pending-work.ts";
+import { clockTime } from "./times.tsx";
 
 export type { SettingsTab } from "./settings-catalog.ts";
 const modelBoundary = (model: ModelInfo) => model.endpointBoundary === "loopback" ? "execution-host loopback" : "network/hosted";
@@ -901,7 +902,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
             const tailMinutes = draft.lifecycle?.tailMinutes ?? 5;
             void write({ ...committedValues.current, lifecycle: { keepAwake: committedValues.current.lifecycle?.keepAwake ?? false, tailMinutes } }, () => {});
           }}>Save</button>
-          <p className="fine-print" role="status">Idle-sleep helper: {runtime?.power.status ?? "unobserved"}{runtime?.power.until ? ` until ${new Date(runtime.power.until).toLocaleTimeString()}` : ""}. {runtime?.power.diagnostic ?? "Closing the lid or sleeping manually still works."}</p>
+          <p className="fine-print" role="status">Idle-sleep helper: {runtime?.power.status ?? "unobserved"}{runtime?.power.until ? ` until ${clockTime(runtime.power.until)}` : ""}. {runtime?.power.diagnostic ?? "Closing the lid or sleeping manually still works."}</p>
           {runtime?.power.status === "failed" && <button onClick={() => void run(() => sdk.runtime.retryPower())} aria-label="Retry the owned idle-sleep helper">Retry</button>}
           <SettingsHelp label="More about this setting" target={<h3>Automatic retention</h3>}>Only finished sessions qualify; drafts, queued prompts, running subsessions or open consoles keep a session open. Both options start off, with a 7-day default.</SettingsHelp>
           <label className="check-setting"><SettingsInput type="checkbox" checked={draft.retention.confirmArchive ?? true} onChange={(event) => automatic("retention", { confirmArchive: event.target.checked })} />Confirm before archiving a session</label>
@@ -932,6 +933,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
       case "cache": return <>{<>{session && session.controls.env !== "Local" && <Alert as="p" tone="warning" className="settings-warning">This manages the Local project cache, not packages in the {envLabel(session.controls.env)} environment.</Alert>}<DependencyCachePanel key={`${project?.id}-${session?.workspaceId}`} sdk={sdk} project={project} workspaceId={session?.projectId === project?.id ? session?.workspaceId ?? undefined : undefined} /></>}</>;
       case "appearance": return <>{<><SettingsHelp label="About appearance" target={<h2>Appearance</h2>}>Dark is Moguri's default theme. System follows your operating system, and the terminal UI shares this choice.</SettingsHelp>
           <label className="setting-field">Theme<select aria-label="Theme" value={draft.appearance.theme} onChange={(event) => automatic("appearance", { theme: event.target.value === "light" ? "light" : event.target.value === "system" ? "system" : "dark" })}><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></label>
+          <label className="setting-field">Clock<select aria-label="Clock" value={draft.interactions.clock ?? "12h"} disabled={saving} onChange={(event) => automatic("interactions", { clock: event.target.value === "24h" ? "24h" : "12h" })}><option value="12h">12-hour</option><option value="24h">24-hour</option></select></label>
           <label className="setting-field">Color palette<select aria-label="Color palette" value={draft.appearance.palette ?? "moguri"} onChange={(event) => {
             const palette = themePalettes.find((palette) => palette.id === event.target.value);
             if (palette) automatic("appearance", { palette: palette.id });
