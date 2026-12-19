@@ -2977,6 +2977,38 @@ resume or otherwise control that session. **Do not ask me again** suppresses
 future session-attachment dialogs only. Source/digest, profile, destination and
 draft-revision checks remain enforced.
 
+A chip appears as soon as you choose something to attach, and its content loads
+in the background. You can keep typing, attach something else or cancel it with
+the chip's **x**. Choosing the same thing again while it loads, or when its
+content hasn't changed, does nothing; if the source changed, the newer content
+takes its place. A message waits for its pending attachments before it is sent,
+and one that can't be attached says why. An edit to the same draft in another
+window is still reported and never overwritten.
+
+The visible response has a budget of 100 ms and an ordinary finished attachment
+500 ms. `tests/e2e/attachment-captures.spec.ts` enforces both for sessions, and
+the SDK's `attachment-captures` tests cover the other kinds, with 1,500 ms for
+PDF, Word and Excel files. Network time and the time you spend reviewing are not
+counted.
+
+### Image copy and mark up
+
+Click an image in the composer, a sent message, a reply or Artifacts to open it.
+**Copy image** puts the image itself on the clipboard as a PNG.
+
+An image in a draft or in a queued message you are editing also has **Mark up**:
+
+- Draw with the pen or the arrow, in black or white. **Undo** (Cmd/Ctrl+Z)
+  removes the last mark.
+- With the keyboard, focus the image, move with the arrow keys (Shift moves
+  further), press Space to start a mark and Space again to finish it.
+- **Save** replaces that attachment, under the same image checks and size limits
+  as any other image. The original file is never changed.
+- **Cancel**, Escape and closing the viewer ask before they discard a drawing.
+  Closing the window saves it.
+
+Sent images can be copied but not changed.
+
 ### Image preview display qualification
 
 Inline images use compact 36x28-pixel thumbnails rather than expanded cards.
@@ -3128,7 +3160,7 @@ the [scoped host override](sdk.md#shared-interaction-apis) is documented separat
 
 Protocol/database **43** introduced the 0.30.0-alpha.1 document slice. It extends the existing
 attachment pipeline with validated PDF, Word `.docx` and Excel `.xlsx` snapshots.
-Desktop **Attach > Local file** shows local extraction, exact cancellation,
+Desktop **Attach > Local file** shows a pending chip you can cancel,
 ready/limited chips and bounded previews/search. **Local file** also accepts
 source files such as `.java`; file/clipboard images keep their existing behavior.
 Use the picker for documents rather than pasting an Office clipboard file.

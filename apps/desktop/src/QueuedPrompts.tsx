@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
-import { isRecord, type Attachment, type Command, type DraftEditor, type MoguriSdk, type Session, type Snapshot } from "@moguri-dev/sdk";
+import { addCapture, AttachmentCaptures, isRecord, type Attachment, type AttachmentOptions, type AttachmentSource, type Command, type DraftEditor, type MoguriSdk, type Session, type Snapshot } from "@moguri-dev/sdk";
 import { queuesBehindTurn, useSentInput } from "./sent-input.ts";
 import { Alert } from "./Alert.tsx";
 import { AnchoredMenu } from "./AnchoredMenu.tsx";
-import { AttachmentChip, AttachmentMenu, AttachmentReview, stageReviewed, clipboardImage, SESSION_DRAG_TYPE, type AttachmentReviewRequest } from "./ContextAttachments.tsx";
+import { AttachmentChip, AttachmentMenu, SESSION_DRAG_TYPE } from "./ContextAttachments.tsx";
+import { PendingAttachments, useAttach } from "./use-attach.tsx";
 import { CopyButton } from "./CopyButton.tsx";
 import { Icon } from "./Icon.tsx";
 import { ReorderList } from "./ReorderList.tsx";
@@ -117,37 +118,37 @@ function QueuedPromptEditor({ sdk, session, snapshot, index, edit, update, modal
   sdk: MoguriSdk; session: Session; snapshot: Snapshot; index: number; edit: QueueEdit; update: Dispatch<SetStateAction<QueueEdit | null>>;
   modal: (open: boolean) => void; expanded: boolean; close: () => void;
 }) {
-  const [menu, setMenu] = useState(false), [review, setReview] = useState<AttachmentReviewRequest | null>(null);
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [extracting, setExtracting] = useState<{ id: string; name: string } | null>(null);
+  const [menu, setMenu] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [captures] = useState(() => new AttachmentCaptures(sdk, { sessionId: session.id, queueItemId: edit.id }, () => setPending(captures.pending)));
+  const [pending, setPending] = useState(captures.pending), attaching = useRef(new Set<Promise<unknown>>()), attachments = useRef(edit.attachments);
   const attachButton = useRef<HTMLButtonElement>(null), project = snapshot.projects.find((value) => value.id === session.projectId);
   useEffect(() => { if (!expanded) setMenu(false); }, [expanded]);
-  useEffect(() => { if (!review) return; modal(true); return () => modal(false); }, [review, modal]);
-  const add = ({ attachment }: { attachment: Attachment }) => {
-    update((current) => current && current.id === edit.id ? { ...current, attachments: [...current.attachments, attachment] } : current);
+  const keep = (next: Attachment[]) => {
+    attachments.current = next;
+    update((current) => current && current.id === edit.id ? { ...current, attachments: next } : current);
   };
-  const run = async (work: () => Promise<unknown>) => {
+  const fail = (error: unknown) => setError(message(error, "That couldn't be attached. Your edit is preserved."));
+  const run = async (work: () => Promise<unknown>) => { setError(""); try { await work(); } catch (error) { fail(error); } };
+  const start = async (source: AttachmentSource, options: AttachmentOptions) => {
     setError("");
-    try { await work(); } catch (error) { setError(message(error, "That couldn't be attached. Your edit is preserved.")); }
+    const { capture, joined } = captures.start(source, options);
+    if (joined) return [];
+    const task = capture.captured.then((added) => {
+      if (capture.cancelled || !added.length) return [];
+      keep(addCapture(attachments.current, added, capture.replace));
+      return added;
+    }).finally(() => { attaching.current.delete(task); captures.settle(capture); });
+    attaching.current.add(task);
+    return task;
   };
-  const attachFile = async (path: string) => {
-    if (!/\.(pdf|xlsx|docx)$/i.test(path)) { add(await sdk.attachments.queued.file(session.id, edit.id, path)); return; }
-    const id = crypto.randomUUID(); setExtracting({ id, name: path.split(/[\\/]/).at(-1) ?? "Selected document" });
-    try { add(await sdk.attachments.queued.document(session.id, edit.id, path, id)); } finally { setExtracting(null); }
-  };
-  const reviewAttachment = async (request: AttachmentReviewRequest) => {
-    if (request.kind === "session" && sdk.settings.get()?.values.interactions.confirmSessionAttachments === false) add(await stageReviewed(sdk, session.id, request, edit.id));
-    else setReview(request);
-    setMenu(false);
-  };
-  const attachPath = async (path: string) => {
-    const selected = await sdk.attachments.localPath(session.id, path);
-    if (selected.kind === "folder") await reviewAttachment({ kind: "folder", path: selected.path, preview: (await sdk.attachments.folderPreview(session.id, selected.path)).preview });
-    else await attachFile(selected.path);
-  };
+  const { attach, reviewing, review } = useAttach({ sdk, sessionId: session.id, start, fail });
+  useEffect(() => { if (!reviewing) return; modal(true); return () => modal(false); }, [reviewing, modal]);
   const save = async () => {
-    if (busy || extracting) return;
+    if (busy) return;
     setBusy(true); setError("");
-    try { await sdk.prompts.edit(session.id, edit.id, edit.text, edit.attachments, session.queueRevision); close(); }
+    // An attachment that fails says so itself; the edit then stays open instead of being saved without it.
+    if ((await Promise.allSettled([...attaching.current])).some((result) => result.status === "rejected")) { setBusy(false); return; }
+    try { await sdk.prompts.edit(session.id, edit.id, edit.text, attachments.current, session.queueRevision); close(); }
     catch (error) { setError(message(error, "The queued prompt couldn't be saved. Your edit is preserved.")); }
     finally { setBusy(false); }
   };
@@ -155,7 +156,7 @@ function QueuedPromptEditor({ sdk, session, snapshot, index, edit, update, modal
   return <div className="message user queued-prompt queued-prompt-editor" aria-label={`Editing queued message ${number}`}
     onKeyDown={(event) => {
       // Keys inside attachment previews, the attach menu or a review dialog belong to them, not to this editor.
-      if (event.nativeEvent.isComposing || menu || review || event.target instanceof Element && event.target.closest("dialog, [popover]")) return;
+      if (event.nativeEvent.isComposing || menu || reviewing || event.target instanceof Element && event.target.closest("dialog, [popover]")) return;
       if (event.key === "Escape") { event.preventDefault(); close(); }
       else if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void save(); }
     }}
@@ -167,7 +168,7 @@ function QueuedPromptEditor({ sdk, session, snapshot, index, edit, update, modal
       void run(async () => {
         const source: unknown = JSON.parse(raw);
         if (!isRecord(source) || source.profileId !== sdk.profileId || typeof source.sessionId !== "string" || source.sessionId === session.id) throw new Error("Drop another session from this profile. No source content was read.");
-        await reviewAttachment({ kind: "session", sourceSessionId: source.sessionId, preview: (await sdk.attachments.sessionPreview(session.id, source.sessionId)).preview });
+        void attach.session(source.sessionId);
       });
     }}>
     <textarea autoFocus aria-label="Edit queued message" value={edit.text} disabled={busy}
@@ -176,29 +177,24 @@ function QueuedPromptEditor({ sdk, session, snapshot, index, edit, update, modal
         const files = Array.from(event.clipboardData.files);
         if (!files.length) return;
         event.preventDefault();
-        void run(async () => {
-          if (files.length !== 1) throw new Error("Paste one image at a time. Nothing was attached.");
-          const file = files[0]!;
-          add(await sdk.attachments.queued.image(session.id, edit.id, await clipboardImage(file), (file.name || "Clipboard image").slice(0, 100)));
-        });
+        setError(""); attach.image(files);
       }}
  />
-    {edit.attachments.length > 0 && <div className="attachment-list">{edit.attachments.map((attachment) =>
+    {edit.attachments.length + pending.length > 0 && <div className="attachment-list">{edit.attachments.map((attachment) =>
       <AttachmentChip key={attachment.id} sdk={sdk} sessionId={session.id} attachment={attachment} onOpenChange={modal}
-        remove={async () => { update((current) => current && current.id === edit.id ? { ...current, attachments: current.attachments.filter((value) => value.id !== attachment.id) } : current); }} />)}</div>}
-    {extracting && <div className="document-capture"><p role="status">Extracting {extracting.name} locally. Your edit is preserved.</p><progress aria-label="Local document extraction" />
-      <button type="button" onClick={() => void sdk.attachments.cancelDocument(session.id, extracting.id).catch((error: unknown) => setError(message(error, "Stopping the extraction isn't confirmed.")))}>Cancel extraction</button></div>}
+        remove={async () => keep(attachments.current.filter((value) => value.id !== attachment.id))}
+        replace={async (data) => (await start({ kind: "image", data, name: attachment.path }, { replace: attachment.id }))[0]} />)}
+      <PendingAttachments pending={pending} cancel={(id) => captures.cancel(id)} /></div>}
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
     <div className="queued-prompt-editor-actions">
       <Tooltip content="Attach"><button ref={attachButton} type="button" className="icon-button" aria-label={`Attach to queued message ${number}`} aria-haspopup="dialog" aria-expanded={menu}
         disabled={busy} onClick={() => setMenu((value) => !value)}><Icon name="Plus" /></button></Tooltip>
       <Tooltip content="Cancel"><button type="button" className="icon-button queued-prompt-cancel" aria-label={`Cancel editing queued message ${number}`} disabled={busy} onClick={close}><Icon name="Close" /></button></Tooltip>
-      <Tooltip content="Save"><button type="button" className="icon-button primary" aria-label={`Save queued message ${number}`} disabled={busy || Boolean(extracting)} onClick={() => void save()}><Icon name="Check" /></button></Tooltip>
+      <Tooltip content="Save"><button type="button" className="icon-button primary" aria-label={`Save queued message ${number}`} disabled={busy} onClick={() => void save()}><Icon name="Check" /></button></Tooltip>
     </div>
     {menu && expanded && <AnchoredMenu label={`Attach to queued message ${number}`} trigger={attachButton} close={() => setMenu(false)} className="queued-attachment-menu">
-      <AttachmentMenu sdk={sdk} session={session} project={project} snapshot={snapshot} run={run} capture={run} attachPath={attachPath} review={reviewAttachment} close={() => setMenu(false)}
-        selectFile={() => void run(async () => { const path = await window.moguri.chooseAttachment("file"); if (path) await attachFile(path); })} />
+      <AttachmentMenu sdk={sdk} session={session} project={project} snapshot={snapshot} run={run} attach={attach} close={() => setMenu(false)} />
     </AnchoredMenu>}
-    {review && <AttachmentReview sdk={sdk} request={review} attach={async (request) => add(await stageReviewed(sdk, session.id, request, edit.id))} close={() => setReview(null)} />}
+    {review}
   </div>;
 }

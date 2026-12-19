@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, nativeImage, Notification, Tray, WebContentsView, globalShortcut, type MenuItemConstructorOptions, clipboard, dialog, ipcMain, powerMonitor, protocol, session as electronSession, shell, systemPreferences } from "electron";
+import { app, BrowserWindow, Menu, nativeImage, Notification, Tray, WebContentsView, globalShortcut, type MenuItemConstructorOptions, clipboard, ClipboardItem, dialog, ipcMain, powerMonitor, protocol, session as electronSession, shell, systemPreferences } from "electron";
 import { createHash, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { DEFAULT_OPEN_APP_SHORTCUT, electronAccelerator, trayMenu, trayTemplate, type TrayAction } from "./tray-menu.ts";
@@ -16,6 +16,7 @@ import { AttentionNotifier, notificationToneAllowed, type NotificationTone } fro
 import { BrowserAttachmentCleanupError, SessionBrowserHost } from "./agent-browser.ts";
 import { CliInstallation } from "./cli-installation.ts";
 import { HtmlPreviewHost } from "./html-preview.ts";
+import { clipboardPng } from "./clipboard-image.ts";
 import { AudioRequestQueue } from "./audio-requests.ts";
 import { microphonePermission } from "./microphone-permission.ts";
 import type { DesktopStartupPhase, DesktopStartupStatus } from "./bridge.d.ts";
@@ -800,6 +801,13 @@ else {
       trusted(event);
       if (typeof text !== "string" || Buffer.byteLength(text) > 512 * 1024) throw new Error("Clipboard text must be bounded to 512 KiB.");
       if (process.env.MOGURI_TEST_WINDOW !== "hidden") clipboard.writeText(text);
+    });
+    ipcMain.handle("moguri:copy-image", async (event, data: unknown) => {
+      trusted(event);
+      const png = clipboardPng(data);
+      if (nativeImage.createFromBuffer(png).isEmpty()) throw new Error("This image couldn't be read. Nothing was copied.");
+      const item = new ClipboardItem({ "image/png": new Blob([new Uint8Array(png)], { type: "image/png" }) });
+      if (process.env.MOGURI_TEST_WINDOW !== "hidden") await clipboard.write([item]);
     });
     ipcMain.handle("moguri:save-document", async (event, input: unknown) => {
       trusted(event);

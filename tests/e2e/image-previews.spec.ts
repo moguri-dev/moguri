@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url), artifacts = resolve(".moguri/art
 test.skip(process.platform !== "darwin", "Desktop image previews are qualified in hidden macOS Electron.");
 
 async function imageFixture() {
-  const fixture = await setupFixture({ imageInput: true, responseMode: "text" });
+  const fixture = await setupFixture({ imageInput: true, responseMode: "text", replyText: "Generated reply.\n\n![Generated chart](generated-chart.png)" });
   await fixture.configure();
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
   const images = [
@@ -26,6 +26,7 @@ async function imageFixture() {
       <text x="70" y="${image.height - 80}" fill="#e1e8f0" font-family="sans-serif" font-size="32">${image.width} x ${image.height}</text></svg>`;
     const path = join(fixture.directory, image.name);
     await sharp(Buffer.from(svg)).png().toFile(path);
+    if (image === images[0]) await sharp(path).resize(360).toFile(join(fixture.project, "generated-chart.png"));
     await sdk.attachments.file(fixture.sessionId, path, "image");
   }
   const note = join(fixture.directory, "generated-preview-note.txt");
@@ -120,9 +121,85 @@ test("sent images stay compact until clicked without gaining draft removal or ne
     expect((await expanded.boundingBox())?.width).toBeGreaterThan(1000);
     expect((await expanded.boundingBox())?.height).toBeGreaterThan(550);
     await expect(dialog.getByRole("button", { name: "Remove attachment", exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Mark up", exact: true })).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Copy image", exact: true }).click();
+    await expect(dialog.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
     await dialog.getByRole("button", { name: "Close preview", exact: true }).click();
+    await expect(sent.getByRole("button", { name: "Preview attachment generated-landscape.png", exact: true })).toBeFocused();
     await owned.page.screenshot({ path: join(artifacts, "desktop-compact-sent-images.png") });
     expect(owned.fixture.requests).toHaveLength(1);
     expect(owned.fixture.session().messages.find((message) => message.role === "user")?.attachments).toHaveLength(3);
+    // Images in a reply and in Artifacts open in the same viewer and can only be copied.
+    const { page } = owned, viewer = page.getByRole("dialog");
+    const viewAndClose = async (name: string) => {
+      const open = page.getByRole("button", { name: `Open image ${name}`, exact: true });
+      await open.click();
+      await viewer.getByRole("button", { name: "Copy image", exact: true }).click();
+      await expect(viewer.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
+      await expect(viewer.getByRole("button", { name: "Mark up", exact: true })).toHaveCount(0);
+      await page.keyboard.press("Escape"); await expect(viewer).toHaveCount(0); await expect(open).toBeFocused();
+    };
+    await viewAndClose("Generated chart");
+    await page.getByRole("button", { name: "Artifacts", exact: true }).click();
+    const library = page.getByRole("region", { name: "Artifacts library", exact: true });
+    await library.getByRole("listitem").filter({ hasText: "generated-landscape.png" }).getByRole("button", { name: "Preview", exact: true }).click();
+    await viewAndClose("generated-landscape.png");
+    await page.getByRole("button", { name: "Artifacts", exact: true }).click();
+  } finally { await owned.close(); }
+});
+
+test("an unsent image can be marked up, undone, kept through Escape and saved in its place", async () => {
+  const owned = await imageFixture();
+  try {
+    const { page } = owned, name = "generated-landscape.png", original = owned.fixture.session().draft.attachments[0]!;
+    const open = page.getByRole("button", { name: `Preview attachment ${name}`, exact: true }), dialog = page.getByRole("dialog", { name: `Attachment preview ${name}`, exact: true });
+    const pixel = async () => {
+      const attachment = owned.fixture.session().draft.attachments[0]!, read = await owned.sdk.attachments.read(owned.fixture.sessionId, attachment.id);
+      if (read.content.kind !== "image") throw new Error("Generated image missing.");
+      const { data, info } = await sharp(Buffer.from(read.content.data, "base64")).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      return { width: info.width, height: info.height, at: (x: number, y: number) => [...data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3)] };
+    };
+    await open.click(); await dialog.getByRole("button", { name: "Mark up", exact: true }).click();
+    const canvas = dialog.getByRole("application", { name: `Draw on ${name}` }), save = dialog.getByRole("button", { name: "Save", exact: true });
+    await expect(canvas).toBeFocused(); await expect(save).toBeDisabled();
+    const box = (await canvas.boundingBox())!, scale = Math.min(box.width / 1440, box.height / 960);
+    const at = (x: number, y: number) => ({ x: box.x + (box.width - 1440 * scale) / 2 + x * scale, y: box.y + (box.height - 960 * scale) / 2 + y * scale });
+    const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => { await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 8 }); await page.mouse.up(); };
+    await drag(at(200, 300), at(600, 300));
+    await drag(at(200, 400), at(600, 400));
+    await expect(dialog.getByRole("status").filter({ hasText: "2 marks" })).toHaveCount(1);
+    await page.keyboard.press("Meta+z");
+    await expect(dialog.getByRole("status").filter({ hasText: "1 mark" })).toHaveCount(1);
+    // Neither Escape nor the close button drops a drawing without asking.
+    const discard = dialog.getByRole("alertdialog", { name: "Discard your drawing?" });
+    await page.keyboard.press("Escape"); await expect(discard).toBeVisible();
+    await expect(discard.getByRole("button", { name: "Keep drawing" })).toBeFocused();
+    await page.keyboard.press("Escape"); await expect(discard).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Close attachment preview", exact: true }).click(); await expect(discard).toBeVisible();
+    await discard.getByRole("button", { name: "Keep drawing" }).click(); await expect(canvas).toBeFocused();
+    await dialog.getByRole("button", { name: "Arrow", exact: true }).click(); await dialog.getByRole("button", { name: "White", exact: true }).click();
+    await drag(at(200, 600), at(600, 600));
+    // The same arrow tool from the keyboard: start in the middle, move right, finish.
+    await canvas.focus(); await page.keyboard.press("Space");
+    for (let step = 0; step < 4; step++) await page.keyboard.press("Shift+ArrowRight");
+    await page.keyboard.press("Space");
+    await expect(dialog.getByRole("status").filter({ hasText: "3 marks" })).toHaveCount(1);
+    await page.screenshot({ path: join(artifacts, "desktop-image-markup.png") });
+    await save.click();
+    await expect(dialog).toHaveCount(0); await expect(open).toBeFocused();
+    await expect.poll(() => owned.fixture.session().draft.attachments[0]!.digest).not.toBe(original.digest);
+    expect(owned.fixture.session().draft.attachments.map((attachment) => attachment.path)).toEqual([name, "generated-portrait.png", "generated-preview-note.txt"]);
+    const marked = await pixel();
+    expect([marked.width, marked.height]).toEqual([1440, 960]);
+    expect(marked.at(400, 300)).toEqual([0, 0, 0]); expect(marked.at(400, 400)).not.toEqual([0, 0, 0]);
+    expect(marked.at(400, 600)).toEqual([255, 255, 255]); expect(marked.at(800, 480)).toEqual([255, 255, 255]);
+    // Cancel on an untouched image returns to the preview and changes nothing.
+    const digest = owned.fixture.session().draft.attachments[0]!.digest;
+    await page.keyboard.press("Enter"); await dialog.getByRole("button", { name: "Mark up", exact: true }).click();
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(dialog.getByRole("button", { name: "Mark up", exact: true })).toBeFocused();
+    await page.keyboard.press("Escape"); await expect(dialog).toHaveCount(0); await expect(open).toBeFocused();
+    expect(owned.fixture.session().draft.attachments[0]!.digest).toBe(digest);
+    expect(owned.fixture.requests).toHaveLength(0);
   } finally { await owned.close(); }
 });

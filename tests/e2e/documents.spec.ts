@@ -90,9 +90,8 @@ test("document capture status exposes exact cancellation and keeps the unsent pr
     await app.evaluate(({ dialog }, path) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }); }, path);
     await page.getByRole("button", { name: "Attach", exact: true }).click();
     await page.getByRole("dialog", { name: "Attach", exact: true }).getByRole("button", { name: /^Local file/ }).click();
-    await expect(page.getByRole("progressbar", { name: "Local document extraction" })).toBeVisible();
-    await page.getByRole("button", { name: "Cancel extraction", exact: true }).click();
-    await expect(page.getByRole("alert").filter({ hasText: /cancelled/ })).toBeVisible();
+    const cancel = page.getByRole("button", { name: "Cancel attaching generated-slow.docx", exact: true });
+    await cancel.click(); await expect(cancel).toHaveCount(0);
     await expect(prompt).toHaveValue("Generated unsent cancellation prompt.");
     expect(fixture.session().draft.attachments).toHaveLength(0); expect(fixture.requests).toHaveLength(0);
   } finally { await app.close(); await fixture.close(); }

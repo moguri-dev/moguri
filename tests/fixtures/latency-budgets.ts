@@ -9,6 +9,8 @@ export const OPERATION_LATENCY_MS = {
   "session.archive": 700,
   "session.delete": 1000,
   "session.switch": 200,
+  "attachment.visible": 100,
+  "attachment.finished": 500,
   "startup.window": 1500,
   "startup.ready": 3000,
 } as const;
