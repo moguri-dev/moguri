@@ -21,7 +21,7 @@ export function useVirtualDisk(sdk: MoguriSdk, enabled = true): VirtualDiskStatu
   return enabled ? live ?? read : null;
 }
 
-/** D76. The sidebar's text-free disk bar above the service status, shown only while the disk is on; a click opens Settings / Retention. */
+/** D76. The sidebar's text-free disk bar below the profile button, shown only while the disk is on; a click opens Settings / Retention. */
 export function SidebarDisk({ sdk, open }: { sdk: MoguriSdk; open: () => void }) {
   const status = useVirtualDisk(sdk), usage = diskUsage(status);
   if (!usage) return null;

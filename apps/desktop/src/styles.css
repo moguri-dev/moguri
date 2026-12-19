@@ -618,7 +618,7 @@ body:has(.opening-workspace), body:has(#root:empty) { background: var(--brand-ni
 .nav-empty-nested { padding: var(--space-1) var(--space-2-5); font-size: var(--font-size-xs); }
 .nav-footer { padding: var(--space-2) 0 var(--space-1); border-top: 1px solid var(--line); margin-top: var(--space-2-5); }
 .connection-line { display: flex; align-items: center; gap: var(--space-1-5); color: var(--muted); font-size: var(--font-size-2xs); padding: var(--space-3) var(--space-2-5) 0; }
-/* D76: the session disk's live usage bar, in Settings / Retention and text-free above the sidebar's service status. */
+/* D76: the session disk's live usage bar, in Settings / Retention and text-free below the sidebar's profile button. */
 .disk-usage-bar { position: relative; height: var(--space-1-5); margin: var(--space-2) 0 var(--space-1); border-radius: var(--radius-pill); background: var(--line); overflow: hidden; }
 .disk-usage-bar[data-compact] { height: var(--space-1); margin: 0; }
 .disk-usage-fill { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--accent); transition: width 300ms ease; }
@@ -626,6 +626,7 @@ body:has(.opening-workspace), body:has(#root:empty) { background: var(--brand-ni
 .disk-usage-bar[data-disk-tone="changing"] .disk-usage-fill { width: 100%; background: var(--control-line); animation: disk-usage-pulse 1.4s ease-in-out infinite alternate; }
 .disk-usage-bar[data-disk-tone="unavailable"] { background: var(--error-bg); box-shadow: inset 0 0 0 1px var(--danger); }
 .disk-usage-reserve { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--muted); }
+.nav-footer > .tooltip-trigger { display: flex; }
 .disk-usage-button { display: block; width: 100%; padding: var(--space-2) var(--space-2-5) 0; border: 0; background: transparent; cursor: pointer; }
 .disk-usage-button:hover .disk-usage-bar { box-shadow: 0 0 0 1px var(--hover-line); }
 @keyframes disk-usage-pulse { from { opacity: 0.35; } to { opacity: 0.85; } }
@@ -2302,6 +2303,32 @@ summary:hover { color: var(--text); }
 .update-ready { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin: var(--space-2) var(--space-3); padding: var(--space-2-5) var(--space-3-5); border: 1px solid var(--accent); border-radius: var(--radius-md); background: var(--selected); }
 .update-ready p { margin: 0; font-size: var(--font-size-sm); }
 .update-ready .button-row { margin: 0; }
+/* D104: the logo's About popover and the plan usage circle in the sidebar footer. */
+.wordmark-button { border: 0; background: transparent; color: inherit; padding: 0 var(--space-1); border-radius: var(--radius-md); text-align: start; cursor: pointer; }
+.wordmark-button:hover { background: var(--hover); }
+.about-popover { padding: var(--space-3-5); }
+.about-popover .facts { row-gap: var(--space-1); }
+.about-popover .update-actions { margin-block: var(--space-3); }
+.about-popover .update-actions > p:first-child { margin: 0 0 var(--space-2); font-size: var(--font-size-sm); }
+.about-popover .update-actions[data-update-status="ready"] { padding: var(--space-2-5); border: 1px solid var(--accent); border-radius: var(--radius-md); background: var(--selected); }
+.plan-ring { width: 18px; height: 18px; fill: none; stroke: var(--line); stroke-width: 3; transform: rotate(-90deg); }
+.plan-ring[data-unknown] { stroke: var(--muted); stroke-width: 2; stroke-dasharray: 2 3; }
+.plan-ring-left { stroke: var(--accent); }
+[data-plan-warning] > .plan-ring-left { stroke: var(--warning-text); }
+.plan-usage { padding: var(--space-3-5); display: grid; gap: var(--space-3); font-size: var(--font-size-sm); }
+.plan-usage > header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.plan-usage h3, .plan-usage p { margin: 0; }
+.plan-usage h3 { font-size: var(--font-size-sm); }
+.plan-usage h3 small { color: var(--muted); font-weight: normal; }
+.plan-usage section { display: grid; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.plan-usage .fine-print { font-size: var(--font-size-xs); }
+.plan-usage pre { margin: 0; max-height: 160px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--font-size-xs)/1.6 var(--font-mono); }
+.plan-window { display: grid; gap: var(--space-1); }
+.plan-window > div:first-child { display: flex; justify-content: space-between; gap: var(--space-2); }
+.plan-window[data-plan-warning] > div:first-child > span:last-child { color: var(--warning-text); }
+.plan-window-bar { height: var(--space-1); border-radius: var(--radius-pill); background: var(--line); overflow: hidden; }
+.plan-window-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.plan-window[data-plan-warning] .plan-window-bar > span { background: var(--warning-text); }
 .about-builds { width: 100%; border-collapse: collapse; font-size: var(--font-size-xs); }
 .about-builds th, .about-builds td { padding: var(--space-1-5); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .about-builds caption { color: var(--muted); text-align: left; margin-block: var(--space-2); }
