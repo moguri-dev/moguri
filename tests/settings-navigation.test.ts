@@ -28,6 +28,7 @@ test("settings search combines category and control aliases without reading user
   assert.deepEqual(ids("MODEL local"), ["general", "project", "providers", "localModels", "kupo", "permissions", "sendbox", "budgets", "instructions"]);
   for (const query of ["MCP direct", "tool preference order", "REST CLI"]) assert.ok(ids(query).includes("mcpServers"));
   assert.deepEqual(ids("firewall"), ["permissions"]);
+  assert.ok(ids("new laptop").includes("general")); assert.ok(ids("AGENTS.md git").includes("instructions"));
   assert.deepEqual(ids("thinking effort"), ["startup"]);
   const boundaries = SETTINGS_GROUPS.find((group) => group.label === "Boundaries")!.items.map((item) => item.id);
   assert.deepEqual(ids("execution permission"), boundaries);
