@@ -324,10 +324,12 @@ and the Kupo workflows and personas that cover specialized modes (D56, D67)
 have since shipped as their own decisions, as has the session group overview
 with combined progress, usage and Stop group
 ([D84](architecture/decisions.md#d84-session-group-overview-and-stop-group)).
-The rest of broader session groups (an orchestrator session, agent-assigned
-work, group budgets and group-level persona tagging), linked per-repository
-PRs for group chats (group chats themselves shipped in
-[D92](architecture/decisions.md#d92-group-chats-across-repositories)),
+Group chats ([D92](architecture/decisions.md#d92-group-chats-across-repositories)),
+their linked draft pull request per repository and one orchestrator chat per
+project group ([D93](architecture/decisions.md#d93-one-view-for-every-repository-of-a-group-chat))
+shipped too. The rest of broader session groups (group budgets and group-level
+persona tagging), pull request follow-ups and merging linked pull requests
+together in group chats, Sandbox and Remote group worktrees,
 Porto/database plugins and managed cloud provisioning remain separate deferred
 work. Do not silently make them new first-milestone blockers.
 The [cloud fleet on Agent Substrate analysis](architecture/cloud-fleet-substrate.md)

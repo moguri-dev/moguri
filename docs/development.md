@@ -89,7 +89,8 @@ the real GitHub authorization page. Phase 0 and platform spikes
 other branch except `release/**`, on macOS and Ubuntu: audit, typecheck,
 build, `npm test` and, on macOS, `test:e2e`. It installs the public SDK
 package with the workflow's own `GITHUB_TOKEN`. A new push to a branch cancels
-that branch's superseded run; `main` keeps one run per commit. Pull request
+that branch's superseded run; `main` keeps one run per commit. A push that only
+changes Markdown starts no run. Pull request
 events (including fork PRs) and tags do not trigger it, so still run the
 relevant checks locally before pushing.
 

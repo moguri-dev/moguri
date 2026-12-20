@@ -1212,6 +1212,8 @@ function ContextPanel({ panel, session, project, events, client, run, snapshot, 
         <dt>Session ID</dt><dd className="path"><code>{session.id}</code><CopyButton label="Copy session ID" text={session.id} /></dd>
         <dt>Short ID</dt><dd><code>{sessionShortId(session.id)}</code></dd>
         <dt>Project</dt><dd>{session.repositories?.map((binding) => binding.name).join(", ") ?? project?.name ?? "None (project-free)"}</dd><dt>Workspace</dt><dd className="path">{session.repositories?.map((binding) => binding.root.root).join("\n") ?? workspace ?? "Unavailable"}</dd>
+        {session.repositories && <><dt>Branches</dt><dd>{session.repositories.map((binding) => <div key={binding.projectId}>{binding.name}: <code>{snapshot?.managedWorkspaces.find((value) => value.id === binding.workspaceId)?.branch ?? "original folder"}</code></div>)}</dd></>}
+        {session.orchestrator && <><dt>Orchestrates</dt><dd>{snapshot?.projectFolders.find((folder) => folder.id === session.orchestrator!.projectFolderId)?.name ?? "A removed project group"}</dd></>}
         <dt>Profile</dt><dd>{snapshot?.profile?.name ?? client.profileId}</dd>
       </dl><p className="fine-print">Mention <code>:{sessionShortId(session.id)}</code> or the full ID in a composer to attach a reviewed public snapshot. An ID grants no execution or private-console access.</p></details>
       {snapshot && <SessionCoordinationPanel sdk={client} session={session} snapshot={snapshot} onDirty={onDirty} />}
@@ -1241,7 +1243,7 @@ function ContextPanel({ panel, session, project, events, client, run, snapshot, 
     openSettings={openSettings} modal={modal} renderTranscript={(side) => <Timeline key={JSON.stringify([client.profileId, side.id])} session={side} editor={editorFor(side)} snapshot={snapshot} run={run} client={client} modal={modal} label="Side chat transcript" navigationLabel="Side chat turns" rewind={false} />}
     renderQueue={(side) => <Queue key={JSON.stringify(["queue", client.profileId, side.id])} session={side} snapshot={snapshot} command={(command) => run(() => client.command(command))} client={client} modal={modal} />} />;
   if (["Code change", "PR", "Changes"].includes(panel) && snapshot) return <CodeChangePane key={`${client.profileId}:${session.id}`} sdk={client} session={session} snapshot={snapshot} onDirty={onDirty} chooseSession={chooseSession} openSettings={() => openSettings("github")}
-    changes={session.controls.env !== "Sandbox" ? <ChangesPanel key={workspaceScope} sdk={client} session={session} /> : <SandboxPanel sdk={client} snapshot={snapshot} session={session} onDirty={onDirty} setup={setupSandbox} sessionOnly />} />;
+    changes={(repository) => session.controls.env !== "Sandbox" ? <ChangesPanel key={`${workspaceScope}:${repository ?? ""}`} sdk={client} session={session} repository={repository} /> : <SandboxPanel sdk={client} snapshot={snapshot} session={session} onDirty={onDirty} setup={setupSandbox} sessionOnly />} />;
   if (panel === "Work item" && snapshot) return <section aria-label="Session work item" data-session-id={session.id}><p className="fine-print">{title(session)}</p><SessionGitHub sdk={client} session={session} snapshot={snapshot} kind="issue" onDirty={onDirty} chooseSession={chooseSession} /></section>;
   return <p>Choose a supported panel.</p>;
 }

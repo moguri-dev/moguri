@@ -209,9 +209,11 @@ test("dropping a project on another names a folder, starts a captured multi-repo
     await page.getByRole("dialog", { name: "Close terminal pane", exact: true }).getByRole("button", { name: "Hide terminal", exact: true }).click();
     const change = page.getByRole("region", { name: "Session code change", exact: true });
     await expect(change).toHaveAttribute("data-code-change", "changes");
-    const changed = change.getByRole("combobox", { name: "Changes repository", exact: true });
-    await expect(changed).toHaveValue(fixture.session().projectId!);
-    await changed.focus(); await changed.selectOption(added.id!); await expect(changed).toBeFocused();
+    const rows = page.getByRole("region", { name: "Repositories of this chat", exact: true }).getByRole("listitem").getByRole("button");
+    const index = (projectId: string) => created.repositories!.findIndex((repository) => repository.projectId === projectId);
+    await expect(rows.nth(index(fixture.session().projectId!))).toHaveAttribute("aria-pressed", "true");
+    const changed = rows.nth(index(added.id!));
+    await changed.focus(); await page.keyboard.press("Enter"); await expect(changed).toHaveAttribute("aria-pressed", "true"); await expect(changed).toBeFocused();
     await page.getByRole("navigation", { name: "Sidebar panels", exact: true }).getByRole("button", { name: "Files", exact: true }).click();
     await expect(repositories).toHaveValue(added.id!);
     await expect(page.getByRole("region", { name: "Bound workspace files", exact: true })).not.toContainText("fixture.txt");

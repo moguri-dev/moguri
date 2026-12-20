@@ -8,12 +8,14 @@ import { sessionGithubScope, sessionGithubWritable } from "./github-session.ts";
 import { usePendingWork } from "./pending-work.ts";
 const RichMessage = lazy(() => import("./RichMessage.tsx"));
 
-export function SessionGitHub({ sdk, session, snapshot, kind, onDirty, chooseSession, selectedUrl, createOnly = false }: {
+export function SessionGitHub({ sdk, session, snapshot, kind, onDirty, chooseSession, selectedUrl, createOnly = false, repository }: {
   sdk: MoguriSdk; session: Session; snapshot: Snapshot; kind: "issue" | "pull"; onDirty: (dirty: boolean) => void;
   chooseSession: (id: string) => Promise<void>;
   selectedUrl?: string | null;
   /** Only create new items (branch, PR or issue); existing items are not listed or linked. */
   createOnly?: boolean;
+  /** The member of a group chat this works on. */
+  repository?: string;
 }) {
   const [selection, setSelection] = useState<GithubSelection | null>(null), [context, setContext] = useState<GithubProject | null>(null);
   const [contextScope, setContextScope] = useState(""), [creationScope, setCreationScope] = useState("");
@@ -25,15 +27,15 @@ export function SessionGitHub({ sdk, session, snapshot, kind, onDirty, chooseSes
   const [stopping, setStopping] = useState(false), [branching, setBranching] = useState(false);
   const pending = useRef(false);
   const label = kind === "pull" ? "pull request" : "issue", bound = selectedUrl ?? (kind === "pull" ? session.prUrl : session.workItemUrl);
-  const scope = sessionGithubScope(session);
+  const scope = sessionGithubScope(session, repository), projectId = scope?.projectId ?? session.projectId;
   const scopeKey = JSON.stringify([sdk.profileId, scope, session.mode, session.pendingMode, session.status === "archived",
-    snapshot.projects.find((entry) => entry.id === session.projectId)?.path,
-    snapshot.managedWorkspaces.find((entry) => entry.id === session.workspaceId)?.path,
-    snapshot.projectConfigurations.find((entry) => entry.projectId === session.projectId)?.revision,
+    snapshot.projects.find((entry) => entry.id === projectId)?.path,
+    snapshot.managedWorkspaces.find((entry) => entry.id === scope?.workspaceId)?.path,
+    snapshot.projectConfigurations.find((entry) => entry.projectId === projectId)?.revision,
     snapshot.policy.revision, snapshot.settings.permissionRevision]);
   const current = useRef(scopeKey); current.current = scopeKey;
   const formKey = JSON.stringify([title, body, base, head, draft, scopeKey, snapshot.policy.revision, snapshot.settings.values.permissions,
-    snapshot.projectConfigurations.find((entry) => entry.projectId === session.projectId)?.revision]);
+    snapshot.projectConfigurations.find((entry) => entry.projectId === projectId)?.revision]);
   const dirty = creating && Boolean(title || body);
   const scopeChanged = creating && creationScope !== scopeKey;
   const writeAllowed = sessionGithubWritable(session, snapshot);
@@ -60,12 +62,12 @@ export function SessionGitHub({ sdk, session, snapshot, kind, onDirty, chooseSes
     const actual = sdk.getState().snapshot?.sessions.find((entry) => entry.id === session.id);
     if (!actual) throw new Error("The destination session was removed. The GitHub item was not deleted.");
     if (kind === "pull") {
-      if (selection?.item.url === url) await sdk.sessions.associatePr(session.id, { ...selection.source, expectedDigest: selection.digest }, actual.revision);
+      if (selection?.item.url === url) await sdk.sessions.associatePr(session.id, { ...selection.source, expectedDigest: selection.digest }, actual.revision, repository);
       else {
         if (!scope || !context) throw new Error("The exact publication account/root is no longer available. The existing PR was preserved; reload it before associating.");
         const identity = githubItemIdentity(url);
         const reviewed = await sdk.github.source(scope, { kind: "pull", repository: identity.repository, number: identity.number, account: context.account, accountId: context.accountId });
-        await sdk.sessions.associatePr(session.id, { ...reviewed.source, expectedDigest: reviewed.digest }, actual.revision);
+        await sdk.sessions.associatePr(session.id, { ...reviewed.source, expectedDigest: reviewed.digest }, actual.revision, repository);
       }
     } else await sdk.sessions.organize(session.id, { workItemUrl: url, workItemId: null }, actual.revision);
   };
@@ -89,7 +91,7 @@ export function SessionGitHub({ sdk, session, snapshot, kind, onDirty, chooseSes
       <button type="button" disabled={busy} onClick={discard}>Discard preserved form</button></>}
     {operationId && <p className="fine-print">Original operation: {operationId} / {retainedOperation?.status ?? "unobserved"}. Inspect its retained history; no different environment was used.</p>}
     {retainedOperation?.status === "running" && <button type="button" disabled={stopping} onClick={cancelOriginal}>Cancel original GitHub operation</button>}
-    <PanelError failure={error} projectId={session.projectId} />
+    <PanelError failure={error} projectId={projectId} />
   </section>;
   return <section className="session-github" aria-label={kind === "pull" ? "Project pull requests" : "Project work items"} aria-busy={busy}>
     {kanban}
@@ -158,7 +160,7 @@ export function SessionGitHub({ sdk, session, snapshot, kind, onDirty, chooseSes
     </form>}
     {operationId && <p className="fine-print">Original GitHub operation: <code>{operationId}</code> / {retainedOperation?.status ?? "unobserved"}. Its result remains in GitHub workflow history.</p>}
     {retainedOperation?.status === "running" && <button type="button" disabled={stopping} onClick={cancelOriginal}>Cancel original GitHub operation</button>}
-    {notice && <Alert as="p" className="fine-print" role="status">{notice}</Alert>}<PanelError failure={error} projectId={session.projectId} />
+    {notice && <Alert as="p" className="fine-print" role="status">{notice}</Alert>}<PanelError failure={error} projectId={projectId} />
   </section>;
 }
 /**
@@ -169,7 +171,7 @@ export function SessionGitHub({ sdk, session, snapshot, kind, onDirty, chooseSes
 function RemoteBranchForm({ sdk, scope, context, session, snapshot, canWrite, close }: {
   sdk: MoguriSdk; scope: GithubScope; context: GithubProject; session: Session; snapshot: Snapshot; canWrite: boolean; close: (notice?: string) => void;
 }) {
-  const configuration = snapshot.projectConfigurations.find((entry) => entry.projectId === session.projectId);
+  const configuration = snapshot.projectConfigurations.find((entry) => entry.projectId === scope.projectId);
   const initial = context.branch === "(detached)" ? "" : context.branch;
   const shared = !initial || [context.defaultBranch, "main", "master"].includes(initial);
   const [current, setCurrent] = useState(initial), [name, setName] = useState(() => shared ? generatedBranchName(configuration?.values.repo.branchPattern ?? "moguri/{slug}-{id}",
@@ -209,7 +211,7 @@ function RemoteBranchForm({ sdk, scope, context, session, snapshot, canWrite, cl
         await preview({ kind: "git.push", remote: context.remote.name, branch: target, forceWithLease: false });
       })}>{step}</button><button type="button" disabled={busy} onClick={() => close()}>Cancel</button></div></section>}
     {operationId && <p className="fine-print">Original Git operation: <code>{operationId}</code>. Its result remains in GitHub workflow history.</p>}
-    <PanelError failure={error} projectId={session.projectId} />
+    <PanelError failure={error} projectId={scope.projectId} />
   </form>;
 }
 function KanbanWorkItem({ sdk, session, snapshot }: { sdk: MoguriSdk; session: Session; snapshot: Snapshot }) {
