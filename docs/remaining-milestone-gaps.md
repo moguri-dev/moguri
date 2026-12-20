@@ -174,7 +174,15 @@ moguri-dev/moguri.synctune.it#7 shows the published releases. #93 closed on
 unfinished owner step, the launch blog post, stays a draft outside this
 repository by the owner's decision (D75 closure).
 
-Requests filed after this closure are tracked on their own.
+Requests filed after this closure are tracked on their own, with
+[#131](https://github.com/moguri-dev/moguri/issues/131) as the Milestone 2
+entry point.
+[#176](https://github.com/moguri-dev/moguri/issues/176) (watch and steer agent
+sessions started outside Moguri, Claude Code first) is open and not started as
+of the 2026-12-19 audit of desktop `main`
+([`c3bddb0`](https://github.com/moguri-dev/moguri/commit/c3bddb07c0ce759ddf753d61c275c027b1ae1499), SDK
+0.32.24). Its feasibility research is in the issue; it needs a new decision
+because D36 covers only harness processes Moguri launches and owns.
 [moguri-dev/moguri-sdk#15](https://github.com/moguri-dev/moguri-sdk/issues/15)
 tracks a standalone developer preview: a TypeScript starter, token-free
 installation pending npm release policy approval, and a supported public SDK
