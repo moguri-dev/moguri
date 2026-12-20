@@ -27,6 +27,9 @@ test("automation defaults save immediately, list repository exceptions and open 
     const ci = section.getByRole("switch", { name: "Fix broken CI", exact: true });
     await expect(ci).not.toBeChecked();
     await expect(section.getByRole("switch", { name: "Automatic conflict resolution", exact: true })).not.toBeChecked();
+    const detach = page.getByRole("switch", { name: "Detach pull requests when they merge", exact: true });
+    await expect(detach).not.toBeChecked(); await detach.click();
+    await expect.poll(() => fixture.service.controller.snapshot().settings.values.interactions.detachMergedPrs).toBe(true);
     await ci.check();
     await expect.poll(() => settings().prAutomation).toEqual({ ciRetry: true, conflictResolution: false });
     const exceptions = section.getByRole("list", { name: "Repository exceptions", exact: true });

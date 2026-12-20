@@ -3,6 +3,8 @@ import { appearanceColors, themePalettes, DEFAULT_SESSION_LIFECYCLE, type Applic
 import { Alert } from "./Alert.tsx";
 import { ImportStep, type ImportKind } from "./OnboardingImports.tsx";
 
+type ApplicationToggle = Exclude<keyof ApplicationPreferences, "instructionsSource">;
+
 type Step = "name" | "accent" | "theme" | "preferences" | "source" | ImportKind | "done";
 const steps: Step[] = ["name", "accent", "theme", "preferences", "source", "models", "repositories", "skills", "done"];
 const importSteps: { kind: ImportKind; line: (source: string) => string; label: string }[] = [
@@ -61,7 +63,7 @@ export function Onboarding({ sdk, snapshot, onClose, openProviders }: {
   };
   const finish = (after: () => void) => void run(async () => { await save(completed); after(); },
     "Setup couldn't be marked finished. Your choices are saved; try again.");
-  const preference = (key: keyof ApplicationPreferences, value: boolean) => void run(async () => {
+  const preference = (key: ApplicationToggle, value: boolean) => void run(async () => {
     if (!application) throw new Error("App preferences aren't loaded yet. Change them later in Settings / General.");
     await sdk.application.configure({ [key]: value }, application.revision);
     setApplication((await sdk.application.status()).configuration);
@@ -80,7 +82,7 @@ export function Onboarding({ sdk, snapshot, onClose, openProviders }: {
       checked: values.notifications.needsInputSound?.enabled !== false,
       change: (current, on) => ({ ...current, notifications: { ...current.notifications, needsInputSound: { id: "default", ...current.notifications.needsInputSound, enabled: on } } }) },
   ];
-  const appToggles: { id: keyof ApplicationPreferences; label: string; hint: string }[] = [
+  const appToggles: { id: ApplicationToggle; label: string; hint: string }[] = [
     { id: "automaticUpdates", label: "Check for and download updates automatically", hint: "Installing always waits for you." },
     { id: "menuBar", label: "Show Moguri in the menu bar", hint: "Applies to every profile." },
   ];

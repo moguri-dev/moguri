@@ -13,7 +13,7 @@ const launch = (stateDir: string) => electron.launch({
   executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
   env: { ...process.env, MOGURI_STATE_DIR: stateDir, MOGURI_TEST_WINDOW: "hidden" },
 });
-test("project-free chats expose scoped suggestions, reviewed metachat and shared attention without acquiring a workspace", async () => {
+test("project-free chats review scoped past prompts, reviewed metachat and shared attention without acquiring a workspace", async () => {
   const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();
   const phrase = "Use generated headless checks instead of opening a browser.";
   for (let index = 0; index < 2; index++) {
@@ -41,14 +41,14 @@ test("project-free chats expose scoped suggestions, reviewed metachat and shared
     await prompt.fill("/rename Generated project-free chat"); await expect(page.getByRole("button", { name: "Run command", exact: true })).toBeEnabled(); await prompt.press("Enter");
     await expect(page.getByRole("heading", { name: "Generated project-free chat", exact: true })).toBeVisible();
     await prompt.fill("/suggestions session"); await expect(page.getByRole("button", { name: "Run command", exact: true })).toBeEnabled(); await prompt.press("Enter");
-    const suggestions = page.getByRole("region", { name: "Moguri suggestions", exact: true });
-    await expect(suggestions).toContainText("Project-free chats only");
-    const allProjects = suggestions.getByRole("switch", { name: "Include conversations from all projects", exact: true });
-    await allProjects.check(); await expect(suggestions).toContainText("All projects in this profile");
-    await allProjects.uncheck(); await expect(suggestions).toContainText("Project-free chats only");
-    await expect(suggestions.getByRole("button", { name: "Generate suggestions", exact: true })).toBeDisabled();
-    await suggestions.getByRole("button", { name: "Propose instruction", exact: true }).click();
-    await suggestions.getByRole("button", { name: "Review", exact: true }).click();
+    const prompts = page.getByRole("dialog", { name: "Review my past prompts", exact: true }), scope = prompts.getByLabel("Prompts from", { exact: true });
+    await expect(scope).toHaveValue("none");
+    await scope.selectOption("all"); await expect(prompts.getByRole("region", { name: "Guidance you repeat", exact: true })).toBeVisible();
+    await expect(prompts.getByRole("button", { name: "Propose instruction", exact: true })).toHaveCount(0);
+    await scope.selectOption("none");
+    await expect(prompts.getByRole("button", { name: "Start review", exact: true })).toBeDisabled();
+    await prompts.getByRole("button", { name: "Propose instruction", exact: true }).click();
+    await prompts.getByRole("button", { name: "Review", exact: true }).click();
     const review = page.getByRole("dialog", { name: "Review configuration change", exact: true });
     await expect(review).toContainText("Global / instructions");
     await expect(review).toContainText(phrase.replace(/\.$/, ""));
@@ -58,8 +58,9 @@ test("project-free chats expose scoped suggestions, reviewed metachat and shared
     await review.getByLabel("I reviewed this exact scope and change, and approve the configuration risk.").check();
     await review.getByRole("button", { name: "Apply", exact: true }).click();
     await expect.poll(() => sdk.settings.get()!.values.instructions).toContain("generated headless checks");
-    await suggestions.getByLabel("I approve sending these usage gaps and scoped excerpts to the selected model for suggestions.").check();
-    await suggestions.getByRole("button", { name: "Generate suggestions", exact: true }).click();
+    await prompts.getByLabel("Send these prompts and setup notes to Generated Copilot model").check();
+    await prompts.getByRole("button", { name: "Start review", exact: true }).click();
+    await expect(prompts).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Moguri suggestions", exact: true })).toBeVisible();
     const meta = fixture.service.controller.snapshot().sessions.at(-1)!;
     expect(meta.projectId).toBeNull(); expect(meta.kind).toBe("metachat");
@@ -76,7 +77,7 @@ test("project-free chats expose scoped suggestions, reviewed metachat and shared
     await openSettingsSection(page, "Notifications");
     await expect(page.getByLabel("Show in-app attention dots and icons")).toBeChecked();
     await expect(page.getByLabel("Show OS banners when Moguri is in the background")).not.toBeChecked();
-    await expect(page.getByLabel("Include session title and message preview in OS banners")).not.toBeChecked();
+    await expect(page.getByLabel("Include session title and message preview in OS banners and phone notifications")).not.toBeChecked();
     await page.getByLabel("Show OS banners when Moguri is in the background").check();
     await expect.poll(() => sdk.settings.get()!.values.notifications.os).toBe(true);
     expect(failures).toEqual([]);

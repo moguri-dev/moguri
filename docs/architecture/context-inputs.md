@@ -106,6 +106,23 @@ identities/grants. Tests cover malformed/oversized images, source races,
 symlinks/protected paths, ignore rules, cross-session authorization, stale
 previews, unsupported models, deletion, migration and restart.
 
+## Background captures
+
+Capturing no longer holds the draft. A capture with `stage: "draft"` keeps its
+content in the service's memory until a `draft.save` lists it, so typing, a
+second attachment and another window's edit can happen meanwhile. Only that save
+checks the draft revision. Unsaved captures are dropped when the session is
+archived or deleted, when the service stops and, oldest first, above 48 MiB.
+Decision D105 in moguri-sdk has the measurements, the rule for repeated clicks
+and the budgets.
+
+The desktop uses `DraftEditor.attach` for the composer and `AttachmentCaptures`
+for a queued message's editor, both through the `useAttach` hook. A marked-up
+image is a new image capture that replaces the draft entry it came from, so it
+passes the same normalization and limits. **Copy image** sends PNG bytes over the
+`moguri:copy-image` channel; the main process checks the sender, the encoding,
+the PNG header and the size before it writes to the clipboard.
+
 ## Desktop interaction revision
 
 Protocol/database 44 keeps source selection in the SDK/service.

@@ -57,11 +57,12 @@ A saved device that has not been rediscovered shows "Saved device; find micropho
 
 ## Dictation controls
 
-Ctrl+Space defaults to held push-to-talk, independently of the microphone button. Release finishes the
-recording; releasing before capture starts discards that pending capture. Uncheck Hold only to
-explicitly choose shortcut toggle mode. Both stream words into the owning composer without sending a
-message. Native/TUI capture supports the Default device only and explicitly rejects a selected desktop
-device.
+Ctrl+Space defaults to held push-to-talk, independently of the microphone button. The microphone opens at
+once; speak when the composer says Listening. Words spoken while the service or the speech model is still
+starting are kept. Release finishes the recording after the last word; releasing before the microphone has
+opened discards the attempt. Uncheck Hold only to explicitly choose shortcut toggle mode. Both stream words
+into the owning composer without sending a message. Native/TUI capture supports the Default device only and
+explicitly rejects a selected desktop device.
 
 ## Language
 

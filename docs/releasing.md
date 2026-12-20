@@ -37,7 +37,10 @@ in order. It uses only the workflow token with per-job permissions:
    build, `npm test` and hidden `npm run test:e2e`, then
    `node scripts/package.mjs --worker-archive ... --worker-receipt ... --worker-digest "$DIGEST"`,
    which assembles the bundled Sandbox distribution without Apple `container`,
-   then `npm run verify:update`. The tree must stay clean. Assets are staged
+   then `npm run verify:update`. The image is downloaded outside the checkout,
+   and the app takes only the root files listed in `scripts/package-files.mjs`.
+   Packaging fails when the ZIP is larger than the 1 GiB that installed apps
+   accept as an update. The tree must stay clean. Assets are staged
    with `scripts/release/assets.mjs` and the DMG, ZIP and manifest get
    [GitHub artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations).
 4. **Draft, tag and publish** (`macos-15`). `hosted.mjs draft` creates or

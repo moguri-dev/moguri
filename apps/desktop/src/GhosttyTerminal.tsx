@@ -226,7 +226,7 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
     let cursor = 0;
     let input = Promise.resolve();
     let inputAbort = new AbortController();
-    let failures = 0, recovering = false;
+    let failures = 0, recovering = false, round = 0;
     const stdinDisabled = (disabled: boolean) => { if (!disposed && current) { current.options.disableStdin = disabled; host.current?.setAttribute("aria-disabled", String(disabled)); setInputReady(!disabled); } };
     const stopInput = () => { inputAbort.abort(); stdinDisabled(true); };
     // A failed read or input drops queued keystrokes (never replayed) and keeps polling the same owner, so a transient
@@ -235,7 +235,7 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
       stopInput();
       inputAbort = new AbortController(); input = Promise.resolve();
       if (disposed) return;
-      recovering = true;
+      recovering = true; round++;
       setError(`${error instanceof Error ? error.message : fallback} Reconnecting automatically; input typed meanwhile was discarded, never replayed.`);
       const attempt = failures++;
       if (attempt === 1 && terminal.ownerId) void sdk.terminal.reconcile(terminal.id).catch((reason: unknown) => console.warn("Terminal owner reconnect failed; retrying reads.", reason));
@@ -244,9 +244,11 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
     };
     const read = async () => {
       if (disposed || !current) return;
+      const started = round;
       try {
         const result = await sdk.terminal.read(terminal.id, cursor);
-        if (disposed) return;
+        // A read from before the last failure gives way to the recovery read, which starts at the same cursor.
+        if (disposed || started !== round) return;
         failures = 0;
         if (recovering) { recovering = false; setError(""); }
         if (cursor < result.baseOffset) { resetEmulator(current); setError("Older output exceeded the bounded in-memory buffer. The view starts at its retained tail."); }
@@ -255,7 +257,7 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
         stdinDisabled(!canInput || result.terminal.status !== "running");
         if (result.terminal.status === "running" || result.data.length) timer = setTimeout(() => void read(), result.data.length === 65536 ? 0 : 120);
       } catch (error) {
-        if (!disposed) recover(error, "Terminal disconnected.");
+        if (!disposed && started === round) recover(error, "Terminal disconnected.");
       }
     };
     void (async () => {

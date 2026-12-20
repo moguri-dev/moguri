@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { MoguriSdk, Snapshot } from "@moguri-dev/sdk";
 import { useSessionActions } from "./SessionActions.tsx";
 import { Alert } from "./Alert.tsx";
+import { dayTime } from "./times.tsx";
 
 export function SessionManagement({ sdk, snapshot, openSession, onDirty }: {
   sdk: MoguriSdk; snapshot: Snapshot; openSession: (id: string) => void; onDirty: (dirty: boolean) => void;
@@ -35,7 +36,7 @@ export function SessionManagement({ sdk, snapshot, openSession, onDirty }: {
     <label className="setting-field">Stored session<select aria-label="Stored session" value={session?.id ?? ""} disabled={pending} onChange={(event) => { setSelected(event.target.value); setError(""); setNotice(""); }}>
       <option value="">Choose a session</option>{sessions.map((session) => <option key={session.id} value={session.id}>{session.title} / {session.status}</option>)}
     </select></label>
-    {session && <><p className="fine-print">{session.status} / {session.messages.length} messages / {session.queue.length} queued. {session.completedAt ? `Last completed ${new Date(session.completedAt).toLocaleString()}.` : "Not completed yet."}</p>
+    {session && <><p className="fine-print">{session.status} / {session.messages.length} messages / {session.queue.length} queued. {session.completedAt ? `Last completed ${dayTime(session.completedAt)}.` : "Not completed yet."}</p>
       {worktreeNote && <p className="fine-print" role="status">Worktree: {worktreeNote}</p>}
       <div className="button-row"><SettingsAction label="Open this session" icon="Back" disabled={pending} onClick={() => openSession(session.id)} />
         {session.status === "archived" && <button type="button" disabled={pending} onClick={() => void run(async () => { await sdk.command({ type: "session.restore", sessionId: session.id }); setNotice("Session restored."); })}>Restore session</button>}

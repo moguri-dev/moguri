@@ -307,6 +307,8 @@ test("a project group's visible New chat starts a group chat in its own worktree
     const chat = fixture.service.controller.snapshot().sessions.find((session) => session.title === "Generated group chats chat")!;
     expect(chat.groupRoot).toBeTruthy(); expect(chat.repositories!.every((binding) => binding.workspaceId)).toBe(true);
     await expect(page.getByRole("alert")).toHaveCount(0);
+    await page.getByRole("button", { name: /^Execution environment/ }).click();
+    await expect(page.getByRole("button", { name: /Not for chats with worktrees/ })).toBeDisabled(); await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Generated group chats chat", exact: true }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Add generated-docs", exact: true }).click();
     await expect.poll(() => fixture.service.controller.snapshot().sessions.find((session) => session.id === chat.id)?.repositories?.map((binding) => binding.projectId)).toEqual([first, second, third]);

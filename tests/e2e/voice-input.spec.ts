@@ -1,8 +1,9 @@
 import { _electron as electron, expect, test } from "@playwright/test";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
-import { mkdir, readFile, utimes, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { audioFromBase64, MoguriSdk } from "@moguri-dev/sdk";
 import { NEMOTRON_MODEL } from "@moguri-dev/sdk/testing";
 import { setupFixture } from "../fixture.ts";
@@ -286,27 +287,12 @@ test("microphone clicks record and confirm despite a legacy PTT preference; poin
         Reflect.set(window, "generatedInputContext", context);
         return destination.stream;
       };
-      Reflect.set(window, "generatedClipPeak", 0);
-      class ObservedWorklet extends AudioWorkletNode {
-        constructor(...args: ConstructorParameters<typeof AudioWorkletNode>) {
-          super(...args);
-          this.port.addEventListener("message", (event: MessageEvent<unknown>) => {
-            if (event.data && typeof event.data === "object" && "samples" in event.data && event.data.samples instanceof ArrayBuffer) {
-              let peak = Number(Reflect.get(window, "generatedClipPeak"));
-              for (const sample of new Float32Array(event.data.samples)) peak = Math.max(peak, Math.abs(sample));
-              Reflect.set(window, "generatedClipPeak", peak);
-            }
-          });
-        }
-      }
-      Reflect.set(window, "AudioWorkletNode", ObservedWorklet);
     });
     const prompt = page.getByLabel("Prompt", { exact: true });
     await prompt.fill("Generated preserved draft.");
     const microphone = page.locator(".composer-mic");
     await microphone.click();
     await expect(microphone).toHaveAttribute("aria-pressed", "true");
-    await expect.poll(() => page.evaluate(() => Number(Reflect.get(window, "generatedClipPeak")))).toBeGreaterThan(0.05);
     await expect.poll(() => sampleCount).toBeGreaterThanOrEqual(16_000);
     const bounds = await microphone.boundingBox();
     if (!bounds) throw new Error("Generated microphone button is not visible.");
@@ -341,7 +327,7 @@ test("microphone clicks record and confirm despite a legacy PTT preference; poin
   }
 });
 
-test("device selection and push-to-talk use real qualified bindings, while release before delayed admission never opens media", async () => {
+test("device selection and push-to-talk use real qualified bindings, while release before the microphone opens discards it", async () => {
   const { fixture, sdk } = await speechFixture(), app = await launch(fixture.directory);
   const original = fixture.service.controller.platform.voice.status.bind(fixture.service.controller.platform.voice);
   const gate = Promise.withResolvers<void>(); let entered = false;
@@ -385,36 +371,37 @@ test("device selection and push-to-talk use real qualified bindings, while relea
     await sdk.jobs.wait((await sdk.voice.disable(true)).id!);
 
     await page.evaluate(() => {
-      const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-      const NativeContext = AudioContext, prepared: AudioContext[] = [];
-      class ObservedContext extends NativeContext {
-        constructor(options?: AudioContextOptions) { super(options); prepared.push(this); }
-      }
-      Reflect.set(window, "AudioContext", ObservedContext);
-      Reflect.set(window, "generatedInterruptedContextStates", () => prepared.map((context) => context.state));
+      const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices), opened = Promise.withResolvers<void>(), tracks: MediaStreamTrack[] = [];
+      const settled = Promise.withResolvers<void>();
+      Reflect.set(window, "generatedOpenMicrophone", () => { opened.resolve(); return settled.promise; });
       Reflect.set(window, "generatedMediaCalls", 0);
-      navigator.mediaDevices.getUserMedia = (constraints) => { Reflect.set(window, "generatedMediaCalls", Number(Reflect.get(window, "generatedMediaCalls")) + 1); return original(constraints); };
+      Reflect.set(window, "generatedTrackStates", () => tracks.map((track) => track.readyState));
+      navigator.mediaDevices.getUserMedia = async (constraints) => {
+        Reflect.set(window, "generatedMediaCalls", Number(Reflect.get(window, "generatedMediaCalls")) + 1);
+        await opened.promise;
+        try { const stream = await original(constraints); tracks.push(...stream.getTracks()); return stream; } finally { setTimeout(() => settled.resolve(), 50); }
+      };
     });
     await sdk.jobs.wait((await sdk.voice.enable(true)).id!);
     const preparation = await sdk.voice.prepare();
     if (preparation.id) await sdk.jobs.wait(preparation.id);
-    await expect.poll(() => page.evaluate(() => {
-      const states: unknown = Reflect.get(window, "generatedInterruptedContextStates");
-      return typeof states === "function" ? states().length : 0;
-    })).toBe(1);
+    await expect(page.locator(".composer-mic")).toHaveAttribute("title", /Click to record/);
     fixture.service.controller.platform.voice.status = async () => { entered = true; await gate.promise; return original(); };
     await page.keyboard.down("Control"); await page.keyboard.down("Shift"); await page.keyboard.down("D");
     await expect.poll(() => entered).toBe(true);
+    await expect.poll(() => page.evaluate(() => Reflect.get(window, "generatedMediaCalls"))).toBe(1);
+    await expect(page.locator(".composer-mic")).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator(".composer-voice-status")).toContainText("Opening the microphone");
     await page.keyboard.up("D"); await page.keyboard.up("Shift"); await page.keyboard.up("Control");
     gate.resolve();
     await expect.poll(() => fixture.service.controller.snapshot().jobs.findLast((job) => job.kind === "voice.capture")?.status).toBe("cancelled");
     await expect(page.getByRole("alert").filter({ hasText: "before the microphone was ready" })).toBeVisible();
-    expect(await page.evaluate(() => Reflect.get(window, "generatedMediaCalls"))).toBe(0);
-    await expect.poll(() => page.evaluate(() => {
-      const states: unknown = Reflect.get(window, "generatedInterruptedContextStates");
-      if (typeof states !== "function") throw new Error("Generated interrupted context observer is missing.");
-      return states()[0];
-    })).toBe("closed");
+    expect(await page.evaluate(async () => {
+      const open: unknown = Reflect.get(window, "generatedOpenMicrophone"), states: unknown = Reflect.get(window, "generatedTrackStates");
+      if (typeof open !== "function" || typeof states !== "function") throw new Error("Generated microphone observer is missing.");
+      await open();
+      return states().includes("live");
+    }), "a microphone that opens after the release must not stay open").toBe(false);
     expect(fixture.session().draft.text).toBe(savedFirstTranscript); expect(fixture.requests.length).toBe(0);
   } finally {
     gate.resolve(); fixture.service.controller.platform.voice.status = original;
@@ -558,78 +545,48 @@ test("a cold recognizer with buffered readiness keeps the mic visible and flushe
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });
 
-test("push-to-talk onset preserves the first microphone samples through cold audio-processor startup", async () => {
-  const { fixture, sdk } = await speechFixture(["--listener-delay", "1000", "--buffered-ready"]), app = await launch(fixture.directory);
-  let samples = 0, openingSamples = 0;
-  const capture = fixture.service.controller.platform.captureVoice.bind(fixture.service.controller.platform);
-  fixture.service.controller.platform.captureVoice = async (request) => {
-    if (request.action === "append") {
-      const bytes = audioFromBase64(request.audio), values = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-      for (let offset = 0; offset < bytes.length; offset += 2) {
-        if (samples++ < 4096 && Math.abs(values.getInt16(offset, true)) > 1000) openingSamples++;
-      }
-    }
-    return capture(request);
-  };
+for (const entry of ["shortcut", "button"] as const) test(`the first and last spoken samples reach a slowly starting recognizer with the ${entry}`, async () => {
+  const log = join(tmpdir(), `moguri-generated-spoken-${randomUUID()}.pcm`);
+  const { fixture, sdk } = await speechFixture(["--listener-delay", "2000", "--buffered-ready", "--pcm-log", log]), app = await launch(fixture.directory);
+  const capture = fixture.service.controller.platform.captureVoice.bind(fixture.service.controller.platform), gate = Promise.withResolvers<void>();
+  fixture.service.controller.platform.captureVoice = async (request) => { if (request.action === "start") await gate.promise; return capture(request); };
   try {
-    const page = await app.firstWindow(), prompt = page.getByLabel("Prompt", { exact: true });
-    await expect(page.locator(".composer-mic")).toBeEnabled();
-    // The composer warms its processor as soon as dictation is ready, so the cold graph must exist from document start.
-    await page.addInitScript(() => {
-      const NativeContext = AudioContext, acquire = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-      const processor = Promise.withResolvers<void>();
-      Reflect.set(window, "generatedStartOnsetProcessor", () => processor.resolve());
-      class ColdContext extends NativeContext {
-        constructor(options?: AudioContextOptions) {
-          super(options);
-          const add = this.audioWorklet.addModule.bind(this.audioWorklet);
-          this.audioWorklet.addModule = async (...args: Parameters<Worklet["addModule"]>) => {
-            await processor.promise;
-            return add(...args);
-          };
-        }
-      }
-      Reflect.set(window, "AudioContext", ColdContext);
+    const page = await app.firstWindow(), prompt = page.getByLabel("Prompt", { exact: true }), microphone = page.locator(".composer-mic");
+    // 250 ms of loud opening speech from the moment the device opens, quiet speech, then a loud last word.
+    await page.evaluate(() => {
+      const acquire = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
       navigator.mediaDevices.getUserMedia = async (constraints) => {
-        const device = await acquire(constraints);
-        for (const track of device.getTracks()) track.stop();
-        const context = new NativeContext({ sampleRate: 48_000 }), oscillator = context.createOscillator(), gain = context.createGain();
-        const destination = context.createMediaStreamDestination();
-        oscillator.frequency.value = 440; oscillator.connect(gain); gain.connect(destination);
-        await context.resume();
-        gain.gain.setValueAtTime(0.4, context.currentTime);
-        gain.gain.setValueAtTime(0, context.currentTime + 0.25);
-        oscillator.start();
-        Reflect.set(window, "generatedCloseOnsetInput", () => context.close());
+        for (const track of (await acquire(constraints)).getTracks()) track.stop();
+        const context = new AudioContext({ sampleRate: 48_000 }), source = context.createConstantSource(), destination = context.createMediaStreamDestination();
+        source.offset.value = 0; source.connect(destination); source.start(); await context.resume();
+        source.offset.setValueAtTime(0.5, context.currentTime); source.offset.setValueAtTime(0.1, context.currentTime + 0.25);
+        Reflect.set(window, "generatedLastWord", () => source.offset.setValueAtTime(0.9, context.currentTime));
+        Reflect.set(window, "generatedCloseInput", () => context.close());
         return destination.stream;
       };
     });
-    await page.reload();
-    await expect(page.locator(".composer-mic")).toBeEnabled();
-
-    await prompt.focus(); await page.keyboard.down("Control"); await page.keyboard.down("Space");
-    await expect.poll(() => fixture.service.controller.snapshot().jobs.some((job) => job.kind === "voice.capture" && job.status === "running")).toBe(true);
-    // Keep the processor cold well past the 250 ms opening tone after the capture is admitted.
-    await page.waitForTimeout(650);
-    await page.evaluate(() => { const start: unknown = Reflect.get(window, "generatedStartOnsetProcessor"); if (typeof start === "function") start(); });
-    await expect(page.locator(".composer-mic")).toHaveAttribute("aria-pressed", "true");
-    await expect.poll(() => samples).toBeGreaterThanOrEqual(4096);
-    // A microphone opened before the processor is ready loses the whole tone. Cross-context stream plumbing alone drops
-    // 40-65 ms of it on shared CI runners, so require at least half of the 4,000 opening samples.
-    expect(openingSamples, "the opening 250 ms must not disappear while the processing graph initializes").toBeGreaterThan(2000);
-    console.log(JSON.stringify({ primitive: "generated-ptt-opening-pcm", openingSamples, firstFrameSamples: 4096,
-      sourceRate: 48_000, captureRate: 16_000, openingToneMs: 250, processorHoldMs: 650, recognizerDelayMs: 1000, modelCalls: 0 }));
-    await page.keyboard.up("Space"); await page.keyboard.up("Control");
+    await expect(microphone).toHaveAttribute("title", /Click to record/);
+    await prompt.focus();
+    if (entry === "shortcut") { await page.keyboard.down("Control"); await page.keyboard.down("Space"); } else await microphone.click();
+    await expect(microphone).toHaveAttribute("aria-pressed", "true");
+    expect(fixture.service.controller.snapshot().jobs.some((job) => job.kind === "voice.capture"), "capture must not wait for the service").toBe(false);
+    await expect(page.locator(".composer-voice-status")).toContainText("Listening. The speech model is still loading; your words are kept.");
+    await page.waitForTimeout(500);
+    await page.evaluate(() => { const speak: unknown = Reflect.get(window, "generatedLastWord"); if (typeof speak === "function") speak(); });
+    await page.waitForTimeout(200);
+    if (entry === "shortcut") { await page.keyboard.up("Space"); await page.keyboard.up("Control"); } else await microphone.click();
+    await expect(microphone).toHaveAttribute("aria-pressed", "false");
+    gate.resolve();
     await expect(prompt).toHaveValue("Generated local dictation.");
-    await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
+    const bytes = await readFile(log), levels = Array.from({ length: bytes.length / 2 }, (_, index) => bytes.readInt16LE(index * 2) / 32768);
+    const opening = levels.slice(0, 6000).filter((level) => Math.abs(level - 0.5) < 0.05).length, ending = levels.filter((level) => Math.abs(level - 0.9) < 0.05).length;
+    console.log(JSON.stringify({ primitive: "generated-dictation-edges", entry, openingMs: opening / 16, endingMs: ending / 16, totalMs: levels.length / 16, recognizerDelayMs: 2000 }));
+    expect(opening, "the opening 250 ms must arrive whole, apart from generated-stream plumbing").toBeGreaterThan(3200);
+    expect(ending, "the 200 ms before the release must arrive").toBeGreaterThan(3200);
+    await expect(page.getByRole("status").filter({ hasText: "Draft saved" })).toHaveText("Draft saved");
     expect(fixture.requests).toHaveLength(0);
-  } finally {
-    const page = await app.firstWindow();
-    await page.keyboard.up("Space"); await page.keyboard.up("Control");
-    await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
-    await page.evaluate(async () => { const close: unknown = Reflect.get(window, "generatedCloseOnsetInput"); if (typeof close === "function") await close(); });
-    await app.close(); sdk.disconnect(); await fixture.close();
-  }
+    await page.evaluate(async () => { const close: unknown = Reflect.get(window, "generatedCloseInput"); if (typeof close === "function") await close(); });
+  } finally { gate.resolve(); await app.close(); sdk.disconnect(); await fixture.close(); await rm(log, { force: true }); }
 });
 
 test("push-to-talk onset does not wait for an unrelated draft-save acknowledgement", async () => {
@@ -672,46 +629,25 @@ test("push-to-talk onset does not wait for an unrelated draft-save acknowledgeme
   }
 });
 
-test("failed onset preparation closes its exact silent context without opening a microphone or losing draft text", async () => {
+test("an unreadable microphone stream is closed with its capture and leaves the draft alone", async () => {
   const { fixture, sdk } = await speechFixture(), app = await launch(fixture.directory);
   try {
     const page = await app.firstWindow(), prompt = page.getByLabel("Prompt", { exact: true });
     await prompt.fill("Generated draft before failed startup.");
-    await sdk.jobs.wait((await sdk.voice.disable(true)).id!);
     await page.evaluate(() => {
-      const NativeContext = AudioContext, contexts: AudioContext[] = [], acquire = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-      Reflect.set(window, "generatedFailedOnsetMedia", 0);
-      class FailedContext extends NativeContext {
-        constructor(options?: AudioContextOptions) {
-          super(options); contexts.push(this);
-          this.audioWorklet.addModule = async () => { throw new Error("Generated unavailable onset processor."); };
-        }
-      }
-      Reflect.set(window, "AudioContext", FailedContext);
-      Reflect.set(window, "generatedFailedOnsetStates", () => contexts.map((context) => context.state));
-      navigator.mediaDevices.getUserMedia = (constraints) => {
-        Reflect.set(window, "generatedFailedOnsetMedia", Number(Reflect.get(window, "generatedFailedOnsetMedia")) + 1);
-        return acquire(constraints);
-      };
+      const acquire = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices), tracks: MediaStreamTrack[] = [];
+      Reflect.set(window, "MediaStreamTrackProcessor", class { constructor() { throw new Error("Generated unreadable microphone stream."); } });
+      Reflect.set(window, "generatedTrackStates", () => tracks.map((track) => track.readyState));
+      navigator.mediaDevices.getUserMedia = async (constraints) => { const stream = await acquire(constraints); tracks.push(...stream.getTracks()); return stream; };
     });
-    await sdk.jobs.wait((await sdk.voice.enable(true)).id!);
-    const contextsClosed = () => page.evaluate(() => {
-      const states: unknown = Reflect.get(window, "generatedFailedOnsetStates");
-      if (typeof states !== "function") throw new Error("Generated context ownership observer is missing.");
-      const values: string[] = states();
-      return values.length > 0 && values.every((state) => state === "closed");
-    });
-    // Press only after the re-enabled composer's warm-up has failed; an earlier press admits a capture and then cancels it.
-    await expect.poll(contextsClosed).toBe(true);
     await prompt.focus(); await page.keyboard.down("Control"); await page.keyboard.down("Space");
-    await expect(page.getByRole("alert").filter({ hasText: "Generated unavailable onset processor." })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "Generated unreadable microphone stream." })).toBeVisible();
     await page.keyboard.up("Space"); await page.keyboard.up("Control");
-    await expect.poll(contextsClosed).toBe(true);
-    expect(await page.evaluate(() => Reflect.get(window, "generatedFailedOnsetMedia"))).toBe(0);
+    expect(await page.evaluate(() => { const states: unknown = Reflect.get(window, "generatedTrackStates"); return typeof states === "function" ? states() : null; })).toEqual(["ended"]);
+    await expect.poll(() => fixture.service.controller.snapshot().jobs.some((job) => job.kind === "voice.capture" && job.status === "running")).toBe(false);
     await expect(prompt).toHaveValue("Generated draft before failed startup.");
     await expect(page.locator(".composer-mic")).toBeEnabled();
     await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
-    expect(fixture.service.controller.snapshot().jobs.filter((job) => job.kind === "voice.capture")).toHaveLength(0);
     expect(fixture.requests).toHaveLength(0);
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });

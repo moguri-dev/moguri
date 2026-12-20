@@ -5,6 +5,7 @@ import { CopyButton } from "./CopyButton.tsx";
 import { dollars } from "./BudgetControls.tsx";
 import { Alert } from "./Alert.tsx";
 import { StatusBadge } from "./StatusBadge.tsx";
+import { dayTime } from "./times.tsx";
 const RichMessage = lazy(() => import("./RichMessage.tsx"));
 
 const icons: Record<ActivityEntry["kind"], string> = {
@@ -19,8 +20,7 @@ export const activityBytes = (value: number | null): string => value === null ? 
   value < 1_000_000 ? `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value / 1000)} KB` : `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value / 1_000_000)} MB`;
 export function activityStarted(value: string | null): string {
   if (!value || !Number.isFinite(Date.parse(value))) return "Not observed";
-  const date = new Date(value);
-  return `${new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(date)} - ${new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", hour12: true }).format(date)}`;
+  return dayTime(value);
 }
 export const estimatedCost = (totals: BudgetTotals, estimate?: UsageEstimate | null): string => estimate?.estimatedCalls && estimate.estimatedUsd !== null ? `~${dollars(estimate.estimatedUsd)}` :
   estimate?.estimatedCalls && estimate.knownEstimatedUsd > 0 ? `~${dollars(estimate.knownEstimatedUsd)} known + unknown` : totals.estimatedUsd !== null ? dollars(totals.estimatedUsd) :

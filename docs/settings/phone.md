@@ -15,6 +15,19 @@ A checkbox that saves immediately. It can only turn on once at least one allowed
 login exists. Turning it off closes the listener and every phone connection;
 paired devices stay paired.
 
+## Let paired phones use session terminals
+
+A checkbox that saves immediately, off by default. A phone can open a terminal
+in a session's folder and run commands there as you, with no approval step.
+
+## Notify paired phones
+
+A checkbox that saves immediately, off by default. Sends questions, approvals,
+finished, failed and stopped turns, CI results and automation results. The
+session name and the start of the response are included only while
+**Include session title and message preview in OS banners and phone
+notifications** is on under **Notifications**.
+
 ## Allowed Tailscale logins
 
 A list whose Add and Remove save immediately. Every request must carry one of

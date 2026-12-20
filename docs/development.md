@@ -127,3 +127,12 @@ app bundle; see [third-party components](third-party.md).
 Put durable documentation under `docs/` and update the relevant setup,
 settings, architecture or protocol page in the same change. Keep the
 [README](../README.md) short and link here instead.
+
+The website's screenshots come from `tests/e2e/website-captures.spec.ts`: the
+desktop app, the terminal UI and the phone client, all showing the same invented
+project. It needs tmux (`brew install tmux`) and runs only when it has an
+absolute output directory:
+
+```sh
+MOGURI_WEBSITE_CAPTURE_DIR="$PWD/.moguri/website" npx playwright test tests/e2e/website-captures.spec.ts
+```

@@ -254,7 +254,7 @@ test("Ctrl+Space starts and finalizes generated local dictation outside the text
     await page.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", key: " ", ctrlKey: true, repeat: true })));
     await expect.poll(() => sdk.getState().snapshot?.jobs.findLast((job) => job.kind === "voice.capture")?.status).toBe("running");
     await page.keyboard.up("Space"); await page.keyboard.up("Control");
-    await expect(page.getByRole("status").filter({ hasText: "Flushing the original local audio buffer" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Writing down the last words" })).toBeVisible();
     await expect.poll(() => existsSync(marker)).toBe(true);
     await page.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", key: " ", ctrlKey: true, repeat: true })));
     await expect.poll(() => sdk.getState().snapshot?.jobs.findLast((job) => job.kind === "voice.capture")?.status).toBe("completed");

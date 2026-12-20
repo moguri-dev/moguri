@@ -62,7 +62,7 @@ export async function openUsageDetails(page: Page) {
   }
   await page.getByRole("navigation", { name: "Dashboard pages", exact: true }).getByRole("button", { name: "Usage & cost", exact: true }).click();
   const details = page.getByRole("region", { name: "Profile usage dashboard", exact: true });
-  if (!await details.isVisible()) await page.getByText("Detailed accounting and original records", { exact: true }).click();
+  if (!await details.isVisible()) await page.getByText("All calls and filters", { exact: true }).click();
   await expect(details).toBeVisible();
 }
 

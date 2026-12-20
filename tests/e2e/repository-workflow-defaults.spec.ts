@@ -44,6 +44,10 @@ test("repository trust is an explicit keyboard-usable baseline decision, indepen
     await expect(panel).toContainText("Not trusted.");
     await page.getByLabel("Default pull request workflow", { exact: true }).selectOption("none");
     await expect.poll(() => sdk.getState().snapshot?.projectConfigurations.find((configuration) => configuration.projectId === f.session().projectId)?.values.repo.pullRequests).toBe("none");
+    const push = page.getByLabel("Push method for this project", { exact: true });
+    const saved = () => sdk.getState().snapshot?.projectConfigurations.find((configuration) => configuration.projectId === f.session().projectId)?.values.repo.pushMethod;
+    await expect(push).toHaveValue(""); await push.selectOption("https"); await expect.poll(saved).toBe("https");
+    await expect(push).toBeEnabled(); await push.selectOption(""); await expect.poll(saved).toBeUndefined();
     await expect(page.locator(".settings-toolbar").getByRole("status")).toHaveText("Saved");
     expect(await readFile(join(f.project, "generated-existing.sh"), "utf8")).toBe("printf GENERATED_EXISTING\n");
     expect(f.requests).toHaveLength(0);

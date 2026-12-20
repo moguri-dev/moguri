@@ -877,6 +877,43 @@ stages may be reused; failed/rolled-back stages cannot be restored or transferre
 by scheduling. Disabled managed preparation remains a visible setup gate, never
 a base-checkout fallback.
 
+## Waits, timers and the clock
+
+Ask the agent to continue when CI is done, when a release is out or at a later
+time, for example "in 2 hours" or "tomorrow at 9". It registers a wait and ends
+its turn. You can also set one yourself:
+
+| Command | What it does |
+| --- | --- |
+| `/waits checks [PR, SHA or link] [note]` | Waits for CI. Without a target it uses the chat's pull request, then its branch. |
+| `/waits run ID or link [note]` | Waits for one workflow run. |
+| `/waits release [tag or link] [note]` | Waits for that release, or for the next one. |
+| `/timer 2h check the deploy` | Resumes the chat then. Also `90m`, `tomorrow 9:00`, `fri 18:30` and `2026-12-20 09:00`. |
+| `/waits` and `/waits cancel ID` | Lists this chat's waits, or cancels one. |
+
+**Automations / Waiting** lists the waits of every chat, with the last five that
+ended. A wait also shows in its own chat. Both have **Open on GitHub** and
+**Cancel**. **Stop** and archiving a chat end its waits.
+
+When a wait ends, the chat continues with what GitHub reported: each check by
+name, conclusion and link. Failed, cancelled, skipped, timed out and "no checks
+found" are told apart. If GitHub cannot be read, the wait says so and tries
+again; it never counts as a pass. By default a wait gives up after 6 hours, or
+24 hours for a release, and says that no result is known.
+
+Waiting for GitHub works in Local chats. It uses the GitHub CLI account that the
+pull request view uses for the chat's own repositories, and public reads for any
+other. Timers work in every chat. A timer can also run a script of a trusted
+repository, under the chat's permissions at that time.
+
+Moguri must be running. A timer that came due while the Mac slept or Moguri was
+closed fires once afterwards and says it is late.
+
+**Settings / Interface / Appearance / Clock** switches between the 12-hour
+(default) and 24-hour clock, for the app and for the time each prompt gives the
+model. `/clock 24h` does the same. Chat messages show their time, and their day
+too after 24 hours.
+
 ## Automations: recurring schedules and workflows
 
 Protocol 115 adds automations ([contract](architecture/automations.md)). An
@@ -927,6 +964,10 @@ entries with `moguri inbox list` and `/inbox`.
 
 ## About Moguri
 
+Click the Moguri logo at the top left for the app, TUI and CLI, SDK and protocol
+versions and the update state. A downloaded update is highlighted there with the
+same **Install update** steps as in Settings, also after you snoozed it.
+
 **Settings / About** lists the installed Moguri desktop, the bundled
 `@moguri-dev/tui` and the `@moguri-dev/sdk` it uses, each with its exact
 version and full Git commit, plus the protocol, Electron, Chromium, Node.js and
@@ -937,6 +978,31 @@ same details, and `moguri about` prints them from the command line.
 Installing or updating the app also updates the `moguri` command and TUI it
 bundles, and that command's `moguri --version` prints the app's version. Only a
 standalone TUI (npm or Homebrew) has its own version.
+
+## Plan usage
+
+The circle next to the profile name shows how much is left of the subscriptions
+you're signed in to: Claude, Codex, Antigravity, Gemini CLI, GitHub Copilot and
+ChatGPT. It is hidden without one; an API key has no plan limit.
+
+- With one known plan it follows that plan's most used limit. With several it is
+  their average, each counted the same, and labelled an estimate: using half of
+  one of two plans takes off a quarter.
+- A plan that reports nothing is left out and counted in the label, for example
+  "50% left, 1 of 2 plans reported". A dashed circle means nothing is known.
+- Click it for each plan's 5-hour, weekly and per-model limits, reset times, when
+  each value was reported and where it comes from.
+- **Warn when a limit reaches** sets when the circle and the limit turn yellow
+  (80% unless changed).
+
+Codex is read when Codex Agent connects and when you open or refresh the details.
+Claude Code reports only while Claude Agent works, often without a percentage.
+Antigravity CLI 1.5.31 or newer gives a text report, shown as it is. Gemini CLI,
+GitHub Copilot and ChatGPT report no limits to Moguri. The numbers are the
+providers' own, not Moguri's cost estimates.
+
+Type `/usage` in any chat or the TUI for the same report, and `/usage warn 90` to
+change the warning.
 
 ## Dependency update roundups
 
@@ -1038,8 +1104,14 @@ publishes it to your tailnet over HTTPS.
 - **TUI and slash:** `/phone`, `/phone allow LOGIN`, `/phone on|off`,
   `/phone pair` and `/phone revoke DEVICE_ID`.
 
-A paired phone can only send the gateway's allowed command types (prompts,
-approvals, answers, stop), and every request must come through Tailscale Serve
+A phone can also search, filter and sort sessions, and show a chat's changes,
+files, plan, pull request (checks, reviews and merge), GitHub items, side chat
+and tour. It can pair with several computers: in the Android app, open
+**Computers** to add, rename, switch or remove one. Removing one erases its data
+from the phone only, so also click **Unpair** on that computer. The browser pane
+isn't available on a phone.
+
+A paired phone can only send the gateway's allowed command types, and every request must come through Tailscale Serve
 with the allowed login and the device's token. The installed app serves the
 client from `Contents/Resources/moguri-phone`; `npm run desktop` and
 `npm start` point the service at `node_modules/@moguri-dev/mobile-client/dist`
@@ -1052,8 +1124,12 @@ Two more switches on the same page are off until you turn them on:
   approval step) and read their output. It can also read the commands an agent
   ran and their output. No other folder, no project scripts.
 - **Notify paired phones.** A phone is told when a session needs input,
-  finishes or fails. The message carries only that kind and the session's ID:
-  never a title, prompt, path or output. Each phone then turns notifications on
+  finishes, fails or is stopped, and about CI and automation results. The title
+  is the session name and the text is the start of the response, but only while
+  **Settings / Interface / Notifications** includes message previews; otherwise
+  a fixed sentence is sent. A phone that hides sensitive content on its lock
+  screen shows the fixed sentence there. Messages raised while the phone was
+  away arrive when it reconnects. Each phone then turns notifications on
   for itself. Browsers get them through Web Push (their vendor's push service
   sees that a message was sent, not what it means); the Android app keeps its
   own connection to the gateway and uses no push service.
@@ -1131,6 +1207,9 @@ button, name the filter and **Save**. The dropdown is searchable: type to
 narrow, press Enter or click to apply. A filter holds the search words, the
 status filters and the order, as one line such as
 `parser status:progress order:newest`. Filters are saved in the profile.
+The three-dot menu on each filter has **Rename**, **Edit** and **Remove**. Edit
+applies the filter; change the search, statuses or order, then **Save**. Renaming
+and editing keep the same filter. Remove happens at once and offers **Undo**.
 
 **Video attachments** (**Settings > Sessions > Video attachments**). Attach a
 video like any file. Every model gets it as frames sampled at 5 per second by
@@ -1622,8 +1701,9 @@ An expanded project or group with nothing in it shows **No sessions**.
 Edge drops continue to reorder projects.
 
 Folder tools explicitly select a captured repository by ID or original name.
-Files, Code change and Terminal have repository pickers; no first member,
-common-parent directory or HOME console is substituted. Folder sessions are
+Files, Code change and Terminal have repository pickers that share one choice
+per chat until Moguri closes; no first member, common-parent directory or HOME
+console is substituted. Folder sessions are
 currently Local-only. PR, Work item and workspace plan files remain
 single-repository surfaces: open them from an individual member project's chat.
 The folder's Plan panel still shows its own explicit model task checklist.
@@ -1903,7 +1983,7 @@ profile's encrypted event history. The TUI and CLI use
 upgrades in place.
 
 Protocol 59 adds the [workspace experience and skill gateway](architecture/workspace-experience.md).
-The left sidebar has **New**, Dashboard, Suggestions and Automations.
+The left sidebar has **New**, Dashboard, Inbox, Automations, Capabilities and Artifacts.
 **Code change** and **Work item** belong to the right rail and follow
 the selected session, with the protocol-61 GitHub workflows described above.
 Automations later gained one-time scheduled prompts and, at protocol 115,
@@ -1947,13 +2027,8 @@ MCP tools `moguri_find_skills` / `moguri_read_skill`. The existing `moguri mcp
 `use_skill` discovers configured sources on qualified Local turns; loading
 guidance never installs or enables a capability.
 
-**Suggestions** starts with profile-wide local usage-gap checks and bounded
-prior prompts, without creating a hidden chat or calling a model. Optionally
-select a chat to narrow the scope. Review the exact usage gaps, excerpts and
-selected model before generation; configuration proposals still need a separate
-actual-user decision. `/suggestions` defaults to the current project's scope;
-`/suggestions session` preserves the explicit alias and `/suggestions all`
-requests the wider review.
+**Review my past prompts** is in a new Ask Moguri chat, and `/suggestions` opens
+it from any chat. See [below](#project-free-chats-past-prompts-and-ask-moguri).
 
 **Dashboard** has My work and Dependencies queues and Overview, Usage & cost,
 Tools & MCP, Velocity and Live insight pages that share one range and project
@@ -1963,18 +2038,22 @@ trend and the most expensive sessions, projects and models, failing tools and
 MCP servers and slowest first-output models. **Usage & cost** keeps project/model
 breakdowns and detailed accounting behind a disclosure; **Tools & MCP** lists
 tool and MCP outcomes by failures. Each page has one "About these numbers"
-button for accuracy notes. **My work / Active
-sessions** puts current running, waiting and stopping sessions first, with
-questions/approvals ahead of other work. Each session shows its actual project
-or project-free scope and Env. Click or keyboard-activate a session to open that
-exact conversation, preserving saved drafts without sending held prompts,
-answering questions or resuming work. Held queues alone are not active sessions.
-Connection loss explicitly marks activity last-observed and disables these
-navigation controls; missing data is not an empty activity list. The
-initial window is seven UTC days, with 30/60/90-day presets and custom inclusive
-dates initialized to the trailing year. The project filter applies to current
-activity, but its date range never hides active sessions. My work includes
-current open sessions even when older than the selected range. Velocity reports observed completed
+button for accuracy notes.
+
+**My work** starts with **Needs attention**: chats that wait for an answer or an
+approval, then failures you haven't opened yet. **Active sessions** lists the
+other running work. Choose a session to open it; saved drafts stay, and nothing
+is sent or answered. **Usage** shows sessions in progress and completed, the
+estimated spend and the reported tokens, followed by GitHub and the projects.
+The project filter applies to all of it; the date range never hides current
+sessions. The range starts at seven UTC days, with 30, 60 and 90 days and custom
+dates.
+
+Each part loads on its own and says when it was last updated. If one can't
+update, it keeps showing its last data with that time, says why and offers
+**Retry**; Moguri also tries again by itself. Without a connection to the service
+the last known data stays visible, marked as such, and sessions can't be opened.
+Velocity reports observed completed
 agent turns, timing and user interventions against the previous equal window,
 not invented time savings or a proven productivity increase. Unknown tokens,
 unpriced calls and invoices stay distinct. CLI/TUI share
@@ -1991,48 +2070,32 @@ on restart; nothing is saved or exported. `moguri dashboard analytics
 
 ## Unified My Work
 
-**Dashboard / My work / GitHub attention** aggregates PRs, outstanding review
-requests, failed/cancelled/timed-out CI and unresolved/outdated review threads
-for explicitly configured repos/accounts. The active-session dashboard and
-Usage/Cost/Velocity pages are preserved. This is protocol95, not a new recurring
-scheduler or completion of the wider roadmap.
+**Dashboard / My work / GitHub** shows the open PRs, review requests, failed CI and
+unresolved review threads of the repositories you add.
 
-Open **Configured repositories**, choose an actual project and optional Local
-worktree, then **Review inbox source**. Review its canonical root/upstream and
-numeric controller `gh` account before **Confirm read-only source**. Sources
-start empty; Moguri never scans unconfigured repositories, logs in, switches
-accounts or borrows Copilot/updater/SSH credentials. The displayed boundary is
-the Local controller's explicitly selected GitHub CLI account, not Remote or
-Sandbox execution. Inactive/revoked accounts are failed sources, not empty repos.
-Changed root/upstream/account/policy requires a new review.
+Open **Add a repository** (later **Repositories**), choose a project and optionally
+a worktree, then **Review**. Check the folder, the repository and the `gh` account,
+then **Add repository**. Moguri only reads the repositories you add, with the
+GitHub CLI account of this computer. It never signs in, switches accounts or uses
+other credentials. An inactive or revoked account is shown as a failure, not as an
+empty repository. A changed folder, upstream, account or policy needs a new review.
 
-**Refresh configured repos** is an explicit retained read. Repository/account,
-category, PR state, freshness and text filters deduplicate each canonical PR
-while retaining separate original associations. **Reload retained view** and
-opening a PR only read retained state; neither starts/restarts a CI watch.
-Review requests come from actual User, Team, Bot, Mannequin and EnterpriseTeam
-objects; membership is not guessed. Comments never substitute for unresolved
-thread state. Complete observations older than five minutes are stale, and
-missing/partial pages or failed reads cannot become a clean inbox or passing CI.
-No checks, unknown conclusions and running/queued checks remain distinct.
-Original startup/billing/runner annotations remain inspectable even without logs.
+**Refresh** reads GitHub once; nothing is checked on a schedule. The section says
+when it was last checked and lists every repository that is out of date (older than
+five minutes), incomplete or not checked yet. Missing data never counts as "no
+work" or as passing CI. **Show** and the search are always visible; repository,
+account, state and last check are under **More filters**. A PR found through several
+accounts is listed once.
 
-**Stop inbox refresh** cancels only its owned readers. Earlier evidence survives
-provider outages, source changes, cancellation and restart without replay.
-An unconfirmed original reader needs a separate exact inspection before a new
-overlapping refresh. **I inspected this original partial refresh** acknowledges
-only inspection; the original remains partial and cleanup stays unconfirmed.
-It never cancels another CI watch, reruns CI or grants permission.
+**Stop** ends only this refresh and keeps what was already read. If Moguri can't
+confirm that a refresh stopped, **Allow a new refresh** lets you start another one.
+It doesn't cancel CI or grant anything.
 
-**Inspect** opens original PR/head/check/review/thread evidence and canonical
-links. Opening an exact related session does not send a prompt, answer a
-question or approve a tool. **Review scoped follow-up** selects its actual
-account/root and rereads the complete source; **Confirm idle follow-up session**
-creates an unsent draft under normal project controls/permissions without
-changing the checkout. Comments, thread resolution, requests for changes,
-push and merge still require their own authorization.
-**Mark inbox item read** is notification read acknowledgement, not resolution.
-Existing sound/banner/privacy preferences apply to source-bound inbox attention.
+Choose a PR to see its description, checks, reviews and threads. **Start a
+session…** reads the PR again and, after **Create session**, makes a chat with an
+unsent draft under the project's usual permissions. Comments, reviews, pushes and
+merges still need their own approval. **Mark as read** only clears the
+notification.
 
 ```sh
 moguri my-work source PROJECT_ID
@@ -2494,8 +2557,8 @@ Known policy explanations offer **Open ... policy** to the exact Settings
 section. Keyboard users can activate the hint, Tab/Shift+Tab out, or press
 Escape. Links never change policy or discard an unsaved settings/budget edit.
 
-The scrollable left resources are **Dashboard, Suggestions, Automations**.
-Artifacts, Candidates and Sandbox live in Settings. For project and project-group
+The left resources are **Dashboard, Inbox, Automations, Capabilities,
+Artifacts**. Retained documents, Candidates and Sandbox live in Settings. For project and project-group
 sessions the right rail contains **Terminal, Browser, Insights, Code change,
 Files, Plan, Side chat, Work item**, in that order. Project-free chats show only
 **Terminal, Browser, Insights, Plan, Side chat**. Global views are not duplicated
@@ -2692,6 +2755,14 @@ licenses remain unset. Five project workflow overrides live in the project's
 settings; an explicit empty override disables that inherited field. All
 guidance enters future recorded prompts, never grants permissions or rewrites
 an in-flight turn.
+
+**Instructions / User guidance / Instructions from Git** keeps
+`~/.moguri/AGENTS.md` equal to one file of a Git repository (default branch and
+`AGENTS.md` unless you choose others). It applies to all profiles, projects and
+project-free Local chats. Moguri checks at start, every 30 minutes and on
+**Check now**, using your own Git credentials. When you are offline or the file
+can't be read, the last copy stays in use and the reason is shown. Text you
+wrote there yourself is kept as `AGENTS.backup-<time>.md` before it is replaced.
 
 **Appearance** offers Moguri, Ocean, Orchid and Custom palettes in dark/light
 modes. Each custom element color saves when you pick it and is validated with
@@ -2908,8 +2979,8 @@ Stainless too and fail before launching if it is not ready (D61). TUI:
 `npm run build && npm run spike:stainless` (headless only, no window or model).
 See the [Stainless contract](architecture/stainless.md).
 
-Protocol 44 introduced these interaction changes. Protocol 60 leaves Dashboard,
-Suggestions and Automations in the left sidebar, removing Global Terminal;
+Protocol 44 introduced these interaction changes. Protocol 60 removed Global
+Terminal from the left sidebar;
 Artifacts/Candidates/Sandbox are Settings sections. The right rail is reserved
 for Terminal, Browser, Insights, Code change, Files, Plan, Side chat and Work
 item; project-free chats keep only Terminal, Browser, Insights, Plan and Side
@@ -2953,6 +3024,38 @@ attaches its content after source/destination review; it does not reparent,
 resume or otherwise control that session. **Do not ask me again** suppresses
 future session-attachment dialogs only. Source/digest, profile, destination and
 draft-revision checks remain enforced.
+
+A chip appears as soon as you choose something to attach, and its content loads
+in the background. You can keep typing, attach something else or cancel it with
+the chip's **x**. Choosing the same thing again while it loads, or when its
+content hasn't changed, does nothing; if the source changed, the newer content
+takes its place. A message waits for its pending attachments before it is sent,
+and one that can't be attached says why. An edit to the same draft in another
+window is still reported and never overwritten.
+
+The visible response has a budget of 100 ms and an ordinary finished attachment
+500 ms. `tests/e2e/attachment-captures.spec.ts` enforces both for sessions, and
+the SDK's `attachment-captures` tests cover the other kinds, with 1,500 ms for
+PDF, Word and Excel files. Network time and the time you spend reviewing are not
+counted.
+
+### Image copy and mark up
+
+Click an image in the composer, a sent message, a reply or Artifacts to open it.
+**Copy image** puts the image itself on the clipboard as a PNG.
+
+An image in a draft or in a queued message you are editing also has **Mark up**:
+
+- Draw with the pen or the arrow, in black or white. **Undo** (Cmd/Ctrl+Z)
+  removes the last mark.
+- With the keyboard, focus the image, move with the arrow keys (Shift moves
+  further), press Space to start a mark and Space again to finish it.
+- **Save** replaces that attachment, under the same image checks and size limits
+  as any other image. The original file is never changed.
+- **Cancel**, Escape and closing the viewer ask before they discard a drawing.
+  Closing the window saves it.
+
+Sent images can be copied but not changed.
 
 ### Image preview display qualification
 
@@ -3105,7 +3208,7 @@ the [scoped host override](sdk.md#shared-interaction-apis) is documented separat
 
 Protocol/database **43** introduced the 0.30.0-alpha.1 document slice. It extends the existing
 attachment pipeline with validated PDF, Word `.docx` and Excel `.xlsx` snapshots.
-Desktop **Attach > Local file** shows local extraction, exact cancellation,
+Desktop **Attach > Local file** shows a pending chip you can cancel,
 ready/limited chips and bounded previews/search. **Local file** also accepts
 source files such as `.java`; file/clipboard images keep their existing behavior.
 Use the picker for documents rather than pasting an Office clipboard file.
@@ -4495,7 +4598,7 @@ reconciliation may retain known written bytes without promoting the original
 partial turn to success. Committed snapshots survive session deletion with
 actual Remote boundary/frame provenance.
 
-## Project-free chats, suggestions and ask Moguri
+## Project-free chats, past prompts and ask Moguri
 
 Desktop uses one **New** button. Choose **New chat** for a project-free
 conversation, an existing project for a new session there, **Import local
@@ -4564,12 +4667,13 @@ TUI: `/clone {"repository":"URL","path":"/absolute/new-folder"} confirm-clone`,
 then `/result JOB_ID` after the capability job completes. Existing local folders
 can also be registered with `moguri project add /absolute/folder`.
 
-`/suggestions` opens a local preview of earlier user prompts, with repeated
-phrase hints and source excerpts. A project chat reads only that project;
-a project-free chat reads only prior project-free chats. The **Include all
-projects** choice, or `/suggestions all`, explicitly previews a wider scope.
-The preview makes no model call. Select a model, review the exact sources and
-approve generation to create an ordinary accounted, cancellable settings chat.
+**Review my past prompts** shows what a model would read before it reads
+anything: your earlier prompts, guidance you repeat and setup notes. Choose all
+projects, one project or chats without a project, then agree to send that list
+and choose **Start review**. It opens an ordinary settings chat, and every
+change it proposes waits for your review. **Propose instruction** turns guidance
+you repeat into a proposal without a model. `/suggestions` opens the same dialog
+for the current project, and `/suggestions all` for everything.
 In TUI use the displayed `/suggestions run DIGEST` or `run-all DIGEST`.
 Changing sources requires fresh review. Control/subagent conversations are
 excluded; content is bounded to 12 sessions, eight prompts each, 4,000 Unicode
@@ -4583,6 +4687,34 @@ builds use `dist/moguri-reference` from `npm run build`; set
 `MOGURI_REFERENCE_DIR` to point somewhere else. When the selected chat goes
 away and only Kanban or archived chats remain, the desktop opens one new Ask
 Moguri chat instead of falling back to a project's Kanban board.
+
+Ask Moguri can also find out why something doesn't work. It reads redacted facts
+about this installation: versions, service and store health, failures of the last
+7 days by code, queues, providers and what is set up. It never sees chat text,
+prompts, file contents, paths, or account and repository names, unless you put
+them in the chat. These chats are read-only.
+
+If it looks like a bug in Moguri, it drafts a report in the chat. Private values
+it recognizes are already replaced. Edit the title, text and repository, then
+choose **Open on GitHub** for a prefilled new issue in your browser, or copy the
+text. Nothing is posted until you submit it on GitHub.
+
+## How agents push
+
+**Settings / Integrations / GitHub / Git pushes** chooses how every push leaves
+your Mac:
+
+- **Git over SSH** (default) uses the SSH keys Git already uses.
+- **Git over HTTPS** uses Git's own credential helper.
+- **GitHub CLI (gh)** pushes over HTTPS with the account you signed in to with `gh`.
+
+A project can choose its own under **Settings / Project**. Moguri applies the
+choice to each push and doesn't change the repository's configuration. If the
+method isn't set up, the push stops and says what is missing; it never tries
+another one. Projects that already pushed over HTTPS when you upgraded keep
+HTTPS as their own choice, so they go on working. New projects follow the
+global setting. It doesn't change how Moguri clones: the repository picker fills
+in the SSH address.
 
 `/meta [REQUEST]` and `/metachat [REQUEST]` let you discuss
 Moguri configuration. Each opens its own top-level chat, not a child of the
@@ -4701,6 +4833,16 @@ create a real menu-bar item. Its menu lists open chats grouped by project with
 Session, New Chat, New Project, Open Moguri (Shift+Cmd+O from any app; change it
 in **Settings / Interface / Keyboard shortcuts**), Settings and Quit.
 
+**Settings / General / Settings file** shows `~/.moguri/settings.json`, where
+Moguri saves every setting of every profile as you change it. After a clean
+install Moguri restores that file on its first start; for a new Mac, copy it to
+`~/.moguri` first. **Export** saves a copy anywhere and **Import** replaces the
+settings of the profiles in a file after you review them. API keys, sign-ins,
+phone pairings and the virtual disk are not in the file, and the section lists
+what is left to do after a restore. Projects whose folder isn't on this Mac yet
+get their settings back when you add them. A Moguri started with its own
+`MOGURI_STATE_DIR` leaves `~/.moguri` alone.
+
 **Settings / General / GitHub updates** checks the upstream Moguri release
 repository (`moguri-dev/moguri`, formerly `mbianchidev/moguri`). Without a saved token it reads public releases anonymously, contacting
 only `api.github.com` and GitHub's release download host. The optional token is
@@ -4804,8 +4946,9 @@ backup instead of deleting state or forcing a stale writer.
 worktrees on a fixed-size macOS disk image that Moguri creates and mounts under
 its resource folder with `hdiutil`; no root is needed. When it fills, Moguri
 removes the oldest archived worktrees that are clean and fully pushed, then
-pauses work on the disk until there's room. While it's on, Settings and the
-sidebar show a live usage bar and the TUI status line shows its usage. CLI `storage disk status`,
+pauses work on the disk until there's room. While it's on, Settings and a thin
+line below the sidebar's profile button show its live usage, and the TUI status
+line shows it too. Click the line to open these settings. CLI `storage disk status`,
 `storage disk size GB` and `storage disk off`, and TUI `/runtime disk`,
 `/runtime disk-size GB` and `/runtime disk-off`, use the same SDK calls. The
 disk stays mounted while the service is stopped; eject it from Finder only
@@ -4860,10 +5003,14 @@ TUI `/notification-sounds` inspects/removes metadata without terminal playback.
 
 The navigation toolbar starts with **Search**, **Filter** and **Order** icons,
 not a persistent search field. Search opens and focuses the field; Escape clears
-it, then Escape again closes it and returns focus to the icon. Filter supports
-Finished, Error, Needs attention and In progress. Multiple statuses combine;
-nonmatching ancestors remain labeled context so child chats stay reachable.
-Held/idle/stopped work is not silently called successful or running.
+it, then Escape again closes it and returns focus to the icon. Filter offers the
+SDK's statuses: Finished, Error, Needs attention, In progress, Stopped, Queued,
+Idle, Draft and New chat. Queued also finds chats with prompts waiting in their
+queue. Draft finds chats with unsent text or attachments, whatever their status;
+drafts are saved with the chat, so this works across windows and after a restart.
+New chat finds chats nobody used yet. Archived sessions have their own tab and
+match no status. Multiple statuses combine; nonmatching ancestors remain labeled
+context so child chats stay reachable.
 
 Order offers **Newest prompt first** and **Oldest prompt first** using each
 chat's latest sent prompt, not a streaming answer, rename or saved draft.
@@ -4964,7 +5111,13 @@ apply. Artifacts remain in Settings / Artifacts.
 
 **Code change** shows the linked pull request when one exists. Otherwise it
 shows the bound workspace changes (or the SendBox stage for Sandbox sessions),
-with **Link or open a pull request** below. Project groups require explicit
+with **Link or open a pull request** below. **Detach PR** takes the shown pull
+request off the chat; nothing changes on GitHub, in Git or in the worktree. It
+stays off until you link it again, and the chat's branch can still get a new
+pull request. **Detach pull requests when they merge**, next to it and in
+**Settings / Integrations / GitHub**, does this for every linked pull request
+once it merges. It is off by default, and pull requests that had already merged
+stay. Project groups require explicit
 repository selection for changes and have no PR association. The separate
 Changes panel was removed; saved layouts and `/diff` open Code change instead.
 
@@ -5397,18 +5550,25 @@ and audio fingerprints do not enter durable events, command receipts or model
 context. Private crash staging is removed before another capture; unknown or
 changed staging entries are retained and block capture with a diagnostic.
 
-**Hold Ctrl+Space, wait for Recording, speak, release.** Recognized words
+**Hold Ctrl+Space, speak once the composer says Listening, release.** Recognized words
 appear directly in the owning main or side-chat textbox. Finish flushes the
 original buffer and replaces its provisional text once; it never sends a chat
 message. **Hold shortcut to talk** is on by default; unchecking it explicitly
 selects tap-to-start/tap-to-finish for the shortcut only.
 Terminals, dialogs and unrelated composers do not acquire its capture.
 Voice/Accessibility settings share an editable shortcut.
-Recording no longer waits for an unrelated draft-save acknowledgement or an
-extra SDK conversation refresh. Its input-free audio processor and local
-recognizer prepare in advance while voice is enabled, before live microphone
-capture, and connect immediately so
-the opening audio is not lost during worklet startup or permission-release IPC.
+The microphone opens with the keypress or click. It does not wait for the local
+service, the speech model or a draft save: audio is kept in order in the app and
+handed over once they are ready (D106). **Listening** appears only when the
+first real microphone audio has arrived. After the release the microphone stays
+open for about 0.2 seconds so the last word is complete, then it closes.
+Audio is read without echo cancellation, noise suppression or automatic gain,
+which are made for calls and can swallow quiet first words.
+The time the device itself needs to open cannot be recovered, and it is longer
+for Bluetooth headsets. Only a microphone that is already open closes that gap,
+so it stays the separate opt-in described below.
+The speech model loads in advance and stays loaded after a cancelled dictation
+or one without words.
 The dictation feature defaults on, preserving explicit saved off choices. No
 microphone opens or model weights download merely because it is enabled.
 No microphone standby is implicit. **Prepare microphone while a composer
@@ -5422,11 +5582,8 @@ cancellation close standby. First-time OS authorization still requires the user;
 recording highlight if permission or device startup is pending. Standby marks
 the microphone icon/accessible description instead of repeating an armed
 notice in every chat.
-Already acquired physical capture is now distinct from its readiness
-acknowledgement. Releasing while that acknowledgement is pending flushes the
-actual opening PCM and final transcript rather than discarding words. Partial
-text can update while readiness settles. Releasing before hardware exists
-still cannot recover uncaptured speech or start a late microphone. Streaming
+Releasing before the microphone has opened discards the attempt and says so.
+Streaming
 dictation does not create a WAV file; its owned buffers are wiped. Batch WAV
 spools remain transient and are removed after use, with failed cleanup retained
 explicitly.
@@ -5445,8 +5602,7 @@ exact authenticated local listener instead of waiting for that log to flush.
 Capture errors retain the original recognizer diagnostic rather than a second
 misleading missing-capture message. Use matching current clients/service
 for this repair; upgrading preserves existing history and model preferences.
-Releasing before admission never opens a late microphone and explains why no
-audio was captured, instead of silently returning to idle. A genuinely empty
+A genuinely empty
 recognition result remains an explicit error and preserves the existing draft;
 it is never replaced with invented text or a cloud/backend retry.
 Repeated keydown and stop requests do not duplicate frames or finalization.

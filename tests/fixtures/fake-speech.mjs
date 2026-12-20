@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { appendFileSync, writeFileSync } from "node:fs";
 const marker = process.argv.indexOf("--started-marker");
 const ready = () => {
   if (marker >= 0) writeFileSync(process.argv[marker + 1], String(process.pid));
@@ -47,6 +47,7 @@ if (process.argv.includes("--unconfirmed-output")) {
       connection.send(JSON.stringify({ type: "session.created", session: { sample_rate: 16000, input_audio_format: "pcm16" } }));
       connection.on("message", (data, binary) => {
         if (binary) {
+          if (process.argv.includes("--pcm-log")) appendFileSync(argument("--pcm-log"), data);
           frames++;
           if (transcript && frames <= 2) connection.send(JSON.stringify({ type: "conversation.item.input_audio_transcription.delta", delta: frames === 1 ? "Generated " : "local " }));
           return;

@@ -34,6 +34,10 @@ test("the automatic-check flag saves, and an explicit hidden check stages a publ
     await expect(page.getByRole("tooltip")).toContainText("This development build can check for and download updates, but it can't install them.");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: "Restart to install verified update", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "About Moguri", exact: true }).click();
+    const banner = page.getByRole("dialog", { name: "About Moguri", exact: true }).locator('.update-actions[data-update-status="ready"]');
+    await expect(banner.getByRole("status")).toContainText("is downloaded and verified.");
+    await page.keyboard.press("Escape");
     expect(values.size).toBe(0); expect(feed.requests.every((request) => request.authorization === null)).toBe(true);
     expect(fixture.requests.length).toBe(0); expect(failures).toEqual([]);
   } finally { await app.close(); sdk.disconnect(); await service.close(); await fixture.close(); }

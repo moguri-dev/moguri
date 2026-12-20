@@ -44,6 +44,16 @@ test("Dependencies sets up a roundup from explicit My Work sources, groups bot P
     await expect(group).toContainText(`${f.first.repository}#21`);
     await expect(roundup).not.toContainText(`${f.first.repository}#11`);
     expect(f.calls.filter((call) => call.method !== "GET" && call.path !== "graphql")).toHaveLength(0);
+    // A filter that can't be answered shows no results of another filter, and its controls stay usable.
+    await page.evaluate(() => {
+      const original = window.fetch; document.documentElement.dataset.generatedFailure = "true";
+      window.fetch = (input, init) => document.documentElement.dataset.generatedFailure && String(init?.body ?? "").includes('"breaking":true') ?
+        Promise.reject(new TypeError("Generated failure.")) : original(input, init);
+    });
+    const breaking = roundup.getByLabel("Likely breaking only");
+    await breaking.check(); await expect(roundup.getByRole("alert")).toContainText("Couldn't update."); await expect(group).toHaveCount(0);
+    await page.evaluate(() => { delete document.documentElement.dataset.generatedFailure; });
+    await breaking.uncheck(); await expect(group).toContainText("Security reported"); await expect(roundup.getByRole("alert")).toHaveCount(0);
     await group.getByRole("button", { name: "Open in My Work", exact: true }).click();
     const detail = page.getByRole("region", { name: "My Work item details", exact: true });
     await expect(detail).toContainText(`${f.first.repository}#21`);

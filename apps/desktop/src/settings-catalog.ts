@@ -4,7 +4,7 @@ import { fuzzyMatch } from "@moguri-dev/sdk";
 // of its items as sections. Item ids are stable deep-link targets: openSettings, policy hints and restored layouts scroll to an item.
 export const SETTINGS_GROUPS = [
   { label: "General", items: [
-    { id: "general", label: "General", keywords: "profiles create rename color accounts application menu bar automatic updates restart OpenTelemetry OTLP collector metadata export sampling", aliases: ["your name getting started onboarding setup"] },
+    { id: "general", label: "General", keywords: "profiles create rename color accounts application menu bar automatic updates restart OpenTelemetry OTLP collector metadata export sampling", aliases: ["your name getting started onboarding setup", "settings.json file export import backup reinstall new laptop"] },
     { id: "repositories", label: "Repositories", keywords: "bulk multiple import clone URL list bullet parent destination remote move organization", aliases: ["workspace folder sync trust"] },
     { id: "project", label: "Project", keywords: "Kanban board cards continue work show hide GitHub issues PR Linear folder upstream remote repository documentation merge conflicts CI planning debugging overrides", aliases: ["fix broken CI automatic conflict resolution override", "PR tour prompt override"] },
   ] },
@@ -15,7 +15,7 @@ export const SETTINGS_GROUPS = [
     { id: "decisions", label: "Decision providers", keywords: "System One Autopilot Max" },
   ] },
   { label: "Integrations", items: [
-    { id: "github", label: "GitHub", keywords: "workflows GitHub CLI gh account login pull requests issues reviews branch prefix names", aliases: ["wrap up commit CI follow-up skill suggestions", "pull request automation fix broken CI rerun flaky jobs", "automatic conflict resolution repository exceptions", "PR tour prompt guided review walkthrough"] },
+    { id: "github", label: "GitHub", keywords: "workflows GitHub CLI gh account login pull requests issues reviews branch prefix names push method SSH HTTPS", aliases: ["wrap up commit CI follow-up skill suggestions", "pull request automation fix broken CI rerun flaky jobs", "automatic conflict resolution repository exceptions", "PR tour prompt guided review walkthrough", "detach merged pull requests automatically"] },
     { id: "linear", label: "Linear", keywords: "workflows login team API key tickets" },
     { id: "mcpServers", label: "MCP gateway", keywords: "servers configs OAuth tools", aliases: ["tool preference order ranking", "MCP direct REST API CLI"] },
     { id: "sql", label: "sql-not-so-lite", keywords: "sqlnotsolite sqlite existing daemon connection health endpoint" },
@@ -45,14 +45,14 @@ export const SETTINGS_GROUPS = [
     { id: "candidates", label: "Candidates", keywords: "review staging generation patches application" },
   ] },
   { label: "Instructions", items: [
-    { id: "instructions", label: "User guidance", keywords: "global guidelines templates readme readiness issue PR tech stack bootstrap writing style contacts license AI policy documentation merge conflicts fixing CI planning feature debugging" },
+    { id: "instructions", label: "User guidance", keywords: "global guidelines templates readme readiness issue PR tech stack bootstrap writing style contacts license AI policy documentation merge conflicts fixing CI planning feature debugging", aliases: ["AGENTS.md git repository remote sync offline"] },
     { id: "systemPrompt", label: "System prompt", keywords: "advanced protected model instructions" },
     { id: "skills", label: "Skills", keywords: "skill gateway SKILL.md import guidelines folder remote repository archive MCP discovery source reviews admission" },
     { id: "knowledge", label: "Knowledge tiers", keywords: "Sky Terra Glacier instructions" },
     { id: "memory", label: "Repository memory", keywords: "index vectors context snippets symbols" },
   ] },
   { label: "Interface", items: [
-    { id: "appearance", label: "Appearance", keywords: "theme light dark mode system palettes custom colors contrast" },
+    { id: "appearance", label: "Appearance", keywords: "theme light dark mode system palettes custom colors contrast", aliases: ["clock time format 12-hour 24-hour"] },
     { id: "accessibility", label: "Keyboard shortcuts", keywords: "keybindings mapping remap actions accessibility" },
     { id: "voice", label: "Voice dictation", keywords: "microphone input device shortcut push to talk speech transcription language backend" },
     { id: "notifications", label: "Notifications", keywords: "sound needs input completed custom audio desktop banners attention" },

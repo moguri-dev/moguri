@@ -157,7 +157,7 @@ test("captures failed, stopped and diff states with the command palette", async 
   } finally { await app.close(); await repository.close(); }
 });
 
-test("captures the supporting dashboard, automation, suggestion and budget pages", async () => {
+test("captures the supporting dashboard, automation and budget pages", async () => {
   test.setTimeout(ciTime(120_000));
   const fixture = await setupFixture({ responseMode: "text" });
   await fixture.configure(); await fixture.send("Generated supporting-page message.");
@@ -178,7 +178,6 @@ test("captures the supporting dashboard, automation, suggestion and budget pages
     await pages.getByRole("button", { name: "Usage & cost", exact: true }).click(); await page.waitForTimeout(600);
     await capture(page, "cost-1280");
     await openResource(page, "Automations"); await capture(page, "automations-1280");
-    await openResource(page, "Suggestions"); await capture(page, "suggestions-1280");
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await openSettingsSection(page, "Budgets");
     await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();

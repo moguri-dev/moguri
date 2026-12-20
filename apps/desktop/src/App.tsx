@@ -1,6 +1,7 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { activeDecision, automaticApprovalsEnabled, kupoModeLabel, outcomeLabel, sessionStatusLabel, sentPromptText, sessionShortId, activeProjectWork, appearanceColors, continueWorkInput, conversationNavigation, sessionIndicatorColors, sessionPullRequestUrl, themeVariable, shortcutMatches, DraftEditor, isRecord, sessionTitle as title, type ActivityEntry, type ContinueWorkReview, type ConversationNavigationEntry, type PublicMessage, type MoguriSdk, type Command, type Project, type Session, type Snapshot, type StoredEvent, type SessionPanel, type SlashResult, type ArtifactEditorRequest } from "@moguri-dev/sdk";
+import { isAskMoguriSession, moguriReportDraft, activeDecision, automaticApprovalsEnabled, kupoModeLabel, outcomeLabel, sessionStatusLabel, sentPromptText, sessionShortId, activeProjectWork, appearanceColors, continueWorkInput, conversationNavigation, sessionIndicatorColors, sessionPullRequestUrl, themeVariable, shortcutMatches, DraftEditor, isRecord, sessionTitle as title, type ActivityEntry, type ContinueWorkReview, type ConversationNavigationEntry, type PublicMessage, type MoguriSdk, type Command, type Project, type Session, type Snapshot, type StoredEvent, type SessionPanel, type SlashResult, type ArtifactEditorRequest } from "@moguri-dev/sdk";
 import { useMoguri, useSessionActivity } from "@moguri-dev/sdk/react";
+import { HISTORY_PAGE, useRecentStart } from "./recent-messages.ts";
 import mascot from "../../../assets/moguri.svg";
 import type { SettingsTab } from "./SettingsPanel.tsx";
 import type { DesktopStartupStatus } from "./bridge.d.ts";
@@ -17,7 +18,7 @@ import { SessionCoordinationPanel } from "./SessionCoordination.tsx";
 import { InteractiveHtml } from "./InteractiveHtml.tsx";
 import { CodeChangePane } from "./CodeChangePane.tsx";
 import { ChatComposer } from "./ChatComposer.tsx";
-import { AttentionPanel, SuggestionsPanel, ConfigurationProposals } from "./EngagementPanels.tsx";
+import { AttentionPanel, ConfigurationProposals } from "./EngagementPanels.tsx";
 import { AttachmentChip } from "./ContextAttachments.tsx";
 import { SandboxPanel } from "./SandboxPanel.tsx";
 import { ModelAdvice, QuestionCard, questionBatch } from "./QuestionCard.tsx";
@@ -45,19 +46,24 @@ import { InstallerPreference } from "./InstallerPreference.tsx";
 import { AnsweredQuestion, ConversationNavigation } from "./ConversationNavigation.tsx";
 import { Alert } from "./Alert.tsx";
 import { UpdateReadyPrompt } from "./UpdateReadyPrompt.tsx";
+import { AboutPopover } from "./AboutPopover.tsx";
+import { PlanUsageButton } from "./PlanUsage.tsx";
 import { ProjectFolderActions, type ProjectFolderAction } from "./PanelFailure.tsx";
 import { GhostPrompts, ScheduledPromptsPanel } from "./ScheduledPrompts.tsx";
+import { SessionWaits, WaitsPanel } from "./Waits.tsx";
 import { AutomationsPanel } from "./Automations.tsx";
-import { hasUnsavedWork, saveUnsavedWork } from "./unsaved-work.ts";
+import { draftUnsaved, hasUnsavedWork, saveUnsavedWork, saveWithin } from "./unsaved-work.ts";
 import { InterruptedNotice, InterruptedWorkPrompt } from "./InterruptedWork.tsx";
-import { SkillsWorkspace, type SkillsTab } from "./SkillsWorkspace.tsx";
+import { SkillsWorkspace, proposalTab, type SkillsTab } from "./SkillsWorkspace.tsx";
 import { ArtifactsWorkspace } from "./ArtifactsWorkspace.tsx";
 import { createStartupView, isModelDiscoveryPending, readStartupView, saveStartupView, type StartupModel, type StartupView } from "./startup-cache.ts";
 import { StartupModelContext } from "./StartupModelContext.ts";
 import { CommandMessage } from "./CommandMessage.tsx";
 import { useAgentSignInRecheck } from "./agent-sign-in.ts";
-import { isAskMoguriSession } from "./ask-moguri.ts";
+import { MoguriReportCard } from "./MoguriReport.tsx";
+import { PastPromptsDialog } from "./PastPrompts.tsx";
 import { AskMoguriStarters } from "./AskMoguriStarters.tsx";
+import { followClock, MessageTime } from "./times.tsx";
 const SettingsPanel = lazy(() => import("./SettingsPanel.tsx").then((module) => ({ default: module.SettingsPanel })));
 const Onboarding = lazy(() => import("./Onboarding.tsx").then((module) => ({ default: module.Onboarding })));
 const StartDialog = lazy(() => import("./StartDialog.tsx").then((module) => ({ default: module.StartDialog })));
@@ -74,13 +80,13 @@ const chatPanels: Panel[] = ["Terminal", "Browser", "Insights", "Plan", "Side ch
 const availablePanels = (session?: Session): Panel[] => (session && !session.projectId && !session.repositories ? chatPanels : panels)
   .filter((panel) => panel !== "Side chat" || session?.kind !== "side");
 const panelUnavailable = (panel: Panel) => `${panel} needs a project or project group chat. Chats show Side chat, Plan, Insights, Browser and Terminal.`;
-const globalPanels = ["Suggestions", "Dashboard", "Attention"] as const;
+const globalPanels = ["Dashboard", "Attention"] as const;
 const savedPanels: Panel[] = [...panels, ...globalPanels, "Artifacts", "Candidates", "Sandbox", "PR", "Changes"];
 type GlobalView = typeof globalPanels[number] | "Automations" | "Skills" | "Artifacts";
 const isGlobalPanel = (value: Panel): value is typeof globalPanels[number] => globalPanels.some((panel) => panel === value);
 const resourceSettings = (panel: Panel): SettingsTab | null => panel === "Artifacts" ? "artifacts" : panel === "Candidates" ? "candidates" : panel === "Sandbox" ? "sendbox" : null;
 const globalNavigation: { view: GlobalView; icon: string }[] = [
-  { view: "Dashboard", icon: "Dashboard" }, { view: "Attention", icon: "Inbox" }, { view: "Suggestions", icon: "Suggestions" },
+  { view: "Dashboard", icon: "Dashboard" }, { view: "Attention", icon: "Inbox" },
   { view: "Automations", icon: "Clock" }, { view: "Skills", icon: "Skill" }, { view: "Artifacts", icon: "Artifacts" },
 ];
 const globalLabel = (view: GlobalView) => view === "Attention" ? "Inbox" : view === "Skills" ? "Capabilities" : view;
@@ -92,7 +98,7 @@ function savedLayout(): SidebarLayout {
     const raw = localStorage.getItem("moguri.sidebar");
     if (!raw) return defaults;
     const value: unknown = JSON.parse(raw);
-    const panel = isRecord(value) ? value.panel === "Global Terminal" ? "Terminal" : savedPanels.find((panel) => panel === value.panel) : undefined;
+    const panel = isRecord(value) ? value.panel === "Global Terminal" ? "Terminal" : value.panel === "Suggestions" ? defaults.panel : savedPanels.find((panel) => panel === value.panel) : undefined;
     if (isRecord(value) && panel && typeof value.open === "boolean") {
       const width = (input: unknown, min: number, max: number, fallback: number) =>
         typeof input === "number" && Number.isFinite(input) ? Math.max(min, Math.min(max, Math.round(input))) : fallback;
@@ -160,6 +166,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const [client, setClient] = useState(initialClient);
   const clients = useRef(new Set([initialClient]));
   const { snapshot, status, error: connectionError, events } = useMoguri(client);
+  followClock(snapshot);
   useAgentSignInRecheck(client);
   const restoredSession = startupView && startupView.storeId === initialClient.connection.storeId && startupView.profileId === initialClient.profileId ?
     initialClient.getState().snapshot?.sessions.find((session) => session.id === startupView.session?.id) : undefined;
@@ -176,7 +183,6 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const [skillsTab, setSkillsTab] = useState<SkillsTab>("Skills");
   const [inboxItemId, setInboxItemId] = useState<string | null>(null), [inboxFilters, setInboxFilters] = useState<MyWorkFilters | undefined>();
   const [roundupFilters, setRoundupFilters] = useState<RoundupFilters | undefined>();
-  const [globalSessionId, setGlobalSessionId] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(layout.open);
   const [panelMaximized, setPanelMaximized] = useState(layout.maximized);
   const [leftWidth, setLeftWidth] = useState(layout.leftWidth), [rightWidth, setRightWidth] = useState(layout.rightWidth);
@@ -235,7 +241,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const requestProjectAction = useCallback<ProjectFolderAction>((projectId, action) => {
     setNavOpen(true); setProjectActionRequest({ projectId, action, nonce: ++projectActionRequestNonce.current });
   }, []);
-  const [suggestionsAll, setSuggestionsAll] = useState(true);
+  const [pastPrompts, setPastPrompts] = useState<{ sessionId: string | null; allProjects: boolean } | null>(null);
   const [artifactRequest, setArtifactRequest] = useState<ArtifactEditorRequest | null>(null);
   const switchingProfile = useRef(false);
   const [profilePending, setProfilePending] = useState(false);
@@ -272,8 +278,6 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     if (terminalCommand && (!panelVisible || shownPanel !== "Terminal" || session?.id !== terminalCommand.sessionId)) setTerminalCommand(null);
   }, [terminalCommand, panelVisible, shownPanel, session?.id]);
   const panelBadges = usePanelBadges(client, session, snapshot);
-  const globalSession = snapshot?.sessions.find((session) => session.id === globalSessionId);
-  const globalProject = snapshot?.projects.find((project) => project.id === globalSession?.projectId);
   const activeWorkspace = snapshot?.managedWorkspaces.find((workspace) => workspace.id === session?.workspaceId);
   const pendingQuestion = snapshot?.questions.find((question) => question.id === session?.pendingQuestionId && question.status === "open");
   const decisionReview = snapshot?.decisions.find((record) => record.sessionId === session?.id && record.turnId === session?.turnId && activeDecision(record));
@@ -343,15 +347,15 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   }, [JSON.stringify(snapshot?.settings.values.appearance)]);
   const closingSave = useRef<Promise<void> | null>(null), settledForClose = useRef(false);
   useEffect(() => {
-    const pendingDrafts = () => hasUnsavedWork() || [...editors.current.values()].some((editor) => editor.getState().dirty || editor.getState().saving);
+    const pendingDrafts = () => hasUnsavedWork() || [...editors.current.values()].some(draftUnsaved);
     // Drafts and queued-prompt edits are saved before closing instead of asking (D51); explicit-save edits still ask.
     // Requests in flight settle first, and an edit flag gets one settle pass before it can refuse the close: a panel's flag reaches
     // this component through effect renders, so it can still read dirty just after a save. The retried close then asks only about
     // edits that are still unsaved. A timer, not an animation frame, because hidden windows may pause frames.
-    const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 250));
+    // Saving also never starts inside the event itself: no image loads while it is dispatched, so a drawing couldn't be flattened.
+    const settle = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
     const saveDrafts = async (settling: boolean) => {
-      await Promise.race([pendingWorkSettled().then(() => settling ? settle() : undefined).then(() => Promise.all([...[...editors.current.values()].map((editor) => editor.flush()), saveUnsavedWork()])),
-        new Promise((_resolve, reject) => setTimeout(() => reject(new Error("Saving didn't finish within 10 seconds.")), 10_000))]);
+      await saveWithin(pendingWorkSettled().then(() => settle(settling ? 250 : 0)).then(() => saveUnsavedWork(editors.current.values())));
       if (pendingDrafts()) throw new Error("A draft changed or conflicts with another client while saving.");
     };
     const beforeUnload = (event: BeforeUnloadEvent) => {
@@ -414,12 +418,12 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   useEffect(() => window.moguri.onOpenSettings(() => settingsMenu.current("general")), [client]);
   useEffect(() => window.moguri.onUpdateAvailable((_id, version) => setNotice(`Moguri ${version} is verified and staged. Open Settings / General to review installation and restart. Nothing has been replaced.`, true)), [setNotice]);
   const openBoard = () => { if (!canNavigate()) return; if (boardOpen) { setBoardOpen(false); return; } if (project) void openKanban(project.id); };
-  const openGlobal = (view: GlobalView, sourceId: string | null = null, toggle = false) => {
+  const openGlobal = (view: GlobalView, toggle = false) => {
     if (!canNavigate()) return;
-    if (!toggle && globalView === view && globalSessionId === sourceId) return;
+    if (!toggle && globalView === view) return;
     beforeHidingTerminal(() => {
       if (toggle && globalView === view) { setGlobalView(null); return; }
-      setSettingsTab(null); setBoardOpen(false); setGlobalSessionId(sourceId); setGlobalView(view); setNavOpen(false);
+      setSettingsTab(null); setBoardOpen(false); setGlobalView(view); setNavOpen(false);
     });
   };
   const openSkills = (tab: SkillsTab) => { setSkillsTab(tab); openGlobal("Skills"); };
@@ -432,8 +436,8 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const chooseSession = (id: string, ownership?: "agent") => run(async () => {
     if (!canNavigate() || (globalView || id !== session?.id) && !await confirmTerminalNavigation()) return;
     if (!leaveSurface()) return;
-    // A draft that cannot be saved right now (for example while reconnecting) stays in its chat's editor and saves later.
-    await editor?.flush().catch((error: unknown) => console.error("The previous chat's draft will be saved after reconnecting:", error instanceof Error ? error.message : error));
+    // The switch never waits for the service: an unsaved draft stays in its own chat's editor, which saves it now or after reconnecting.
+    void editor?.flush().catch((error: unknown) => console.error("The previous chat's draft will be saved after reconnecting:", error instanceof Error ? error.message : error));
     const target = client.getState().snapshot?.sessions.find((session) => session.id === id);
     if (!target) throw new Error("This session was removed.");
     selectMainSession(id, target.projectId, ownership); setBoardOpen(target.purpose === "kanban"); setNavOpen(false); setSideSessionId(null);
@@ -473,7 +477,11 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     switchingProfile.current = true; setBusy(true); setProfilePending(true);
     let next: MoguriSdk | undefined;
     try {
-      for (const editor of editors.current.values()) await editor.flush();
+      // Disposing an editor drops what it is still attaching, so everything that can finish is saved first. The whole window is inert
+      // meanwhile, so a stalled attachment ends the switch and can then be cancelled.
+      await saveWithin(saveUnsavedWork(editors.current.values())).catch((error: unknown) => {
+        throw new Error(`The profile was not switched. ${error instanceof Error ? error.message : "Your work could not be saved."} Wait for attachments or cancel them, then switch again.`);
+      });
       next = await client.profiles.open(id);
       if (targetSessionId && !next.getState().snapshot?.sessions.some((session) => session.id === targetSessionId)) throw new Error("The notification's session was removed from its actual profile.");
       await window.moguri.profile(id);
@@ -487,7 +495,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
         } catch (error) { console.error("The selected profile's startup view is unavailable:", error instanceof Error ? error.message : "cache invalid"); }
       }
       const restored = next.getState().snapshot?.sessions.find((session) => session.id === (targetSessionId ?? remembered?.session?.id));
-      setSelectedId(restored?.id ?? null); setProjectId(null); setSettingsProjectId(null); setArchived(restored?.status === "archived"); setSettingsTab(null); setPolicyFocus(null); setBoardOpen(false); setGlobalView(null); setGlobalSessionId(null); setSideSessionId(null); setTerminalIntent(null);
+      setSelectedId(restored?.id ?? null); setProjectId(null); setSettingsProjectId(null); setArchived(restored?.status === "archived"); setSettingsTab(null); setPolicyFocus(null); setBoardOpen(false); setGlobalView(null); setSideSessionId(null); setTerminalIntent(null);
       setPalette(false); setArtifactRequest(null); setSessionActionRequest(null); setNotice(null);
       setInboxItemId(null); setInboxFilters(undefined); setRoundupFilters(undefined);
       return next;
@@ -500,14 +508,14 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   }), [chooseSession, client.profileId]);
   const openInbox = (id: string) => {
     if (!canNavigate()) return;
-    setInboxItemId(id); setInboxFilters({ itemId: id, state: "all" }); openGlobal("Dashboard", null);
+    setInboxItemId(id); setInboxFilters({ itemId: id, state: "all" }); openGlobal("Dashboard");
   };
   useEffect(() => window.moguri.onNavigateWork((id, profileId) => {
     void (async () => {
       if (profileId !== client.profileId) {
         const target = await openProfile(profileId);
         if (!target || target.profileId !== profileId) return;
-        setInboxItemId(id); setInboxFilters({ itemId: id, state: "all" }); setGlobalSessionId(null); setGlobalView("Dashboard");
+        setInboxItemId(id); setInboxFilters({ itemId: id, state: "all" }); setGlobalView("Dashboard");
       } else openInbox(id);
     })().catch((error: unknown) => setNotice(error instanceof Error ? error.message : "The exact notification profile/item could not be opened."));
   }), [client.profileId, openProfile]);
@@ -527,14 +535,14 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       .catch((error: unknown) => console.error("Pending menu-bar action could not be read:", error instanceof Error ? error.message : "tray"));
     return off;
   }, []);
-  useEffect(() => window.moguri.onNavigateSuggestions((profileId) => {
+  useEffect(() => window.moguri.onNavigateProposal((kind, profileId) => {
     void (async () => {
       if (profileId === client.profileId && !canNavigate()) return;
       const target = profileId === client.profileId ? client : await openProfile(profileId);
       if (!target || target.profileId !== profileId) return;
-      if (target === client) openGlobal("Suggestions", null);
-      else { setGlobalSessionId(null); setGlobalView("Suggestions"); }
-    })().catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Suggestions could not be opened for that profile."));
+      if (target === client) openSkills(proposalTab(kind));
+      else { setSkillsTab(proposalTab(kind)); setGlobalView("Skills"); }
+    })().catch((error: unknown) => setNotice(error instanceof Error ? error.message : "The proposal could not be opened for that profile."));
   }), [client.profileId, openProfile]);
   useEffect(() => window.moguri.onNavigateInbox((id, profileId) => {
     void (async () => {
@@ -546,11 +554,11 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       if (entry.reason === "tool-suggestion") {
         setSkillsTab("Tools");
         if (target === client) openGlobal("Skills");
-        else { setGlobalSessionId(null); setGlobalView("Skills"); }
+        else { setGlobalView("Skills"); }
         return;
       }
-      if (target === client) openGlobal("Attention", null, true);
-      else { setGlobalSessionId(null); setGlobalView("Attention"); }
+      if (target === client) openGlobal("Attention", true);
+      else { setGlobalView("Attention"); }
     })().catch((error: unknown) => setNotice(error instanceof Error ? error.message : "The original script notification could not be opened."));
   }), [client, openProfile]);
   const chooseProject = (id: string | null) => {
@@ -590,7 +598,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     if (next === "PR" || next === "Changes") next = "Code change";
     const settings = resourceSettings(next);
     if (settings) { openSettings(settings); return; }
-    if (isGlobalPanel(next)) { openGlobal(next, session?.id ?? null); return; }
+    if (isGlobalPanel(next)) { openGlobal(next); return; }
     if (!sessionPanels.includes(next)) throw new Error(panelUnavailable(next));
     if (!canNavigate() || panelVisible && shownPanel === next && !ownership) return;
     beforeHidingTerminal(() => {
@@ -607,8 +615,13 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   /** Saves every draft before whole-store maintenance such as installing an update and restarting. */
   const prepareMaintenance = async () => {
     if (panelDirty || switchingProfile.current) throw new Error("Finish the actual panel edit or profile switch before whole-store maintenance.");
-    for (const editor of editors.current.values()) await editor.flush();
-    if ([...editors.current.values()].some((editor) => editor.getState().dirty || editor.getState().saving)) throw new Error("A saved draft is still pending. No application restart was requested.");
+    await saveUnsavedWork(editors.current.values());
+    if (hasUnsavedWork() || [...editors.current.values()].some(draftUnsaved)) throw new Error("A saved draft is still pending. No application restart was requested.");
+  };
+  // Settings checks its own edits before it restarts anything; the logo and the update prompt can't see them.
+  const prepareRestart = async () => {
+    if (settingsUnsavedRef.current || profilePending) throw new Error("Save or reload your open Settings changes first. Moguri was not restarted.");
+    await prepareMaintenance();
   };
   const applySlash = async (result: SlashResult) => {
     if (result.kind === "github-view") throw new Error("This retained GitHub picker belongs to its actual TUI binding, not a replacement desktop view.");
@@ -619,11 +632,11 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       if (result.name === "code-requests") { await openSessionPanel("Code change"); return; }
       if (result.name === "my-work") {
         if (!canNavigate()) throw new Error("Save/discard the current edit before opening the inbox.");
-        setInboxItemId(null); setInboxFilters(parse(MyWorkFiltersSchema, JSON.parse(result.argument))); setRoundupFilters(undefined); openGlobal("Dashboard", null); return;
+        setInboxItemId(null); setInboxFilters(parse(MyWorkFiltersSchema, JSON.parse(result.argument))); setRoundupFilters(undefined); openGlobal("Dashboard"); return;
       }
       if (result.name === "dependency-roundup") {
         if (!canNavigate()) throw new Error("Save/discard the current edit before opening the roundup.");
-        setInboxItemId(null); setInboxFilters(undefined); setRoundupFilters(parse(RoundupFiltersSchema, JSON.parse(result.argument))); openGlobal("Dashboard", null); return;
+        setInboxItemId(null); setInboxFilters(undefined); setRoundupFilters(parse(RoundupFiltersSchema, JSON.parse(result.argument))); openGlobal("Dashboard"); return;
       }
       if (result.name === "about") { openSettings("about"); return; }
       if (result.name === "sidebar") {
@@ -654,7 +667,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       else await chooseSession(result.sessionId);
       return;
     }
-    if (result.panel === "Suggestions") { setSuggestionsAll(result.allProjects ?? true); openGlobal("Suggestions", result.allProjects === false ? session?.id ?? null : null); }
+    if (result.panel === "Suggestions") setPastPrompts({ sessionId: session?.id ?? null, allProjects: result.allProjects ?? true });
     else if (result.panel === "Settings") openSettings("general");
     else if (result.panel === "Models") { document.querySelector<HTMLButtonElement>('[data-composer-control="model"]')?.click(); }
     else if (result.panel === "Queue") {
@@ -816,7 +829,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       {activeProjectWork(continuedWork) && <button type="button" onClick={() => void run(() => client.kanban.cancel(continuedWork.id))}>Stop task</button>}
       {continuedWork.prUrl && <button type="button" onClick={() => void run(async () => { await window.moguri.openExternal(continuedWork.prUrl!); })}>Open published PR</button>}
     </section>}
-    <Timeline key={JSON.stringify([client.profileId, session.id])} session={session} editor={editorFor(session)} snapshot={snapshot} run={run} client={client} modal={setNativeModal}
+    <Timeline key={JSON.stringify([client.profileId, session.id])} session={session} editor={editorFor(session)} snapshot={snapshot} run={run} client={client} modal={setNativeModal} reviewPrompts={() => setPastPrompts({ sessionId: session.id, allProjects: true })}
       openInBrowser={async (url) => { await client.sessions.browser(session.id, url); await showPanel("Browser"); }}
       runCommand={session.status === "archived" || !sessionPanels.includes("Terminal") || !["Local", "Remote"].includes(session.controls.env) ? undefined : { pending: Boolean(terminalCommand), run: (text) => {
         // Arm the command only once its chat's Terminal is actually shown; a refused navigation leaves nothing behind to run later.
@@ -850,13 +863,13 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   </> : null;
   const presentationModels = status === "connected" && snapshot && isModelDiscoveryPending(snapshot.provider) &&
     cachedModels.profileId === client.profileId && cachedModels.storeId === client.connection.storeId ? cachedModels.models : [];
-  const pendingSuggestions = snapshot?.proposals.filter((proposal) => proposal.status === "pending" && proposal.actor === "model").length ?? 0;
+  const pendingProposals = snapshot?.proposals.filter((proposal) => proposal.status === "pending" && proposal.actor === "model").length ?? 0;
   const inboxUnread = Boolean(snapshot?.settings.values.notifications.inApp && snapshot.attention.some((entry) => entry.active && !entry.acknowledged));
   return <StartupModelContext.Provider value={presentationModels}><PolicyNavigationContext.Provider value={openPolicy}><ProjectFolderActions.Provider value={requestProjectAction}><div inert={profilePending} aria-busy={profilePending} style={shellStyle}
     data-profile-id={client.profileId} data-session-id={selectedId ?? ""} data-side-session-id={sideSessionId ?? ""} data-service-status={status}
     className={`app-shell ${navOpen ? "nav-open" : ""} ${panelVisible ? "context-open" : ""} ${panelExpanded ? "context-maximized" : ""}`}>
     <header className="titlebar">
-      <div className="wordmark"><img className="brand-mascot" src={mascot} alt="" /><strong>moguri</strong><span className="release-stage">beta</span></div>
+      <AboutPopover sdk={client} disabled={panelDirty || settingsUnsaved || profilePending} prepareMaintenance={prepareRestart} openDetails={() => openSettings("about")} />
       <span className="titlebar-project">{globalView ? globalLabel(globalView) : project?.name ?? "Chats"}</span>
     </header>
     <nav id="project-navigation" className="project-nav" aria-label="Projects and sessions">
@@ -864,7 +877,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       <div className="nav-heading"><span>Workspace</span></div>
       <button className="new-session start-trigger" aria-label="New" onClick={openStart} disabled={!snapshot}><Icon name="Plus" />New</button>
       {/* Resources and list tabs stay pinned; only the session list below them scrolls. */}
-      <nav className="global-navigation" aria-label="Profile resources">{globalNavigation.map(({ view, icon }) => <button key={view} className="settings-nav-button" aria-label={globalLabel(view)} aria-description={view === "Attention" && inboxUnread ? "Unread notifications" : view === "Suggestions" && pendingSuggestions ? `${pendingSuggestions} suggested improvement${pendingSuggestions === 1 ? "" : "s"} to review` : undefined} aria-pressed={globalView === view} onClick={() => openGlobal(view, null, true)}><Icon name={icon} />{globalLabel(view)}{(view === "Attention" && inboxUnread || view === "Suggestions" && pendingSuggestions > 0) && <span className="attention-unread-dot" aria-hidden="true" />}</button>)}</nav>
+      <nav className="global-navigation" aria-label="Profile resources">{globalNavigation.map(({ view, icon }) => <button key={view} className="settings-nav-button" aria-label={globalLabel(view)} aria-description={view === "Attention" && inboxUnread ? "Unread notifications" : view === "Skills" && pendingProposals ? `${pendingProposals} suggested improvement${pendingProposals === 1 ? "" : "s"} to review` : undefined} aria-pressed={globalView === view} onClick={() => openGlobal(view, true)}><Icon name={icon} />{globalLabel(view)}{(view === "Attention" && inboxUnread || view === "Skills" && pendingProposals > 0) && <span className="attention-unread-dot" aria-hidden="true" />}</button>)}</nav>
       <div className="nav-tabs"><button aria-pressed={!archived && !boardOpen} onClick={() => openSessionList(false)}>Sessions</button><button aria-pressed={archived && !boardOpen} onClick={() => openSessionList(true)}>Archived</button><button aria-pressed={boardOpen} disabled={!project} onClick={openBoard}>Issues</button></div>
       <div className="nav-scroll">
       {snapshot && <WorkspaceNavigation key={client.profileId} sdk={client} snapshot={snapshot} selectedId={selectedId} archived={archived && !boardOpen} issues={boardOpen} busy={busy} chooseSession={chooseSession} chooseProject={chooseProject} startSession={startSession} openKanban={openKanban} settings={projectSettings} terminal={projectTerminal} modal={setNativeModal} allow={canNavigate} prepareSession={async (id) => { await editors.current.get(id)?.flush(); }}
@@ -881,6 +894,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
             try { await openProfile(id); }
             catch (error) { setNotice(`The new profile was created. ${error instanceof Error ? error.message : "Switch to it from the sidebar."}`); }
           }} />}
+        {snapshot && <PlanUsageButton sdk={client} snapshot={snapshot} />}
         <Tooltip content="Ask Moguri"><button className="icon-button" aria-label="ask Moguri" onClick={() => void run(async () => { if (!canNavigate()) return; const result = await client.sessions.askMoguri(); await chooseSession(result.id!); })}><img className="ask-mascot" src={mascot} alt="" /></button></Tooltip>
         <Tooltip content="Settings"><button className="icon-button" aria-label="Settings" aria-pressed={settingsTab !== null} onClick={() => { if (settingsTab) leaveSettings(); else openSettings("general"); }}><Icon name="Settings" /></button></Tooltip>
         </div>
@@ -889,21 +903,19 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       </div>
     </nav>
     <main className="main-pane" inert={panelExpanded} style={panelExpanded ? { display: "none" } : undefined}>
-      <UpdateReadyPrompt sdk={client} prepareMaintenance={prepareMaintenance} />
+      <UpdateReadyPrompt sdk={client} prepareMaintenance={prepareRestart} />
       {(notice || connectionError) && <Alert className={`notice ${notice?.info && !connectionError ? "info" : "error"}`} role={notice?.info && !connectionError ? "status" : "alert"} onDismiss={() => setNotice(null)}>{connectionError ?? notice?.text}</Alert>}
       {boardOpen && snapshot && project ? <Suspense fallback={<div className="loading-state" role="status">Loading project Kanban...</div>}><ProjectBoard key={project.id} sdk={client} project={project} snapshot={snapshot} onBack={leaveSurface} onUnsavedChange={reportSettingsUnsaved} onSettings={() => projectSettings(project.id)} openSession={chooseSession}>{chatContent}</ProjectBoard></Suspense> :
       settingsTab && snapshot ? <Suspense fallback={<div className="loading-state" role="status">Loading shared SDK settings...</div>}><SettingsPanel sdk={client} snapshot={snapshot} restartOnboarding={() => { if (leaveSettings()) setOnboardingOpen(true); }} session={(session?.projectId ?? null) === (project?.id ?? null) ? session : undefined} project={project} configurationProjectId={settingsProjectId} selectConfigurationProject={setSettingsProjectId} initialTab={settingsTab} policyFocus={policyFocus} artifactRequest={artifactRequest} onArtifactRequestHandled={() => setArtifactRequest(null)} onBack={leaveSettings} onUnsavedChange={reportSettingsUnsaved} onSwitchProfile={async (id) => { await openProfile(id); }} openSession={(id) => { void chooseSession(id); }} prepareMaintenance={prepareMaintenance} openTerminal={() => { setTerminalIntent({ panel: "Terminal", sessionId: session?.id ?? null }); setSettingsTab(null); reportSettingsUnsaved(false); setPanel("Terminal"); setPanelOpen(true); }} /></Suspense> :
       globalView && snapshot ? <section className="global-page" aria-label={`${globalLabel(globalView)} workspace`}>
         <header className="global-toolbar"><button className="icon-button" aria-label="Back to chat" onClick={() => { if (canNavigate()) beforeHidingTerminal(() => { leaveSurface(); }); }}><Icon name="Back" /></button><h1>{globalLabel(globalView)}</h1>
-          {globalView === "Suggestions" && <label>Scope<select aria-label="Resource source chat" value={globalSessionId ?? ""} onChange={(event) => { if (canNavigate()) setGlobalSessionId(event.target.value || null); }}>
-            <option value="">All projects</option>{globalSessionId && !globalSession && <option value={globalSessionId} disabled>Source chat removed; choose a current scope</option>}{snapshot.sessions.filter((session) => session.status !== "archived" && session.kind !== "subagent").map((session) => <option key={session.id} value={session.id}>{title(session)}</option>)}
-          </select></label>}
         </header>
-        <div className={`global-content panel-${globalView.toLowerCase().replaceAll(" ", "-")}`}>{globalView === "Automations" ? <><AutomationsPanel sdk={client} snapshot={snapshot} run={run} openSession={(id) => void chooseSession(id)} />
+        <div className={`global-content panel-${globalView.toLowerCase().replaceAll(" ", "-")}`}>{globalView === "Automations" ? <><WaitsPanel sdk={client} snapshot={snapshot} run={run} openSession={(id) => void chooseSession(id)} />
+          <AutomationsPanel sdk={client} snapshot={snapshot} run={run} openSession={(id) => void chooseSession(id)} />
           <ScheduledPromptsPanel sdk={client} snapshot={snapshot} run={run} openSession={(id) => void chooseSession(id)} openTools={() => openSkills("Tools")} /></> :
           globalView === "Skills" ? <SkillsWorkspace key={client.profileId} sdk={client} snapshot={snapshot} tab={skillsTab} setTab={setSkillsTab} openSettings={openSettings} openSession={chooseSession} openAutomations={() => openGlobal("Automations")} run={run} /> :
           globalView === "Artifacts" ? <ArtifactsWorkspace key={client.profileId} sdk={client} snapshot={snapshot} initialProjectId={session ? session.projectId : project?.id} openSession={chooseSession} openSettings={openSettings} /> :
-          <ContextPanel key={`${client.profileId}-${globalView}-${globalSessionId}`} panel={globalView} session={globalSession} project={globalProject} events={events} client={client} run={run} snapshot={snapshot} prUrl={null} sideId={null} selectSide={setSideSessionId} onDirty={reportPanelDirty} onSlash={handleSlash} editorFor={editorFor} suggestionsAll={suggestionsAll} chooseSession={chooseSession} openSettings={openSettings} openSkills={openSkills} openAutomations={() => openGlobal("Automations")} setupSandbox={() => openSettings("sendbox")} modal={setNativeModal} nativeAllowed={!palette && !nativeModal} initialWorkItemId={inboxItemId} initialWorkFilters={inboxFilters} initialRoundupFilters={roundupFilters} chooseWork={openInbox} />}
+          <ContextPanel key={`${client.profileId}-${globalView}`} panel={globalView} events={events} client={client} run={run} snapshot={snapshot} prUrl={null} sideId={null} selectSide={setSideSessionId} onDirty={reportPanelDirty} onSlash={handleSlash} editorFor={editorFor} chooseSession={chooseSession} openSettings={openSettings} openSkills={openSkills} openAutomations={() => openGlobal("Automations")} setupSandbox={() => openSettings("sendbox")} modal={setNativeModal} nativeAllowed={!palette && !nativeModal} initialWorkItemId={inboxItemId} initialWorkFilters={inboxFilters} initialRoundupFilters={roundupFilters} chooseWork={openInbox} />}
         </div>
       </section> : onboardingOpen && snapshot ? <Suspense fallback={<div className="loading-state" role="status">Loading Getting started...</div>}>
         <Onboarding key={client.profileId} sdk={client} snapshot={snapshot} onClose={() => setOnboardingOpen(false)}
@@ -946,7 +958,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
         <button className="icon-button" aria-label={panelMaximized ? "Restore session sidebar" : "Maximize session sidebar"} title={panelMaximized ? "Restore split view" : "Expand over chat; keep navigation visible"} onClick={() => { if (canChangePanel()) setPanelMaximized((value) => !value); }}><Icon name={panelMaximized ? "Minimize" : "Maximize"} /></button>
         <button className="icon-button" aria-label="Hide session sidebar" title="Hide session sidebar" onClick={hidePanel}><Icon name="PanelRight" /></button></header>
       <div className={`context-content panel-${shownPanel.toLowerCase().replaceAll(" ", "-")}`}>
-        {panelVisible && <ContextPanel key={`${client.profileId}-${session?.id}-${shownPanel}`} panel={shownPanel} session={session} project={project} events={events} client={client} run={run} openKanban={(id) => void openKanban(id)} snapshot={snapshot} prUrl={connectedPr} sideId={sideSessionId} selectSide={setSideSessionId} onDirty={reportPanelDirty} onSlash={handleSlash} editorFor={editorFor} suggestionsAll={suggestionsAll} chooseSession={chooseSession} openSettings={openSettings} openSkills={openSkills} setupSandbox={() => openSettings("sendbox")} modal={setNativeModal} visible={panelVisible} terminalAutoStart={terminalIntent?.panel === shownPanel && terminalIntent.sessionId === session?.id && terminalIntent.ownership !== "agent"} terminalShowAgent={terminalIntent?.panel === shownPanel && terminalIntent.sessionId === session?.id && terminalIntent.ownership === "agent"} onTerminalOpeningHandled={() => terminalOpeningHandled(terminalIntent)}
+        {panelVisible && <ContextPanel key={`${client.profileId}-${session?.id}-${shownPanel}`} panel={shownPanel} session={session} project={project} events={events} client={client} run={run} openKanban={(id) => void openKanban(id)} snapshot={snapshot} prUrl={connectedPr} sideId={sideSessionId} selectSide={setSideSessionId} onDirty={reportPanelDirty} onSlash={handleSlash} editorFor={editorFor} chooseSession={chooseSession} openSettings={openSettings} openSkills={openSkills} setupSandbox={() => openSettings("sendbox")} modal={setNativeModal} visible={panelVisible} terminalAutoStart={terminalIntent?.panel === shownPanel && terminalIntent.sessionId === session?.id && terminalIntent.ownership !== "agent"} terminalShowAgent={terminalIntent?.panel === shownPanel && terminalIntent.sessionId === session?.id && terminalIntent.ownership === "agent"} onTerminalOpeningHandled={() => terminalOpeningHandled(terminalIntent)}
           terminalCommand={terminalCommand?.sessionId === session?.id ? terminalCommand : null} onTerminalCommandHandled={(id) => setTerminalCommand((pending) => pending?.id === id ? null : pending)} nativeAllowed={!palette && !nativeModal && !terminalDismiss && !composerMenuOpen && panelVisible} />}
       </div>
       <footer className="context-footer">Bound to the main session</footer>
@@ -971,6 +983,8 @@ export function App({ client: initialClient, startupScope = null, startupView = 
         await client.commands.choose(owned.context.clientId, owned.context.claim, choice);
         owned.settle({ outcome: "completed" });
       } : undefined} />}
+    {pastPrompts && snapshot && <PastPromptsDialog key={`past-prompts:${client.profileId}`} sdk={client} snapshot={snapshot} session={snapshot.sessions.find((value) => value.id === pastPrompts.sessionId)} allProjects={pastPrompts.allProjects}
+      openSession={chooseSession} modal={setNativeModal} close={() => setPastPrompts(null)} />}
     {snapshot && <InterruptedWorkPrompt key={client.profileId} sdk={client} snapshot={snapshot} open={(id) => void chooseSession(id)} modal={setNativeModal} />}
     {startOpen && snapshot && <Suspense fallback={<p className="sr-only" role="status">Opening Start...</p>}><StartDialog key={startMode} initialMode={startMode} sdk={client} snapshot={snapshot} start={startSession} close={closeStart} modal={setNativeModal} openRepositories={() => openSettings("repositories", undefined, closeStart)} /></Suspense>}
     {palette && <CommandPalette close={() => setPalette(false)} actions={[
@@ -989,12 +1003,14 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   </div>{profilePending && <p className="sr-only" role="status">Opening the selected isolated profile. Existing work stays in its original profile.</p>}</ProjectFolderActions.Provider></PolicyNavigationContext.Provider></StartupModelContext.Provider>;
 }
 
-function Timeline({ session, editor, snapshot, run, client, modal, label = "Session transcript", navigationLabel = "Conversation turns", rewind = true, openInBrowser, runCommand }: {
+function Timeline({ session, editor, snapshot, run, client, modal, label = "Session transcript", navigationLabel = "Conversation turns", rewind = true, openInBrowser, runCommand, reviewPrompts }: {
   session: Session; editor: DraftEditor; snapshot: Snapshot; run: Run; client: MoguriClient; modal: (open: boolean) => void; label?: string; navigationLabel?: string; rewind?: boolean;
   /** Opens a link in this chat's in-app browser panel. Without it, or for links that panel can't show, links open in the default browser. */
   openInBrowser?: (url: string) => Promise<void>;
   /** Runs a shell code block from an assistant message in this chat's user terminal. */
   runCommand?: RunCommand;
+  /** Opens the review of earlier prompts from an empty Ask Moguri chat. */
+  reviewPrompts?: () => void;
 }) {
   const repository = useMemo(() => sessionRepository(session, snapshot), [session, snapshot]);
   // A click opens Moguri's browser; Cmd/Ctrl+click (or a middle click) opens the user's default browser.
@@ -1017,7 +1033,7 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
   const [commandLimit, setCommandLimit] = useState(10);
   const commands = snapshot.commandExecutions.filter((entry) => entry.sessionId === session.id)
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id.localeCompare(b.id));
-  const start = historyStart ?? Math.max(0, session.messages.length - 150);
+  const recent = useRecentStart(session.messages), start = historyStart ?? recent.start;
   const navigation = useMemo(() => conversationNavigation(snapshot, session.id), [snapshot.profileId, session.id, session.messages, snapshot.questions]);
   const promptAnchors = new Map(navigation.filter((entry) => entry.kind === "prompt").map((entry) => [entry.messageId, entry.id]));
   const answers = new Map<string, Array<Extract<ConversationNavigationEntry, { kind: "answer" }>>>();
@@ -1045,6 +1061,7 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
   const entries = activity.activity?.entries ?? [], positions = new Map(activity.activity?.messageOrder.map((entry) => [entry.id, entry.sequence]) ?? []);
   const empty = session.messages.length === 0 && !pendingInput && !sentInput && entries.length === 0 && commands.length === 0;
   const askMoguri = isAskMoguriSession(session);
+  const reportDraft = (message: PublicMessage) => askMoguri && message.outcome === "completed" ? moguriReportDraft(message.toolCalls?.[0]?.name ?? "", message.text) : null;
   const groups = new Map<string, PublicMessage[]>();
   for (const message of session.messages.slice(start)) {
     const key = message.turnId || `notice-${message.id}`, group = groups.get(key) ?? [];
@@ -1060,6 +1077,8 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
       <InteractiveHtml key={attachment.id} sdk={client} sessionId={session.id} attachment={attachment} /> :
       <AttachmentChip sdk={client} sessionId={session.id} attachment={attachment} key={attachment.id} onOpenChange={modal} />);
     if (message.role === "tool") {
+      const draft = reportDraft(message);
+      if (draft) return <MoguriReportCard key={`report-${message.id}`} id={message.id} draft={draft} />;
       const visible = outputs.filter((attachment) => !session.messages.some((other) => other.role === "assistant" && other.attachments?.some((item) => item.id === attachment.id)));
       return visible.length ? <article className="message notice" data-tone={outcomeLabel(message.outcome).tone} key={`output-${message.id}`} aria-label="Original tool outputs">
         <header><strong>Tool outputs</strong><StatusBadge className="outcome" status={outcomeLabel(message.outcome)} /></header>{renderOutputs(visible)}</article> : null;
@@ -1069,9 +1088,9 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
     const shownText = message.role === "user" ? sentPromptText(message) : message.text;
     return <Fragment key={`message-${message.id}`}>{!hidden && <article className={`message ${message.role}${message.role === "notice" && message.outcome === "completed" ? " info" : ""}`}
       data-tone={message.role === "notice" ? outcomeLabel(message.outcome).tone : undefined} aria-label={message.role === "user" ? "User prompt" : undefined} data-conversation-anchor={promptAnchors.get(message.id)} tabIndex={message.role === "user" ? -1 : undefined}>
-        <header><strong>{message.role === "user" ? "You" : message.role === "assistant" ? "Moguri" : "Session"}</strong><time>{new Date(message.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>{message.outcome && message.role !== "assistant" && <StatusBadge className="outcome" status={outcomeLabel(message.outcome)} />}
+        <header><strong>{message.role === "user" ? "You" : message.role === "assistant" ? "Moguri" : "Session"}</strong><MessageTime at={message.timestamp} />{message.outcome && message.role !== "assistant" && <StatusBadge className="outcome" status={outcomeLabel(message.outcome)} />}
           {message.role !== "notice" && <CopyButton className="message-copy" title="Copy message" label={`Copy ${message.role === "user" ? "sent prompt" : "message"} ${message.id}`} text={message.text} />}</header>
-        {shownText && <div className="markdown"><Suspense fallback={<p>{shownText}</p>}><RichMessage text={shownText} repository={repository} openLink={openLink} loadMedia={message.role === "assistant" ? loadMedia : null} runCommand={message.role === "assistant" && !(session.turnId && message.turnId === session.turnId) ? runCommand : null} /></Suspense></div>}
+        {shownText && <div className="markdown"><Suspense fallback={<p>{shownText}</p>}><RichMessage text={shownText} repository={repository} openLink={openLink} loadMedia={message.role === "assistant" ? loadMedia : null} modal={modal} runCommand={message.role === "assistant" && !(session.turnId && message.turnId === session.turnId) ? runCommand : null} /></Suspense></div>}
         {message.reasoning && !entries.some((entry) => entry.messageId === message.id && entry.kind === "thought") && <details><summary>Provider-exposed reasoning</summary><div className="reasoning markdown"><Suspense fallback={<p>{message.reasoning}</p>}><RichMessage text={message.reasoning} repository={repository} openLink={openLink} /></Suspense></div></details>}
         {message.attachments?.some((attachment) => attachment.kind === "image") && <div className="message-images">{message.attachments.filter((attachment) => attachment.kind === "image").map((attachment) => <AttachmentChip sdk={client} sessionId={session.id} attachment={attachment} key={attachment.id} onOpenChange={modal} />)}</div>}
         {message.attachments?.filter((attachment): attachment is Extract<typeof attachment, { kind: "html" }> => attachment.kind === "html")
@@ -1081,8 +1100,8 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
   };
   return <><div className="conversation-history"><div ref={scroll} className={`timeline${empty ? " timeline-empty" : ""}`} role="log" aria-label={label} onScroll={scrolled}><div ref={content} className="timeline-content">
     {empty && <div className="session-empty"><img className="welcome-mascot small" src={mascot} alt="Moguri face and bat-wing mascot" /><h2>{session.kind === "metachat" ? "Make Moguri work for you" : askMoguri ? "Ask Moguri anything" : `What are we working on${snapshot.settings.values.user?.name ? `, ${snapshot.settings.values.user.name}` : ""}?`}</h2><p>{session.kind === "metachat" ? "Discuss settings or request a change. You review every exact proposal before it applies." : askMoguri ? "Ask about features, setup or a problem. Moguri answers from its bundled docs and code. Pick a starter to draft a prompt." : session.projectId || session.repositories ? <>Ask a question, explore {session.repositories ? "these repositories" : "this project"}, or make a change.<br />{automaticApprovalsEnabled(session.controls) ? "Tools and commands are approved automatically within hard policy." : "Approve an action once, or remember it for later."}</> : "Ask a question without a workspace. Files, commands and repository memory are unavailable."}</p><div className="empty-contract"><span>{session.kind === "metachat" ? "Reviewed proposals" : askMoguri ? "Moguri docs and code" : session.projectId || session.repositories ? `${envLabel(session.controls.env)} execution` : "No workspace access"}</span>{session.repositories && <span>{session.repositories.length} captured repositories</span>}<span>{session.controls.autonomy === "Manual" ? "Manual approvals" : session.controls.autonomy}</span><span>Durable history</span></div>
-      {askMoguri && <AskMoguriStarters choose={(prompt) => { editor.edit(prompt); document.getElementById(`prompt-${session.id}`)?.focus(); }} />}</div>}
-    {start > 0 && <button className="load-history" onClick={() => setHistoryStart(Math.max(0, start - 150))}>Show earlier messages ({start})</button>}
+      {askMoguri && <AskMoguriStarters choose={(prompt) => { editor.edit(prompt); document.getElementById(`prompt-${session.id}`)?.focus(); }} reviewPrompts={reviewPrompts} />}</div>}
+    {start > 0 && (historyStart !== null || !recent.filling) && <button className="load-history" onClick={() => setHistoryStart(Math.max(0, start - HISTORY_PAGE))}>Show earlier messages ({start})</button>}
     {commands.length > commandLimit && <button className="load-history" onClick={() => setCommandLimit((value) => value + 10)}>Show earlier command responses</button>}
     {activity.activity?.nextBefore !== null && activity.activity?.nextBefore !== undefined && <button className="load-history" disabled={activity.earlierLoading} onClick={() => void activity.loadEarlier()}>Show earlier activity</button>}
     {activity.error && <Alert as="p" className="inline-error activity-read-error" role="alert">{activity.error}</Alert>}
@@ -1093,7 +1112,7 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
       const first = messages[0]?.role === "user" ? messages[0] : null;
       const operations = entries.filter((entry) => entry.turnId === turnId && entry.kind !== "model");
       const parts: Array<{ sequence: number; message?: PublicMessage; operation?: ActivityEntry }> = [
-        ...messages.filter((message) => message.id !== first?.id && (message.role !== "tool" || message.attachments?.length))
+        ...messages.filter((message) => message.id !== first?.id && (message.role !== "tool" || message.attachments?.length || reportDraft(message)))
           .map((message) => ({ sequence: positions.get(message.id) ?? Number.MAX_SAFE_INTEGER, message })),
         ...operations.map((operation) => ({ sequence: operation.sequence, operation })),
       ];
@@ -1123,13 +1142,14 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
       </article>)}
     {sentInput && <div className="conversation-turn sent-input" aria-busy="true">
       <article className="message user" aria-label="User prompt">
-        <header><strong>You</strong><time>{new Date(sentInput.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></header>
+        <header><strong>You</strong><MessageTime at={sentInput.at} /></header>
         {sentInput.text && <div className="markdown"><p>{sentInput.text}</p></div>}
         {sentInput.attachments.length > 0 && <div className="attachment-list">{sentInput.attachments.map((attachment) =>
           <span key={attachment.id}>{attachment.path}</span>)}</div>}
       </article>
       <section className="response-turn" aria-label="Assistant response"><span className="sr-only" role="status">{sentInput.status}</span><CurrentActivity generating entries={[]} /></section>
     </div>}
+    <SessionWaits sdk={client} sessionId={session.id} snapshot={snapshot} run={run} />
     <GhostPrompts sdk={client} session={session} snapshot={snapshot} run={run} />
   </div>
   </div>{(navigation.length > 0 || rewind) && <ConversationNavigation entries={navigation} viewport={scroll} renderedFrom={start} label={navigationLabel}
@@ -1152,13 +1172,13 @@ function ClientDiagnostics({ client }: { client: MoguriClient }) {
     <CopyButton label="Copy client request timings" text={text} /><pre>{text}</pre>
   </details>;
 }
-function ContextPanel({ panel, session, project, events, client, run, snapshot, sideId, selectSide, onDirty, onSlash, editorFor, nativeAllowed, visible = true, terminalAutoStart = false, terminalShowAgent = false, onTerminalOpeningHandled, terminalCommand = null, onTerminalCommandHandled, suggestionsAll, chooseSession, modal, setupSandbox, openSettings, openSkills, openAutomations, initialWorkItemId, initialWorkFilters, initialRoundupFilters, chooseWork, openKanban }: {
+function ContextPanel({ panel, session, project, events, client, run, snapshot, sideId, selectSide, onDirty, onSlash, editorFor, nativeAllowed, visible = true, terminalAutoStart = false, terminalShowAgent = false, onTerminalOpeningHandled, terminalCommand = null, onTerminalCommandHandled, chooseSession, modal, setupSandbox, openSettings, openSkills, openAutomations, initialWorkItemId, initialWorkFilters, initialRoundupFilters, chooseWork, openKanban }: {
   panel: Panel; session?: Session; project?: Project; events: StoredEvent[]; client: MoguriClient; run: Run; snapshot: Snapshot | null; openKanban?: (projectId: string) => void;
   prUrl: string | null; sideId: string | null; selectSide: (id: string) => void; onDirty: (dirty: boolean) => void;
   onSlash: (session: Session, editor: DraftEditor, text: string) => Promise<void>; nativeAllowed: boolean; visible?: boolean; terminalAutoStart?: boolean; terminalShowAgent?: boolean; onTerminalOpeningHandled?: () => void;
   terminalCommand?: TerminalCommand | null; onTerminalCommandHandled?: (id: string) => void;
   editorFor: (session: Session) => DraftEditor;
-  suggestionsAll: boolean; chooseSession: (id: string, ownership?: "agent") => Promise<void>; modal: (open: boolean) => void;
+  chooseSession: (id: string, ownership?: "agent") => Promise<void>; modal: (open: boolean) => void;
   setupSandbox: () => void; openSettings: (tab: SettingsTab) => void; openSkills?: (tab: SkillsTab) => void; openAutomations?: () => void;
   initialWorkItemId?: string | null; initialWorkFilters?: MyWorkFilters; initialRoundupFilters?: RoundupFilters; chooseWork?: (id: string) => void;
 }) {
@@ -1166,7 +1186,6 @@ function ContextPanel({ panel, session, project, events, client, run, snapshot, 
   if (panel === "Dashboard" && snapshot) return <Suspense fallback={<p role="status">Loading dashboard...</p>}><Dashboard key={client.profileId} sdk={client} snapshot={snapshot} openSession={chooseSession} initialItemId={initialWorkItemId} initialFilters={initialWorkFilters} initialRoundupFilters={initialRoundupFilters} onDirty={onDirty} /></Suspense>;
   if (panel === "Terminal" && snapshot && session) return <Suspense fallback={<p role="status">Loading Ghostty...</p>}><SessionTerminal sdk={client} session={session} snapshot={snapshot} active={nativeAllowed} visible={visible} autoStart={terminalAutoStart} showAgent={terminalShowAgent} onAutoStartHandled={onTerminalOpeningHandled} command={terminalCommand} onCommandHandled={onTerminalCommandHandled} openAgent={(id) => chooseSession(id, "agent")} /></Suspense>;
   if (panel === "Attention" && snapshot) return <AttentionPanel sdk={client} snapshot={snapshot} chooseSession={chooseSession} chooseWork={chooseWork} openTools={openSkills && (() => openSkills("Tools"))} openAutomations={openAutomations} />;
-  if (panel === "Suggestions" && snapshot) return <SuggestionsPanel sdk={client} snapshot={snapshot} session={session} allProjects={!session || session.projectId === null && suggestionsAll} chooseSession={chooseSession} modal={modal} openTools={openSkills && (() => openSkills("Tools"))} />;
   if (!session) return <div className="panel-empty"><Icon name={panel} /><h2>Your session context</h2><p>Open a session to see its {panel.toLowerCase()}. This panel follows the conversation in the main pane.</p></div>;
   const workspaceScope = JSON.stringify([client.profileId, session.id, session.controls.env, session.workspaceId, project?.path, session.homeRoot,
     session.repositories?.map((binding) => [binding, snapshot?.projectConfigurations.find((configuration) => configuration.projectId === binding.projectId)]),

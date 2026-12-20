@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { decodeFilter, encodeFilter, isEmptyFilter, matchingSavedFilters, withSavedFilter } from "../apps/desktop/src/saved-filters.ts";
+import { SESSION_NAVIGATION_STATUSES } from "@moguri-dev/sdk";
+import { changeSavedFilter, decodeFilter, describeFilter, encodeFilter, isEmptyFilter, matchingSavedFilters, restoreSavedFilter, withSavedFilter } from "../apps/desktop/src/saved-filters.ts";
 
 const filter = { search: "  generated  parser ", statuses: ["progress" as const, "error" as const], order: "newest" as const };
 
@@ -23,6 +24,25 @@ test("saving adds a filter, replaces one with the same name and refuses an empty
   const full = Array.from({ length: 100 }, (_, index) => ({ id: `generated-${index}`, name: `Generated ${index}`, query: "generated" }));
   assert.throws(() => withSavedFilter(full, "Generated extra", filter), /up to 100/);
   assert.equal(withSavedFilter(full, "generated 7", filter).length, 100);
+});
+
+test("every status the SDK offers can be saved, and a filter reads like its menus", () => {
+  const all = { search: "", statuses: SESSION_NAVIGATION_STATUSES.map(({ value }) => value), order: "default" as const };
+  assert.deepEqual(decodeFilter(encodeFilter(all)), all);
+  assert.equal(encodeFilter({ ...all, statuses: ["draft", "idle", "queued", "stopped"] }), "status:stopped status:queued status:idle status:draft");
+  assert.equal(describeFilter({ search: "parser", statuses: ["draft", "stopped"], order: "newest" }), "parser · Stopped · Draft · Newest prompt first");
+});
+
+test("renaming, editing and undoing a removal keep a filter's identity and place", () => {
+  const saved = [{ id: "a", name: "First", query: "one" }, { id: "b", name: "Second", query: "status:error" }, { id: "c", name: "Third", query: "three" }];
+  assert.deepEqual(changeSavedFilter(saved, "b", " Renamed "), [saved[0], { id: "b", name: "Renamed", query: "status:error" }, saved[2]]);
+  assert.deepEqual(changeSavedFilter(saved, "b", "Second", { search: "", statuses: ["draft"], order: "default" })[1], { id: "b", name: "Second", query: "status:draft" });
+  assert.equal(changeSavedFilter(saved, "b", "SECOND")[1]!.name, "SECOND", "a filter may keep its own name");
+  assert.throws(() => changeSavedFilter(saved, "b", "first"), /has this name/);
+  assert.throws(() => changeSavedFilter(saved, "gone", "Other"), /removed/);
+  const without = saved.filter((entry) => entry.id !== "b");
+  assert.deepEqual(restoreSavedFilter(without, saved[1]!, 1), saved);
+  assert.deepEqual(restoreSavedFilter(saved, saved[1]!, 1), saved, "undoing twice adds nothing");
 });
 
 test("the dropdown narrows saved filters by every typed word, in the name or the query", () => {
