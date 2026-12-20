@@ -88,6 +88,15 @@ async function bump(tip, version) {
   }
 }
 
+/** GitHub's release list can lag a few seconds behind a new draft, so one empty answer does not mean it is missing. */
+export async function waitForRelease(tag, { read = releaseFor, attempts = 10, delayMs = 3000 } = {}) {
+  for (let attempt = 1; ; attempt++) {
+    const release = await read(tag);
+    if (release || attempt >= attempts) return release;
+    await new Promise((done) => setTimeout(done, delayMs));
+  }
+}
+
 async function draft({ version, commit, dir }) {
   const { tag, prerelease } = normalizeVersion(version), names = Object.values(assetNames(version));
   if (!/^[0-9a-f]{40}$/.test(commit ?? "")) throw new Error("--commit must be a full 40-character SHA.");
@@ -104,7 +113,7 @@ async function draft({ version, commit, dir }) {
       execFileSync("gh", ["api", `repos/${REPOSITORY}/releases`, "-f", `tag_name=${tag}`, "-f", `target_commitish=${commit}`, "-f", `name=Moguri ${version}`,
         "-f", `body=${notes}`, "-F", "draft=true", "-F", `prerelease=${prerelease}`], { stdio: ["ignore", "ignore", "inherit"] });
     } catch { console.error("Creating the draft reported an error; checking what GitHub recorded."); }
-    release = await releaseFor(tag);
+    release = await waitForRelease(tag);
     if (!release?.draft) throw new Error(`No ${tag} draft exists after creating it. Rerun the workflow.`);
   }
   for (let pass = 1; ; pass++) {
