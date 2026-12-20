@@ -223,21 +223,11 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
   const createGroupChat = (group: ProjectGroup) => create(`folder:${group.id}`, async () => {
     const readiness = await sdk.projects.groupReadiness(group.id, { env: "Local" });
     if (!readiness.ready) throw new Error(readiness.blockers.map((blocker) => blocker.message).join(" "));
-    const result = await sdk.sessions.createFolder(group.id, `${group.name} chat`, { env: "Local" });
+    // D112: the chat opens at once; each member's worktree is prepared, in the chat, once a prompt needs it.
+    const result = await sdk.sessions.createFolder(group.id, `${group.name} chat`, { env: "Local" }, { lazyRepositories: true });
     setCollapsedFolders((current) => { if (!current.has(group.id)) return current; const next = new Set(current); next.delete(group.id); return next; });
     await chooseSession(result.id!);
   });
-  /** Member worktrees a group chat on this group is preparing right now, before its session exists. */
-  const groupPreparation = (group: ProjectGroup) => {
-    const members = groupMembers(group), sessions = new Set(snapshot.sessions.map((session) => session.id));
-    const pending = snapshot.managedWorkspaces.filter((workspace) => workspace.group && !sessions.has(workspace.group.sessionId) && members.includes(workspace.projectId));
-    const latest = pending.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]?.group?.sessionId;
-    return members.map((projectId) => {
-      const workspace = pending.find((value) => value.group?.sessionId === latest && value.projectId === projectId);
-      const name = snapshot.projects.find((project) => project.id === projectId)?.name ?? "Removed project";
-      return `${name}: ${!workspace ? "waiting" : workspace.status === "ready" ? "ready" : workspace.status === "creating" ? "preparing" : workspace.status}`;
-    }).join(", ");
-  };
   const createProjectSession = (project: Project) => create(project.id, async () => {
     await startSession(project.id);
     setCollapsedProjects((current) => { if (!current.has(project.id)) return current; const next = new Set(current); next.delete(project.id); return next; });
@@ -668,7 +658,7 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
           return <button type="button" className="icon-button folder-new-chat" aria-label={`New chat in group ${group.name}`} title={blocker ?? "New chat across every repository in this group"}
             aria-busy={creatingChat} disabled={!canCreate || Boolean(blocker) || creatingChat} onClick={() => createGroupChat(group)}><Icon name="Plus" /></button>;
         })()}
-      </summary>{creatingTargets.has(`folder:${group.id}`) && <p className="fine-print nav-group-preparation" role="status">Preparing worktrees. {groupPreparation(group)}</p>}{generalTree(null, group.id)}{projects.filter((project) => folder(project).folderId === group.id).map(renderProject)}
+      </summary>{generalTree(null, group.id)}{projects.filter((project) => folder(project).folderId === group.id).map(renderProject)}
         {!matches && !general.some((session) => session.projectFolderId === group.id) && !projects.some((project) => folder(project).folderId === group.id) &&
           <p className="nav-empty nav-empty-nested">No sessions</p>}</details>)}
     </>}

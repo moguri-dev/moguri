@@ -81,8 +81,10 @@ existing group (groups never nest). A group's visible **New chat** button
 starts a group chat in which every Git member gets its own worktree, so any
 agent (Moguri's loop, Claude Agent, Codex Agent or an ACP agent) can edit,
 commit and run commands across the repositories; the button names any blocker
-first, the group shows per-repository preparation, and a group chat's menu
-adds another repository (D92). Fuzzy
+first, and a group chat's menu adds another repository (D92). The chat opens at
+once: a worktree is prepared only before the first prompt that names its
+repository (or every one when the first prompt names none), and the chat itself
+shows that preparation (SDK D112). Fuzzy
 session/settings search and compact settings controls share the
 [session reliability contract](architecture/session-reliability.md).
 The [Dashboard](setup.md#workspace-experience-and-skill-gateway) starts with what
