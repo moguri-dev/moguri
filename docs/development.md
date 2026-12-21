@@ -68,6 +68,7 @@ The [SDK reference](sdk.md) documents the public API and CLI.
 | `npm test` | Full Node suite, including the covering-array milestone matrix. Run `npm run build` first: some tests execute `dist` bundles. TUI and CLI suites run in moguri-tui |
 | `node --import tsx --test tests/<name>.test.ts` | One or more focused suites |
 | `npm run test:e2e` | Hidden Electron end-to-end tests. Needs a build and `npm exec -- playwright install chromium` once |
+| `MOGURI_E2E_WORKERS=4 npm run test:e2e` | The same suite with spec files side by side, for a faster local pass. Each test owns its state folder and app. The latency budgets assume an idle machine, so add `MOGURI_SKIP_LATENCY_BUDGETS=1` and rerun a budget failure alone before trusting it |
 | `npm audit --audit-level=moderate` | Dependency audit |
 | `npm run test:matrix` | Opt-in full 10,080-cell milestone matrix |
 
@@ -87,7 +88,10 @@ the real GitHub authorization page. Phase 0 and platform spikes
 
 [`ci.yml`](../.github/workflows/ci.yml) runs on pushes to `main` and every
 other branch except `release/**`, on macOS and Ubuntu: audit, typecheck,
-build, `npm test` and, on macOS, `test:e2e`. It installs the public SDK
+build and `npm test`. Beside them, [`e2e.yml`](../.github/workflows/e2e.yml)
+runs `test:e2e` on four macOS runners, one Playwright shard each
+(`--shard=N/4`). Together the shards run every spec file exactly once. When one shard fails, **Re-run failed
+jobs** repeats only that shard. Jobs install the public SDK
 package with the workflow's own `GITHUB_TOKEN`. A new push to a branch cancels
 that branch's superseded run; `main` keeps one run per commit. A push that only
 changes Markdown starts no run. Pull request
@@ -100,14 +104,22 @@ deadlines only: `waitFor`, per-test and polling timeouts, the milestone
 runner's cell and setup timeouts and Playwright's waits, each wrapped in
 `ciTime()` from `tests/fixtures/time-scale.ts`. Product latency budgets that
 tests assert (for example the startup and input budgets) are never scaled, and
-CI never retries failed tests. Wrap new harness timeouts in `ciTime()`.
+CI never retries failed tests. Wrap new harness timeouts in `ciTime()`. A
+committed `test.only` fails the run on CI, and each failed test is listed in
+the run summary.
+
+In a spec, wait for what the user would see before sending input. A DOM fact
+such as a loaded `<img>` can be true before React has rendered the state that
+handles the input, and the keys or clicks are then dropped. Wait for the
+control's own readiness instead, for example the markup canvas losing
+`aria-busy`.
 
 Those runners still miss the budgets in `tests/fixtures/latency-budgets.ts`, so
 CI also sets `MOGURI_SKIP_LATENCY_BUDGETS=1`: a missed budget is logged as
 "Latency budget not enforced on CI" instead of failing. Hosted releases (D91) report them the same way. Local runs and
 `scripts/release.sh`, which clears the variable, always enforce them. Inline
 budget checks in a spec follow the same switch through
-`latencyBudgetsEnforced`. The macOS e2e step also sets `DEBUG=pw:browser`, so the job
+`latencyBudgetsEnforced`. Each e2e shard also sets `DEBUG=pw:browser`, so the job
 log includes each hidden app's stderr, such as a refused close or a browser
 host report, for failures that only happen on the runner.
 

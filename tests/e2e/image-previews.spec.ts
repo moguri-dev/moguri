@@ -166,7 +166,7 @@ test("an unsent image can be marked up, undone, kept through Escape and saved in
     };
     await open.click(); await dialog.getByRole("button", { name: "Mark up", exact: true }).click();
     const canvas = dialog.getByRole("application", { name: `Draw on ${name}` }), save = dialog.getByRole("button", { name: "Save", exact: true });
-    await expect(canvas).toBeFocused(); await expect(save).toBeDisabled();
+    await expect(canvas).toBeFocused(); await expect(canvas).not.toHaveAttribute("aria-busy", "true"); await expect(save).toBeDisabled();
     const box = (await canvas.boundingBox())!, scale = Math.min(box.width / 1440, box.height / 960);
     const at = (x: number, y: number) => ({ x: box.x + (box.width - 1440 * scale) / 2 + x * scale, y: box.y + (box.height - 960 * scale) / 2 + y * scale });
     const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => { await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 8 }); await page.mouse.up(); };

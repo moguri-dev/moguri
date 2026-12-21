@@ -2973,6 +2973,11 @@ release watcher as the default.
   the trust boundary becomes "built from this tagged commit by this workflow".
 - **Not covered.** Hosted runners cannot boot the Sandbox VM, so real Sandbox
   tests stay local; the first hosted release's DMG is checked by hand.
+- **End-to-end shards, 2026-12-21.** The hidden Electron suite runs as four
+  Playwright shards on four `macos-15` runners (`.github/workflows/e2e.yml`,
+  shared with CI), beside packaging. Publishing needs every shard and the
+  package job. Failed tests are still never retried; a failed shard is rerun
+  on its own.
 
 ## D92. Group chats across repositories
 
