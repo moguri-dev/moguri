@@ -9,6 +9,8 @@ import { Icon } from "./Icon.tsx";
 import { Tooltip } from "./Tooltip.tsx";
 import { movesTo, runnableCommand } from "./run-command.ts";
 import { ImageViewer } from "./ImageViewer.tsx";
+import { SettingsLinkContext } from "./settings-focus.ts";
+import { parseSettingsLink, settingsLinkTitle } from "./settings-links.ts";
 
 /** `external` is true when the user held Cmd/Ctrl (or middle-clicked): open in their default browser instead of Moguri's. */
 export type OpenLink = (href: string, external: boolean) => void;
@@ -21,11 +23,16 @@ const ModalContext = createContext<((open: boolean) => void) | null>(null);
 /** Types a command into this chat's user terminal and presses Enter. Absent where no session terminal exists; `pending` while an earlier Run has not reached the terminal. */
 export type RunCommand = { run: (command: string) => void; pending: boolean };
 const RunCommandContext = createContext<RunCommand | null>(null);
+/** True where `#settings/...` links open Settings: Moguri's own chats. Text from GitHub or other outside sources never does. */
+const SettingsLinksContext = createContext(false);
 const codeText = (node: ExtraProps["node"]) => node?.children.map((child) => child.type === "text" ? child.value : "").join("") ?? "";
 
 function RichLink({ href, children }: ComponentProps<"a"> & ExtraProps) {
   const openLink = useContext(OpenLinkContext);
   if (!openLink) throw new Error("The Markdown link has no owning open-link handler.");
+  const openSettingsLink = useContext(SettingsLinkContext), settingsLink = useContext(SettingsLinksContext) && openSettingsLink ? parseSettingsLink(href) : null;
+  if (settingsLink && openSettingsLink && href) return <a href={href} className="settings-link" title={`Opens Settings: ${settingsLinkTitle(settingsLink)}`}
+    onClick={(event) => { event.preventDefault(); openSettingsLink(href); }}>{children}</a>;
   const open = (event: { preventDefault(): void; metaKey: boolean; ctrlKey: boolean }, external: boolean) => { event.preventDefault(); if (href) openLink(href, external || event.metaKey || event.ctrlKey); };
   return <a href={href} title={href ? `${href}\nClick opens it in Moguri's browser; Cmd/Ctrl+click opens your default browser.` : undefined}
     onClick={(event) => open(event, false)} onAuxClick={(event) => { if (event.button === 1) open(event, true); }}>{children}</a>;
@@ -73,10 +80,10 @@ function RichMedia({ src, alt }: ComponentProps<"img">) {
 const components = { a: RichLink, pre: CodeBlock, img: RichMedia };
 
 /** `repository` (`owner/name`) lets bare `#12`, commit hashes and CI runs link to GitHub. */
-export default function RichMessage({ text, openLink, repository = null, loadMedia = null, modal = null, runCommand = null }: { text: string; openLink: OpenLink; repository?: string | null; loadMedia?: LoadMedia | null; modal?: ((open: boolean) => void) | null; runCommand?: RunCommand | null }) {
+export default function RichMessage({ text, openLink, repository = null, loadMedia = null, modal = null, runCommand = null, settingsLinks = false }: { text: string; openLink: OpenLink; repository?: string | null; loadMedia?: LoadMedia | null; modal?: ((open: boolean) => void) | null; runCommand?: RunCommand | null; settingsLinks?: boolean }) {
   const plugins = useMemo(() => [remarkGfm, [remarkReferenceLinks, { repository }]] as ComponentProps<typeof Markdown>["remarkPlugins"], [repository]);
   // Parsing is the expensive part of showing a message; every app update renders the visible messages again with the same text.
   const content = useMemo(() => <Markdown remarkPlugins={plugins} components={components}>{text}</Markdown>, [plugins, text]);
-  return <OpenLinkContext.Provider value={openLink}><LoadMediaContext.Provider value={loadMedia}><ModalContext.Provider value={modal}><RunCommandContext.Provider value={runCommand}>
-    {content}</RunCommandContext.Provider></ModalContext.Provider></LoadMediaContext.Provider></OpenLinkContext.Provider>;
+  return <OpenLinkContext.Provider value={openLink}><SettingsLinksContext.Provider value={settingsLinks}><LoadMediaContext.Provider value={loadMedia}><ModalContext.Provider value={modal}><RunCommandContext.Provider value={runCommand}>
+    {content}</RunCommandContext.Provider></ModalContext.Provider></LoadMediaContext.Provider></SettingsLinksContext.Provider></OpenLinkContext.Provider>;
 }

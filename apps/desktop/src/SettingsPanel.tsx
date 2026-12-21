@@ -61,22 +61,30 @@ import { StainlessSettingsPanel } from "./StainlessPanel.tsx";
 import { PathField, localPath } from "./PathField.tsx";
 import { usePendingWork } from "./pending-work.ts";
 import { clockTime } from "./times.tsx";
+import { ExperimentalSettings } from "./ExperimentalSettings.tsx";
+import { findSettingTarget, revealSetting, type SettingFocusRequest } from "./settings-focus.ts";
+import { sectionLabel, settingName } from "./settings-links.ts";
+import type { McpServerProposal } from "./ask-moguri-proposals.ts";
 
 export type { SettingsTab } from "./settings-catalog.ts";
 const modelBoundary = (model: ModelInfo) => model.endpointBoundary === "loopback" ? "execution-host loopback" : "network/hosted";
 const GROUP_ICONS: Record<SettingsGroup["label"], string> = { General: "Settings", Models: "Thought", Integrations: "Extensions", Boundaries: "Traffic",
-  Sessions: "Clock", Instructions: "BookOpen", Interface: "Dashboard", About: "Info" };
+  Sessions: "Clock", Instructions: "BookOpen", Interface: "Dashboard", Experimental: "Flask", About: "Info" };
 const GROUP_SLUGS = Object.fromEntries(SETTINGS_GROUPS.map((group) => [group.label, group.label.toLowerCase().replace(/[^a-z]+/g, "-")])) as Record<SettingsGroup["label"], string>;
 /** Sections whose choices save as soon as they change. Written values (text, numbers, JSON) keep an explicit Save. */
 const harnessDefaults = (key: "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent") =>
   key === "claudeAgent" ? defaultClaudeAgentSettings() : key === "codexAgent" ? defaultCodexAgentSettings() : defaultAcpAgentSettings();
 type AutomaticSection = "git" | "scriptReview" | "compaction" | "appearance" | "memory" | "subagents" | "evolution" | "voice" | "retention" | "artifacts" | "notifications" | "kupo" | "permissions" | "lifecycle" | "shortcuts" | "sandboxManagement" | "budgets" | "toolPreferences" | "interactions" | "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent" | "chatTitles" | "wrapUp" | "prAutomation";
-export function SettingsPanel({ sdk, snapshot, session, project, configurationProjectId, selectConfigurationProject, restartOnboarding, initialTab = "general", policyFocus = null, artifactRequest = null, onArtifactRequestHandled = () => {}, onBack, onUnsavedChange, openTerminal, openSession, onSwitchProfile, prepareMaintenance }: {
+export function SettingsPanel({ sdk, snapshot, session, project, configurationProjectId, selectConfigurationProject, restartOnboarding, initialTab = "general", policyFocus = null, settingFocus = null, mcpProposal = null, artifactRequest = null, onArtifactRequestHandled = () => {}, onBack, onUnsavedChange, openTerminal, openSession, onSwitchProfile, prepareMaintenance }: {
   sdk: MoguriSdk; snapshot: Snapshot; session?: Session; project?: Project; initialTab?: SettingsTab; onBack: () => void; restartOnboarding: () => void; onUnsavedChange: (unsaved: boolean) => void; openTerminal: () => void; openSession: (id: string) => void;
   configurationProjectId: string | null; selectConfigurationProject: (id: string) => void;
   onSwitchProfile: (id: string) => Promise<void>;
   prepareMaintenance: () => Promise<void>;
   policyFocus?: PolicyFocusRequest | null;
+  /** A settings link's target: the setting to scroll to, focus and mark. */
+  settingFocus?: SettingFocusRequest | null;
+  /** An MCP server Ask Moguri prepared; it fills the Add a server form and saves nothing. */
+  mcpProposal?: { id: string; server: McpServerProposal } | null;
   artifactRequest?: ArtifactEditorRequest | null; onArtifactRequestHandled?: () => void;
 }) {
   const [tab, setTab] = useState<SettingsTab>(initialTab);
@@ -182,6 +190,31 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
     });
     return () => cancelAnimationFrame(frame);
   }, [policyFocus?.id, groupKey]);
+  // A settings link (D94): show the setting, focus it and mark it; say so, or say that it was not found, for screen readers too.
+  const [linkNotice, setLinkNotice] = useState<{ found: boolean; text: string } | null>(null);
+  useEffect(() => {
+    if (!settingFocus) return;
+    const section = settingFocus.section as SettingsTab, label = sectionLabel(section);
+    if (!shows(section)) { openSection(section); return; }
+    setSearch("");
+    let clear = () => {}, timer: ReturnType<typeof setTimeout> | undefined, attempts = 0;
+    // The page's own scroll to its section runs first; panels that load their rows get a moment before the setting counts as missing.
+    const show = () => {
+      const root = document.getElementById(`settings-section-${section}`);
+      if (settingFocus.unknownSection !== undefined) {
+        content.current?.scrollTo({ top: 0 });
+        setLinkNotice({ found: false, text: `The link asked for a settings section named "${settingFocus.unknownSection}", which Moguri does not have. Showing ${label} instead.` }); return;
+      }
+      if (!settingFocus.setting) { setLinkNotice(null); return; }
+      const target = root && findSettingTarget(root, settingFocus.setting);
+      if (target) { clear = revealSetting(target); setLinkNotice({ found: true, text: `Showing ${target.name} in ${label}.` }); return; }
+      if (++attempts < 10) { timer = setTimeout(show, 80); return; }
+      root?.scrollIntoView({ block: "start" });
+      setLinkNotice({ found: false, text: `The setting "${settingName(section, settingFocus.setting) ?? settingFocus.setting.replaceAll("-", " ")}" was not found in ${label}. It may have been renamed, removed or hidden by another choice. Showing ${label} instead.` });
+    };
+    timer = setTimeout(show, 50);
+    return () => { clearTimeout(timer); clear(); };
+  }, [settingFocus?.id, groupKey]);
   useEffect(() => { if (shows("memory")) { setOutput(""); setError(""); } }, [memoryKey, groupKey]);
   const nonWebNestedDirty = settingsFileBusy || instructionsSourceDirty || projectDirty || repositoriesDirty || profileBudgetDirty || globalBudgetDirty || lineageDirty || lineageBusy || modelProfileDirty || modelProfileBusy || profilesDirty || sessionsDirty || integrationDirty || soundsBusy || applicationBusy || modelsBusy || capabilityBusy;
   const otherNestedDirty = nonWebNestedDirty || webBusy || webDirty;
@@ -476,6 +509,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
   /** Every item of the open group renders as one section of a single page (#84 follow-up); item ids stay deep-link targets. */
   const renderSection = (id: SettingsTab): ReactNode => {
     switch (id) {
+      case "experimental": return <ExperimentalSettings profileId={sdk.profileId} />;
       case "artifacts": return <>{resourceHeader("artifacts")}
         <ArtifactPanel key={sdk.profileId} sdk={sdk} snapshot={snapshot} session={resourceSession} projectId={resourceSession?.projectId ?? project?.id ?? null} request={artifactRequest} onDirty={setArtifactsDirty} onRequestHandled={onArtifactRequestHandled} /></>;
       case "candidates": return <>{resourceHeader("candidates")}
@@ -1082,7 +1116,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
       case "plugins": return <>{capabilityControls("plugins")}</>;
       case "mcpServers": return <>{<><SettingsHelp label="More about this setting" target={<h2><IntegrationTitle id="mcp">Tools and MCP</IntegrationTitle></h2>}>Configure MCP servers and choose which integration method the agent tries first. The order is a preference only; it grants no permissions or credentials.</SettingsHelp>
           <h3>Servers</h3>
-          <McpInstallPanel servers={committed.mcpServers} disabled={saving || raw.mcpServers !== undefined} save={async (next) => { commitSection("mcpServers", next); }} />
+          <McpInstallPanel servers={committed.mcpServers} disabled={saving || raw.mcpServers !== undefined} save={async (next) => { commitSection("mcpServers", next); }} proposal={mcpProposal} />
           <h3>Tool preference order</h3>
           <p>Drag a handle or press Alt+Up/Down to reorder. Changes save automatically.</p>
           <ReorderList items={effectiveToolPreferences(draft.toolPreferences).order.map((id) => toolMethods.find((method) => method.id === id)!)}
@@ -1253,6 +1287,8 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
       <button className="restore-all" disabled={saving || lineageDirty || lineageBusy} onClick={() => void reset("all")}>Restore all defaults</button></nav>
       <div className="settings-content" ref={content}>
         <div className="settings-alerts">{error && <div className="alert-recovery"><Alert className="notice error" role="alert">{error}</Alert><button disabled={saving} onClick={reload} aria-label="Reload current settings">Reload</button></div>}{session?.pendingApproval && <div className="alert-recovery"><Alert as="p" className="settings-warning" tone="warning" role="status">The main session needs an approval.</Alert><button className="quiet" onClick={onBack} aria-label="Review exact action">Review</button></div>}</div>
+        {linkNotice && !linkNotice.found && <div className="alert-recovery"><Alert as="p" className="settings-warning" tone="warning" role="status">{linkNotice.text}</Alert><button className="quiet" onClick={() => setLinkNotice(null)} aria-label="Dismiss settings link notice">Dismiss</button></div>}
+        <span className="sr-only" role="status" data-setting-link-status>{linkNotice?.found ? linkNotice.text : ""}</span>
         <header className="settings-group-header"><h2 className="settings-group-title">{activeGroup.label}</h2></header>
         {activeGroup.items.map((item) => <section key={item.id} id={`settings-section-${item.id}`} className="settings-section" aria-label={item.label} data-settings-section={item.id}>
           <fieldset className="settings-fields" disabled={saving && item.id !== "voice"}>{renderSection(item.id)}</fieldset></section>)}

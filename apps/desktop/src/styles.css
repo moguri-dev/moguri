@@ -789,6 +789,14 @@ body:has(.opening-workspace), body:has(#root:empty) { background: var(--brand-ni
 .moguri-report > header, .moguri-report > footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .moguri-report .setting-field, .moguri-report .fine-print { margin: 0; max-width: none; }
 .moguri-report textarea { resize: vertical; }
+.setting-proposal { display: grid; gap: var(--space-3); margin: var(--space-3) 0; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--subtle); }
+.setting-proposal > header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
+.setting-proposal > footer { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+.setting-proposal p, .setting-proposal .fine-print { margin: 0; max-width: none; }
+.setting-proposal-values { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1-5) var(--space-4); margin: 0; }
+.setting-proposal-values dt { color: var(--muted); font-size: var(--font-size-sm); }
+.setting-proposal-values dd { margin: 0; font-weight: var(--font-weight-semibold); overflow-wrap: anywhere; }
+.setting-proposal-invalid { margin: var(--space-3) 0; color: var(--muted); }
 .past-prompts h3 { margin: var(--space-5) 0 var(--space-2); font-size: var(--font-size-base); }
 .past-prompts article { padding: var(--space-3) 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .past-prompts article p { margin: 0; }
@@ -1490,6 +1498,15 @@ summary:hover { color: var(--text); }
 .settings-group-title { font-size: var(--font-size-2xl); font-weight: var(--font-weight-semibold); letter-spacing: -.3px; margin: 0; }
 .settings-section { max-width: 850px; padding: var(--space-6) 0; scroll-margin-top: var(--space-2); }
 .settings-section + .settings-section { border-top: 1px solid var(--line); }
+/* A setting reached by a settings link (D94): an underline and outline that stay still, plus one fade only when motion is welcome. */
+[data-setting-highlight] { scroll-margin-block: var(--space-8); border-radius: var(--radius-sm); background: var(--selected); outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset);
+  text-decoration: underline; text-decoration-color: var(--focus-ring-color); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+@media (prefers-reduced-motion: no-preference) { [data-setting-highlight] { animation: setting-highlight-in 600ms ease-out 1; } }
+@keyframes setting-highlight-in { from { background: var(--accent); } to { background: var(--selected); } }
+.experiment-list { display: grid; gap: var(--space-4); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.experiment-row .check-setting, .experiment-row .fine-print { margin: 0; }
+.experiment-row .fine-print { padding-left: var(--space-6); color: var(--muted); }
+.experiment-empty { color: var(--muted); font-size: var(--font-size-sm); line-height: 1.85; }
 .settings-section > .settings-fields > :first-child, .settings-section > .settings-fields > :first-child > :first-child { margin-top: 0; }
 /* Section titles, including those rendered by nested panels, sit one step below the page title. */
 .settings-content .settings-section h2 { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); letter-spacing: 0; }

@@ -110,7 +110,7 @@ export function ActivityRow({ sdk, entry, version }: { sdk: MoguriSdk; entry: Ac
     const content = part.content, offset = kind === "arguments" ? setArgumentOffset : setOutputOffset;
     return <section className={`activity-part ${entry.kind === "thought" ? "activity-thought" : ""}`} aria-label={kind === "arguments" ? "Operation arguments" : "Operation result"}>
       <header><strong>{title ?? (kind === "arguments" ? "Arguments" : entry.kind === "thought" ? "Provider-exposed reasoning" : "Result")}</strong></header>
-      {entry.kind === "thought" ? <div className="markdown"><Suspense fallback={<p>{content.text}</p>}><RichMessage text={content.text} openLink={(href) => {
+      {entry.kind === "thought" ? <div className="markdown"><Suspense fallback={<p>{content.text}</p>}><RichMessage text={content.text} settingsLinks openLink={(href) => {
         void window.moguri.openExternal(href).catch((error: unknown) => {
           if (owner.current.sdk === sdk && owner.current.key === key) setState((value) => ({ ...value, error: error instanceof Error ? error.message : "The selected link could not be opened." }));
         });

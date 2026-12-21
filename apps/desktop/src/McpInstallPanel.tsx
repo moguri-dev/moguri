@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { McpServerConfig } from "@moguri-dev/sdk";
+import type { McpServerProposal } from "./ask-moguri-proposals.ts";
 import { Alert } from "./Alert.tsx";
 
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 100) || "server";
@@ -11,11 +12,24 @@ const describe = (server: McpServerConfig) => server.transport.type === "stdio" 
  * save immediately; a new server is a written value and saves with Add server. Credentials, OAuth and tool discovery stay in
  * Settings / MCP gateway; adding a server grants no tool permission.
  */
-export function McpInstallPanel({ servers, disabled, save, openSettings }: {
+export function McpInstallPanel({ servers, disabled, save, openSettings, proposal = null }: {
   servers: McpServerConfig[]; disabled: boolean; save: (next: McpServerConfig[]) => Promise<void>; openSettings?: () => void;
+  /** A server Ask Moguri prepared (D94). It only fills the form: the user reviews every field and adds it with Add server. */
+  proposal?: { id: string; server: McpServerProposal } | null;
 }) {
   const [name, setName] = useState(""), [kind, setKind] = useState<"stdio" | "http">("stdio"), [command, setCommand] = useState(""), [args, setArgs] = useState("");
   const [url, setUrl] = useState(""), [auth, setAuth] = useState<"none" | "bearer" | "oauth">("none"), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [prefilled, setPrefilled] = useState(false), nameField = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!proposal) return;
+    const { name, transport } = proposal.server;
+    setName(name); setKind(transport.type); setError("");
+    if (transport.type === "stdio") { setCommand(transport.command); setArgs(transport.args.join("\n")); setUrl(""); setAuth("none"); }
+    else { setUrl(transport.url); setAuth(transport.auth); setCommand(""); setArgs(""); }
+    setPrefilled(true);
+    const frame = requestAnimationFrame(() => { nameField.current?.scrollIntoView({ block: "center" }); nameField.current?.focus({ preventScroll: true }); });
+    return () => cancelAnimationFrame(frame);
+  }, [proposal?.id]);
   const run = async (next: McpServerConfig[], after?: () => void) => {
     setBusy(true); setError("");
     try { await save(next); after?.(); }
@@ -27,7 +41,7 @@ export function McpInstallPanel({ servers, disabled, save, openSettings }: {
     for (let index = 2; servers.some((server) => server.id === id); index++) id = `${slug(name)}-${index}`;
     const transport: McpServerConfig["transport"] = kind === "stdio" ? { type: "stdio", command: command.trim(), args: args.split("\n").map((value) => value.trim()).filter(Boolean) } :
       { type: "http", url: url.trim(), auth };
-    void run([...servers, { id, name: name.trim(), enabled: true, transport }], () => { setName(""); setCommand(""); setArgs(""); setUrl(""); setAuth("none"); });
+    void run([...servers, { id, name: name.trim(), enabled: true, transport }], () => { setName(""); setCommand(""); setArgs(""); setUrl(""); setAuth("none"); setPrefilled(false); });
   };
   const ready = name.trim() && (kind === "stdio" ? command.trim() : url.trim());
   const locked = disabled || busy;
@@ -39,7 +53,8 @@ export function McpInstallPanel({ servers, disabled, save, openSettings }: {
       <button type="button" disabled={locked} aria-label={`Remove MCP server ${server.name}`} onClick={() => void run(servers.filter((entry) => entry.id !== server.id))}>Remove</button>
     </li>)}</ul> : <p className="fine-print">No MCP servers yet.</p>}
     <fieldset className="mcp-add" disabled={locked}><legend>Add a server</legend>
-      <label className="setting-field">Name<input aria-label="MCP server name" value={name} maxLength={120} onChange={(event) => setName(event.target.value)} placeholder="GitHub tools" /></label>
+      {prefilled && <p className="fine-print mcp-prefilled" role="status">Filled in from an Ask Moguri proposal. Nothing is saved yet: check every field, then choose Add server. Tokens and sign-in stay with you.</p>}
+      <label className="setting-field">Name<input ref={nameField} aria-label="MCP server name" value={name} maxLength={120} onChange={(event) => setName(event.target.value)} placeholder="GitHub tools" /></label>
       <label className="setting-field">Runs as<select aria-label="MCP server type" value={kind} onChange={(event) => setKind(event.target.value as "stdio" | "http")}>
         <option value="stdio">A command on this Mac (stdio)</option><option value="http">A remote URL (Streamable HTTP)</option></select></label>
       {kind === "stdio" ? <>
