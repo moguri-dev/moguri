@@ -20,7 +20,8 @@ Moguri is stable software from 0.32.0 on
 ([D85](architecture/decisions.md#d85-every-merge-ships-a-stable-release)).
 Each merge to `main` starts the [Auto release](../.github/workflows/auto-release.yml)
 workflow, serialized and never cancelled, so two quick merges ship two releases
-in order. It uses only the workflow token with per-job permissions:
+in order. A merge that only changes Markdown releases nothing; it ships with the
+next release. The workflow uses only the workflow token with per-job permissions:
 
 1. **Plan** (`ubuntu-latest`, `scripts/release/hosted.mjs plan`). A merge that
    changed the version ships that version. Any other merge gets a

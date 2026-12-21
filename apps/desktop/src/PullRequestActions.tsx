@@ -8,7 +8,7 @@ import { clockTime } from "./times.tsx";
  * Address-review, fix-conflicts and fix-CI actions for one linked PR. A fresh read decides which apply; a click queues that workflow
  * in this chat with its normal model, environment, budget and approvals. Nothing pushes or replies without the usual tool approval.
  */
-export function PullRequestActions({ sdk, session, url }: { sdk: MoguriSdk; session: Session; url: string }) {
+export function PullRequestActions({ sdk, session, projectId, url }: { sdk: MoguriSdk; session: Session; projectId: string | null; url: string }) {
   const [status, setStatus] = useState<PrStatus | null>(null), [checking, setChecking] = useState(false), [queuing, setQueuing] = useState(false);
   const [error, setError] = useState(""), [notice, setNotice] = useState(""), [publicAccess, setPublicAccess] = useState(false), [switching, setSwitching] = useState(false);
   const generation = useRef(0);
@@ -21,7 +21,7 @@ export function PullRequestActions({ sdk, session, url }: { sdk: MoguriSdk; sess
     } catch (failure) {
       if (generation.current === current) {
         setStatus(null); setError(failure instanceof Error ? failure.message : "The pull request status couldn't be read. Nothing was queued.");
-        setPublicAccess(failure instanceof ClientError && failure.code === "github_public_access" && Boolean(session.projectId));
+        setPublicAccess(failure instanceof ClientError && failure.code === "github_public_access" && Boolean(projectId));
       }
     } finally { if (generation.current === current) setChecking(false); }
   };
@@ -37,11 +37,11 @@ export function PullRequestActions({ sdk, session, url }: { sdk: MoguriSdk; sess
   };
   // An explicit project setting change: linked PRs, status and follow-ups then read through the signed-in GitHub CLI account.
   const useGithubCli = async () => {
-    if (!session.projectId || switching) return;
+    if (!projectId || switching) return;
     setSwitching(true); setError("");
     try {
-      const { configuration } = await sdk.projects.configuration(session.projectId);
-      await sdk.projects.configure(session.projectId, { ...configuration.values, repo: { ...configuration.values.repo, githubAccess: "gh-cli" } }, configuration.revision);
+      const { configuration } = await sdk.projects.configuration(projectId);
+      await sdk.projects.configure(projectId, { ...configuration.values, repo: { ...configuration.values.repo, githubAccess: "gh-cli" } }, configuration.revision);
       setNotice("This project now reads GitHub through your GitHub CLI account."); await load();
     } catch (failure) { setError(failure instanceof Error ? failure.message : "The project's GitHub read access wasn't changed."); }
     finally { setSwitching(false); }

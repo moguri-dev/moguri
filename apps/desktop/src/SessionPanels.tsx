@@ -45,8 +45,8 @@ export function HomeWriterReview({ sdk, session, snapshot, chooseSession }: { sd
 type WorkspaceChanges = { branch: string; status: string; diff: string };
 const workspaceChanges = new RecentCache<WorkspaceChanges>(30);
 
-export function ChangesPanel({ sdk, session }: { sdk: MoguriSdk; session: Session }) {
-  const [repository, setRepository] = useSessionRepository(session), generation = useRef(0);
+export function ChangesPanel({ sdk, session, repository = "" }: { sdk: MoguriSdk; session: Session; repository?: string }) {
+  const generation = useRef(0);
   const cacheKey = JSON.stringify([sdk.profileId, session.id, session.workspaceId, repository]);
   const [data, setData] = useState<WorkspaceChanges | null>(() => workspaceChanges.get(cacheKey) ?? null);
   const [error, setError] = useState<PanelFailure | null>(null), [loading, setLoading] = useState(false);
@@ -74,7 +74,7 @@ export function ChangesPanel({ sdk, session }: { sdk: MoguriSdk; session: Sessio
     const timer = setInterval(() => { if (!document.hidden) void refresh(); }, 5000);
     return () => clearInterval(timer);
   }, [session.id, session.turnId, repository]);
-  return <section className="changes-panel" aria-label="Bound workspace changes" aria-busy={loading}><RepositoryPicker session={session} value={repository} change={setRepository} label="Changes" /><header className="panel-toolbar"><strong>{data?.branch ?? "File changes"}</strong><button className="icon-button" title="Refresh diff" aria-label="Refresh diff" disabled={loading || Boolean(session.repositories && !repository)} onClick={() => void load()}><Icon name="Refresh" /></button></header>
+  return <section className="changes-panel" aria-label="Bound workspace changes" aria-busy={loading}><header className="panel-toolbar"><strong>{data?.branch ?? "File changes"}</strong><button className="icon-button" title="Refresh diff" aria-label="Refresh diff" disabled={loading || Boolean(session.repositories && !repository)} onClick={() => void load()}><Icon name="Refresh" /></button></header>
     {loading && <p className="fine-print" role="status">Loading changes from the bound workspace...</p>}
     <PanelError failure={error} projectId={session.projectId} />
     {data && <>{data.status ? <pre className="git-status" tabIndex={0} role="region" aria-label="Changed files">{data.status}</pre> : <p className="panel-empty-text" role="status">Working tree is clean.</p>}

@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { defaultCodexAgentSettings, MoguriSdk, SDK_BUILD } from "@moguri-dev/sdk";
+import { defaultCodexAgentSettings, MoguriSdk, PROTOCOL_VERSION, SDK_BUILD } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
@@ -30,7 +30,7 @@ test("the logo opens the versions and the sidebar circle opens each plan's limit
     const logo = page.getByRole("button", { name: "About Moguri", exact: true }), about = page.getByRole("dialog", { name: "About Moguri", exact: true });
     await logo.focus(); await page.keyboard.press("Enter");
     await expect(about).toContainText(`SDK${SDK_BUILD.version}`);
-    await expect(about).toContainText("Protocol134");
+    await expect(about).toContainText(`Protocol${PROTOCOL_VERSION}`);
     await expect(about.getByRole("button", { name: "Check for updates now", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(about).toHaveCount(0); await expect(logo).toBeFocused();

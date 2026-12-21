@@ -7,6 +7,8 @@ name: Auto release
 on:
   push:
     branches: [main]
+    # A merge that only changes Markdown ships with the next release.
+    paths-ignore: ["**.md"]
   # Rerun after a failure: plan resumes a tagged but unpublished version, or releases main's untagged version.
   workflow_dispatch:
 permissions: {}
