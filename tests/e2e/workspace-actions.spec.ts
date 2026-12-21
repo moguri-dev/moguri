@@ -289,7 +289,7 @@ test("project groups expose keyboard colors and ungroup into the standard list w
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });
 
-test("a project group's visible New chat starts a group chat in its own worktrees, and the chat menu adds another repository", async () => {
+test("a project group's visible New chat opens a group chat at once without preparing worktrees, and the chat menu adds another repository", async () => {
   const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();
   const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=Generated", "-c", "user.email=generated@example.invalid", "-c", "commit.gpgsign=false", ...args]);
   const repository = async (name: string) => {
@@ -303,15 +303,18 @@ test("a project group's visible New chat starts a group chat in its own worktree
   try {
     const page = await app.firstWindow();
     await page.getByRole("button", { name: "New chat in group Generated group chats", exact: true }).click();
-    await expect.poll(() => fixture.service.controller.snapshot().sessions.find((session) => session.title === "Generated group chats chat")?.repositories?.length).toBe(2);
+    await expect.poll(() => fixture.service.controller.snapshot().sessions.find((session) => session.title === "Generated group chats chat")?.pendingRepositories?.map((member) => member.projectId)).toEqual([first, second]);
     const chat = fixture.service.controller.snapshot().sessions.find((session) => session.title === "Generated group chats chat")!;
-    expect(chat.groupRoot).toBeTruthy(); expect(chat.repositories!.every((binding) => binding.workspaceId)).toBe(true);
+    expect(chat.groupRoot).toBeTruthy(); expect(chat.repositories ?? []).toEqual([]);
+    expect(fixture.service.controller.snapshot().managedWorkspaces.some((workspace) => workspace.group?.sessionId === chat.id)).toBe(false);
+    await expect(page.getByRole("button", { name: "Generated group chats chat", exact: true })).toBeVisible();
     await expect(page.getByRole("alert")).toHaveCount(0);
     await page.getByRole("button", { name: /^Execution environment/ }).click();
     await expect(page.getByRole("button", { name: /Not for chats with worktrees/ })).toBeDisabled(); await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Generated group chats chat", exact: true }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Add generated-docs", exact: true }).click();
-    await expect.poll(() => fixture.service.controller.snapshot().sessions.find((session) => session.id === chat.id)?.repositories?.map((binding) => binding.projectId)).toEqual([first, second, third]);
+    await expect.poll(() => fixture.service.controller.snapshot().sessions.find((session) => session.id === chat.id)?.repositories?.map((binding) => binding.projectId)).toEqual([third]);
+    expect(fixture.service.controller.snapshot().sessions.find((session) => session.id === chat.id)!.pendingRepositories?.map((member) => member.projectId)).toEqual([first, second]);
     expect(fixture.requests).toHaveLength(0);
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });
