@@ -71,6 +71,7 @@
     "minimatch": "11.0.10",
     "encoding-sniffer": "1.0.2",
     "node-fetch": "npm:node-fetch-native@1.6.7",
+    "plist": "5.0.1",
     "semver": "$semver"
   },
   "allowScripts": {
