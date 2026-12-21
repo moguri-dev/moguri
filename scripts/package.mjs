@@ -1,4 +1,3 @@
-import { packager } from "@electron/packager";
 import { execFileSync, spawnSync } from "node:child_process";
 import { constants } from "node:fs";
 import { access, chmod, copyFile, cp, lstat, mkdir, rm, writeFile } from "node:fs/promises";
@@ -9,6 +8,7 @@ import { UpdateManifestSchema } from "@moguri-dev/sdk";
 import { buildDmg } from "./dmg-layout.ts";
 import { PACKAGE_IGNORE } from "./package-files.mjs";
 import { REPOSITORY } from "./release/assets.mjs";
+import "./plist-compat.mjs";
 
 if (process.platform !== "darwin" || process.arch !== "arm64") throw new Error("Development packaging is validated for macOS arm64 only.");
 const { values } = parseArgs({ options: { qualifier: { type: "string" }, "worker-archive": { type: "string" }, "worker-receipt": { type: "string" }, "worker-digest": { type: "string" } } });
@@ -34,6 +34,8 @@ const version = require("../package.json").version;
 await access("dist/desktop/renderer/index.html");
 await access("dist/moguri", constants.X_OK);
 await mkdir(output, { recursive: true });
+// Loaded here, not at the top: plist-compat.mjs must run before @electron/packager resolves its imports.
+const { packager } = await import("@electron/packager");
 const paths = await packager({
   dir: ".", out: join(output, "builds.noindex", version), name: "Moguri", executableName: "Moguri", appBundleId: "dev.moguri.app",
   extendInfo: { NSMicrophoneUsageDescription: "Moguri records speech only when you start dictation. Audio is transcribed locally and is never sent to an ASR cloud." },
