@@ -84,7 +84,11 @@ commit and run commands across the repositories; the button names any blocker
 first, and a group chat's menu adds another repository (D92). The chat opens at
 once: a worktree is prepared only before the first prompt that names its
 repository (or every one when the first prompt names none), and the chat itself
-shows that preparation (SDK D112). Fuzzy
+shows that preparation (SDK D112). **Code change** lists every repository of the
+chat with its branch, changes and pull request, and opens one linked draft pull
+request per changed repository in one step. One chat per group can be its
+**orchestrator**: it follows the group's other chats and sends them work (D93).
+Fuzzy
 session/settings search and compact settings controls share the
 [session reliability contract](architecture/session-reliability.md).
 The [Dashboard](setup.md#workspace-experience-and-skill-gateway) starts with what
@@ -571,7 +575,8 @@ The session header's **play button** runs the project's run script in a
 terminal; project settings suggest one from package.json, Makefile, Python,
 Cargo, Go or Docker Compose files. A **cleanup script** runs before a session
 is deleted. `/project-session PROJECT TASK` starts a linked session in another
-project that the current session can message and wait for.
+project that the current session can message and wait for. Agents ask before
+starting one, unless your prompt names that project.
 MCP HTTP servers support explicit **OAuth with PKCE**, resource-bound keychain
 credentials and refresh. Shared question, approval and done indicators appear
 in both clients. Desktop OS banners are off by default and use generic content

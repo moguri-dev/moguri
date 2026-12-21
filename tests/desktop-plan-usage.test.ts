@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { defaultSettings, type MoguriSdk, type PlanSubscription, type Snapshot } from "@moguri-dev/sdk";
+import { defaultSettings, PROTOCOL_VERSION, type MoguriSdk, type PlanSubscription, type Snapshot } from "@moguri-dev/sdk";
 import { AboutVersions } from "../apps/desktop/src/AboutSettings.tsx";
 import { PlanRing, PlanUsageButton, PlanUsageDetails } from "../apps/desktop/src/PlanUsage.tsx";
 
@@ -37,5 +37,5 @@ test("the details keep each plan's limits, source and unknown values apart", () 
 test("the About popover lists the app, TUI, SDK and protocol versions", () => {
   const html = renderToStaticMarkup(createElement(AboutVersions, { about: { desktop: { name: "Moguri desktop", version: "9.8.7", commit: null }, tui: null,
     runtimes: { electron: "1", chrome: "1", node: "1", platform: "generated" } } }));
-  assert.match(html, /<dt>App<\/dt><dd>9\.8\.7<\/dd><dt>TUI and CLI<\/dt><dd>Not bundled<\/dd><dt>SDK<\/dt><dd>[^<]+<\/dd><dt>Protocol<\/dt><dd>134<\/dd>/);
+  assert.match(html, new RegExp(String.raw`<dt>App<\/dt><dd>9\.8\.7<\/dd><dt>TUI and CLI<\/dt><dd>Not bundled<\/dd><dt>SDK<\/dt><dd>[^<]+<\/dd><dt>Protocol<\/dt><dd>${PROTOCOL_VERSION}</dd>`));
 });

@@ -109,12 +109,14 @@ function usePreload<T>(name: string, key: string, read: (() => Promise<T>) | nul
 }
 
 /** Loads the session's linked PR through the project's exact account, then shows it. */
-export function LinkedPullRequest({ sdk, session, snapshot, url, onDirty, openSettings, observed }: {
+export function LinkedPullRequest({ sdk, session, snapshot, url, onDirty, openSettings, observed, repository }: {
   sdk: MoguriSdk; session: Session; snapshot: Snapshot; url: string; onDirty: (dirty: boolean) => void; openSettings?: () => void;
   /** Receives each fresh read of this PR so surrounding views can show its live state. */
   observed?: (item: GithubItem) => void;
+  /** The member of a group chat the PR belongs to. */
+  repository?: string;
 }) {
-  const scope = sessionGithubScope(session);
+  const scope = sessionGithubScope(session, repository);
   const key = JSON.stringify([sdk.profileId, scope, url]);
   const [selection, setSelection] = useState<GithubSelection | null>(() => linkedPullRequests.get(key) ?? null), [loading, setLoading] = useState(false), [error, setError] = useState("");
   const generation = useRef(0);

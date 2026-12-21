@@ -404,6 +404,16 @@ kbd { font: var(--font-size-2xs) var(--font-mono); padding: var(--space-0) var(-
 .project-folder > summary > .folder-new-chat { flex: 0 0 auto; width: 24px; min-width: 24px; min-height: 24px; padding: var(--space-0); }
 .project-row.drop-inside, .project-folder > summary.drop-inside { background: var(--selected); box-shadow: inset 0 0 0 1px var(--accent); border-radius: var(--radius-sm); }
 .repository-picker { margin: 0 0 var(--space-2); }
+.group-repositories { margin-bottom: var(--space-4); }
+.group-repositories ul { display: flex; flex-direction: column; gap: var(--space-1); margin: 0 0 var(--space-3); padding: 0; list-style: none; }
+.group-repositories li > button[aria-pressed] { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-0); width: 100%; padding: var(--space-2) var(--space-2-5); text-align: start; }
+.group-repositories li > button[aria-pressed="true"] { background: var(--selected); border-color: var(--control-line); }
+.group-repository-name { display: inline-flex; align-items: center; gap: var(--space-1-5); min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.group-repositories li code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--font-size-2xs); }
+.group-repositories li small { color: var(--muted); overflow-wrap: anywhere; }
+.group-repositories > button { display: inline-flex; align-items: center; gap: var(--space-1-5); }
+.group-repository-outcomes button { display: inline; padding: 0 var(--space-1); }
+.group-repository-outcomes { font-size: var(--font-size-sm); overflow-wrap: anywhere; }
 .reorder-list { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .reorder-item { display: flex; align-items: center; gap: var(--space-0); border-radius: var(--radius-sm); min-width: 0; }
 .reorder-content { flex: 1; min-width: 0; }
@@ -1753,7 +1763,7 @@ summary:hover { color: var(--text); }
 .session-context-menu { position: fixed; z-index: 60; width: 236px; max-height: calc(100dvh - 64px); overflow: auto; padding: var(--space-1); border: 1px solid var(--control-line); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--elevation-popover); }
 .session-context-menu button { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 32px; padding: var(--space-1-5) var(--space-2); border-color: transparent; text-align: left; font-size: var(--font-size-sm); }
 .session-context-menu svg { width: 14px; height: 14px; flex-shrink: 0; }
-.session-context-menu [role="menuitem"]:not(.danger) > svg { color: var(--muted); }
+.session-context-menu :is([role="menuitem"], [role="menuitemcheckbox"]):not(.danger) > svg { color: var(--muted); }
 .session-context-menu .menu-separator { height: 1px; margin: var(--space-1) var(--space-1-5); background: var(--line); }
 .session-context-menu .menu-section-label { padding: var(--space-1) var(--space-2) 0; color: var(--muted); font-size: var(--font-size-xs); }
 .session-context-menu .menu-shortcut { margin-inline-start: auto; color: var(--muted); font: var(--font-size-xs) var(--font-mono); }

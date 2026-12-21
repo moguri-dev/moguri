@@ -882,7 +882,8 @@ after the repository became public, it also runs on pushes to every working
 branch except `release/**`, whose release PR is validated locally and gated by
 `main` CI. Superseded branch runs are cancelled; `main` keeps one run per
 commit. Pull request events and tags still do not trigger it, and checks still
-run locally first. Earlier slice records describe the main-only policy of
+run locally first. Since 2026-12-20, at the owner's request, a push that only
+changes Markdown starts neither CI nor an automatic release. Earlier slice records describe the main-only policy of
 their time.
 The [metadata-only OTLP contract](otlp-export.md) is a bounded D14 extension:
 explicit profile-owned opt-in exports existing committed execution/accounting
@@ -2997,6 +2998,29 @@ worktrees for group chats.
   button retries. A group chat's menu adds another repository to an idle chat.
 - **Archive and restore** apply worktree cleanup to every member and keep dirty
   or unpushed work.
-- **Not yet.** One linked draft PR per changed repository and per-repository
-  changes in one chat view; Sandbox and Remote group worktrees.
+- **Not yet.** Sandbox and Remote group worktrees. [D93](#d93-one-view-for-every-repository-of-a-group-chat)
+  adds per-repository changes and pull requests.
+
+## D93. One view for every repository of a group chat
+
+**Decision, 2026-12-20.** Owner request (moguri-dev/moguri#146). Needs SDK
+protocol 135 (SDK D111), which owns the rules for pushing, linking and
+orchestrating. Finishes the pull request and changes items D92 left open.
+
+- **One list picks the repository.** Code change in a Local group chat starts
+  with every captured repository: its branch and whether it has uncommitted
+  changes, commits without a pull request, or a pull request and its state.
+  Choosing one shows its pull request or changes below. Files and Terminal
+  follow the same choice. An open edit holds the choice until it is saved or
+  discarded.
+- **One action opens the drafts.** **Open draft pull requests** names each
+  branch and base before anything is pushed, and lets the user leave
+  repositories out. Every new draft gets the same title and description. The
+  result stays per repository, so one failure never hides the others.
+- **Uncommitted work is left out, not committed.** The list names the
+  repository. The user or the agent commits it first.
+- **The orchestrator switch is in the chat menu.** A group has one
+  orchestrator. Its row has an icon and Insights names the group.
+- **Not yet.** Merging the linked pull requests together, pull request
+  follow-ups in group chats, and phones.
 

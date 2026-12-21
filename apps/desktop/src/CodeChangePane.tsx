@@ -1,17 +1,43 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { sessionPullRequestStates, sessionPullRequestUrls, type MoguriSdk, type PullRequestLink, type Session, type Snapshot } from "@moguri-dev/sdk";
+import { repositoryPullRequests, sessionPullRequestStates, sessionPullRequestUrls, type MoguriSdk, type PullRequestLink, type Session, type Snapshot } from "@moguri-dev/sdk";
 import { GitHubStateIcon, githubStateMark } from "./GitHubPickers.tsx";
 import { SessionGitHub } from "./SessionGitHub.tsx";
 import { LinkedPullRequest } from "./PullRequestView.tsx";
 import { PullRequestActions } from "./PullRequestActions.tsx";
 import { PrAutomationPanel } from "./PrAutomationSettings.tsx";
 import { Alert } from "./Alert.tsx";
+import { GroupRepositories } from "./GroupRepositories.tsx";
+import { useSessionRepository } from "./RepositoryPicker.tsx";
+import { sessionGithubScope } from "./github-session.ts";
 
-export function CodeChangePane({ sdk, session, snapshot, onDirty, chooseSession, changes, openSettings }: {
-  sdk: MoguriSdk; session: Session; snapshot: Snapshot; onDirty: (dirty: boolean) => void; chooseSession: (id: string) => Promise<void>; changes: ReactNode;
-  openSettings?: () => void;
-}) {
-  const urls = session.repositories ? [] : sessionPullRequestUrls(session, snapshot), [selected, setSelected] = useState<string | null>(urls[0] ?? null);
+interface CodeChangeProps {
+  sdk: MoguriSdk; session: Session; snapshot: Snapshot; onDirty: (dirty: boolean) => void; chooseSession: (id: string) => Promise<void>;
+  /** The workspace changes of the chat, or of one repository of a group chat. */
+  changes: (repository?: string) => ReactNode; openSettings?: () => void;
+}
+export function CodeChangePane(props: CodeChangeProps) {
+  return props.session.repositories && props.session.controls.env === "Local" ? <GroupCodeChange {...props} /> : <RepositoryCodeChange {...props} />;
+}
+
+/** A group chat's repositories with their own branch, changes and pull requests, one shown at a time. */
+function GroupCodeChange(props: CodeChangeProps) {
+  const { sdk, session, snapshot, onDirty } = props, [chosen, choose] = useSessionRepository(session);
+  const [editing, setEditing] = useState(false), [publishing, setPublishing] = useState(false), shown = useRef(chosen);
+  // Files and Terminal share this choice; an edit that is still open here keeps its own repository until it is saved or discarded.
+  const repository = editing ? shown.current : chosen;
+  useEffect(() => { shown.current = repository; }, [repository]);
+  useEffect(() => { onDirty(editing || publishing); return () => onDirty(false); }, [editing, publishing, onDirty]);
+  return <>
+    <GroupRepositories sdk={sdk} session={session} snapshot={snapshot} selected={repository} select={choose} locked={editing} onDirty={setPublishing} />
+    {repository ? <RepositoryCodeChange key={repository} {...props} repository={repository} onDirty={setEditing} /> :
+      <p className="fine-print">Choose a repository to see its changes and pull request.</p>}
+  </>;
+}
+
+function RepositoryCodeChange({ sdk, session, snapshot, onDirty, chooseSession, changes: readChanges, openSettings, repository }: CodeChangeProps & { repository?: string }) {
+  const urls = repository ? repositoryPullRequests(session, repository).map((link) => link.url) : session.repositories ? [] : sessionPullRequestUrls(session, snapshot);
+  const changes = readChanges(repository), name = session.repositories?.find((value) => value.projectId === repository)?.name;
+  const linkable = !session.repositories || Boolean(sessionGithubScope(session, repository)), [selected, setSelected] = useState<string | null>(urls[0] ?? null);
   const [linking, setLinking] = useState(false);
   const known = useRef(urls.length), [live, setLive] = useState<Record<string, PullRequestLink>>({});
   const [editing, setEditing] = useState(false), [opening, setOpening] = useState(false), dirty = editing || opening, [detached, setDetached] = useState<{ number: string } | null>(null);
@@ -25,12 +51,12 @@ export function CodeChangePane({ sdk, session, snapshot, onDirty, chooseSession,
   useEffect(() => { if (urls.length > known.current && known.current > 0) setSelected(urls.at(-1)!); known.current = urls.length; }, [urls.length]);
   if (!actual || linking) return <section aria-label="Session code change" data-session-id={session.id} data-code-change="changes">
     <h2>Code change</h2>
-    <p className="fine-print">{actual ? "Pull request linked. It opens here next time; this view keeps the current linking result." : "No pull request is linked yet. Showing this session's bound workspace changes."}</p>
+    <p className="fine-print">{actual ? "Pull request linked. It opens here next time; this view keeps the current linking result." : `No pull request is linked${name ? ` for ${name}` : ""} yet. Showing ${name ? "its" : "this session's bound"} workspace changes.`}</p>
     {!actual && detachedNote}
     {changes}
-    {!session.repositories && <details className="code-change-pr-link" open={linking} onToggle={(event) => setLinking(event.currentTarget.open)}>
+    {linkable && <details className="code-change-pr-link" open={linking} onToggle={(event) => setLinking(event.currentTarget.open)}>
       <summary>Link or open a pull request</summary>
-      {linking && <SessionGitHub sdk={sdk} session={session} snapshot={snapshot} kind="pull" selectedUrl={null} onDirty={setOpening} chooseSession={chooseSession} />}
+      {linking && <SessionGitHub sdk={sdk} session={session} snapshot={snapshot} kind="pull" selectedUrl={null} onDirty={setOpening} chooseSession={chooseSession} repository={repository} />}
     </details>}
   </section>;
   return <section aria-label="Session code change" data-session-id={session.id} data-code-change="pull-request">
@@ -38,16 +64,16 @@ export function CodeChangePane({ sdk, session, snapshot, onDirty, chooseSession,
     <PullRequestSwitcher urls={urls} states={[...Object.values(live), ...sessionPullRequestStates(session, snapshot).filter((link) => !live[link.url])]} selected={actual} select={(url) => { shown.current = url; setSelected(url); }} />
     <DetachPullRequest key={`detach:${actual}`} sdk={sdk} session={session} snapshot={snapshot} url={actual} editing={dirty} done={setDetached} />
     {detachedNote}
-    <LinkedPullRequest key={`${sdk.profileId}:${actual}`} sdk={sdk} session={session} snapshot={snapshot} url={actual} onDirty={setEditing} openSettings={openSettings}
+    <LinkedPullRequest key={`${sdk.profileId}:${actual}`} sdk={sdk} session={session} snapshot={snapshot} url={actual} onDirty={setEditing} openSettings={openSettings} repository={repository}
       observed={(item) => { const state = item.state; if (item.number && item.url && (state === "open" || state === "closed" || state === "merged")) setLive((values) => ({ ...values,
         [actual]: { url: actual, repo: item.url!.split("/").slice(3, 5).join("/"), number: item.number!, state, draft: item.draft ?? false, checkedAt: new Date().toISOString(), diagnostic: null } })); }} />
-    <details className="code-change-workspace" open><summary>Current workspace changes</summary>{changes}</details>
+    <details className="code-change-workspace" open><summary>Current {name ?? "workspace"} changes</summary>{changes}</details>
     <div className="code-change-follow-up">
-      <PullRequestActions sdk={sdk} session={session} url={actual} />
+      <PullRequestActions sdk={sdk} session={session} projectId={repository ?? session.projectId} url={actual} />
       <PrAutomationPanel sdk={sdk} session={session} snapshot={snapshot} url={actual} />
     </div>
     <details className="code-change-pr-link"><summary>{session.prDetached?.length ? "Link or open another pull request" : "Open another pull request"}</summary>
-      <SessionGitHub sdk={sdk} session={session} snapshot={snapshot} kind="pull" selectedUrl={null} onDirty={setOpening} chooseSession={chooseSession} createOnly={!session.prDetached?.length} /></details>
+      <SessionGitHub sdk={sdk} session={session} snapshot={snapshot} kind="pull" selectedUrl={null} onDirty={setOpening} chooseSession={chooseSession} createOnly={!session.prDetached?.length} repository={repository} /></details>
     <p className="fine-print">A linked pull request stays with this session until you detach it. Open another one to work on more changes; switch between them above.</p>
   </section>;
 }

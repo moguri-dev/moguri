@@ -3,6 +3,8 @@ on:
   push:
     # Every branch except release/**: scripts/release.sh validates those locally and main CI gates the tag. Tags never trigger CI.
     branches: ["**", "!release/**"]
+    # A push that only changes Markdown has nothing to verify.
+    paths-ignore: ["**.md"]
 permissions:
   contents: read
   packages: read

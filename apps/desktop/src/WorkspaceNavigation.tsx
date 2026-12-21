@@ -1,6 +1,6 @@
 import { lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { cancelledByApp } from "./cancelled.ts";
-import { ClientError, runningSessionNames, runningSessions, sessionShortId, compareSessionPrompts, compareSessions, compareSessionPriority, defaultBoard, defaultProjectConfiguration, fuzzyMatch, kanbanPreferences, sessionIndicator, sessionLocalFolder, matchesSessionStatuses, sessionOrderScope, sessionTitle, type SessionNavigationStatus, type SessionPromptOrder, type MoguriSdk, type NavigationFolder, type Project, type ProjectConfiguration, type Session, type Snapshot, type ProjectArtifactChoice, type ProjectArtifactPreview } from "@moguri-dev/sdk";
+import { ClientError, runningSessionNames, runningSessions, sessionShortId, compareSessionPrompts, compareSessions, compareSessionPriority, defaultBoard, defaultProjectConfiguration, fuzzyMatch, kanbanPreferences, sessionIndicator, sessionLocalFolder, matchesSessionStatuses, sessionOrderScope, sessionProjectFolder, sessionTitle, type SessionNavigationStatus, type SessionPromptOrder, type MoguriSdk, type NavigationFolder, type Project, type ProjectConfiguration, type Session, type Snapshot, type ProjectArtifactChoice, type ProjectArtifactPreview } from "@moguri-dev/sdk";
 import type { ArtifactMaterialization, BulkSessionAction } from "@moguri-dev/sdk";
 import { ArtifactRepositoryCopy } from "./ArtifactRepositoryCopy.tsx";
 import { Icon } from "./Icon.tsx";
@@ -510,7 +510,7 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
       }}>
       <span className="status-dot session-status-dot" data-session-state={indicator.kind} title={indicator.label} aria-hidden="true" /><span className="session-link-text"><span>{sessionTitle(session, 60, "New chat")}</span>
         {location && <small className="session-location">{location}</small>}
-        {session.status === "waiting_input" && <small title="Needs attention">Needs attention</small>}</span><SessionIndicators indicator={indicator} />{session.pinned && <Icon name="Pin" />}{session.queue.length > 0 && <span className="queue-count">{session.queue.length}</span>}
+        {session.status === "waiting_input" && <small title="Needs attention">Needs attention</small>}</span><SessionIndicators indicator={indicator} />{session.orchestrator && <span className="session-mark" role="img" aria-label="Group orchestrator" title="Orchestrates its project group"><Icon name="Agent" /></span>}{session.pinned && <Icon name="Pin" />}{session.queue.length > 0 && <span className="queue-count">{session.queue.length}</span>}
     </button>}
   </div>;
   };
@@ -761,6 +761,18 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
         <button role="menuitem" key={`add-${project.id}`} disabled={Boolean(reason)} title={reason ?? `Add ${project.name} to this chat in its own worktree`}
           onClick={() => { closeMenu(); void run(async () => { await sdk.sessions.addRepository(menuSession.id, project.id); setNavigationStatus(`Added ${project.name} to ${menuSession.title}.`); }); }}>
           <Icon name="Plus" />Add {project.name}</button>);
+    })()}
+    {menuSession.kind === "agent" && menuSession.status !== "archived" && (() => {
+      // D93: the user gives one chat per project group this role; the service checks it again.
+      const group = snapshot.projectFolders.find((folder) => folder.id === sessionProjectFolder(menuSession, snapshot)), active = Boolean(menuSession.orchestrator);
+      if (!group && !active) return null;
+      const other = snapshot.sessions.find((session) => session.id !== menuSession.id && session.status !== "archived" && session.orchestrator?.projectFolderId === group?.id);
+      const reason = active ? null : other ? `${other.title} already orchestrates this group. Turn that off first.` :
+        menuSession.mode !== "agent" || menuSession.pendingMode === "read-only" || menuSession.controls.env !== "Local" ? "Only a writable Local agent chat can orchestrate its group." : null;
+      const name = group?.name ?? "its former group";
+      return <button role="menuitemcheckbox" aria-checked={active} disabled={Boolean(reason)} title={reason ?? (active ? `Stop orchestrating ${name}` : `Let this chat read ${name}'s other chats and send them work`)}
+        onClick={() => { closeMenu(); void run(async () => { await sdk.sessions.orchestrate(menuSession.id, !active); setNavigationStatus(`${menuSession.title} ${active ? "no longer orchestrates" : "now orchestrates"} ${name}.`); }); }}>
+        <Icon name={active ? "Check" : "Agent"} />Orchestrate {name}</button>;
     })()}
     {menuSession.parentSessionId && <button role="menuitem" disabled={Boolean(menuSession.turnId) || menuSession.kind === "subagent"} onClick={() => actions.request(menuSession, "detach")}><Icon name="Back" />Detach</button>}
     <MenuSeparator />

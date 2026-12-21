@@ -403,6 +403,23 @@ export function removeGroupRepositoriesFixtureMarker(db: DatabaseSync, events: r
   removeSettingsFileFixtureMarker(db, events);
   db.exec("DELETE FROM retention_metadata WHERE id='group_repositories_schema'");
 }
+/** Genuine 135 history (an orchestrator, a group chat's pull requests) cannot be relabelled. */
+export function removeGroupWorkFixtureMarker(db: DatabaseSync, events: readonly StoredEvent[] = []): void {
+  if (events.some((event) => event.event_type === "session.orchestrator_set" ||
+    (event.event_type === "session.pr_detected" || event.event_type === "session.pr_associated") && event.project_id === null)) {
+    throw new Error("Generate genuine pre-135 history; actual orchestrators or group chat pull requests cannot be relabelled.");
+  }
+  removeLazyGroupFixtureMarker(db, events);
+  db.exec("DELETE FROM retention_metadata WHERE id='group_work_schema'");
+}
+/** Genuine 136 history (a lazy group chat, a prepared member) cannot be relabelled. */
+export function removeLazyGroupFixtureMarker(db: DatabaseSync, events: readonly StoredEvent[] = []): void {
+  if (events.some((event) => event.event_type === "session.created" && event.payload.pendingRepositories !== undefined ||
+    event.event_type === "session.repositories_changed" && event.payload.reason === "prepared")) {
+    throw new Error("Generate genuine pre-136 history; actual lazy group chats cannot be relabelled.");
+  }
+  db.exec("DELETE FROM retention_metadata WHERE id='lazy_group_schema'");
+}
 /** Genuine 134 history (settings restorations, the instructions repository, a phone's pane commands) cannot be relabelled. */
 export function removeSettingsFileFixtureMarker(db: DatabaseSync, events: readonly StoredEvent[] = []): void {
   if (events.some((event) => event.event_type === "application.settings_restored" || event.event_type === "application.instructions_synced" || event.event_type === "watch.recorded" ||
@@ -412,6 +429,7 @@ export function removeSettingsFileFixtureMarker(db: DatabaseSync, events: readon
     event.event_type === "application.phone_command_admitted" && (PHONE_PANE_COMMAND_TYPES as readonly string[]).includes(event.payload.commandType))) {
     throw new Error("Generate genuine pre-134 history; actual settings restorations, push methods, a plan warning, waits, a clock setting, a phone's pane commands or an instructions repository cannot be relabelled.");
   }
+  removeGroupWorkFixtureMarker(db, events);
   db.exec("DELETE FROM retention_metadata WHERE id='settings_file_schema' OR id GLOB 'push_method_upgrade*'");
 }
 /** Genuine 131 history (usage-limit interruptions, the continue-after-limit setting) cannot be relabelled. */

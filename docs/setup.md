@@ -1701,14 +1701,46 @@ An expanded project or group with nothing in it shows **No sessions**.
 Edge drops continue to reorder projects.
 
 Folder tools explicitly select a captured repository by ID or original name.
-Files, Code change and Terminal have repository pickers that share one choice
-per chat until Moguri closes; no first member, common-parent directory or HOME
-console is substituted. Folder sessions are
-currently Local-only. PR, Work item and workspace plan files remain
+**Code change** lists the chat's repositories; Files and Terminal have
+repository pickers. All three share one choice per chat until Moguri closes; no
+first member, common-parent directory or HOME console is substituted. Folder
+sessions are currently Local-only. Work item and workspace plan files remain
 single-repository surfaces: open them from an individual member project's chat.
 The folder's Plan panel still shows its own explicit model task checklist.
-Per-repository MCP, memory indexing, hooks, background jobs and publication are
-not implicitly combined or enabled by grouping.
+Per-repository MCP, memory indexing, hooks and background jobs are not
+implicitly combined or enabled by grouping.
+
+### Pull requests for a group chat
+
+1. Open the group chat and then **Code change**. Each repository shows its
+   branch and one of: no changes, uncommitted changes, commits without a pull
+   request, or its pull request. Choose one to see its changes or pull request.
+2. Commit the work in every repository you want to publish, or ask the agent
+   to. Repositories with uncommitted changes are named and left out.
+3. Select **Open draft pull requests...**. Check the branch and base of each
+   repository, clear the ones you don't want, and write a title and description.
+4. Select **Push and open**. Moguri pushes each branch, opens one draft per
+   repository and adds links to the others under **Related pull requests**.
+
+A repository that already has an open pull request only gets its new commits; if
+that is all there is to do, the button says **Push new commits...**. If one
+repository fails, the others still finish and the list says why; run the action
+again to do the rest. Moguri never merges the pull requests together.
+
+In the terminal, `/pr` lists the same repositories and `/pr open TITLE` opens
+the drafts. Unlike the form, `/pr open` stops before the first push if a
+changed repository has uncommitted work. `/diff REPOSITORY`,
+`/files REPOSITORY [PATH]` and `/file REPOSITORY PATH` read one repository.
+Agents have the same action as a tool, under your approval rules.
+
+### Group orchestrator
+
+Open the menu of a Local chat in a project group and turn on **Orchestrate
+GROUP**, or send `/orchestrator on` in that chat. It can then read the state and transcripts of
+the group's other chats and send them work. It can't stop, hold or resume them,
+or answer their questions and approvals. A group has one orchestrator; turn it
+off with the same menu item or `/orchestrator off`. Its row has an icon, and
+**Insights** names the group.
 
 Drop a session onto another to attach its navigation, including project-free
 chats; edge drops reorder. This does not change original context/coordination
@@ -5117,8 +5149,8 @@ stays off until you link it again, and the chat's branch can still get a new
 pull request. **Detach pull requests when they merge**, next to it and in
 **Settings / Integrations / GitHub**, does this for every linked pull request
 once it merges. It is off by default, and pull requests that had already merged
-stay. Project groups require explicit
-repository selection for changes and have no PR association. The separate
+stay. In a [group chat](#pull-requests-for-a-group-chat) all of this applies to
+the selected repository. The separate
 Changes panel was removed; saved layouts and `/diff` open Code change instead.
 
 Both chat clients share `/read-only`, `/agent`, `/rename NAME`, `/side`,
