@@ -81,8 +81,10 @@ existing group (groups never nest). A group's visible **New chat** button
 starts a group chat in which every Git member gets its own worktree, so any
 agent (Moguri's loop, Claude Agent, Codex Agent or an ACP agent) can edit,
 commit and run commands across the repositories; the button names any blocker
-first, the group shows per-repository preparation, and a group chat's menu
-adds another repository (D92). **Code change** lists every repository of the
+first, and a group chat's menu adds another repository (D92). The chat opens at
+once: a worktree is prepared only before the first prompt that names its
+repository (or every one when the first prompt names none), and the chat itself
+shows that preparation (SDK D112). **Code change** lists every repository of the
 chat with its branch, changes and pull request, and opens one linked draft pull
 request per changed repository in one step. One chat per group can be its
 **orchestrator**: it follows the group's other chats and sends them work (D93).

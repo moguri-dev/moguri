@@ -279,6 +279,12 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   }, [terminalCommand, panelVisible, shownPanel, session?.id]);
   const panelBadges = usePanelBadges(client, session, snapshot);
   const activeWorkspace = snapshot?.managedWorkspaces.find((workspace) => workspace.id === session?.workspaceId);
+  /** D112: a group chat's member worktrees being prepared for the next prompt, shown in the chat rather than navigation. */
+  const groupWorkspaces = session?.groupRoot ? snapshot?.managedWorkspaces.filter((workspace) => workspace.group?.sessionId === session.id) ?? [] : [];
+  const groupPreparation = groupWorkspaces.some((workspace) => workspace.status === "creating") ? groupWorkspaces
+    .filter((workspace) => !session?.repositories?.some((binding) => binding.workspaceId === workspace.id))
+    .map((workspace) => `${snapshot?.projects.find((project) => project.id === workspace.projectId)?.name ?? workspace.group!.folder} ${workspace.status === "creating" ? "preparing" : workspace.status}`)
+    .join(", ") : "";
   const pendingQuestion = snapshot?.questions.find((question) => question.id === session?.pendingQuestionId && question.status === "open");
   const decisionReview = snapshot?.decisions.find((record) => record.sessionId === session?.id && record.turnId === session?.turnId && activeDecision(record));
   const displayProjectId = boardOpen ? projectId : session ? session.projectId : projectId;
@@ -820,6 +826,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const chatContent = session && snapshot ? <>
     <HomeWriterReview key={`${client.profileId}:${session.id}`} sdk={client} session={session} snapshot={snapshot} chooseSession={chooseSession} />
     {activeWorkspace?.status === "creating" && <p className="fine-print" role="status">Preparing the isolated worktree. Queued prompts wait for its actual root; the original checkout is not used.</p>}
+    {groupPreparation && <p className="fine-print" role="status">Preparing worktrees for this prompt: {groupPreparation}.</p>}
     <InterruptedNotice sdk={client} session={session} run={run} />
     {session.toolRecovery?.turnId === session.turnId && <Alert as="p" tone="warning" role="status">The agent is continuing read-only recovery. An original tool still has unconfirmed effects or cleanup; further writes remain fenced.</Alert>}
     {continuedWork && <section className="continuation-status" role="status" aria-label="Project work status">
