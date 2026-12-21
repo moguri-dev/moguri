@@ -133,6 +133,38 @@ leaves out the SDK's own copy. The desktop turns a `moguri_report` result into a
 editable card. Only a click opens GitHub's new-issue page, with the text in the
 URL. A text too long for a URL can only be copied.
 
+### Ask Moguri settings links and proposals (D94)
+
+Desktop only; no SDK or protocol change. The build writes `SETTINGS.md` into the
+bundled reference from the Settings catalog (`settings-catalog.ts`, the same
+data the rail and search use) and the per-section names in `settings-map.ts`. The
+role instructions tell the model to link with `#settings/<section>/<setting>`
+and how to propose.
+
+| Output | Form | What the desktop does |
+| --- | --- | --- |
+| Link | `[Theme](#settings/appearance/theme)` | Opens Settings there ([Settings links](../design.md#settings-links)). |
+| Setting change | A closed fenced block `moguri-setting-change` with `{ "setting", "to", "from"? }` | Validates it against the allowlist and shows a confirmation card. |
+| MCP server | A closed fenced block `moguri-mcp-server` with `{ "name", "transport" }` | Shows a card whose only action fills the reviewed **Add a server** form. |
+
+- **Untrusted advice.** Blocks are parsed only from a finished assistant message
+  of an Ask Moguri chat (`isAskMoguriSession`). User prompts, tool results,
+  reasoning and other chats never produce a card.
+- **Allowlist, default deny.** `ASK_MOGURI_APPLICABLE` in
+  `ask-moguri-proposals.ts` is the whole list: Theme, Color palette, Clock,
+  in-app attention dots, sounds while focused and Default response verbosity.
+  Each entry names its closed set of values. Any other address, value or shape
+  becomes a link-only card or a note. The shapes are strict: an extra field
+  (for example an acknowledgement, a token or an `enabled` flag) is refused.
+- **Confirmation.** The card reads the value before from the live snapshot, not
+  from the model. **Apply change** and **Undo** call `settings.update` with the
+  parsed `SettingsSchema` value and the snapshot's revision, never with
+  acknowledgement. A revision conflict or validation error is shown on the card
+  and nothing is saved.
+- **MCP.** The proposal has no id, enabled flag, header, environment or
+  credential field. The form saves through the existing settings path only when
+  the user chooses **Add server**; sign-in and tool approval are unchanged.
+
 `/meta` and `/metachat` create a settings-focused conversation for the chosen
 scope. It always opens a new top-level chat in the current project (or project-free), never a child of the chat
 that was open. Its tools read non-secret configuration or create exact reviewed

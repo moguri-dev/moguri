@@ -128,7 +128,7 @@ test("only closed proposal blocks of an answer become cards; other text and code
 const sdkStub = { getState: () => ({ snapshot: null }), settings: { update: async () => { throw new Error("A static render never saves."); } } } as unknown as MoguriSdk;
 const snapshotOf = (values: UserSettings) => ({ settings: { values, revision: 7 } }) as unknown as Snapshot;
 const card = (proposal: SettingChangeProposal, values = defaultSettings()) => renderToStaticMarkup(createElement(SettingsLinkContext.Provider, { value: () => undefined },
-  createElement(SettingChangeCard, { sdk: sdkStub, snapshot: snapshotOf(values), proposal })));
+  createElement(SettingChangeCard, { id: "generated-message:1", sdk: sdkStub, snapshot: snapshotOf(values), proposal })));
 
 test("the confirmation card shows the saved value before and the proposed value after, and waits for the user", () => {
   const html = card(change({ setting: "appearance/theme", from: "system", to: "light" }));

@@ -55,6 +55,14 @@ Save configuration first. Supported transports: stdio or Streamable HTTP. OAuth 
 authorization link with PKCE and resource-bound keychain credentials. Raw bearer credentials stay in the
 keychain, never settings.
 
+## Add a server, filled in by Ask Moguri
+
+Ask Moguri can prepare one server (a name and a stdio command with arguments, or a Streamable HTTP URL
+and its sign-in kind). **Review in Settings** on its card opens this form filled in and says so. Nothing
+is saved until you choose **Add server**, and you can change every field first. A proposal never
+carries a token, key or client secret, and never an id or an enabled flag: you add the server, sign in
+and approve its tools as with a server you typed yourself.
+
 ## Selected tool
 
 For a Remote-scoped tool, this catalog cannot authorize a Local or different-resource call. The
