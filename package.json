@@ -25,7 +25,7 @@
     "package:mac": "npm run build && node scripts/package.mjs"
   },
   "dependencies": {
-    "@moguri-dev/sdk": "0.34.0",
+    "@moguri-dev/sdk": "0.35.1",
     "@moguri-dev/tui": "0.34.0",
     "@pierre/diffs": "1.6.4",
     "@types/node": "26.6.5",
