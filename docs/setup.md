@@ -618,6 +618,45 @@ moguri project folders
 
 Details and limits: [workspace folders](architecture/workspace-folders.md).
 
+## Starting a project from a chat
+
+Ask for it in any ordinary chat, free or under a project, for example "create a
+new private repository my-org/price-tool for this". The agent uses Moguri's
+`create_repository` tool; it does not run `gh repo create`.
+
+- **Moguri always asks first.** The approval card reads **Create private GitHub
+  repository** (or **Create PUBLIC GitHub repository**) with `owner/name`, and
+  lists the owner, the name and the visibility. No autonomy level skips this
+  question and it can't be remembered: the card has no approval scope.
+- **Private by default.** A repository is public only when your own prompt says
+  "public". Otherwise a public request is refused before you are asked.
+- **What Moguri does after you approve.** It creates the empty repository on
+  GitHub with your GitHub CLI account, makes the local folder a Git repository
+  with `origin` set, and adds it as a project. Nothing is committed or pushed.
+  The folder is named after the repository: inside Home for a free chat, next
+  to the current project for a project chat.
+- **The chat moves.** When the running turn ends, the same chat is listed under
+  the new project and stays open. It keeps its history, attachments, queued
+  prompts, draft and usage, and its transcript says "Moved to project NAME."
+  Its next turn works in the new folder. If the chat was under another project,
+  that project, its branch and its worktree are left as they are.
+- **If something stops.** A card above the composer, **New repository
+  request**, lists what exists: the GitHub repository, the folder, the project
+  and the chat. **Retry** runs only the missing steps and never creates a second
+  repository. When GitHub gave no answer, the button reads **Check GitHub**
+  and only looks the repository up. **Dismiss** closes the request. Nothing is
+  ever deleted automatically.
+
+Not available for group chats, side and child chats, Sandbox and Remote host
+chats, read-only chats, a group orchestrator, a board task's run, or a chat
+linked to a pull request or task. A paired phone can deny the approval but not
+allow it. A project can't be removed while a chat that moved out of it still
+exists; delete that chat first. Cloning, forking and `git init` never move a
+chat. The contract is the SDK's
+[repository-creation.md](https://github.com/moguri-dev/moguri-sdk/blob/main/docs/architecture/repository-creation.md).
+`tests/e2e/repository-creation.spec.ts` covers the approval, the move, a
+stopped request, retry and dismiss against a GitHub that exists only in the test.
+
 ## Importing repositories and changing a remote
 
 Open **Settings / Repositories**, paste one HTTPS/SSH repository URL per line

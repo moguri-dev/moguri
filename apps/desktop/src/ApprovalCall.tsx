@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import { describeActivityCall, playwrightBrowserNote, type Snapshot, type ToolCall } from "@moguri-dev/sdk";
+import { describeActivityCall, isRepositoryCreationCall, playwrightBrowserNote, type Snapshot, type ToolCall } from "@moguri-dev/sdk";
 
 const value = (input: unknown): ReactNode => {
   if (typeof input === "string") return input.includes("\n") || input.length > 120 ? <pre>{input}</pre> : <code>{input}</code>;
@@ -26,6 +26,7 @@ export function ApprovalCall({ call, snapshot, boundary }: { call: ToolCall; sna
 }
 
 export function approvalBoundary(call: ToolCall, env: string): string | null {
+  if (isRepositoryCreationCall(call)) return `Creates a new ${call.arguments.visibility === "public" ? "PUBLIC repository, visible to everyone," : "private repository"} on GitHub with your GitHub CLI account. Moguri then sets up its folder, adds it as a project and moves this chat under it. Nothing is committed or pushed.`;
   if (call.name === "run_script") return env === "Sandbox" ? "Executes the exact reviewed bytes inside the approved SendBox boundary, not the Local source checkout. The agent's assessment is not permission or a safety guarantee." :
     "Executes the exact reviewed script on your Mac without sandbox isolation. The agent's assessment is not permission or a safety guarantee.";
   if (call.name === "run_command") return env === "Remote" ? "Runs on the configured SSH host, not inside SendBox." : env === "Sandbox" ? "Runs inside the approved SendBox boundary." : "Runs on your Mac without sandbox isolation.";

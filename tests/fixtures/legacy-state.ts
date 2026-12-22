@@ -418,7 +418,15 @@ export function removeLazyGroupFixtureMarker(db: DatabaseSync, events: readonly 
     event.event_type === "session.repositories_changed" && event.payload.reason === "prepared")) {
     throw new Error("Generate genuine pre-136 history; actual lazy group chats cannot be relabelled.");
   }
+  removeRepositoryCreationFixtureMarker(db, events);
   db.exec("DELETE FROM retention_metadata WHERE id='lazy_group_schema'");
+}
+/** Genuine 137 history (a repository request, a chat moved out of a project) cannot be relabelled. */
+export function removeRepositoryCreationFixtureMarker(db: DatabaseSync, events: readonly StoredEvent[] = []): void {
+  if (events.some((event) => event.event_type === "repository.creation_recorded" || event.event_type === "session.project_bound" && event.payload.previousProjectId !== undefined)) {
+    throw new Error("Generate genuine pre-137 history; actual repository requests cannot be relabelled.");
+  }
+  db.exec("DELETE FROM retention_metadata WHERE id='repository_creation_schema'");
 }
 /** Genuine 134 history (settings restorations, the instructions repository, a phone's pane commands) cannot be relabelled. */
 export function removeSettingsFileFixtureMarker(db: DatabaseSync, events: readonly StoredEvent[] = []): void {

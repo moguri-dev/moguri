@@ -98,6 +98,10 @@ Overview page answers where cost and tokens went and whether work merged; its
 [Live](architecture/session-analytics.md) page draws running and
 recent turns on a zoomable lane timeline, kept in memory for an hour only. Project settings select
 registered projects; project-group menus fold only their member folders.
+Ask a chat for a **new repository** and it becomes a project: Moguri asks first
+and names the owner, the name and the visibility (private unless you said
+"public"), creates it, and moves the chat under the new project. See
+[Starting a project from a chat](setup.md#starting-a-project-from-a-chat) (SDK D114).
 **Settings / Repositories** accepts reviewed URL/bullet lists for bulk import, and
 [workspace folders](setup.md#adding-a-workspace-folder): trust a folder such as
 `~/workspace` and Moguri adds its Git repositories as read-only projects, optionally
