@@ -3031,3 +3031,44 @@ orchestrating. Finishes the pull request and changes items D92 left open.
 - **Not yet.** Merging the linked pull requests together, pull request
   follow-ups in group chats, and phones.
 
+## D94. Ask Moguri settings links, confirmed changes and experimental features
+
+**Decision, 2026-12-21.** Owner request. Desktop only: no SDK or protocol
+change. Extends [D90](#d90-ask-moguri-chat-play-button-and-sessions-in-other-projects).
+
+- **Every setting has an address.** `#settings/<section>` and
+  `#settings/<section>/<setting>`, where the setting is its accessible name in
+  lowercase words joined by hyphens. The names live in `settings-map.ts`, next
+  to the catalog that drives the rail and search, and a test fails when a
+  Settings control has no address. A link opens the section, scrolls to the
+  setting, focuses it and marks it; a stale address opens the closest section
+  and says so.
+- **A fragment, not a URL scheme.** Only a link the app rendered in a chat
+  transcript can be followed. Nothing is registered with macOS and web content
+  cannot navigate the app with it.
+- **Confirmation rule.** A model never changes a setting. It proposes a typed
+  change (address, value now, value after); the desktop validates it, shows a
+  card with the saved value before and the proposed value after, and only the
+  user's click applies it through the revision-checked `settings.update` the
+  Settings page uses. The card offers Undo. Proposals are read only from an Ask
+  Moguri answer, never from a prompt, file, web page or tool result.
+- **Allowlist principle.** The settings Ask Moguri may propose are explicit
+  data, default deny. A setting is listed only if no value of it can widen what
+  agents may do, read, send or spend, weaken a confirmation or a policy, or
+  touch a credential. Today: Theme, Color palette, Clock, in-app attention
+  dots, sounds while focused and Default response verbosity. Everything else,
+  and every setting added later, is link-only until it is added to the list.
+  Autonomy and approval defaults, allowed Envs, permissions, hard policy,
+  budgets, credentials, tokens, provider logins, script, skill, plugin and hook
+  trust, confirmations and experimental features are never listed.
+- **Integrations and MCP.** Ask Moguri explains and links. It can prepare one
+  MCP server (name and transport, no secret, id or enabled flag) that only
+  fills the existing **Add a server** form. The user adds it, signs in and
+  approves its tools.
+- **Experimental features.** Settings gets an **Experimental** page. Its
+  switches come from a typed registry (`experiments.ts`), start off, save on
+  change per profile as desktop preferences and are read through
+  `isExperimentOn`. The registry is empty: nothing in the app was labeled
+  experimental, and no shipped setting moves there.
+- **Not yet.** Experiments the local service reads (needs an SDK settings
+  section), and proposals from the TUI or phones.

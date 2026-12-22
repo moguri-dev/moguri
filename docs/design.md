@@ -143,7 +143,7 @@ navigation/unmount until saved or explicitly reloaded.
 
 ### Settings rail structure
 
-The rail lists only the **7 pages**, one per group, with an icon and the group
+The rail lists only the **9 pages**, one per group, with an icon and the group
 name (follow-up to [#84](https://github.com/moguri-dev/moguri/issues/84)). Each
 page shows every item of its group as a section, so related options are on one
 scrolling page. Under the open page the rail lists that page's sections as small
@@ -159,6 +159,8 @@ group headings or tabs.
 | Sessions | Startup defaults, Confirmations, Worktrees, Video attachments, Retention, Context compaction, Budgets, Artifacts, Candidates |
 | Instructions | User guidance, System prompt, Skills, Knowledge tiers, Repository memory |
 | Interface | Appearance, Keyboard shortcuts, Voice dictation, Notifications |
+| Experimental | Experimental features |
+| About | About Moguri |
 
 - New integrations add a section to Integrations, never a rail entry.
 - The selected page has a neutral fill and an accent bar; the rail never uses
@@ -171,6 +173,11 @@ group headings or tabs.
   scrolled to its section. No persisted navigation state changed. Search matches
   every item and narrows the rail to the pages that hold a match, each with its
   match count; choosing one opens it at the first match.
+- Every setting also has an address, used by [settings links](#settings-links).
+- Experimental holds one switch per entry of `experiments.ts`, each with a
+  one-line description, under a warning that returns each time the page opens. With no entries it
+  shows a one-line empty state. A feature is listed there only while it is
+  experimental; no shipped setting moves there.
 - Tab strips elsewhere (Capabilities, the PR pane) are text tabs with an accent
   underline on a shared baseline, never boxed buttons. Secondary buttons use a
   hairline border and a subtle fill; the stronger control line appears on hover.
@@ -183,6 +190,34 @@ Supporting views show explicit loading, empty and failed states rather than a
 blank or success-looking fallback. Workspace-plan reloads retain the original
 text and dirty indicator until successful reconciliation, lock conflicting
 edits while pending, and recover from failed reads without losing text.
+
+
+### Settings links
+
+A settings link is a fragment, `#settings/<section>` or
+`#settings/<section>/<setting>` ([D94](architecture/decisions.md#d94-ask-moguri-settings-links-confirmed-changes-and-experimental-features)).
+The section is an item id from the table above. The setting is its accessible
+name in lowercase words joined by hyphens: **Color palette** in Appearance is
+`#settings/appearance/color-palette`. `settings-map.ts` lists the names per
+section; a test compares the list with the Settings source, so a new control
+without an address fails.
+
+- Links work in chat transcripts (answers, reasoning and thoughts). Text from
+  GitHub and other outside sources never opens Settings: there the fragment is
+  an ordinary link. No URL scheme is registered, so nothing outside the window
+  can open Settings with one.
+- Following a link opens the page, scrolls the setting to the middle of the
+  view, moves keyboard focus to its control (or its row when the control is
+  disabled) and marks the row for six seconds with `[data-setting-highlight]`:
+  an underline, a focus-colored outline and the selected fill. The mark does
+  not move. One background fade plays only without
+  `prefers-reduced-motion: reduce`, and scrolling is instant.
+- A polite live region says "Showing Theme in Appearance." A setting that is no
+  longer there opens its section with a dismissible notice that names it; an
+  unknown section opens General with the same kind of notice. A link never
+  navigates anywhere else.
+- A closed disclosure around the setting is opened first. Unsaved edits and a
+  running terminal ask before leaving, as with any other way into Settings.
 
 ## Visual system
 
@@ -295,6 +330,7 @@ Details: [D64 and D65](architecture/decisions.md).
 | Usage bar | `DiskUsageBar.tsx` (`.disk-usage-bar[data-disk-tone]`, `role="meter"`), `SidebarDisk` in `VirtualDiskSettings.tsx` | Fill in `--accent`, `--warning-text` when full, a pulsing muted fill while changing (still under reduced motion), an error outline when unavailable, and a reserve mark. The sidebar variant has no text: its button carries the full value as accessible name and tooltip. |
 | Profile menu | `ProfileMenu.tsx` (`.profile-menu-button`, `CreateProfileDialog`) | The sidebar profile opens Create profile with one profile, otherwise a menu of `menuitemradio` profiles with their accent dots, New profile... and Manage profiles. Accents use the palette swatches or a custom picker and hex. |
 | Tooltip | `Tooltip` and `InfoTip` in `Tooltip.tsx` (`.compact-tooltip`), `.sidebar-tooltip` | Opens on hover or keyboard focus, closes on Escape. |
+| Proposal card | `SettingChangeCard` and `McpServerProposalCard` in `AskMoguriProposals.tsx` (`.setting-proposal`) | Subtle surface like the report card. A title, the place in Settings, **Now** and **After** as a description list, one primary action, then **Open in Settings**. Outcomes use `role="status"`, failures `role="alert"`. |
 | Alert | `Alert.tsx` (`.app-alert[data-alert-tone]`, `.notice`), `.settings-warning`, `.inline-error`, `PanelError` in `PanelFailure.tsx` | Errors use `role="alert"`; warnings only for real risk; dismissal restores focus. |
 | Empty, loading, error | `.session-empty`, `.panel-empty`, `.nav-empty`, `.loading-state` with `role="status"`, `PanelError` | A heading is always followed by content or a one-line state. An expected condition is not an error: `PanelError` shows a folder without Git as an empty state, with the exact Git detail in a disclosure. |
 

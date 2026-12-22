@@ -4,7 +4,7 @@ The desktop Settings pages keep their on-screen text short. These pages hold the
 behavior, limits and safeguards behind each setting. The [design rules](../design.md) describe how
 Settings presents them; the linked architecture contracts remain authoritative for implementation.
 
-The rail lists only the 7 pages below. Each page shows all of its sections on one scrolling
+The rail lists only the 9 pages below. Each page shows all of its sections on one scrolling
 page; see [Settings rail structure](../design.md#settings-rail-structure).
 
 ## General
@@ -67,3 +67,17 @@ Previously four groups (Appearance, Voice, Accessibility, Notifications).
 - [Keyboard shortcuts](keyboard-shortcuts.md)
 - [Voice dictation](voice-dictation.md)
 - [Notifications](notifications.md)
+
+## Experimental
+
+- [Experimental features](experimental.md)
+
+## About
+
+- About Moguri: version and updates; see [GitHub updates](general.md#github-updates).
+
+## Links to a setting
+
+Every section and setting has an address that a chat answer can link to, for example
+`#settings/appearance/color-palette`. Ask Moguri uses them to show where something is changed; see
+[Settings links](../design.md#settings-links) and [Experimental features](experimental.md#ask-moguri).

@@ -567,7 +567,14 @@ under **Chats**. `/suggestions` previews scoped prior prompts before model analy
 the docs and code bundled with the app (no project folder, any harness); the
 desktop also opens a new one when no non-Kanban chat is left to select. It reads
 redacted diagnostics to find what isn't working and drafts a bug report you edit
-and open on GitHub yourself.
+and open on GitHub yourself. It knows every setting: its answers link to the
+exact one, and the link opens Settings there with the setting marked. Ask it to
+change a look-and-feel preference (theme, color palette, clock, attention dots,
+sounds while focused, default response verbosity) and it shows a card with the
+value now and after; nothing changes until you choose **Apply change**, and
+**Undo** puts it back. Everything else, such as autonomy, permissions, budgets
+and credentials, stays link-only. It can also prepare an MCP server, which
+you review and add in Settings yourself.
 Pushes use SSH by default; **Git pushes** in Settings picks SSH, HTTPS or the
 `gh` CLI, globally and per project, and never falls back to another method.
 `/meta` opens a settings chat whose changes require exact human review.
@@ -842,7 +849,9 @@ wait for your confirmation. An optional read-only token covers the private
 period and GitHub's rate limit; see [GitHub updates](settings/general.md#github-updates).
 
 Settings has one rail entry per page: General, Models, Integrations, Execution
-& permissions, Sessions, Instructions and Interface. Each page shows all of its
+& permissions, Sessions, Instructions, Interface, Experimental and About.
+**Experimental** lists early features as switches that start off; none ships
+in this version, so it shows an empty state. Each page shows all of its
 sections on one scrolling page instead of separate entries or tabs; search
 narrows the rail to the pages with a match. See
 [Settings rail structure](design.md#settings-rail-structure).

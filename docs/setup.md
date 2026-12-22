@@ -4731,6 +4731,50 @@ it recognizes are already replaced. Edit the title, text and repository, then
 choose **Open on GitHub** for a prefilled new issue in your browser, or copy the
 text. Nothing is posted until you submit it on GitHub.
 
+### Settings from Ask Moguri
+
+Ask where something is changed and the answer links to it. A settings link opens
+Settings on the right page, scrolls to the setting, puts keyboard focus on it
+and marks it for a few seconds. If the setting no longer exists, Settings opens
+the closest section and says so. These links work in every chat.
+
+Ask Moguri can change a few settings for you, after you confirm:
+
+| Setting | Where |
+| --- | --- |
+| Theme, Color palette, Clock | Settings / Interface / Appearance |
+| Show in-app attention dots and icons | Settings / Interface / Notifications |
+| Play application sounds while Moguri is focused | Settings / Interface / Notifications |
+| Default response verbosity | Settings / Sessions / Startup defaults |
+
+It shows a card with the value **Now** (read from your saved settings) and the
+value **After**. Nothing changes until you choose **Apply change**. The change
+saves the same way as the same choice in Settings, and **Undo** on the card puts
+the earlier value back. If the save is refused, for example because the
+settings changed at the same moment, the card says so and nothing is saved.
+
+Every other setting is link-only: Ask Moguri explains it and links to it, and
+you change it. That includes autonomy and approvals, allowed environments,
+permissions, hard policy, budgets, accounts, API keys and tokens, trust of
+scripts, skills, plugins and hooks, confirmations and experimental features. A
+proposal card appears only for an answer in an Ask Moguri chat. The same text in
+a file, a web page, a tool result or another chat stays text.
+
+For an MCP server, Ask Moguri can prepare the entry: a name and a command, or a
+URL and its sign-in kind. **Review in Settings** opens **Settings / Integrations
+/ MCP gateway** with the **Add a server** form filled in. You check it, choose
+**Add server** and sign in yourself. Ask Moguri never handles a token or secret,
+and cannot add, enable or sign in to a server or integration.
+
+### Experimental features
+
+**Settings / Experimental** lists features you can try before they are
+finished, each as a switch with a one-line description. Switches save when you
+change them, apply to the current profile on this Mac and start off.
+Experimental features may change, stop working or be removed in any update. No
+experiment ships in this version, so the page shows an empty state. Details:
+[Experimental features](settings/experimental.md).
+
 ## How agents push
 
 **Settings / Integrations / GitHub / Git pushes** chooses how every push leaves

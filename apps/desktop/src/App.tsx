@@ -63,6 +63,10 @@ import { useAgentSignInRecheck } from "./agent-sign-in.ts";
 import { MoguriReportCard } from "./MoguriReport.tsx";
 import { PastPromptsDialog } from "./PastPrompts.tsx";
 import { AskMoguriStarters } from "./AskMoguriStarters.tsx";
+import { InvalidProposalNote, McpServerProposalCard, SettingChangeCard } from "./AskMoguriProposals.tsx";
+import { answerParts, type McpServerProposal } from "./ask-moguri-proposals.ts";
+import { SettingsLinkContext, type OpenSettingsLink, type SettingFocusRequest } from "./settings-focus.ts";
+import { parseSettingsLink } from "./settings-links.ts";
 import { followClock, MessageTime } from "./times.tsx";
 const SettingsPanel = lazy(() => import("./SettingsPanel.tsx").then((module) => ({ default: module.SettingsPanel })));
 const Onboarding = lazy(() => import("./Onboarding.tsx").then((module) => ({ default: module.Onboarding })));
@@ -214,6 +218,8 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const pendingRuns = useRef(0);
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(resourceSettings(layout.panel));
   const [policyFocus, setPolicyFocus] = useState<PolicyFocusRequest | null>(null);
+  const [settingFocus, setSettingFocus] = useState<SettingFocusRequest | null>(null);
+  const [mcpProposal, setMcpProposal] = useState<{ id: string; server: McpServerProposal } | null>(null);
   const [settingsUnsaved, setSettingsUnsaved] = useState(false);
   const settingsUnsavedRef = useRef(false);
   const reportSettingsUnsaved = useCallback((unsaved: boolean) => { settingsUnsavedRef.current = unsaved; setSettingsUnsaved(unsaved); }, []);
@@ -404,7 +410,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     if (questionDirty.current) { setNotice("Send or cancel your custom answer before switching away. It has not been sent."); return false; }
     return canChangePanel();
   };
-  const leaveSettings = () => { if (!canNavigate()) return false; setSettingsTab(null); setPolicyFocus(null); return true; };
+  const leaveSettings = () => { if (!canNavigate()) return false; setSettingsTab(null); setPolicyFocus(null); setSettingFocus(null); setMcpProposal(null); return true; };
   const leaveSurface = () => { if (!leaveSettings()) return false; setBoardOpen(false); setGlobalView(null); return true; };
   const beforeHidingTerminal = (action: () => void, cancel?: () => void) => {
     if (terminalDismiss) { cancel?.(); return; }
@@ -417,8 +423,18 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const terminalOpeningHandled = (opening: typeof terminalIntent) => setTerminalIntent((intent) => intent === opening ? null : intent);
   const openSettings = (tab: SettingsTab, target?: PolicyTarget, prepare?: () => void) => { if (!canNavigate()) return; beforeHidingTerminal(() => {
     if (!settingsTab && tab !== "project") setSettingsProjectId(session ? session.projectId : projectId);
-    prepare?.(); setBoardOpen(false); setGlobalView(null); setSettingsTab(tab); setPolicyFocus(target ? { target, id: crypto.randomUUID() } : null);
+    setSettingFocus(null); prepare?.(); setBoardOpen(false); setGlobalView(null); setSettingsTab(tab); setPolicyFocus(target ? { target, id: crypto.randomUUID() } : null);
   }); };
+  /** Follows a `#settings/...` link from a chat (D94). It only navigates; the unsaved-edit and terminal guards of `openSettings` apply. */
+  const openSettingsLink: OpenSettingsLink = (href, mcp) => {
+    const link = parseSettingsLink(href);
+    if (!link) return;
+    openSettings(link.section, undefined, () => {
+      const id = crypto.randomUUID();
+      setSettingFocus({ id, section: link.section, setting: link.setting, ...(link.unknownSection === undefined ? {} : { unknownSection: link.unknownSection }) });
+      if (mcp) setMcpProposal({ id, server: mcp });
+    });
+  };
   const openPolicy = (target: PolicyTarget, prepare?: () => void) => openSettings(policyLocations[target].tab, target, prepare);
   const settingsMenu = useRef(openSettings); settingsMenu.current = openSettings;
   useEffect(() => window.moguri.onOpenSettings(() => settingsMenu.current("general")), [client]);
@@ -872,7 +888,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     cachedModels.profileId === client.profileId && cachedModels.storeId === client.connection.storeId ? cachedModels.models : [];
   const pendingProposals = snapshot?.proposals.filter((proposal) => proposal.status === "pending" && proposal.actor === "model").length ?? 0;
   const inboxUnread = Boolean(snapshot?.settings.values.notifications.inApp && snapshot.attention.some((entry) => entry.active && !entry.acknowledged));
-  return <StartupModelContext.Provider value={presentationModels}><PolicyNavigationContext.Provider value={openPolicy}><ProjectFolderActions.Provider value={requestProjectAction}><div inert={profilePending} aria-busy={profilePending} style={shellStyle}
+  return <StartupModelContext.Provider value={presentationModels}><PolicyNavigationContext.Provider value={openPolicy}><SettingsLinkContext.Provider value={openSettingsLink}><ProjectFolderActions.Provider value={requestProjectAction}><div inert={profilePending} aria-busy={profilePending} style={shellStyle}
     data-profile-id={client.profileId} data-session-id={selectedId ?? ""} data-side-session-id={sideSessionId ?? ""} data-service-status={status}
     className={`app-shell ${navOpen ? "nav-open" : ""} ${panelVisible ? "context-open" : ""} ${panelExpanded ? "context-maximized" : ""}`}>
     <header className="titlebar">
@@ -913,7 +929,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       <UpdateReadyPrompt sdk={client} prepareMaintenance={prepareRestart} />
       {(notice || connectionError) && <Alert className={`notice ${notice?.info && !connectionError ? "info" : "error"}`} role={notice?.info && !connectionError ? "status" : "alert"} onDismiss={() => setNotice(null)}>{connectionError ?? notice?.text}</Alert>}
       {boardOpen && snapshot && project ? <Suspense fallback={<div className="loading-state" role="status">Loading project Kanban...</div>}><ProjectBoard key={project.id} sdk={client} project={project} snapshot={snapshot} onBack={leaveSurface} onUnsavedChange={reportSettingsUnsaved} onSettings={() => projectSettings(project.id)} openSession={chooseSession}>{chatContent}</ProjectBoard></Suspense> :
-      settingsTab && snapshot ? <Suspense fallback={<div className="loading-state" role="status">Loading shared SDK settings...</div>}><SettingsPanel sdk={client} snapshot={snapshot} restartOnboarding={() => { if (leaveSettings()) setOnboardingOpen(true); }} session={(session?.projectId ?? null) === (project?.id ?? null) ? session : undefined} project={project} configurationProjectId={settingsProjectId} selectConfigurationProject={setSettingsProjectId} initialTab={settingsTab} policyFocus={policyFocus} artifactRequest={artifactRequest} onArtifactRequestHandled={() => setArtifactRequest(null)} onBack={leaveSettings} onUnsavedChange={reportSettingsUnsaved} onSwitchProfile={async (id) => { await openProfile(id); }} openSession={(id) => { void chooseSession(id); }} prepareMaintenance={prepareMaintenance} openTerminal={() => { setTerminalIntent({ panel: "Terminal", sessionId: session?.id ?? null }); setSettingsTab(null); reportSettingsUnsaved(false); setPanel("Terminal"); setPanelOpen(true); }} /></Suspense> :
+      settingsTab && snapshot ? <Suspense fallback={<div className="loading-state" role="status">Loading shared SDK settings...</div>}><SettingsPanel sdk={client} snapshot={snapshot} restartOnboarding={() => { if (leaveSettings()) setOnboardingOpen(true); }} session={(session?.projectId ?? null) === (project?.id ?? null) ? session : undefined} project={project} configurationProjectId={settingsProjectId} selectConfigurationProject={setSettingsProjectId} initialTab={settingsTab} policyFocus={policyFocus} settingFocus={settingFocus} mcpProposal={mcpProposal} onMcpProposalHandled={() => setMcpProposal(null)} artifactRequest={artifactRequest} onArtifactRequestHandled={() => setArtifactRequest(null)} onBack={leaveSettings} onUnsavedChange={reportSettingsUnsaved} onSwitchProfile={async (id) => { await openProfile(id); }} openSession={(id) => { void chooseSession(id); }} prepareMaintenance={prepareMaintenance} openTerminal={() => { setTerminalIntent({ panel: "Terminal", sessionId: session?.id ?? null }); setSettingsTab(null); reportSettingsUnsaved(false); setPanel("Terminal"); setPanelOpen(true); }} /></Suspense> :
       globalView && snapshot ? <section className="global-page" aria-label={`${globalLabel(globalView)} workspace`}>
         <header className="global-toolbar"><button className="icon-button" aria-label="Back to chat" onClick={() => { if (canNavigate()) beforeHidingTerminal(() => { leaveSurface(); }); }}><Icon name="Back" /></button><h1>{globalLabel(globalView)}</h1>
         </header>
@@ -1007,7 +1023,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       { name: "Shared dependency cache", action: async () => openSettings("cache") },
       ...(session?.turnId ? [{ name: "Stop active turn", action: () => command({ type: "session.stop", sessionId: session.id }) }] : []),
     ]} />}
-  </div>{profilePending && <p className="sr-only" role="status">Opening the selected isolated profile. Existing work stays in its original profile.</p>}</ProjectFolderActions.Provider></PolicyNavigationContext.Provider></StartupModelContext.Provider>;
+  </div>{profilePending && <p className="sr-only" role="status">Opening the selected isolated profile. Existing work stays in its original profile.</p>}</ProjectFolderActions.Provider></SettingsLinkContext.Provider></PolicyNavigationContext.Provider></StartupModelContext.Provider>;
 }
 
 function Timeline({ session, editor, snapshot, run, client, modal, label = "Session transcript", navigationLabel = "Conversation turns", rewind = true, openInBrowser, runCommand, reviewPrompts }: {
@@ -1093,12 +1109,17 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
     const hidden = message.role === "assistant" && !message.text.trim() && !outputs.length;
     // The chips below already name each attachment.
     const shownText = message.role === "user" ? sentPromptText(message) : message.text;
+    const rich = (text: string, key?: number) => <Suspense key={key} fallback={<p>{text}</p>}><RichMessage text={text} repository={repository} openLink={openLink} settingsLinks loadMedia={message.role === "assistant" ? loadMedia : null} modal={modal} runCommand={message.role === "assistant" && !(session.turnId && message.turnId === session.turnId) ? runCommand : null} /></Suspense>;
+    // D94: only a finished answer of an Ask Moguri chat can carry proposal cards; prompts, tool output and other chats never do.
+    const proposals = askMoguri && message.role === "assistant" && !(session.turnId && message.turnId === session.turnId) ? answerParts(message.text) : [];
     return <Fragment key={`message-${message.id}`}>{!hidden && <article className={`message ${message.role}${message.role === "notice" && message.outcome === "completed" ? " info" : ""}`}
       data-tone={message.role === "notice" ? outcomeLabel(message.outcome).tone : undefined} aria-label={message.role === "user" ? "User prompt" : undefined} data-conversation-anchor={promptAnchors.get(message.id)} tabIndex={message.role === "user" ? -1 : undefined}>
         <header><strong>{message.role === "user" ? "You" : message.role === "assistant" ? "Moguri" : "Session"}</strong><MessageTime at={message.timestamp} />{message.outcome && message.role !== "assistant" && <StatusBadge className="outcome" status={outcomeLabel(message.outcome)} />}
           {message.role !== "notice" && <CopyButton className="message-copy" title="Copy message" label={`Copy ${message.role === "user" ? "sent prompt" : "message"} ${message.id}`} text={message.text} />}</header>
-        {shownText && <div className="markdown"><Suspense fallback={<p>{shownText}</p>}><RichMessage text={shownText} repository={repository} openLink={openLink} loadMedia={message.role === "assistant" ? loadMedia : null} modal={modal} runCommand={message.role === "assistant" && !(session.turnId && message.turnId === session.turnId) ? runCommand : null} /></Suspense></div>}
-        {message.reasoning && !entries.some((entry) => entry.messageId === message.id && entry.kind === "thought") && <details><summary>Provider-exposed reasoning</summary><div className="reasoning markdown"><Suspense fallback={<p>{message.reasoning}</p>}><RichMessage text={message.reasoning} repository={repository} openLink={openLink} /></Suspense></div></details>}
+        {shownText && <div className="markdown">{proposals.some((part) => part.type !== "text") ? proposals.map((part, index) => part.type === "text" ? rich(part.text, index) :
+          part.type === "setting" ? <SettingChangeCard key={index} id={`${message.id}:${index}`} sdk={client} snapshot={snapshot} proposal={part.proposal} /> :
+            part.type === "mcp" ? <McpServerProposalCard key={index} proposal={part.proposal} /> : <InvalidProposalNote key={index} reason={part.reason} />) : rich(shownText)}</div>}
+        {message.reasoning && !entries.some((entry) => entry.messageId === message.id && entry.kind === "thought") && <details><summary>Provider-exposed reasoning</summary><div className="reasoning markdown"><Suspense fallback={<p>{message.reasoning}</p>}><RichMessage text={message.reasoning} repository={repository} openLink={openLink} settingsLinks /></Suspense></div></details>}
         {message.attachments?.some((attachment) => attachment.kind === "image") && <div className="message-images">{message.attachments.filter((attachment) => attachment.kind === "image").map((attachment) => <AttachmentChip sdk={client} sessionId={session.id} attachment={attachment} key={attachment.id} onOpenChange={modal} />)}</div>}
         {message.attachments?.filter((attachment): attachment is Extract<typeof attachment, { kind: "html" }> => attachment.kind === "html")
           .map((attachment) => <InteractiveHtml key={attachment.id} sdk={client} sessionId={session.id} attachment={attachment} />)}

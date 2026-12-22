@@ -1,7 +1,9 @@
 import { fuzzyMatch } from "@moguri-dev/sdk";
+import { settingNameMatches } from "./settings-map.ts";
 
 // Settings pages (docs/design.md#settings-rail-structure). The rail lists only the groups; each group is one page that shows all
-// of its items as sections. Item ids are stable deep-link targets: openSettings, policy hints and restored layouts scroll to an item.
+// of its items as sections. Item ids are stable deep-link targets: openSettings, policy hints, restored layouts and settings links
+// (settings-map.ts) scroll to an item.
 export const SETTINGS_GROUPS = [
   { label: "General", items: [
     { id: "general", label: "General", keywords: "profiles create rename color accounts application menu bar automatic updates restart OpenTelemetry OTLP collector metadata export sampling", aliases: ["your name getting started onboarding setup", "settings.json file export import backup reinstall new laptop"] },
@@ -57,6 +59,9 @@ export const SETTINGS_GROUPS = [
     { id: "voice", label: "Voice dictation", keywords: "microphone input device shortcut push to talk speech transcription language backend" },
     { id: "notifications", label: "Notifications", keywords: "sound needs input completed custom audio desktop banners attention" },
   ] },
+  { label: "Experimental", items: [
+    { id: "experimental", label: "Experimental features", keywords: "experiments beta labs early access unfinished feature flags" },
+  ] },
   { label: "About", items: [
     { id: "about", label: "About Moguri", keywords: "version commit build hash SDK TUI Electron Chromium protocol" },
   ] },
@@ -74,6 +79,6 @@ export function searchSettings(query: string) {
     const text = query.replace(/[_-]/g, " ");
     const label = "keywords" in group ? `${group.label} ${group.keywords}` : group.label;
     return fuzzyMatch(text, `${label} ${item.label} ${item.keywords}`) ||
-      "aliases" in item && item.aliases.some((alias) => fuzzyMatch(text, `${group.label} ${alias}`));
+      "aliases" in item && item.aliases.some((alias) => fuzzyMatch(text, `${group.label} ${alias}`)) || settingNameMatches(item.id, text);
   }) })).filter((group) => group.items.length > 0);
 }
