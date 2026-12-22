@@ -5,7 +5,7 @@ import { MoguriSdk } from "@moguri-dev/sdk";
 import { startService } from "@moguri-dev/sdk/testing";
 import { setupFixture } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
-import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { desktopHost, DESKTOP_HOST_REASON, words } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
@@ -20,7 +20,7 @@ test("root menu preference and reviewed whole-store move use real generated stor
   try {
     const page = await app.firstWindow();
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    const menu = page.getByLabel("Show Moguri in the menu bar", { exact: true });
+    const menu = page.getByLabel(`Show Moguri in the ${words.tray}`, { exact: true });
     await expect(menu).toBeChecked(); await menu.uncheck();
     await expect.poll(async () => (await sdk.application.status()).configuration.values.menuBar).toBe(false);
     expect(await page.evaluate(() => window.moguri.applyApplicationPreferences())).toEqual({ menuBar: false, suppressed: true });

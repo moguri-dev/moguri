@@ -5,7 +5,7 @@ import {
   LINEAR_FIXTURE_TOKEN, linearFixtureIds as ids, linearServiceFixture,
 } from "../fixtures/linear-workflows.ts";
 import { openSettingsSection } from "./navigation.ts";
-import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { desktopHost, DESKTOP_HOST_REASON, hiddenWindowsAreMapped } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
@@ -123,6 +123,6 @@ test("Settings Linear workflows explicitly reviews an issue write and ticket pul
     expect(JSON.stringify(independent)).not.toContain(LINEAR_FIXTURE_TOKEN);
     expect(f.modelCalls).toEqual([]);
     expect(failures).toEqual([]);
-    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((window) => window.isVisible()))).toBe(false);
+    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((window) => window.isVisible()))).toBe(hiddenWindowsAreMapped);
   } finally { await app?.close(); await f.close(); }
 });

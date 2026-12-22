@@ -10,7 +10,7 @@ import { setupFixture } from "../fixture.ts";
 import { generatedIssueRevisions, generatedResponsiveHistory } from "../fixtures/responsive-history.ts";
 import { assertOperationLatency, LATENCY_SAMPLES, latencyBudgetsEnforced, OPERATION_LATENCY_MS } from "../fixtures/latency-budgets.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
-import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { desktopHost, DESKTOP_HOST_REASON, localRuntime, LOCAL_RUNTIME_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
@@ -164,6 +164,7 @@ test("cached model and effort labels remain read-only while current provider dis
 });
 
 for (let sample = 0; sample < LATENCY_SAMPLES; sample++) test(`real cold main/runtime opening ${sample + 1} renders the game-only shell before retained backend hydration finishes`, async () => {
+  test.skip(!localRuntime, LOCAL_RUNTIME_REASON);
   test.setTimeout(ciTime(60_000));
   const f = await setupFixture(), stateDir = join(f.directory, "state"), projectId = f.session().projectId;
   const sdk = await new MoguriSdk(f.service.connection).ready();

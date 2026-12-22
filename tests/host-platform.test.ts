@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hostKind, hostShortcutLabel, hostWords, linuxPackage, linuxUpdateAdvice, windowChrome } from "../apps/desktop/src/host-platform.ts";
+import { hostKind, hostShortcutLabel, hostWords, linuxPackage, linuxUpdateAdvice, paintsWhileHidden, windowChrome } from "../apps/desktop/src/host-platform.ts";
 
 test("macOS keeps its original words and other hosts never name a Mac, Finder, the menu bar or a keychain", () => {
   const mac = hostWords("darwin");
@@ -33,4 +33,9 @@ test("a Linux build knows its package and says how that package is updated", () 
 test("only macOS hides the title bar behind inset traffic lights", () => {
   assert.deepEqual(windowChrome("darwin"), { titleBarStyle: "hiddenInset" });
   assert.deepEqual(windowChrome("linux"), { autoHideMenuBar: true });
+});
+
+test("a hidden test window stays unmapped only where it still paints", () => {
+  assert.equal(paintsWhileHidden("darwin"), true);
+  assert.equal(paintsWhileHidden("linux"), false); assert.equal(paintsWhileHidden("win32"), false);
 });

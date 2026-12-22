@@ -9,7 +9,7 @@ import { reviewNativeTools, setupFixture } from "../fixture.ts";
 import { generatedLargeChats, type LargeChat } from "../fixtures/large-chats.ts";
 import { assertOperationLatency } from "../fixtures/latency-budgets.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
-import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { desktopHost, DESKTOP_HOST_REASON, localRuntime, LOCAL_RUNTIME_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
@@ -136,6 +136,7 @@ test("switching between large chats shows the newest messages and the chat's own
 });
 
 test("a chat's tool approval never shows under another chat, however fast the switch", async () => {
+  test.skip(!localRuntime, LOCAL_RUNTIME_REASON);
   test.setTimeout(ciTime(90_000));
   const owned = await largeChats();
   try {

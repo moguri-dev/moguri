@@ -15,7 +15,7 @@ import {
 import { AttentionNotifier, notificationToneAllowed, type NotificationTone } from "./notifications.ts";
 import { BrowserAttachmentCleanupError, SessionBrowserHost } from "./agent-browser.ts";
 import { CliInstallation } from "./cli-installation.ts";
-import { hostKind, hostShortcutLabel, hostWords, linuxPackage, windowChrome } from "./host-platform.ts";
+import { hostKind, hostShortcutLabel, hostWords, linuxPackage, paintsWhileHidden, windowChrome } from "./host-platform.ts";
 import { HtmlPreviewHost } from "./html-preview.ts";
 import { clipboardPng } from "./clipboard-image.ts";
 import { AudioRequestQueue } from "./audio-requests.ts";
@@ -552,8 +552,8 @@ else {
     });
     ipcMain.handle("moguri:install-update", async (event, id: unknown, expectedDigest: unknown) => {
       trusted(event);
-      if (process.env.MOGURI_TEST_WINDOW === "hidden" || !app.isPackaged) throw new Error("A generated hidden or unpackaged window cannot replace the running application. Verify the helper using generated bundles instead.");
       if (host !== "mac") throw new Error("Moguri installs updates in place on macOS only. Install the newer package from the releases page instead; nothing was changed.");
+      if (process.env.MOGURI_TEST_WINDOW === "hidden" || !app.isPackaged) throw new Error("A generated hidden or unpackaged window cannot replace the running application. Verify the helper using generated bundles instead.");
       if (typeof id !== "string" || !/^[a-f0-9-]{36}$/.test(id) || typeof expectedDigest !== "string" || !/^[a-f0-9]{64}$/.test(expectedDigest) || maintenancePending) throw new Error("Review one exact staged update before its native restart.");
       const scoped = attentionClient;
       if (!scoped) throw new Error("The actual store is not connected.");
@@ -976,7 +976,7 @@ else {
     async function createWindow() {
       mainWindow = new BrowserWindow({
         title: "Moguri", width: 1440, height: 940, minWidth: 840, minHeight: 620,
-        show: process.env.MOGURI_TEST_WINDOW !== "hidden", ...windowChrome(process.platform), backgroundColor: "#000000",
+        show: process.env.MOGURI_TEST_WINDOW !== "hidden" || !paintsWhileHidden(process.platform), ...windowChrome(process.platform), backgroundColor: "#000000",
         icon: join(app.getAppPath(), "dist", "branding", "moguri.png"),
         webPreferences: { preload: join(dirname(fileURLToPath(import.meta.url)), "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true,
           // Hidden generated windows never open Getting started by themselves, like native dialogs; a test opts in explicitly.

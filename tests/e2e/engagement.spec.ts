@@ -6,7 +6,7 @@ import { DraftEditor, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { generatedOAuthServer } from "../fixtures/oauth.ts";
 import { openModelChoices, openSettingsSection } from "./navigation.ts";
-import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { desktopHost, DESKTOP_HOST_REASON, words } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url), artifacts = resolve(".moguri/artifacts");
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
@@ -97,7 +97,7 @@ test("MCP OAuth UI uses generated explicit consent and clears the connection wit
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await openSettingsSection(page, "MCP gateway");
     await page.getByLabel("Server", { exact: true }).selectOption("generated-ui-oauth");
-    await expect(page.getByRole("button", { name: "Store in keychain", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: `Store in ${words.keychain}`, exact: true })).toHaveCount(0);
     const panel = page.getByRole("region", { name: "MCP OAuth", exact: true });
     await panel.getByRole("button", { name: "Connect OAuth", exact: true }).click();
     await expect(panel.getByRole("button", { name: "Open authorization", exact: true })).toBeVisible();

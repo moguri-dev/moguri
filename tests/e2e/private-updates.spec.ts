@@ -6,10 +6,11 @@ import { startService } from "@moguri-dev/sdk/testing";
 import { generatedApplication, generatedUpdateFeed } from "../fixtures/updates.ts";
 import { setupFixture } from "../fixture.ts";
 import { focusByKeyboard } from "./navigation.ts";
-import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { desktopHost, DESKTOP_HOST_REASON, macOnly, MAC_ONLY_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
+test.skip(macOnly, MAC_ONLY_REASON.updates);
 test("the automatic-check flag saves, and an explicit hidden check stages a public release without a token but never replaces or opens an app", async () => {
   const fixture = await setupFixture(); await fixture.service.close();
   const generated = await generatedApplication(join(fixture.directory, "release")), feed = generatedUpdateFeed(generated, "public"), values = new Map<string, string>();

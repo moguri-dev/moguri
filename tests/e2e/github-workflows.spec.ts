@@ -4,7 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { githubApplicationFixture, githubServiceFixture } from "../github-workflows-fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
-import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { desktopHost, DESKTOP_HOST_REASON, hiddenWindowsAreMapped, appTemporaryFolder } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
@@ -28,13 +28,13 @@ test("desktop authenticated search uses the exact project account and shows a co
   } finally { await app.close(); await f.close(); }
 });
 test("desktop exact Git review invalidates edits, separately confirms main push, and shares independently retained tag results with the SDK", async () => {
-  const f = await githubServiceFixture();
+  const f = await githubServiceFixture(), temporary = await appTemporaryFolder(f.directory);
   let app: ElectronApplication | undefined;
   try {
     app = await electron.launch({
       executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
       args: [`--user-data-dir=${join(f.directory, "electron-profile")}`, ...(process.env.MOGURI_TEST_APP ? [] : ["."])],
-      env: { ...process.env, TMPDIR: f.directory, TMP: f.directory, TEMP: f.directory, MOGURI_STATE_DIR: f.stateDir, MOGURI_TEST_WINDOW: "hidden" },
+      env: { ...process.env, TMPDIR: temporary.path, TMP: temporary.path, TEMP: temporary.path, MOGURI_STATE_DIR: f.stateDir, MOGURI_TEST_WINDOW: "hidden" },
     });
     const page = await app.firstWindow(), errors: string[] = []; page.on("pageerror", (error) => errors.push(error.message));
     await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -70,7 +70,7 @@ test("desktop exact Git review invalidates edits, separately confirms main push,
     const confirmations = review.getByRole("checkbox"); expect(await confirmations.count()).toBe(3);
     await confirmations.nth(0).check(); await confirmations.nth(1).check(); await expect(execute).toBeDisabled();
     expect(f.sdk.github.list(f.projectId)).toHaveLength(1); expect(errors).toEqual([]);
-    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((window) => window.isVisible()))).toBe(false);
+    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((window) => window.isVisible()))).toBe(hiddenWindowsAreMapped);
   } finally { try { await app?.close(); } finally { await f.close(); } }
 });
 
@@ -116,6 +116,6 @@ test("desktop built-in branch creation, rename and history-preserving rollback u
     expect(f.git(["rev-parse", "HEAD^"])).toBe(target);
     expect(f.git(["rev-parse", "HEAD^{tree}"])).toBe(f.git(["rev-parse", `${base}^{tree}`]));
     await f.sdk.refresh(); expect(f.sdk.github.list(f.projectId).filter((operation) => operation.status === "completed")).toHaveLength(3);
-    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((window) => window.isVisible()))).toBe(false);
+    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((window) => window.isVisible()))).toBe(hiddenWindowsAreMapped);
   } finally { await app.close(); await f.close(); }
 });

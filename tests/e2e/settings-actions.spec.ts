@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
-import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { desktopHost, DESKTOP_HOST_REASON, words } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
@@ -25,7 +25,7 @@ test("Linear key actions use concise visible verbs and preserve storage, explici
   try {
     const page = await app.firstWindow(); await openSettingsSection(page, "Linear");
     const panel = page.getByRole("region", { name: "Linear integration connection", exact: true });
-    const store = panel.getByRole("button", { name: "Store Linear key in keychain", exact: true });
+    const store = panel.getByRole("button", { name: `Store Linear key in ${words.keychain}`, exact: true });
     const verify = panel.getByRole("button", { name: "Verify Linear account", exact: true });
     const remove = panel.getByRole("button", { name: "Remove Linear key", exact: true });
     await expect(store).toHaveText("Store"); await expect(verify).toHaveText("Verify"); await expect(remove).toHaveText("Remove");

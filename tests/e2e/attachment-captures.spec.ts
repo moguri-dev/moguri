@@ -102,6 +102,8 @@ test("a queued prompt's editor attaches in the background and saves the result w
     expect(fixture.session().queue[0]!.attachments).toHaveLength(0);
     await page.getByRole("button", { name: "Save queued message 1", exact: true }).click();
     await waitFor(() => fixture.session().queue[0]!.attachments.length === 1);
+    // Closing saves an open edit first, so an editor that has not seen its own save yet would conflict with it and keep the window open.
+    await expect(page.locator(".queued-prompt-editor")).toHaveCount(0);
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });
 

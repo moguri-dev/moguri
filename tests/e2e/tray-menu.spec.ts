@@ -6,7 +6,7 @@ import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
-import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { desktopHost, DESKTOP_HOST_REASON, words } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
@@ -65,7 +65,7 @@ test("the menu-bar menu builds natively and its window actions start chats, proj
     expect(fixture.session().status).not.toBe("archived");
 
     await send(app, { kind: "new-chat" }, "generated-other-profile");
-    await expect(page.getByText("That menu-bar action belongs to another profile. Switch to it first; nothing was changed.")).toBeVisible();
+    await expect(page.getByText(`That ${words.trayAdjective} action belongs to another profile. Switch to it first; nothing was changed.`)).toBeVisible();
 
     await openSettingsSection(page, "Keyboard shortcuts");
     const field = page.getByLabel("Open Moguri shortcut", { exact: true });

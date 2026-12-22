@@ -5,7 +5,7 @@ import { writeFile } from "node:fs/promises";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { generatedRepository } from "../fixtures/git.ts";
-import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { desktopHost, DESKTOP_HOST_REASON, words } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
@@ -65,7 +65,7 @@ test("keyboard alone moves from session to compose, approval and review with a v
     const approval = page.getByRole("region", { name: "Tool approval", exact: true });
     await expect(approval).toBeVisible();
     await expect(approval.locator(".approval-heading")).toContainText("Your approval is required");
-    await expect(approval).toContainText("on your Mac without sandbox isolation");
+    await expect(approval).toContainText(`on ${words.yourComputer} without sandbox isolation`);
     await expect(insights).toHaveText("Needs attention");
     await expect(insights).toHaveAttribute("data-tone", "attention");
     await expect(sessionLink).toHaveAttribute("aria-description", /Permission or approval needed/);

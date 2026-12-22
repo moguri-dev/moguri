@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { setupFixture } from "../fixture.ts";
 import { appendLegacyAutopilot } from "../fixtures/legacy-state.ts";
 import { MoguriError } from "@moguri-dev/sdk";
-import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { desktopHost, DESKTOP_HOST_REASON, hiddenWindowsAreMapped } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
@@ -36,7 +36,7 @@ test("legacy Autopilot shows no reselection warning and approves actual commands
     await expect(menu).not.toContainText("legacy bounded grants");
     expect(f.service.controller.events(0).filter((event) => event.event_type === "tool.decided")
       .every((event) => event.event_type === "tool.decided" && event.payload.actor === "autonomy")).toBe(true);
-    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((window) => window.isVisible()))).toBe(false);
+    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((window) => window.isVisible()))).toBe(hiddenWindowsAreMapped);
   } finally { await app.close(); await f.close(); }
 });
 

@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { startService } from "@moguri-dev/sdk/testing";
 import { remoteFixture } from "../fixtures/remote-service.ts";
-import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { desktopHost, DESKTOP_HOST_REASON, localRuntime, LOCAL_RUNTIME_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url), artifacts = resolve(".moguri/artifacts");
 const program = { executable: process.execPath, args: ["-e", "process.stdin.setRawMode(true); process.stdin.on('data',d=>process.stdout.write(d)); process.stdout.write('GENERATED_REMOTE_GHOSTTY_READY\\n'+process.cwd()+'\\n');"] };
@@ -75,6 +75,7 @@ test("Ghostty explicitly opens a no-model Remote console, shows its real boundar
 });
 
 test("desktop reopens the same Remote owner after service restart without a probe and makes a changed env a read-only captured view", async () => {
+  test.skip(!localRuntime, LOCAL_RUNTIME_REASON);
   const f = await remoteFixture({ exposeModels: false, platform: { terminal: program } }), sdk = await new MoguriSdk(f.service.connection).ready();
   let app: ElectronApplication | undefined, restarted: Awaited<ReturnType<typeof startService>> | undefined, peer: MoguriSdk | undefined;
   const entered = join(f.directory, "remote-native-restart-held"), resume = join(f.directory, "remote-native-restart-resume");

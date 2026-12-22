@@ -6,7 +6,7 @@ import { MoguriSdk } from "@moguri-dev/sdk";
 import { startService } from "@moguri-dev/sdk/testing";
 import { setupFixture } from "../fixture.ts";
 import { sdkPath } from "../fixtures/sdk-paths.ts";
-import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { desktopHost, DESKTOP_HOST_REASON, localRuntime, LOCAL_RUNTIME_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url), artifacts = resolve(".moguri/artifacts");
 const program = { executable: process.execPath, args: ["-e", "process.stdin.setRawMode(true); process.stdin.on('data',d=>process.stdout.write(d)); process.stdout.write('GENERATED_GHOSTTY_REATTACH_READY\\n');"],
@@ -71,6 +71,7 @@ test("Ghostty detachment discards queued input, reconnects one existing PTY and 
 });
 
 test("the native desktop reconnects after an actual service restart to the same authenticated owner and PTY", async () => {
+  test.skip(!localRuntime, LOCAL_RUNTIME_REASON);
   const fixture = await setupFixture({ platform: { terminal: program } }), sdk = await new MoguriSdk(fixture.service.connection).ready();
   const app = await launch(join(fixture.directory, "state")), entered = join(fixture.directory, "native-reconnect-held"), resume = join(fixture.directory, "native-reconnect-resume");
   let restarted: Awaited<ReturnType<typeof startService>> | undefined, peer: MoguriSdk | undefined;

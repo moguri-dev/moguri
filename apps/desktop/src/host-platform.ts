@@ -64,3 +64,9 @@ export function linuxUpdateAdvice(kind: LinuxPackage): string {
 export function windowChrome(platform: string): { titleBarStyle?: "hiddenInset"; autoHideMenuBar?: true } {
   return hostKind(platform) === "mac" ? { titleBarStyle: "hiddenInset" } : { autoHideMenuBar: true };
 }
+
+/**
+ * Whether a window that is never shown still paints. An unmapped X11 or Wayland window does not, so hidden test windows
+ * are shown on Linux and the suite runs under a virtual display such as Xvfb.
+ */
+export const paintsWhileHidden = (platform: string): boolean => hostKind(platform) === "mac";
