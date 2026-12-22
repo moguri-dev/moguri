@@ -144,23 +144,35 @@ and how to propose.
 | Output | Form | What the desktop does |
 | --- | --- | --- |
 | Link | `[Theme](#settings/appearance/theme)` | Opens Settings there ([Settings links](../design.md#settings-links)). |
-| Setting change | A closed fenced block `moguri-setting-change` with `{ "setting", "to", "from"? }` | Validates it against the allowlist and shows a confirmation card. |
+| Setting change | A closed fenced block `moguri-setting-change` with `setting`, one of `to`, `add`, `remove` or `edit` with `to`, and optionally `project`, `item` and `from` | Checks it against the registry and shows a confirmation card. |
 | MCP server | A closed fenced block `moguri-mcp-server` with `{ "name", "transport" }` | Shows a card whose only action fills the reviewed **Add a server** form. |
 
 - **Untrusted advice.** Blocks are parsed only from a finished assistant message
   of an Ask Moguri chat (`isAskMoguriSession`). User prompts, tool results,
   reasoning and other chats never produce a card.
-- **Allowlist, default deny.** `ASK_MOGURI_APPLICABLE` in
-  `ask-moguri-proposals.ts` is the whole list: Theme, Color palette, Clock,
-  in-app attention dots, sounds while focused and Default response verbosity.
-  Each entry names its closed set of values. Any other address, value or shape
-  becomes a link-only card or a note. The shapes are strict: an extra field
-  (for example an acknowledgement, a token or an `enabled` flag) is refused.
-- **Confirmation.** The card reads the value before from the live snapshot, not
-  from the model. **Apply change** and **Undo** call `settings.update` with the
-  parsed `SettingsSchema` value and the snapshot's revision, never with
-  acknowledgement. A revision conflict or validation error is shown on the card
-  and nothing is saved.
+- **One registry.** `ASK_MOGURI_SETTINGS` in `ask-moguri-registry.ts` holds every
+  setting: kind, scope, read, write, check, wording and, where needed, the
+  warning. `ask-moguri-scopes.ts` has one scope per saved document (profile
+  settings, application, project, board, policy, budgets, phone gateway and so
+  on) with the command and revision Settings uses. `ask-moguri-setting.ts` plans
+  a change and an Undo from those. `askMoguriSettingsMap()` writes the same list
+  into `SETTINGS.md`.
+- **Nothing falls through.** `ask-moguri-link-only.ts` names every other entry of
+  `settings-map.ts` with its reason, and the secret fields. A test fails for an
+  entry on no list or on two. An unknown address is link-only, and an unknown
+  shape or an extra field (for example an acknowledgement) is refused.
+- **Confirmation.** The card reads the value before from the live document, not
+  from the model. **Apply change** reads it again, stops if it differs from what
+  Now showed, and saves with that revision. For script trust that includes the
+  listed scripts and their digests. **Undo** restores only the fields
+  that change touched. A revision conflict or validation error is shown on the
+  card and nothing is saved.
+- **Protected settings.** An entry's `protect` returns the warning a change
+  needs, by direction. A card with a warning asks a second time, and so does an
+  Undo that needs one.
+- **Secrets.** A secret address keeps no value: its card opens the field, on the
+  row `item` names. Elsewhere `carriesCredential` drops a value that looks like a
+  token, key or password before anything shows it.
 - **MCP.** The proposal has no id, enabled flag, header, environment or
   credential field. The form saves through the existing settings path only when
   the user chooses **Add server**; sign-in and tool approval are unchanged.

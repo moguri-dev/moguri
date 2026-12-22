@@ -63,6 +63,10 @@ is saved until you choose **Add server**, and you can change every field first. 
 carries a token, key or client secret, and never an id or an enabled flag: you add the server, sign in
 and approve its tools as with a server you typed yourself.
 
+It can also change servers you already have, for example turn one off, with a card you confirm twice.
+Bearer credentials and client secrets are never part of a card: it opens the field here instead. See
+[Settings from Ask Moguri](ask-moguri.md).
+
 ## Selected tool
 
 For a Remote-scoped tool, this catalog cannot authorize a Local or different-resource call. The

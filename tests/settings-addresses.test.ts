@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ASK_MOGURI_APPLICABLE, proposableSettings } from "../apps/desktop/src/ask-moguri-proposals.ts";
+import { LINK_ONLY, SECRET_SETTINGS } from "../apps/desktop/src/ask-moguri-link-only.ts";
+import { askMoguriSettingsMap } from "../apps/desktop/src/ask-moguri-proposals.ts";
+import { ASK_MOGURI_SETTINGS } from "../apps/desktop/src/ask-moguri-registry.ts";
 import { EXPERIMENTS, type Experiment } from "../apps/desktop/src/experiments.ts";
 import { SETTINGS_GROUPS, searchSettings, type SettingsTab } from "../apps/desktop/src/settings-catalog.ts";
-import { parseSettingsLink, settingName, settingsAddress, settingsLinkTitle, settingsMapMarkdown } from "../apps/desktop/src/settings-links.ts";
-import { SECTION_SETTINGS, settingSlug } from "../apps/desktop/src/settings-map.ts";
+import { parseSettingsLink, settingName, settingsAddress, settingsLinkTitle } from "../apps/desktop/src/settings-links.ts";
+import { SECTION_SETTINGS, sectionSettings, settingSlug } from "../apps/desktop/src/settings-map.ts";
 import { scanSettingsSource } from "./fixtures/settings-source-scan.ts";
 
 const sections = SETTINGS_GROUPS.flatMap((group) => group.items.map((item) => item.id as SettingsTab));
@@ -28,10 +30,10 @@ test("an address is the section id and a lowercase hyphenated name, unique insid
   assert.equal(settingsAddress("appearance"), "#settings/appearance");
   assert.equal(settingsAddress("appearance", "Color palette"), "#settings/appearance/color-palette");
   for (const section of sections) {
-    const slugs = SECTION_SETTINGS[section].map(settingSlug);
+    const slugs = sectionSettings(section).map(settingSlug);
     assert.ok(slugs.every((slug) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)), section);
     assert.deepEqual(slugs.filter((slug, index) => slugs.indexOf(slug) !== index), [], `${section} has two settings with one address`);
-    for (const name of SECTION_SETTINGS[section]) {
+    for (const name of sectionSettings(section)) {
       assert.deepEqual(parseSettingsLink(settingsAddress(section, name)), { section, setting: settingSlug(name) });
       assert.equal(settingName(section, settingSlug(name)), name);
     }
@@ -57,15 +59,24 @@ test("a settings link resolves leniently and never to anything but a Settings se
   assert.equal(settingsLinkTitle({ section: "appearance", setting: "removed-setting" }), "Interface / Appearance / removed setting");
 });
 
-test("the map Ask Moguri reads lists every section and setting, and only the allowlist as proposable", () => {
-  const map = settingsMapMarkdown(proposableSettings());
+test("the map Ask Moguri reads lists every section and setting, and what the registry lets it propose", () => {
+  const map = askMoguriSettingsMap(), part = (title: string) => map.slice(map.indexOf(`\n## ${title}\n`)).slice(4).split("\n## ")[0]!;
   for (const section of sections) {
     assert.ok(map.includes(`\`${settingsAddress(section)}\``), section);
-    for (const name of SECTION_SETTINGS[section]) assert.ok(map.includes(`- ${name}: \`${settingsAddress(section, name)}\``), `${section} / ${name}`);
+    for (const name of sectionSettings(section)) assert.ok(map.includes(`- ${name}: \`${settingsAddress(section, name)}\``), `${section} / ${name}`);
   }
-  const proposable = map.slice(map.indexOf("## Settings you may propose to change")).split("\n").filter((line) => line.startsWith("- "));
-  assert.equal(proposable.length, ASK_MOGURI_APPLICABLE.length);
-  ASK_MOGURI_APPLICABLE.forEach((entry, index) => assert.ok(proposable[index]!.startsWith(`- \`${entry.section}/${settingSlug(entry.name)}\` (${entry.name}): `)));
+  const lines = (title: string) => part(title).split("\n").filter((line) => line.startsWith("- "));
+  const proposable = lines("Settings you may propose to change");
+  assert.equal(proposable.length, ASK_MOGURI_SETTINGS.length);
+  ASK_MOGURI_SETTINGS.forEach((entry, index) => {
+    const line = proposable[index]!;
+    assert.ok(line.startsWith(`- \`${entry.section}/${settingSlug(entry.name)}\` (${entry.name}): `), line);
+    assert.equal(line.endsWith(" Asks twice."), entry.protect !== undefined, line);
+    assert.equal(line.includes(" Needs `project`."), entry.project === true, line);
+  });
+  assert.equal(lines("Secrets").length, SECRET_SETTINGS.length);
+  const explained = part("Link-only entries");
+  for (const [section, reasons] of Object.entries(LINK_ONLY)) for (const name of Object.values(reasons).flat()) assert.ok(explained.includes(`\`${section}/${settingSlug(name)}\``), `${section} / ${name}`);
   assert.doesNotMatch(map, /\u2014/);
 });
 

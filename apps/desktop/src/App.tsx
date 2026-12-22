@@ -429,13 +429,14 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     setSettingFocus(null); prepare?.(); setBoardOpen(false); setGlobalView(null); setSettingsTab(tab); setPolicyFocus(target ? { target, id: crypto.randomUUID() } : null);
   }); };
   /** Follows a `#settings/...` link from a chat (D94). It only navigates; the unsaved-edit and terminal guards of `openSettings` apply. */
-  const openSettingsLink: OpenSettingsLink = (href, mcp) => {
+  const openSettingsLink: OpenSettingsLink = (href, target) => {
     const link = parseSettingsLink(href);
     if (!link) return;
     openSettings(link.section, undefined, () => {
       const id = crypto.randomUUID();
-      setSettingFocus({ id, section: link.section, setting: link.setting, ...(link.unknownSection === undefined ? {} : { unknownSection: link.unknownSection }) });
-      if (mcp) setMcpProposal({ id, server: mcp });
+      setSettingFocus({ id, section: link.section, setting: link.setting, ...(link.unknownSection === undefined ? {} : { unknownSection: link.unknownSection }), ...(target?.item ? { item: target.item } : {}) });
+      if (target?.projectId) setSettingsProjectId(target.projectId);
+      if (target?.mcp) setMcpProposal({ id, server: target.mcp });
     });
   };
   const openPolicy = (target: PolicyTarget, prepare?: () => void) => openSettings(policyLocations[target].tab, target, prepare);

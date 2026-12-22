@@ -79,5 +79,6 @@ Previously four groups (Appearance, Voice, Accessibility, Notifications).
 ## Links to a setting
 
 Every section and setting has an address that a chat answer can link to, for example
-`#settings/appearance/color-palette`. Ask Moguri uses them to show where something is changed; see
+`#settings/appearance/color-palette`. Ask Moguri uses them to show where something is changed, and can
+[change it on a card you confirm](ask-moguri.md); see
 [Settings links](../design.md#settings-links) and [Experimental features](experimental.md#ask-moguri).
