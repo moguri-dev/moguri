@@ -5,9 +5,10 @@ import { join } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Hidden native skill trust settings are qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("desktop saves and blocks publisher keys, blocks one version and saves the script risk switch on change", async () => {
   const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();

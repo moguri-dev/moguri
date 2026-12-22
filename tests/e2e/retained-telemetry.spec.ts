@@ -3,9 +3,10 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { MoguriError, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Retained chat telemetry uses hidden generated macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("turn and compact usage information open from saved chat state without turn, budget or context detail requests", async () => {
   const fixture = await setupFixture({ responseMode: "text",

@@ -5,9 +5,10 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { setupFixture } from "../fixture.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url), execute = promisify(execFile);
-test.skip(process.platform !== "darwin", "The native command installer is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("explicit native command installation and removal use a generated home, preserve conflicts and show PATH instructions", async () => {
   const fixture = await setupFixture();

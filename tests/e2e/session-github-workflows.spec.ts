@@ -6,6 +6,7 @@ import { githubApplicationFixture } from "../github-workflows-fixture.ts";
 import { fixtureProvider, reviewNativeTools, setupFixture, waitFor } from "../fixture.ts";
 import { openProjectMenu } from "./navigation.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({
@@ -18,7 +19,7 @@ const close = async (app: ElectronApplication) => {
   } });
   await app.close();
 };
-test.skip(process.platform !== "darwin", "Hidden native desktop workflow qualification is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("issue and PR pickers stay usable beyond twenty seconds when a normal chat turn finishes during a slow PR list", async () => {
   test.setTimeout(ciTime(60_000));

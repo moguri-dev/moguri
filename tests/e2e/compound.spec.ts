@@ -4,9 +4,10 @@ import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { compoundApiFixture } from "../fixtures/compound-api.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Actual desktop compound worker is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("desktop reviews public task/plan/architecture/source and model cost, separately approves real project tests, then separately applies the selected candidate", async () => {
   const f = await compoundApiFixture(); await f.configure();
   await f.sdk.command({ type: "draft.save", sessionId: f.sessionId, expectedRevision: f.session().draft.revision, text: "Generated preserved unsent composer draft.", attachments: [] });

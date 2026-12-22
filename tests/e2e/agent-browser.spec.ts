@@ -7,9 +7,10 @@ import sharp from "sharp";
 import { MoguriSdk, MoguriError, isRecord } from "@moguri-dev/sdk";
 import { setupFixture, type GeneratedProviderOptions } from "../fixture.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "The native browser is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 async function browserFixture(options: GeneratedProviderOptions = {}, openUrl = true) {
   const requests: string[] = [];

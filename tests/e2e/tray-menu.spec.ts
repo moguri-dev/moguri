@@ -6,9 +6,10 @@ import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "The menu-bar flows use generated hidden macOS windows; hidden runs never create a real tray item.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const strip = (options: TrayMenuOption[]): TrayMenuOption[] => options.map(({ click: _click, submenu, ...rest }) => ({ ...rest, ...(submenu ? { submenu: strip(submenu) } : {}) }));
 const send = (app: ElectronApplication, action: RendererTrayAction, profileId: string) => app.evaluate(({ BrowserWindow }, input) => {
   BrowserWindow.getAllWindows()[0]!.webContents.send("moguri:tray-action", input.action, input.profileId);

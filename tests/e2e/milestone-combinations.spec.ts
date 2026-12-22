@@ -11,9 +11,10 @@ import { nativeConfiguration } from "../fixtures/native-target.ts";
 import { nativeMilestoneFixture } from "../fixtures/native-milestone-api.ts";
 import { chooseContextWindow } from "./navigation.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Required client combinations use a generated hidden macOS app, not physical native qualification.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 const native = await nativeConfiguration(true);
 for (const cell of milestoneClientCells()) {

@@ -2,9 +2,10 @@ import { _electron as electron, expect, test, type ElectronApplication } from "@
 import { createRequire } from "node:module";
 import { myWorkFixture } from "../my-work-fixture.ts";
 import { waitForWorkspace } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Dependency roundup desktop qualification uses generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const close = async (app: ElectronApplication) => {
   await app.evaluate(({ BrowserWindow }) => { for (const window of BrowserWindow.getAllWindows()) {
     window.webContents.removeAllListeners("will-prevent-unload"); window.webContents.on("will-prevent-unload", (event) => event.preventDefault());

@@ -6,9 +6,10 @@ import { MoguriSdk } from "@moguri-dev/sdk";
 import { settingsRailEntries } from "../../apps/desktop/src/settings-catalog.ts";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Desktop settings are qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("left global resources and the eight right session panels remain separate while searchable settings preserve edits", async () => {
   const fixture = await setupFixture();

@@ -6,9 +6,10 @@ import { resolve } from "node:path";
 import { githubApplicationFixture } from "../github-workflows-fixture.ts";
 import { fixtureProvider } from "../fixture.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Hidden native PR view qualification is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 const tourReply = (request: Record<string, unknown>) => {
   const messages = Array.isArray(request.messages) ? request.messages as { role?: string; content?: unknown }[] : [];

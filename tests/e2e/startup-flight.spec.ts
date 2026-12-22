@@ -2,13 +2,14 @@ import { _electron as electron, expect, test, type Page } from "@playwright/test
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { setupFixture } from "../fixture.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (stateDir: string) => electron.launch({
   executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
   env: { ...process.env, MOGURI_STATE_DIR: stateDir, MOGURI_TEST_WINDOW: "hidden" },
 });
-test.skip(process.platform !== "darwin", "Startup flight uses generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 // install() alone keeps time flowing, so a slow runner could end a round between a check and the next key press.
 // Pause before the first flap, while no flight frame is scheduled, so only runFor() advances a round.
 const pauseClock = async (page: Page) => { const now = Date.now(); await page.clock.install({ time: now }); await page.clock.pauseAt(now + 1000); };

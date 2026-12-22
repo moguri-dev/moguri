@@ -6,9 +6,10 @@ import { MoguriSdk } from "@moguri-dev/sdk";
 import { localModelId } from "@moguri-dev/sdk/testing";
 import { setupFixture } from "../fixture.ts";
 import { expandModelGroups, openModelChoices, openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Availability controls use generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("long provider settings keep scrolling inside the viewport without moving app chrome or exposing blank space", async () => {
   const fixture = await setupFixture(), original = fixture.provider.state.models[0]!;

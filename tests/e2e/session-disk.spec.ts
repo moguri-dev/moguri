@@ -5,9 +5,10 @@ import { MoguriSdk, type VirtualDiskStatus } from "@moguri-dev/sdk";
 import type { VirtualDiskOptions } from "@moguri-dev/sdk/testing";
 import { setupFixture } from "../fixture.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url), GiB = 1024 ** 3;
-test.skip(process.platform !== "darwin", "The session disk UI is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("the session disk shows a live usage bar in the sidebar and Settings, warns when full and disappears when off", async () => {
   // A generated driver: real folders stand in for the mounted volume, and the test sets its free space.

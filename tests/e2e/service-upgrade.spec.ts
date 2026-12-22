@@ -6,9 +6,10 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PROTOCOL_VERSION } from "@moguri-dev/sdk";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native upgrade confirmation qualification is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("native startup recognizes a healthy older service and a generated cancellation neither stops it nor opens a personal dialog", async () => {
   const directory = await mkdtemp(join(tmpdir(), "moguri-generated-native-upgrade-")), token = "generated-native-upgrade-token";
   let healthReads = 0, lifecycleRequests = 0;

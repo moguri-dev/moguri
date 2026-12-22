@@ -6,9 +6,10 @@ import { MoguriSdk, type ManagedWorkspace } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { initializeGeneratedRepository } from "../fixtures/git-project.ts";
 import { openProjectMenu, openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native desktop execution is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("desktop worktree creation, new chat, files, diff, plan and terminal all use the same owned root", async () => {
   const fixture = await setupFixture({ platform: { terminal: { executable: "/bin/sh", args: ["-c", "printf 'GENERATED_WORKTREE_CONSOLE\\n'; pwd; exec cat"] } } });
   const git = initializeGeneratedRepository(fixture.project), baseIndex = git(["write-tree"]);

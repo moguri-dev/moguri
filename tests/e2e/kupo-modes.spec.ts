@@ -5,9 +5,10 @@ import { defaultKupoSettings, KUPO_MODEL_ID } from "@moguri-dev/sdk";
 import { routedFixture } from "../fixtures/single-routing.ts";
 import { generatedKupoProfile } from "../fixtures/kupo-profiles.ts";
 import { openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Hidden desktop modes use generated model fixtures.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("Kupo offers four real modes instead of effort, keeps unsupported Performance disabled and executes Savings locally", async () => {
   const fixture = await routedFixture({ configured: false, legacy: false });

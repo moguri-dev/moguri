@@ -6,9 +6,10 @@ import { join, resolve } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { initializeGeneratedRepository } from "../fixtures/git-project.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native desktop artifacts are qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("desktop retains real model provenance, persists exports and keeps artifacts through session/project deletion", async () => {
   const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready(), exports = join(fixture.directory, "generated-exports");
   await mkdir(exports, { mode: 0o700 });

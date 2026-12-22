@@ -9,9 +9,10 @@ import { reviewNativeTools, setupFixture } from "../fixture.ts";
 import { generatedLargeChats, type LargeChat } from "../fixtures/large-chats.ts";
 import { assertOperationLatency } from "../fixtures/latency-budgets.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Hidden desktop chat switching is qualified on macOS only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 async function largeChats() {
   const f = await setupFixture({ toolCall: { name: "read_file", args: { path: "fixture.txt" } } }), projectId = f.session().projectId, stateDir = join(f.directory, "state");

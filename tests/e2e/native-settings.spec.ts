@@ -5,9 +5,10 @@ import { MoguriSdk } from "@moguri-dev/sdk";
 import { startService } from "@moguri-dev/sdk/testing";
 import { setupFixture } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native desktop settings qualification is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("root menu preference and reviewed whole-store move use real generated storage without a tray, picker or relaunch", async () => {
   const fixture = await setupFixture(), stateDir = join(fixture.directory, "state"), locatorDirectory = join(fixture.directory, "location"), destination = join(fixture.directory, "new-storage");
   await fixture.service.close();

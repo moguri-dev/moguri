@@ -4,9 +4,10 @@ import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { winddownApiFixture } from "../fixtures/winddown-api.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Actual Local finishing/Git lifecycle is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("desktop exposes qualified finite kupo and separately reviews actual-user accepted checkpoint bytes/new branch without another model or index/HEAD mutation", async () => {
   const f = await winddownApiFixture({ git: true }), accepted = await f.accept(), checkpoint = await f.run(); await f.unrelated(); expect(f.git).toBeTruthy();
   const index = await readFile(join(f.project, ".git/index")), head = f.git!(["rev-parse", "HEAD"]);

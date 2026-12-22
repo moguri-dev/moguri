@@ -6,9 +6,10 @@ import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { initializeGeneratedRepository } from "../fixtures/git-project.ts";
 import { openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Workspace folders use generated repositories in hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 async function repository(path: string) {
   await mkdir(path, { recursive: true });

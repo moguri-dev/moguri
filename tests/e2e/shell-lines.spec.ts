@@ -3,9 +3,10 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native user consoles are qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("a leading ! runs the line in the chat's terminal without a model call, steer or session attachment", async () => {
   const fixture = await setupFixture({ responseMode: "text",

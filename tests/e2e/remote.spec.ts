@@ -8,9 +8,10 @@ import { createSshTarget } from "../fixtures/ssh-target.ts";
 import { initializeGeneratedRepository } from "../fixtures/git-project.ts";
 import { focusByKeyboard, openSettingsSection } from "./navigation.ts";
 import { sdkPath } from "../fixtures/sdk-paths.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native desktop/SSH execution is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("SSH setup, explicit workspace, model-preserving env selection and real remote execution share the SDK", async () => {
   const secrets = new Map<string, string>();
   const fixture = await setupFixture({ workerPath: sdkPath("dist/worker.mjs"), exposeModels: true, platform: { remote: { vault: {

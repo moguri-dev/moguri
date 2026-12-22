@@ -6,9 +6,10 @@ import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
 import { openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url), artifacts = resolve(".moguri/artifacts");
-test.skip(process.platform !== "darwin", "The desktop beta is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("Ask Moguri drafts an editable bug report, reviews past prompts, and settings choose how pushes leave", async () => {
   test.setTimeout(ciTime(90_000));

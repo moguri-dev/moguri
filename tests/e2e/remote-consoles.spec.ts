@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { startService } from "@moguri-dev/sdk/testing";
 import { remoteFixture } from "../fixtures/remote-service.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url), artifacts = resolve(".moguri/artifacts");
 const program = { executable: process.execPath, args: ["-e", "process.stdin.setRawMode(true); process.stdin.on('data',d=>process.stdout.write(d)); process.stdout.write('GENERATED_REMOTE_GHOSTTY_READY\\n'+process.cwd()+'\\n');"] };
@@ -19,7 +20,7 @@ async function resizeHiddenWindow(app: ElectronApplication, page: Page, width: n
   await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getContentSize())).toEqual([width, height]);
   await page.setViewportSize({ width, height });
 }
-test.skip(process.platform !== "darwin", "Native Remote console UI is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("Ghostty explicitly opens a no-model Remote console, shows its real boundary and discards detached queued input without replacement", async () => {
   const f = await remoteFixture({ exposeModels: false, platform: { terminal: program } }), sdk = await new MoguriSdk(f.service.connection).ready();

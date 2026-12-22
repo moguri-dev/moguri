@@ -5,9 +5,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { MoguriSdk, slashCommands } from "@moguri-dev/sdk";
 import { admitGeneratedSkill, setupFixture } from "../fixture.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Composer menus use generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("Guardrails and decision settings sit beside their autonomy choices and settings never select a mode", async () => {
   const fixture = await setupFixture(), app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
     env: { ...process.env, MOGURI_STATE_DIR: join(fixture.directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });

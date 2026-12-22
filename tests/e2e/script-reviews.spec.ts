@@ -8,10 +8,11 @@ import { nativeConfiguration } from "../fixtures/native-target.ts";
 import { nativeMilestoneFixture } from "../fixtures/native-milestone-api.ts";
 import { waitFor } from "../fixture.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const native = await nativeConfiguration(true);
-test.skip(process.platform !== "darwin", "Actual hidden desktop script review is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("unsafe findings require an explicit full-source user force and still cannot self-approve execution", async ({}, info) => {
   const fixture = await scriptReviewFixture({ unsafe: true });
   await fixture.send("Generated desktop unsafe script review."); await fixture.terminal();

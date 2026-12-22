@@ -6,9 +6,10 @@ import { setupFixture } from "../fixture.ts";
 import { githubApplicationFixture } from "../github-workflows-fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
 import { settingsRailEntries } from "../../apps/desktop/src/settings-catalog.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Settings geometry uses generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const aligned = async (target: Locator, info: Locator) => {
   await target.scrollIntoViewIfNeeded();
   const subject = await target.boundingBox(), explanation = await info.boundingBox();

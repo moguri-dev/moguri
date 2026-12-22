@@ -11,9 +11,10 @@ import { setupFixture, waitFor } from "../fixture.ts";
 import { generatedIssueRevisions, generatedResponsiveHistory } from "../fixtures/responsive-history.ts";
 import { assertOperationLatency, LATENCY_SAMPLES } from "../fixtures/latency-budgets.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Hidden desktop startup qualification is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const executablePath = () => process.env.MOGURI_TEST_APP ?? require("electron");
 const args = () => process.env.MOGURI_TEST_APP ? [] : ["."];
 

@@ -3,9 +3,10 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { setupFixture } from "../fixture.ts";
 import { waitForWorkspace } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Failure presentation uses generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("missing file activity says Not Found instead of denied", async () => {
   const f = await setupFixture({ toolCall: { name: "read_file", args: { path: "generated-missing.txt" } } });
   await f.configure(); await f.send("Generated missing file activity."); await f.terminal();

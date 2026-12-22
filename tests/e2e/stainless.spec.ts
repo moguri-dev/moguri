@@ -7,9 +7,10 @@ import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { generatedStainless } from "../fixtures/stainless.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Stainless runs on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("Stainless stays off until enabled, checks a generated bundle and opens Local previews through the shared service", async () => {
   const folder = await realpath(await mkdtemp(join(tmpdir(), "moguri-stainless-e2e-"))), opened: string[] = [];

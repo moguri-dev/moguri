@@ -5,9 +5,10 @@ import { join, resolve } from "node:path";
 import { setupFixture } from "../fixture.ts";
 import { isRecord, MoguriError, MoguriSdk } from "@moguri-dev/sdk";
 import { chooseContextWindow, chooseThinkingEffort, finishIdleSchedule, openModelChoices } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Composer execution is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("one Enter captures the native text even when its content-change notification has not reached the editor", async () => {
   const fixture = await setupFixture({ responseMode: "text" });
   await fixture.configure();

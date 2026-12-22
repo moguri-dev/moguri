@@ -8,10 +8,11 @@ import { startService } from "@moguri-dev/sdk/testing";
 import { reviewNativeTools, setupFixture, waitFor } from "../fixture.ts";
 import { dependencyArchive, dependencyProject } from "../fixtures/dependencies.ts";
 import { existsSync } from "node:fs";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const artifacts = resolve(".moguri/artifacts");
-test.skip(process.platform !== "darwin", "Initial desktop checkpoint is validated on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const launchFixtureApp = (stateDir: string) => electron.launch({
   executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: process.env.MOGURI_TEST_APP ? [] : ["."],

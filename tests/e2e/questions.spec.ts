@@ -4,9 +4,10 @@ import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { reviewNativeTools, setupFixture, waitFor } from "../fixture.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native desktop questions are qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 // These journeys check that held prompts never answer questions; auto-send (D53) is off so the held follow-up keeps waiting.
 async function keepHeldPrompts(sdk: MoguriSdk) {
   const settings = sdk.settings.get()!;
