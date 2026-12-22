@@ -1,3 +1,4 @@
+import { GUIDANCE_GROUPS, PR_AUTOMATION_LABELS, WORKFLOW_GUIDANCE_FIELDS } from "@moguri-dev/sdk";
 import { EXPERIMENTS, type Experiment } from "./experiments.ts";
 import { hostPlatform } from "./host.ts";
 import { shownSettingName } from "./host-platform.ts";
@@ -14,7 +15,7 @@ export const SECTION_SETTINGS: Record<SettingsTab, readonly string[]> = {
     "Your name", "You", "Profiles", "Show Moguri in the menu bar", "Keep agents running when the last window closes",
     "Check for and download updates automatically", "Application", "Command line", "Settings file", "OTLP collector origin", "OTLP trace sampling ratio",
     "OTLP encoding", "OTLP credential header names", "OpenTelemetry export", "GitHub updates", "Active profile", "Profile name", "Profile accent",
-    "Inspected profile directory",
+    "Inspected profile directory", "Enable metadata-only OTLP export", "Also send diagnostic logs", "Add GenAI semantic conventions",
   ],
   repositories: [
     "Repository URLs", "Original import batch", "Import parent folder", "Clone from URLs", "Import history", "Registered projects",
@@ -33,22 +34,23 @@ export const SECTION_SETTINGS: Record<SettingsTab, readonly string[]> = {
     "Override the tour prompt for this repository", "Repository tour prompt", "Tour prompt for this repository", "Repository script trust",
     "Remote name", "New remote URL", "Change remote URL", "Affected linked worktrees", "Managed worktree branch", "Managed worktree base",
     "Workspace reviewed for removal", "Isolated worktrees",
+    "Project startup control overrides", "Project SendBox configuration (null inherits global)", "Project scripts", "Reviewed project MCP servers",
   ],
   providers: [
     "Claude Agent transport", "Chat naming model", "Summarize new chat topics automatically", "Rename the chat when the topic changes", "Accounts",
     "Agent harnesses", "Local models", "Chat names", "AWS Region", "Azure resource endpoint", "Azure deployments", "Search model availability",
     "Availability", "Enabled models and sources",
   ],
-  localModels: ["Local model credential endpoint", "API key", "Endpoint credentials"],
+  localModels: ["Local model credential endpoint", "API key", "Endpoint credentials", "Local model endpoints"],
   kupo: [
     "Enable automatic Kupo", "Allow hosted or network routing data", "Enable automatic Kupo compaction", "Enable kupo Single", "kupo classifier",
     "Classifier confidence threshold", "Automatic context compaction", "Model capabilities", "Complete policy", "Approved solvers",
     "Saved-policy availability", "Enable Cascade", "Enable Critique", "First AI lab", "Second AI lab", "Enable Council", "Council size",
     "Decision model", "Kupo decision model", "Use every enabled model", "Preferences", "Workflows", "Models", "Model profile JSON", "Lineage draft model", "Lineage critic model",
     "Reviewed draft lineage", "Reviewed critic lineage", "Lineage source kind", "Lineage source URL", "Lineage source text", "Lineage review expiry",
-    "Lineage review limitations", "Reviewed exact lineage source", "Independent model pair",
+    "Lineage review limitations", "Reviewed exact lineage source", "Independent model pair", "kupo workflow", "Advanced automatic routing policy", "Complete compound routing policy",
   ],
-  decisions: ["Saved-policy readiness"],
+  decisions: ["Saved-policy readiness", "Decision provider policy"],
   github: [
     "Branch name prefix", "Wrap up when a request finishes", "Follow up on new reviews and failed CI", "Suggest skill improvements",
     "Detach pull requests when they merge", "After each request", "Git pushes", "Branch names", "Pull request automation", "Repository exceptions",
@@ -59,7 +61,7 @@ export const SECTION_SETTINGS: Record<SettingsTab, readonly string[]> = {
     "Server", "Exact MCP JSON arguments", "Bearer credential (not saved in settings)", "Servers", "Tool preference order", "MCP server name",
     "MCP server type", "MCP server command", "MCP server arguments", "MCP server URL", "MCP server sign-in", "Add a server",
     "Allow Remote MCP access forwarding", "Confirm exact Remote MCP review", "Remote MCP access", "Client ID", "Issuer URL",
-    "Registered loopback redirect URI", "Client secret, only if required", "OAuth connection",
+    "Registered loopback redirect URI", "Client secret, only if required", "OAuth connection", "Configured MCP servers",
   ],
   sql: ["SQL daemon endpoint", "Use this daemon"],
   stainless: ["Stainless app location", "Use Stainless"],
@@ -74,16 +76,19 @@ export const SECTION_SETTINGS: Record<SettingsTab, readonly string[]> = {
   ],
   permissions: [
     "Default tool permission", "Default autonomy", "Global allowed environments", "Remembered approvals", "Allowed execution environments",
-    "Allowed website", "Website allowance scope", "Local website allowlist",
+    "Allowed website", "Website allowance scope", "Local website allowlist", "Tool and exact-command permissions",
   ],
   sendbox: [
     "SendBox version to review", "Check public SendBox releases at startup and every four hours", "Prepare private session workspaces automatically",
     "Allow the selected model provider's HTTPS endpoint and DNS aliases", "Ready-to-use Sandbox", "Native source paths", "Retained native execution",
-    "Native publication repository", "Retained native publication", "Publish to your files",
+    "Native publication repository", "Retained native publication", "Publish to your files", "SendBox configuration",
   ],
-  remote: ["Remote model credential endpoint", "Remote model API key", "Inspected remote run", "Remote endpoint credentials", "Remote runs"],
+  remote: ["Remote model credential endpoint", "Remote model API key", "Inspected remote run", "Remote endpoint credentials", "Remote runs", "SSH target (null disables)"],
   subagents: ["Maximum parallel children", "Enable read-only subagents", "Read-only assignment"],
-  scripts: [],
+  scripts: [
+    "Script reviews", "Let the agent approve scripts with download or decode findings", "Optional evolution",
+    "Let models propose skills, scripts and style knowledge for your review",
+  ],
   hooks: [
     "Hook definition JSON", "Catalog source repository", "Catalog commit SHA", "Catalog path", "Marketplace package name", "Marketplace package version",
     "Installed capabilities",
@@ -94,14 +99,14 @@ export const SECTION_SETTINGS: Record<SettingsTab, readonly string[]> = {
   ],
   startup: [
     "Global default model", "Global default Kupo mode", "Global default thinking effort", "Default model", "Default Kupo mode",
-    "Default thinking effort", "Default response verbosity", "Shared global model", "Current-profile overrides",
+    "Default thinking effort", "Default response verbosity", "Shared global model", "Current-profile overrides", "Global and current-profile startup defaults",
   ],
   interactions: [
     "Scheduling in an idle chat", "Interrupted chats after a restart", "Ask before attaching content from a session",
     "Ask before closing the terminal pane", "Confirm before detaching a child session", "Ask before importing a repository a chat wrote code in",
     "Allow Sandbox model retries from the saved workspace snapshot", "Send the next queued prompt when a turn finishes",
   ],
-  worktrees: ["Remove unused worktrees after this many days", "Worktrees folder", "Give each session a temporary folder"],
+  worktrees: ["Remove unused worktrees after this many days", "Worktrees folder", "Give each session a temporary folder", "Where sessions work"],
   video: ["Frames sampled per second of video", "Most frames sampled from one video", "Transcribe the video's audio"],
   retention: [
     "Keep-awake tail minutes", "When archiving a session with subsessions", "When deleting a session with subsessions",
@@ -110,11 +115,13 @@ export const SECTION_SETTINGS: Record<SettingsTab, readonly string[]> = {
     "Keep my answers to questions as artifacts", "Encrypted storage", "Keep awake", "Automatic retention", "Automatic cleanup", "Structured answers",
     "Session storage location", "Change storage location", "Limit session worktrees to a virtual disk", "Virtual disk size", "Session disk",
     "Stored session filter", "Stored session", "Manage stored sessions",
+    "Archive completed sessions", "Completed archive days", "Archive sessions whose pull request merged", "Merged archive days", "Delete archived sessions",
+    "Archived retention days",
   ],
   compaction: ["Compact long chats automatically", "Start compacting at", "Token ceiling", "Keep recent turns", "Summary length"],
   budgets: [
     "Estimate costs from each model's provider API prices", "Use API-price estimates for USD limits (not exact billing caps)", "Local wind-down policy",
-    "Model-specific USD overrides", "Current-profile hard policy", "Global hard policy", "Model prices",
+    "Model-specific USD overrides", "Current-profile hard policy", "Global hard policy", "Model prices", "Budget wind-down policy", "Budget model estimates",
   ],
   artifacts: [
     "Retained artifact", "Artifact kind", "Artifact scope", "Retained role index", "Artifact name", "Artifact folder", "Artifact work item",
@@ -161,11 +168,32 @@ export const SECTION_SETTINGS: Record<SettingsTab, readonly string[]> = {
   experimental: (EXPERIMENTS as readonly Experiment[]).map((experiment) => experiment.title),
 };
 
+/** The agent harness cards of Settings / Model providers. */
+export const AGENT_HARNESSES = [
+  { key: "claudeAgent", name: "Claude Agent", executable: "Claude Code executable" }, { key: "codexAgent", name: "Codex Agent", executable: "Codex executable" },
+  { key: "antigravityAgent", name: "Antigravity Agent", executable: "Antigravity CLI executable" }, { key: "geminiAgent", name: "Gemini CLI Agent", executable: "Gemini CLI executable" },
+] as const;
+const guidanceLabels = GUIDANCE_GROUPS.flatMap((group) => group.fields.map((field) => field.label));
+/**
+ * Settings whose names the source builds from a fixed list at run time, so the source scan can't read them. They come from the same
+ * lists here. Rows named by the user's own data (a server, a folder, a model) stay under their group title.
+ */
+export const GENERATED_SETTINGS: Partial<Record<SettingsTab, readonly string[]>> = {
+  project: [...Object.values(PR_AUTOMATION_LABELS), "Push method for this project", ...WORKFLOW_GUIDANCE_FIELDS.flatMap(({ label }) => [`Override ${label}`, `Project ${label}`]),
+    ...["backlog", "inProgress", "review", "done"].map((state) => `GitHub ${state} column`)],
+  providers: AGENT_HARNESSES.flatMap(({ name, executable }) => [`Enable ${name}`, executable]),
+  github: [...Object.values(PR_AUTOMATION_LABELS), "Push method"],
+  instructions: [...guidanceLabels, "Instructions repository", "Instructions branch or tag", "Instructions file"],
+  notifications: ["Play a sound: needs attention", "Needs attention sound", "Play a sound: session completed", "Session completed sound"],
+};
+/** Every setting of a section that has an address. */
+export const sectionSettings = (section: SettingsTab): readonly string[] => [...SECTION_SETTINGS[section], ...GENERATED_SETTINGS[section] ?? []];
+
 /** Lowercase words joined by hyphens, from a setting's accessible name: "Color palette" is `color-palette`. */
 export const settingSlug = (name: string): string => name.normalize("NFKD").toLowerCase().replace(/['\u2019]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
 /** Settings search: every query word appears in one setting name of the section. */
 export function settingNameMatches(section: SettingsTab, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return words.length > 0 && SECTION_SETTINGS[section].some((name) => { const text = shownSettingName(name, hostPlatform).toLowerCase(); return words.every((word) => text.includes(word)); });
+  return words.length > 0 && sectionSettings(section).some((name) => { const text = shownSettingName(name, hostPlatform).toLowerCase(); return words.every((word) => text.includes(word)); });
 }
