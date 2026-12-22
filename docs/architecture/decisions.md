@@ -3101,7 +3101,8 @@ a model never changes a setting, and what it writes is untrusted.
   reads the setting again and stops if it is not what Now showed. Undo puts back
   only the fields the card changed and stops if they changed since.
 - **Protected settings ask twice.** A change that weakens protection, sends data
-  out, runs a program or can cost money says what it allows and needs a second,
+  out, runs a program, can cost money or adds instructions agents follow in every
+  chat says what it allows and needs a second,
   separate confirmation, for Undo too. Where a setting has a safe direction, that
   direction needs one click. One card changes one setting; there is no batch.
 - **Secrets never pass through the chat.** Tokens, keys, passwords and header

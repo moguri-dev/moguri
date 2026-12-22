@@ -234,9 +234,10 @@ test("a change that weakens protection or costs money is warned about, and the s
     for (const [section, name, operation, item] of [["permissions", "Default autonomy", set("Autopilot")], ["permissions", "Default autonomy", set("Autopilot Max")], ["permissions", "Tool and exact-command permissions", permit("allow"), "commands"],
       ["permissions", "Local website allowlist", add({ site: "docs.example.com", scope: { kind: "global" } })], ["phone", "Let paired phones use session terminals", set(true)], ["github", "Fix broken CI", set(true)],
       ["retention", "Confirm before deleting a session", set(false)], ["scripts", "Let the agent approve scripts with download or decode findings", set(true)], ["general", "OTLP collector origin", set("https://collector.example.com")],
-      ["project", "Project scripts", add({ name: "test", command: "npm test" })], ["mcpServers", "Configured MCP servers", add(server)]] as [SettingsTab, string, SettingOperation, string?][])
+      ["project", "Project scripts", add({ name: "test", command: "npm test" })], ["mcpServers", "Configured MCP servers", add(server)],
+      ["instructions", "Global user guidance", set("Prefer small changes.")], ["instructions", "When fixing CI", set("Read the log first.")], ["project", "Project instruction override", set("Use tabs.")]] as [SettingsTab, string, SettingOperation, string?][])
       assert.ok(((await warning(section, name, operation, item)) ?? "").length > 30, `${section} / ${name} explains what it allows`);
-    for (const [section, name, operation] of [["permissions", "Default autonomy", set("Manual")], ["kupo", "Allow hosted or network routing data", set(false)], ["appearance", "Theme", set("light")], ["permissions", "Default tool permission", set("deny")]] as [SettingsTab, string, SettingOperation][])
+    for (const [section, name, operation] of [["permissions", "Default autonomy", set("Manual")], ["kupo", "Allow hosted or network routing data", set(false)], ["appearance", "Theme", set("light")], ["permissions", "Default tool permission", set("deny")], ["instructions", "Global user guidance", set("")]] as [SettingsTab, string, SettingOperation][])
       assert.equal(await warning(section, name, operation), null, `${section} / ${name}`);
     // The same setting asks in the direction that takes a guard away, and not in the other.
     const denied = settingNamed("project", "Denied folders");

@@ -12,14 +12,14 @@ entry at a time.
 ## Settings that ask twice
 
 A change here can let agents do more without asking you, send data somewhere, run a program, remove a
-safeguard or cost money. The card says what it allows, and you confirm it a second time. Many of these
+safeguard, cost money or give every chat new instructions. The card says what it allows, and you confirm it a second time. Many of these
 warn in one direction only: turning a safeguard back on, or clearing the value, needs one click.
 
 | Section | Settings |
 | --- | --- |
 | General | Check for and download updates automatically; Enable metadata-only OTLP export; OTLP collector origin; OTLP trace sampling ratio; OTLP encoding; OTLP credential header names; Also send diagnostic logs; Add GenAI semantic conventions |
 | Repositories | Automatically remove projects whose folder is gone |
-| Project | Default project workspace; Installer when session work is done; Installer command; GitHub read access; Read-only folders; Denied folders; Remote workspace path; Play button script; Cleanup script; Porto executable; Fix broken CI; Automatic conflict resolution; Project startup control overrides; Project SendBox configuration (null inherits global); Project scripts; Reviewed project MCP servers; Import open issues and keep linked cards updated; Linked-PR GitHub read access; Repository script trust |
+| Project | Default project workspace; Installer when session work is done; Installer command; GitHub read access; Read-only folders; Denied folders; Remote workspace path; Play button script; Cleanup script; Project instruction override; Porto executable; Fix broken CI; Automatic conflict resolution; Project Documentation style; Project When solving merge conflicts; Project When fixing CI; Project When planning a feature; Project When debugging; Project startup control overrides; Project SendBox configuration (null inherits global); Project scripts; Reviewed project MCP servers; Import open issues and keep linked cards updated; Linked-PR GitHub read access; Repository script trust |
 | Providers | Enable Claude Agent; Claude Code executable; Enable Codex Agent; Codex executable; Enable Antigravity Agent; Antigravity CLI executable; Enable Gemini CLI Agent; Gemini CLI executable |
 | Local models | Local model endpoints |
 | Kupo routing | Allow hosted or network routing data; Enable Critique; Enable Council; Council size; Advanced automatic routing policy; Complete compound routing policy |
@@ -40,7 +40,7 @@ warn in one direction only: turning a safeguard back on, or clearing the value, 
 | Worktrees | Where sessions work |
 | Retention | When deleting a session with subsessions; Confirm before archiving a session; Confirm before deleting a session; Confirm before archiving multiple sessions; Confirm before deleting multiple sessions; Delete archived sessions; Archived retention days |
 | Budgets | Estimate costs from each model's provider API prices; Use API-price estimates for USD limits (not exact billing caps); Budget wind-down policy; Budget model estimates; Current-profile hard policy; Global hard policy |
-| User guidance | Instructions repository; Instructions branch or tag; Instructions file |
+| User guidance | Global user guidance; Open-source readiness; README sections; Issue types and fields; Pull request sections and evidence; Preferred technology stacks; Project bootstrap by language; Non-code writing style; Responses to the user; Community-file guidance; Security contact; Contributing contact; Preferred licenses; AI policy; Documentation style; When solving merge conflicts; When fixing CI; When planning a feature; When debugging; Instructions repository; Instructions branch or tag; Instructions file |
 | System prompt | Editable system prompt |
 | Skills | All skills; Skill gateway |
 | Voice dictation | Enable voice dictation; Prepare microphone while composer is focused |

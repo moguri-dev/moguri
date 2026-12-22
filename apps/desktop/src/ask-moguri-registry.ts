@@ -144,6 +144,7 @@ const instructionsSource = (key: "repository" | "ref" | "path"): Lens<Awaited<Re
   },
 });
 const sourcePattern = (key: "ref" | "path") => (InstructionsSourceSchema.properties[key] as { pattern?: string }).pattern;
+const GUIDANCE_WARNING = "Agents follow this text in every chat it covers, also when they act without asking you. Read all of it, and check that it asks only for what you want.";
 const INSTRUCTIONS_WARNING = "Moguri keeps following this repository. Whoever can write to it can change the instructions every chat on this computer starts with.";
 const otlp = <K extends keyof OtlpInput>(key: K, build: (input: Required<OtlpInput>, value: Required<OtlpInput>[K]) => Required<OtlpInput> = (input, value) => ({ ...input, [key]: value })): Lens<Required<OtlpInput>> =>
   ({ read: ({ document }) => document[key], write: ({ document }, value: Required<OtlpInput>[K]) => reasoned(() => canonicalOtlpInput(build(document, value))) });
@@ -259,7 +260,7 @@ export const ASK_MOGURI_SETTINGS: readonly AskSetting[] = [
     { ...PROJECT, protect: named("Agents in Remote sessions work in this folder on your SSH host, outside the Sandbox.") }),
   choice("project", "Play button script", P, scriptChoices, absentAs(project("repo", "runScript"), "none"), { ...PROJECT, protect: named("The play button runs this script's command on your computer.") }),
   choice("project", "Cleanup script", P, scriptChoices, absentAs(project("repo", "cleanupScript"), "none"), { ...PROJECT, protect: named("Moguri runs this script's command by itself before it removes a session.") }),
-  text("project", "Project instruction override", P, { max: 65_536, multiline: true, empty: "no project instructions" }, wholeProject("instructions"), PROJECT),
+  text("project", "Project instruction override", P, { max: 65_536, multiline: true, empty: "no project instructions" }, wholeProject("instructions"), { ...PROJECT, protect: named(GUIDANCE_WARNING) }),
   toggle("project", "Enable Porto inventory", P, project("porto", "enabled"), PROJECT),
   text("project", "Porto project", P, { max: 128, empty: "no Porto project" }, project("porto", "project"), PROJECT),
   text("project", "Porto executable", P, { max: 4096, accepts: "a program name or path" }, project("porto", "executable"), { ...PROJECT, protect: "Moguri runs this program on your computer to read the Porto inventory." }),
@@ -278,7 +279,7 @@ export const ASK_MOGURI_SETTINGS: readonly AskSetting[] = [
     toggle("project", `Override ${label}`, P, { read: ({ document }) => document.guidance?.[key] !== undefined, write: ({ document, context }, value: boolean) =>
       ({ ...document, guidance: { ...document.guidance, [key]: value ? document.guidance?.[key] ?? liveSnapshot(context).settings.values.guidance?.[key] ?? "" : undefined } }) }, PROJECT),
     text("project", `Project ${label}`, P, { max: 65_536, multiline: true, empty: "no guidance for this project" }, { read: ({ document }) => { problem(document.guidance?.[key] === undefined, `Turn on "Override ${label}" for this project first.`); return document.guidance![key]; },
-      write: ({ document }, value: string) => ({ ...document, guidance: { ...document.guidance, [key]: value } }) }, PROJECT),
+      write: ({ document }, value: string) => ({ ...document, guidance: { ...document.guidance, [key]: value } }) }, { ...PROJECT, protect: named(GUIDANCE_WARNING) }),
   ]),
   projectJson("defaults", "Project startup control overrides", "the new-session controls to override: `env`, `modelId`, `autonomy`, `automaticApprovals`, `budget`, `verbosity`",
     { protect: "This decides what new chats in this project start with, including whether they act without asking you, where they run and how much they may spend." }),
@@ -497,8 +498,8 @@ export const ASK_MOGURI_SETTINGS: readonly AskSetting[] = [
   structured("budgets", "Global hard policy", globalBudgetScope, budgetRules, budget, { protect: budgetWarning("across every profile") }),
 
   // Agent
-  text("instructions", "Global user guidance", S, { max: 65_536, multiline: true, empty: "no guidance" }, wholeProfile("instructions")),
-  ...GUIDANCE_GROUPS.flatMap((group) => group.fields.map(({ key, label }) => text("instructions", label, S, { max: 65_536, multiline: true, empty: "no guidance" }, guidance(key)))),
+  text("instructions", "Global user guidance", S, { max: 65_536, multiline: true, empty: "no guidance" }, wholeProfile("instructions"), { protect: named(GUIDANCE_WARNING) }),
+  ...GUIDANCE_GROUPS.flatMap((group) => group.fields.map(({ key, label }) => text("instructions", label, S, { max: 65_536, multiline: true, empty: "no guidance" }, guidance(key), { protect: named(GUIDANCE_WARNING) }))),
   text("instructions", "Instructions repository", applicationScope, { max: 2048, accepts: "a Git repository address", empty: "no repository" }, instructionsSource("repository"), { protect: INSTRUCTIONS_WARNING }),
   text("instructions", "Instructions branch or tag", applicationScope, { max: 200, accepts: "a branch or tag", pattern: sourcePattern("ref"), empty: "the default branch" }, instructionsSource("ref"), { protect: INSTRUCTIONS_WARNING }),
   text("instructions", "Instructions file", applicationScope, { max: 1024, accepts: "a path inside the repository", pattern: sourcePattern("path"), empty: "the usual file" }, instructionsSource("path"), { protect: INSTRUCTIONS_WARNING }),
