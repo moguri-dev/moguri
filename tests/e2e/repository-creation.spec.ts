@@ -8,6 +8,9 @@ import { MoguriSdk } from "@moguri-dev/sdk";
 import { runProgram } from "@moguri-dev/sdk/testing";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON, localRuntime, LOCAL_RUNTIME_REASON } from "../fixtures/desktop-host.ts";
+
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 const require = createRequire(import.meta.url);
 const owner = "generated-owner";
@@ -92,7 +95,7 @@ test("a chat under a project is asked with owner, name and visibility, then move
 });
 
 test("a free chat leaves Chats and is listed under the project of the repository it created", async () => {
-  test.skip(process.platform !== "darwin", "Home-backed native chat execution is qualified on macOS.");
+  test.skip(!localRuntime, LOCAL_RUNTIME_REASON);
   const title = "Generated free bootstrap chat", { fixture, github, session, target, close } = await askingChat(title, "generated-home-repo", "Create a new generated repository from this free chat.", "private", true);
   const app = await launch(fixture.directory);
   try {

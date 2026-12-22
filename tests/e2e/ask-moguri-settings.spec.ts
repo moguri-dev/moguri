@@ -7,9 +7,10 @@ import { HIGHLIGHT_MS } from "../../apps/desktop/src/settings-focus.ts";
 import { setupFixture } from "../fixture.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
 import { openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url), artifacts = resolve(".moguri/artifacts");
-test.skip(process.platform !== "darwin", "The desktop beta is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 const fence = (language: string, value: unknown) => `\`\`\`${language}\n${JSON.stringify(value)}\n\`\`\``;
 const ANSWER = [

@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { Alert } from "./Alert.tsx";
 import { EXPERIMENTS, readExperiments, watchExperiments, writeExperiment, type Experiment } from "./experiments.ts";
+import { host } from "./host.ts";
 import { SettingsHelp, SettingsInput } from "./SettingsFields.tsx";
 
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
@@ -20,7 +21,7 @@ export function ExperimentalSettings({ profileId, experiments = EXPERIMENTS, sto
     }
   };
   return <>
-    <SettingsHelp label="About experimental features" target={<h2>Experimental features</h2>}>Early features you can try before they are finished. Each switch saves when you change it, for this profile on this Mac, and starts off.</SettingsHelp>
+    <SettingsHelp label="About experimental features" target={<h2>Experimental features</h2>}>Early features you can try before they are finished. Each switch saves when you change it, for this profile on {host.thisComputer}, and starts off.</SettingsHelp>
     <Alert as="p" className="settings-warning" tone="warning">Experimental features may change, stop working or be removed in any update.</Alert>
     {experiments.length ? <ul className="experiment-list" aria-label="Experimental features">{experiments.map((experiment) =>
       <li key={experiment.id} className="experiment-row">

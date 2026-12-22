@@ -2,6 +2,7 @@ import { useContext, useState } from "react";
 import { SettingsSchema, parse, type MoguriSdk, type Snapshot } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { appliedSettings, choiceLabel, type McpServerProposal, type ProposedValue, type SettingChangeProposal } from "./ask-moguri-proposals.ts";
+import { host } from "./host.ts";
 import { SettingsLinkContext } from "./settings-focus.ts";
 import { parseSettingsLink, sectionLabel, settingsAddress, settingsLinkTitle } from "./settings-links.ts";
 
@@ -69,7 +70,7 @@ export function McpServerProposalCard({ proposal }: { proposal: McpServerProposa
   return <section className="setting-proposal" aria-label={`Proposed MCP server ${proposal.name}`}>
     <header><strong>Proposed MCP server: {proposal.name}</strong><span className="fine-print">Integrations / MCP gateway</span></header>
     <dl className="setting-proposal-values">{transport.type === "stdio" ? <>
-      <dt>Runs as</dt><dd>A command on this Mac (stdio)</dd><dt>Command</dt><dd><code>{transport.command}</code></dd>
+      <dt>Runs as</dt><dd>A command on {host.thisComputer} (stdio)</dd><dt>Command</dt><dd><code>{transport.command}</code></dd>
       <dt>Arguments</dt><dd>{transport.args.length ? <code>{transport.args.join(" ")}</code> : "None"}</dd></> : <>
       <dt>Runs as</dt><dd>A remote URL (Streamable HTTP)</dd><dt>URL</dt><dd><code>{transport.url}</code></dd>
       <dt>Sign-in</dt><dd>{transport.auth === "oauth" ? "OAuth" : transport.auth === "bearer" ? "Bearer token" : "None"}</dd></>}</dl>
