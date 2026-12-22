@@ -72,12 +72,18 @@ jobs:
           else
             echo "::notice::Linux ${{ matrix.arch }}: window, sandbox and bundled moguri command were checked. The Local service is not checked until LINUX_LOCAL_SDK is set in scripts/linux-support.mjs."
           fi
-      - if: inputs.attest && steps.gate.outputs.local-runtime == 'true'
+      - id: attest
+        if: inputs.attest && steps.gate.outputs.local-runtime == 'true'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             release/*.deb
             release/*.AppImage
+      # The updater verifies this keyless signature, so it ships with the packages it covers.
+      - if: steps.attest.outputs.bundle-path != ''
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: for image in release/*.AppImage; do cp "$BUNDLE" "${image%.AppImage}.sigstore.json"; done
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: linux-packages-${{ matrix.arch }}
@@ -85,6 +91,8 @@ jobs:
             release/*.deb
             release/*.AppImage
             release/*.SHA256SUMS
+            release/*.manifest.json
+            release/*.sigstore.json
           if-no-files-found: error
           compression-level: 0
           retention-days: 7

@@ -9,7 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { PACKAGE_IGNORE } from "./package-files.mjs";
 import {
-  APPIMAGE_RUNTIME, appImageRuntimeUrl, appRun, debControl, desktopEntry, ICON_SIZES, INSTALL_ROOT, LINUX_ARCHES, linuxPackageNames,
+  APPIMAGE_RUNTIME, appImageRuntimeUrl, appRun, debControl, desktopEntry, ICON_SIZES, INSTALL_ROOT, LINUX_ARCHES, linuxPackageNames, linuxUpdateManifest,
 } from "./linux-package-files.mjs";
 import "./plist-compat.mjs";
 
@@ -22,8 +22,8 @@ const require = createRequire(import.meta.url);
 const arch = process.arch, { version, description } = require("../package.json");
 const names = linuxPackageNames(version, arch), output = resolve("release"), work = join(output, "builds.noindex", version);
 const run = (command, args, options = {}) => execFileSync(command, args, { stdio: ["ignore", "inherit", "inherit"], ...options });
-const sha256 = async (path) => {
-  const hash = createHash("sha256");
+const digest = async (path, algorithm) => {
+  const hash = createHash(algorithm);
   for await (const chunk of createReadStream(path)) hash.update(chunk);
   return hash.digest("hex");
 };
@@ -116,7 +116,7 @@ if (formats.includes("appimage")) {
     if (!response.ok) throw new Error(`Downloading the AppImage runtime failed: ${response.status} ${response.statusText} from ${response.url}. Pass --appimage-runtime with a local copy.`);
     await writeFile(runtime, Buffer.from(await response.arrayBuffer()), { mode: 0o644 });
   }
-  const actual = await sha256(runtime);
+  const actual = await digest(runtime, "sha256");
   if (actual !== expected) throw new Error(`The AppImage runtime at ${runtime} has SHA-256 ${actual}, not the pinned ${expected}. Nothing was packaged from it.`);
   const staging = await stage(`Moguri-${arch}.AppDir`, "AppRun");
   await writeFile(join(staging, "AppRun"), appRun(), { mode: 0o755 });
@@ -135,11 +135,15 @@ if (formats.includes("appimage")) {
 }
 
 // Every package of this version and architecture, so building one format later keeps the other one listed.
-const sums = [];
+const sums = [], files = {};
 for (const name of [names.deb, names.appImage]) {
-  const size = await lstat(join(output, name)).then((metadata) => metadata.size, () => null);
-  if (size === 0) throw new Error(`${join(output, name)} is empty.`);
-  if (size !== null) sums.push(`${await sha256(join(output, name))}  ${name}`);
+  const path = join(output, name), size = await lstat(path).then((metadata) => metadata.size, () => null);
+  if (size === 0) throw new Error(`${path} is empty.`);
+  if (size === null) continue;
+  sums.push(`${await digest(path, "sha256")}  ${name}`); files[name] = { bytes: size, sha512: await digest(path, "sha512") };
 }
 await writeFile(join(output, names.sums), `${sums.join("\n")}\n`, { mode: 0o644 });
+// The updater needs both packages in one manifest, so a build of a single format leaves none rather than an old one.
+await rm(join(output, names.manifest), { force: true });
+if (Object.keys(files).length === 2) await writeFile(join(output, names.manifest), `${JSON.stringify(linuxUpdateManifest({ version, arch, files }), null, 2)}\n`, { mode: 0o644 });
 console.log(`Linux app folder: ${app}\n${built.join("\n")}\nSHA-256 sums: ${join(output, names.sums)}\nUnsigned packages. The checksums show integrity, not who built them.`);

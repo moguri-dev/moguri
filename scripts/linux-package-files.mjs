@@ -22,10 +22,19 @@ export const appImageRuntimeUrl = (arch) => `https://github.com/AppImage/type2-r
 export function linuxPackageNames(version, arch) {
   if (!LINUX_ARCHES[arch]) throw new Error(`Linux packages are built for ${Object.keys(LINUX_ARCHES).join(" and ")}, not ${arch}.`);
   const base = `Moguri-${version}-linux-${arch}`;
-  return { deb: `${base}.deb`, appImage: `${base}.AppImage`, sums: `${base}.SHA256SUMS` };
+  return { deb: `${base}.deb`, appImage: `${base}.AppImage`, sums: `${base}.SHA256SUMS`, manifest: `${base}.manifest.json`, attestation: `${base}.sigstore.json` };
 }
 
-/** Every Linux file a release carries: both architectures' packages and their checksum files. */
+/**
+ * What the updater reads for one architecture: the exact size and SHA-512 of its two packages. The shape is LinuxUpdateManifestSchema
+ * in moguri-sdk's packages/protocol/src/application-updates.ts. `files` maps each package name to { bytes, sha512 }.
+ */
+export function linuxUpdateManifest({ version, arch, files }) {
+  const names = linuxPackageNames(version, arch), entry = (name) => ({ name, bytes: files[name].bytes, sha512: files[name].sha512 });
+  return { schemaVersion: 1, platform: "linux", repository: "moguri-dev/moguri", version, arch, appId: "dev.moguri.app", packages: { appimage: entry(names.appImage), deb: entry(names.deb) } };
+}
+
+/** Every Linux file a release carries: both architectures' packages, checksum files, updater manifests and build attestations. */
 export const linuxAssetNames = (version) => Object.keys(LINUX_ARCHES).flatMap((arch) => Object.values(linuxPackageNames(version, arch)));
 
 /** dpkg sorts "~" before everything, so 1.2.3-beta.1 becomes 1.2.3~beta.1 and stays older than 1.2.3. */

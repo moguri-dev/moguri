@@ -1,9 +1,11 @@
+import type { LinuxUpdateManifest } from "@moguri-dev/sdk";
 export type LinuxArch = "x64" | "arm64";
 export const LINUX_ARCHES: Readonly<Record<LinuxArch, { deb: string; appImage: string }>>;
 export const INSTALL_ROOT: string;
 export const APPIMAGE_RUNTIME: Readonly<{ release: string; sha256: Readonly<Record<string, string>> }>;
 export function appImageRuntimeUrl(arch: LinuxArch): string;
-export function linuxPackageNames(version: string, arch: string): { deb: string; appImage: string; sums: string };
+export function linuxPackageNames(version: string, arch: string): { deb: string; appImage: string; sums: string; manifest: string; attestation: string };
+export function linuxUpdateManifest(input: { version: string; arch: LinuxArch; files: Record<string, { bytes: number; sha512: string }> }): LinuxUpdateManifest;
 export function linuxAssetNames(version: string): string[];
 export function debVersion(version: string): string;
 export const DEB_DEPENDS: readonly string[];
