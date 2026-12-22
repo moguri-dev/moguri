@@ -1,3 +1,4 @@
+import { hostIs } from "./host.ts";
 import { useRef, useState } from "react";
 import type { MoguriSdk } from "@moguri-dev/sdk";
 import { AboutVersions, useAbout } from "./AboutSettings.tsx";
@@ -22,7 +23,7 @@ function About({ sdk, disabled, prepareMaintenance, openDetails }: { sdk: Moguri
     {about ? <AboutVersions about={about} /> : !error && <p role="status">Reading version details…</p>}
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
     <UpdateActions sdk={sdk} disabled={disabled} prepareMaintenance={prepareMaintenance} />
-    {disabled && <p className="fine-print">Save or reload your open changes before you update.</p>}
+    {disabled && hostIs === "mac" && <p className="fine-print">Save or reload your open changes before you update.</p>}
     <button type="button" onClick={openDetails}>All version details</button>
   </>;
 }

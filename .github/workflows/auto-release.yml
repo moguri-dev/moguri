@@ -206,3 +206,56 @@ jobs:
       # A tag pushed with the workflow token does not start release.yml, so the same verify-and-publish step runs here.
       - name: Verify and publish the draft release
         run: node scripts/release/publish.mjs --tag "$TAG" --dir "$RUNNER_TEMP/release-assets"
+
+  # Linux packages (part of moguri-dev/moguri#161). Every release builds and starts them, and that is all it does until the
+  # pinned SDK runs Local sessions on Linux: linux-assets is skipped while linux reports local-runtime=false. To turn
+  # publishing on, set LINUX_LOCAL_SDK in scripts/linux-support.mjs in the change that bumps the @moguri-dev/sdk pin; no
+  # workflow edit is needed. Neither job is needed by publish, so the macOS release never waits for or depends on them.
+  linux:
+    name: Linux packages
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    uses: ./.github/workflows/linux-package.yml
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+      attestations: write
+    with:
+      ref: ${{ needs.plan.outputs.commit }}
+      attest: true
+
+  linux-assets:
+    name: Attach Linux packages
+    needs: [plan, linux, publish]
+    if: needs.linux.outputs.local-runtime == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      packages: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          registry-url: https://npm.pkg.github.com
+          scope: "@moguri-dev"
+      # Only the release helpers' own dependencies; package scripts never run here.
+      - run: npm ci --ignore-scripts --no-fund --no-progress
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: linux-packages-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/linux-assets
+      - name: Verify the packages and attach them to the published release
+        run: node scripts/release/linux-assets.mjs attach --tag "$TAG" --dir "$RUNNER_TEMP/linux-assets"

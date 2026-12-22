@@ -340,7 +340,9 @@ test("a policy explanation offers real keyboard navigation to its exact setting 
     await page.keyboard.press("Shift+Tab"); await expect(hint).toBeVisible(); await expect(why).toBeFocused();
     await page.keyboard.press("Tab"); await expect(policyLink).toBeFocused();
     await page.keyboard.press("Tab"); await expect(hint).toBeVisible();
-    await expect(page.getByRole("button", { name: "Sandbox Set up SendBox", exact: true })).toBeFocused();
+    // Off macOS the Sandbox row is disabled (no SendBox to set up), so focus leaves the hint without landing on it.
+    if (process.platform === "darwin") await expect(page.getByRole("button", { name: "Sandbox Set up SendBox", exact: true })).toBeFocused();
+    else await expect(policyLink).not.toBeFocused();
     await policyLink.focus();
     await page.keyboard.press("Escape"); await expect(hint).not.toBeVisible(); await expect(why).toBeFocused();
     await why.click(); await expect(hint).toBeVisible(); await page.mouse.move(2, 2); await expect(hint).toBeVisible();

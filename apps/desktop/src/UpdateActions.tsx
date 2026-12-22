@@ -58,7 +58,7 @@ function PackageUpdateAdvice({ sdk }: { sdk: MoguriSdk }) {
   return <div className="update-actions" data-update-status="unsupported">
     <p role="status">{status ? `Moguri ${status.currentVersion}.` : "Reading update status…"} {linuxUpdateAdvice(window.moguri.linuxPackage ?? "directory")}</p>
     {status?.diagnostic && <p className="fine-print">{status.diagnostic}</p>}
-    <div className="button-row"><button type="button" aria-label="Open the Moguri releases page"
+    <div className="button-row"><button type="button" aria-label="Open the releases page on GitHub"
       onClick={() => void window.moguri.openExternal(RELEASES_URL).catch((failure: unknown) => setError(failure instanceof Error ? failure.message : "The releases page could not open."))}>Open the releases page</button></div>
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
   </div>;

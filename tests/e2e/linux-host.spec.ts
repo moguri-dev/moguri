@@ -36,7 +36,7 @@ test("the window uses the system frame, an unbroken header and Linux words for k
 
     const updates = page.getByRole("region", { name: "Application updates", exact: true });
     await expect(updates.getByRole("status")).toContainText(linuxUpdateAdvice("directory"));
-    await expect(updates.getByRole("button", { name: "Open the Moguri releases page", exact: true })).toBeEnabled();
+    await expect(updates.getByRole("button", { name: "Open the releases page on GitHub", exact: true })).toBeEnabled();
     await expect(page.getByRole("button", { name: "Check for updates now", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Restart to (install|update)/ })).toHaveCount(0);
     await expect(page.evaluate(() => window.moguri.installUpdate("generated-update", "a".repeat(64)))).rejects.toThrow(/in place on macOS only/);

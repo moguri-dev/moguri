@@ -82,7 +82,7 @@ becomes `0.32.0`.
 | Item | Decision |
 | --- | --- |
 | Destination | GitHub Releases of `moguri-dev/moguri` (formerly `mbianchidev/moguri`), which the in-app updater reads; see [Repository move](#repository-move) |
-| Platform | macOS on Apple silicon (arm64) only |
+| Platform | macOS on Apple silicon (arm64). Linux x64 and arm64 packages are built by every release but attached only once the pinned SDK runs Local sessions on Linux; see [Linux packages](#linux-packages) |
 | Signing | Ad-hoc signed; not Developer ID signed or notarized |
 | Tags | Annotated `v<version>` on the squash-merged `release: <version>` commit on `main` |
 | Versions | [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html). Prerelease versions publish GitHub prereleases, which stable installs ignore. Build metadata (`+...`) is rejected because npm and the updater drop it |
@@ -272,6 +272,47 @@ failure and on SIGTERM. The script test uses a real
 fake `gh`, generated stand-ins for the slow npm checks and packaging, and a
 disposable `HOME`. Lint the entrypoint and workflow with
 `shellcheck scripts/release.sh` and `actionlint`.
+
+## Linux packages
+
+Part of [moguri-dev/moguri#161](https://github.com/moguri-dev/moguri/issues/161).
+Both release workflows have a `linux` job that calls
+[`linux-package.yml`](../.github/workflows/linux-package.yml): it builds
+`Moguri-<version>-linux-<arch>.deb`, `.AppImage` and `.SHA256SUMS` for `x64`
+(`ubuntu-latest`) and `arm64` (`ubuntu-24.04-arm`) from the release commit,
+installs each in a clean container and starts it.
+
+**No release publishes them yet.** A release must not ship a Linux build whose
+Local sessions cannot run, so the `linux-assets` job is skipped while
+`node scripts/linux-support.mjs` prints `local-runtime=false`. To turn
+publishing on, set `LINUX_LOCAL_SDK` in `scripts/linux-support.mjs` to the
+first `@moguri-dev/sdk` version with the Linux Local runtime, in the change
+that bumps the SDK pin. No workflow edit is needed. From then on:
+
+- the package check also waits for the app's service to connect;
+- the `.deb` and AppImage get GitHub artifact attestations;
+- `linux-assets` runs **after** the macOS release is published, verifies the
+  six files against their checksum files
+  (`scripts/release/linux-assets.mjs`), uploads the ones the release does not
+  have yet, never replaces an asset, and appends a "Linux" section to the
+  release notes;
+- `publish.mjs`'s final check accepts those six names as optional assets.
+
+The macOS release never waits for the Linux jobs and does not change: the
+same five assets, the same draft, checks and publication. A failed Linux job
+fails the workflow run but leaves the published macOS release as it is;
+rerun the failed job to attach the packages. Linux packages are not signed.
+The Linux checksums are in their own per-architecture files, not in
+`SHA256SUMS`, which the macOS updater and the Homebrew tap read.
+
+Attaching after publication relies on releases being mutable, which they are
+today. If the repository turns on immutable releases, the Linux packages have
+to join the draft before publication instead, and `linux-assets` must become a
+dependency of `publish`.
+
+`tests/linux-package.test.ts` and `tests/release-linux-assets.test.ts` cover
+the names, the control file, the menu entry, the AppImage launcher, the gate
+and the attach plan.
 
 ## Repository move
 
