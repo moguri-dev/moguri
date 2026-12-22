@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { isAskMoguriSession, moguriReportDraft, activeDecision, automaticApprovalsEnabled, kupoModeLabel, outcomeLabel, sessionStatusLabel, sentPromptText, sessionShortId, activeProjectWork, appearanceColors, continueWorkInput, conversationNavigation, sessionIndicatorColors, sessionPullRequestUrl, themeVariable, shortcutMatches, DraftEditor, isRecord, sessionTitle as title, type ActivityEntry, type ContinueWorkReview, type ConversationNavigationEntry, type PublicMessage, type MoguriSdk, type Command, type Project, type Session, type Snapshot, type StoredEvent, type SessionPanel, type SlashResult, type ArtifactEditorRequest } from "@moguri-dev/sdk";
 import { useMoguri, useSessionActivity } from "@moguri-dev/sdk/react";
@@ -527,7 +528,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   }), [client.profileId, openProfile]);
   const trayAction = useRef<(action: RendererTrayAction, profileId: string) => void>(() => {});
   trayAction.current = (action, profileId) => {
-    if (profileId !== client.profileId) { setNotice("That menu-bar action belongs to another profile. Switch to it first; nothing was changed."); return; }
+    if (profileId !== client.profileId) { setNotice(`That ${host.trayAdjective} action belongs to another profile. Switch to it first; nothing was changed.`); return; }
     if (action.kind === "new-chat") void run(() => startSession(null));
     else if (action.kind === "new-session") {
       if (!snapshot?.projects.some((project) => project.id === action.projectId)) setNotice("That project is no longer available. No session was created.");

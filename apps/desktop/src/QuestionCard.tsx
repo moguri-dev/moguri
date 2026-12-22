@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { useEffect, useRef, useState } from "react";
 import type { ModelAdviceSource, MoguriSdk, QuestionDraft, UserQuestion } from "@moguri-dev/sdk";
 import { Icon } from "./Icon.tsx";
@@ -182,7 +183,7 @@ function QuestionBatchCard({ sdk, questions, decisionPending, onDirty }: { sdk: 
     };
     window.addEventListener("keydown", press); return () => window.removeEventListener("keydown", press);
   });
-  const sendKeys = navigator.userAgent.includes("Mac") ? "⌘↵" : "Ctrl+↵";
+  const sendKeys = host.sendKeys;
   return <section ref={card} className="user-question question-batch" aria-label="User questions" aria-busy={busy} tabIndex={0}>
     <header className="user-question-header"><h2><Icon name="Question" />{current ? "Your answers are needed" : "Check your answers"}</h2>
       {current?.status === "open" && <button type="button" className="quiet user-question-skip" disabled={busy} title="Skip this question without answering. The agent continues with its best judgment; skipping grants nothing."

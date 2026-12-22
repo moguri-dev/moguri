@@ -1,0 +1,66 @@
+import { shortcutLabel } from "@moguri-dev/sdk";
+
+/** The operating systems the desktop app is built for. Anything else gets the generic wording and no native extras. */
+export type HostKind = "mac" | "linux" | "other";
+export const hostKind = (platform: string): HostKind => platform === "darwin" ? "mac" : platform === "linux" ? "linux" : "other";
+
+/** How a Linux build was installed, which decides how it updates and whether its files stay in place. */
+export type LinuxPackage = "deb" | "appimage" | "directory";
+export const RELEASES_URL = "https://github.com/moguri-dev/moguri/releases/latest";
+
+/** Words that name the machine and its desktop. The macOS column is the original wording and must not change. */
+export interface HostWords {
+  thisComputer: string; ThisComputer: string; yourComputer: string; newComputer: string;
+  tray: string; trayAdjective: string;
+  fileManager: string; showInFileManager: string;
+  keychain: string;
+  primaryKey: string; primaryKeys: string; sendKeys: string;
+  matchSystem: string; osUser: string; shellProfile: string;
+}
+const MAC: HostWords = {
+  thisComputer: "this Mac", ThisComputer: "This Mac", yourComputer: "your Mac", newComputer: "a new Mac",
+  tray: "menu bar", trayAdjective: "menu-bar",
+  fileManager: "Finder", showInFileManager: "Show in Finder",
+  keychain: "keychain",
+  primaryKey: "Cmd/Ctrl", primaryKeys: "Cmd or Ctrl", sendKeys: "⌘↵",
+  matchSystem: "Match macOS", osUser: "your macOS user", shellProfile: "~/.zshrc",
+};
+const GENERIC: HostWords = {
+  thisComputer: "this computer", ThisComputer: "This computer", yourComputer: "your computer", newComputer: "a new computer",
+  tray: "system tray", trayAdjective: "tray",
+  fileManager: "your file manager", showInFileManager: "Show in file manager",
+  keychain: "keyring",
+  primaryKey: "Ctrl", primaryKeys: "Ctrl", sendKeys: "Ctrl+↵",
+  matchSystem: "Match system", osUser: "your user", shellProfile: "your shell's startup file, such as ~/.bashrc",
+};
+export const hostWords = (platform: string): HostWords => hostKind(platform) === "mac" ? MAC : GENERIC;
+
+/** The SDK names the primary modifier "Cmd/Ctrl" for every client. Off macOS only Ctrl exists, and the Command key is Super. */
+export function hostShortcutLabel(value: string, platform: string): string {
+  const label = shortcutLabel(value);
+  if (hostKind(platform) === "mac") return label;
+  return label.split("+").map((part) => part === "Cmd/Ctrl" ? "Ctrl" : part === "Cmd" ? "Super" : part).join("+");
+}
+
+/**
+ * Which Linux package this app runs from. AppImages set APPIMAGE and run from a mount that goes away when the app exits;
+ * the .deb installs under /opt/Moguri; anything else is an unpacked folder.
+ */
+export function linuxPackage(appPath: string, env: NodeJS.ProcessEnv): LinuxPackage {
+  if (env.APPIMAGE) return "appimage";
+  return appPath.startsWith("/opt/Moguri/") ? "deb" : "directory";
+}
+
+/** How to get a newer version on Linux, where nothing updates the app in place. */
+export function linuxUpdateAdvice(kind: LinuxPackage): string {
+  switch (kind) {
+    case "deb": return "Moguri does not update itself on Linux. Download the newer .deb from the releases page and install it over this one with sudo apt install ./Moguri-<version>-linux-<arch>.deb. Your sessions and settings are kept.";
+    case "appimage": return "Moguri does not update itself on Linux. Download the newer AppImage from the releases page, make it executable and open it instead of this file. Your sessions and settings are kept.";
+    case "directory": return "Moguri does not update itself on Linux. Download a newer package from the releases page, or pull and rebuild a source checkout.";
+  }
+}
+
+/** Electron window chrome. macOS keeps its inset traffic lights; other systems use the window manager's own frame. */
+export function windowChrome(platform: string): { titleBarStyle?: "hiddenInset"; autoHideMenuBar?: true } {
+  return hostKind(platform) === "mac" ? { titleBarStyle: "hiddenInset" } : { autoHideMenuBar: true };
+}

@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { scheduleLocalChoices, scheduleLocalTime, sessionLifecycle, sessionTitle, TOOL_SUGGESTION_INTERVALS, type DraftEditor, type MoguriSdk, type ScheduledPrompt, type Session, type Snapshot, type ToolSuggestionAutomation } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
@@ -125,7 +126,7 @@ function ToolSuggestionAutomationSettings({ sdk, snapshot, openTools }: { sdk: M
       .finally(() => setBusy(false));
   };
   return <section className="tool-suggestion-automation" aria-label="Repeated-task tool check"><header><Icon name="Clock" /><h2>Repeated-task tool check</h2></header>
-    <p className="fine-print">Looks for requests you repeat across chats, like turning Markdown into a PDF, that a script tool could handle. It runs on this Mac while Moguri is running, makes no model call and never writes or turns on a script. New suggestions appear in Inbox and Capabilities / Tools.</p>
+    <p className="fine-print">Looks for requests you repeat across chats, like turning Markdown into a PDF, that a script tool could handle. It runs on {host.thisComputer} while Moguri is running, makes no model call and never writes or turns on a script. New suggestions appear in Inbox and Capabilities / Tools.</p>
     <label className="check-setting"><input type="checkbox" role="switch" aria-label="Check for repeated tasks automatically" checked={value.enabled} disabled={busy}
       onChange={(event) => save({ ...value, enabled: event.target.checked })} />Check for repeated tasks automatically</label>
     <label className="setting-field">How often<select aria-label="Repeated-task check interval" value={value.intervalHours} disabled={busy || !value.enabled}
@@ -142,7 +143,7 @@ export function ScheduledPromptsPanel({ sdk, snapshot, run, openSession, openToo
   return <><ToolSuggestionAutomationSettings sdk={sdk} snapshot={snapshot} openTools={openTools} />
   <section className="scheduled-prompts-panel" aria-label="Scheduled prompts"><header><Icon name="Clock" /><h2>Scheduled prompts</h2></header>
     <p className="fine-print">Unsent prompts and agent follow-ups in an existing chat. Timers belong to Moguri, not this window.</p>
-    {!prompts.length && !followUps.length && <p>No scheduled prompts. Use Cmd/Ctrl+Enter in an idle chat to schedule one.</p>}
+    {!prompts.length && !followUps.length && <p>No scheduled prompts. Use {host.primaryKey}+Enter in an idle chat to schedule one.</p>}
     {followUps.map((job) => {
       const session = snapshot.sessions.find((session) => session.id === job.sessionId);
       return <article className="scheduled-prompt-row" key={job.id}><div>

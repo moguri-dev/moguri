@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { useState } from "react";
 import { scriptReviewNeedsApproval, type MoguriSdk, type ScriptReviewResponse, type Session, type Snapshot } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
@@ -45,7 +46,7 @@ export function ScriptReviewsPanel({ sdk, session, snapshot, reviewIds, onReview
               })}>Approve script review</button>
             </>}
             {canForce && <>
-              <Alert as="p" tone="warning">Forcing overrides only the agent's unsafe verdict; policy and the normal run approval still apply. {session.controls.env === "Sandbox" ? "If approved, it runs in a new model-free guest with the reviewed network rules; isolation doesn't make the code safe." : "If approved, it runs on this Mac without isolation and may change your files or contact external services."}</Alert>
+              <Alert as="p" tone="warning">Forcing overrides only the agent's unsafe verdict; policy and the normal run approval still apply. {session.controls.env === "Sandbox" ? "If approved, it runs in a new model-free guest with the reviewed network rules; isolation doesn't make the code safe." : `If approved, it runs on ${host.thisComputer} without isolation and may change your files or contact external services.`}</Alert>
               <label className="check-setting"><input type="checkbox" checked={confirmed} disabled={busy} onChange={(event) => setConfirmed(event.target.checked)} />I reviewed the full source and findings and want to override the unsafe verdict.</label>
               <button type="button" className="danger" disabled={busy || !confirmed} onClick={() => void run(async () => {
                 await sdk.scriptReviews.force(session.id, review.id, review.source.digest, review.revision, session.revision);

@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { useEffect, useRef, useState } from "react";
 import type { MoguriSdk, OtlpConfiguration, OtlpExportStatus, OtlpReview } from "@moguri-dev/sdk";
 import { SettingsHelp, SettingsInput } from "./SettingsFields.tsx";
@@ -75,7 +76,7 @@ export function OtlpSettings({ sdk, configuration, disabled, onDirty }: {
       <p className="fine-print">Use Protobuf for agento11y's local daemon (http://127.0.0.1:8765/otlp).</p>
       <label className="setting-field">Credential headers<SettingsInput aria-label="OTLP credential header names" value={form.headers}
         placeholder="authorization, x-api-key" onChange={(event) => change({ ...form, headers: event.target.value })} /></label>
-      <p className="fine-print">Header names only, comma-separated. You enter each value below after applying; values stay in the keychain for this collector.</p>
+      <p className="fine-print">Header names only, comma-separated. You enter each value below after applying; values stay in the {host.keychain} for this collector.</p>
       <button type="button" disabled={stale} onClick={() => void run(async () => {
         if (!form.sampling.trim()) throw new Error("Enter a trace sampling ratio between 0 and 1.");
         const result = await sdk.telemetry.export.review({ enabled: form.enabled, endpoint: form.endpoint || null, samplingRatio: Number(form.sampling),

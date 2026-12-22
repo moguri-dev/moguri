@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { SettingsHelp, SettingsInput, SettingsTextarea } from "./SettingsFields.tsx";
 import { useEffect, useRef, useState } from "react";
 import { envLabel, activeCompound, candidateRootBase, candidateRootLabel, type CandidateWorkspace, type CompoundInput, type CompoundResponse, type MoguriSdk, type Session, type Snapshot } from "@moguri-dev/sdk";
@@ -135,7 +136,7 @@ export function CompoundPanel({ sdk, snapshot, session, envStages = [], reposito
         <h5>Plan</h5><pre>{review.document.proposal.plan}</pre><h5>Architecture</h5><pre>{review.document.proposal.architecture}</pre>
         <p className="fine-print path">Source (unchanged): {review.document.source.root}<br />Staging: {review.document.stage.root}</p>
         {review.document.proposal.patch.edits.map((edit) => <details key={edit.path} open><summary>{edit.path} / base {edit.baseDigest}</summary><pre>{edit.text}</pre></details>)}
-        <Alert as="p" tone="warning" className="settings-warning">This runs project code {review.document.stage.env === "Sandbox" ? "in the Sandbox VM's copy, not your local repository" : review.document.stage.env === "Remote" ? "on the SSH host, which isn't isolated" : "on this Mac, outside Sandbox"}. Dependencies aren't installed automatically, and denied commands and folder rules still apply.</Alert>
+        <Alert as="p" tone="warning" className="settings-warning">This runs project code {review.document.stage.env === "Sandbox" ? "in the Sandbox VM's copy, not your local repository" : review.document.stage.env === "Remote" ? "on the SSH host, which isn't isolated" : `on ${host.thisComputer}, outside Sandbox`}. Dependencies aren't installed automatically, and denied commands and folder rules still apply.</Alert>
         <pre>{review.document.command}</pre><p className="fine-print">Timeout: {review.document.timeoutMs} ms. Passing tests don't apply the change.</p>
         <label className="check-setting"><SettingsInput aria-label="Reviewed compound staging and test" type="checkbox" checked={testReviewed} disabled={Boolean(busy) || !ownRunning} onChange={(event) => setTestReviewed(event.target.checked)} />I reviewed the changes, staging folder and command. Stage and test only; don't apply to my project.</label>
         <div className="button-row"><button className="primary" disabled={Boolean(busy) || !ownRunning || !testReviewed} onClick={() => void run("Staging and testing", async () => {

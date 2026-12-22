@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { SettingsHelp, SettingsInput } from "./SettingsFields.tsx";
 import { useEffect, useState } from "react";
 import { IntegrationTitle } from "./IntegrationLogo.tsx";
@@ -14,7 +15,7 @@ export function GitHubConnectionPanel({ sdk, openTerminal }: { sdk: MoguriSdk; o
       .finally(() => { if (current) setBusy(false); });
     return () => { current = false; };
   }, [sdk]);
-  return <section aria-label="GitHub integration connection"><SettingsHelp label="About GitHub integration" target={<h2><IntegrationTitle id="github">GitHub integration</IntegrationTitle></h2>}>Moguri uses your GitHub CLI (gh) account on this Mac for repositories, issues and pull requests. It's separate from your Copilot sign-in.</SettingsHelp>
+  return <section aria-label="GitHub integration connection"><SettingsHelp label="About GitHub integration" target={<h2><IntegrationTitle id="github">GitHub integration</IntegrationTitle></h2>}>Moguri uses your GitHub CLI (gh) account on {host.thisComputer} for repositories, issues and pull requests. It's separate from your Copilot sign-in.</SettingsHelp>
     <button type="button" disabled={busy} onClick={() => {
       setBusy(true); setError(""); setConnection(null);
       void sdk.integrations.githubConnection().then((value) => { setConnection(value.connection); })
@@ -22,7 +23,7 @@ export function GitHubConnectionPanel({ sdk, openTerminal }: { sdk: MoguriSdk; o
     }} aria-label={busy ? "Checking account..." : "Verify GitHub CLI account"}>{busy ? "Checking..." : "Verify"}</button>
     {connection && <p role="status">Verified gh account: {connection.login} / {connection.id}</p>}
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
-    <details><summary>Sign in or fix repository access</summary><p>In a terminal on this Mac, run <code>gh auth login --hostname github.com --web --git-protocol ssh</code>, then click Verify. Private repositories need access through this account, and some organizations also require SSO.</p>
+    <details><summary>Sign in or fix repository access</summary><p>In a terminal on {host.thisComputer}, run <code>gh auth login --hostname github.com --web --git-protocol ssh</code>, then click Verify. Private repositories need access through this account, and some organizations also require SSO.</p>
       <p className="fine-print">To watch linked PRs in the background, choose this account in Project settings.</p></details>
     {!openTerminal && <p className="fine-print">Select a Local session to open its terminal here.</p>}
     <button type="button" disabled={busy || !openTerminal} onClick={openTerminal} aria-label="Open terminal for selected session">Open terminal</button>
@@ -45,12 +46,12 @@ export function LinearConnectionPanel({ sdk, onDirty }: { sdk: MoguriSdk; onDirt
     try { await operation(); } catch (error) { setError(error instanceof Error ? error.message : "Linear sign-in could not be confirmed."); }
     finally { setBusy(false); }
   };
-  return <section aria-label="Linear integration connection"><SettingsHelp label="More about this setting" target={<h2><IntegrationTitle id="linear">Linear connection</IntegrationTitle></h2>}>Stores this profile's Linear personal API key in the keychain. You choose a team per project, and every change sent to Linear is reviewed first.</SettingsHelp>
+  return <section aria-label="Linear integration connection"><SettingsHelp label="More about this setting" target={<h2><IntegrationTitle id="linear">Linear connection</IntegrationTitle></h2>}>Stores this profile's Linear personal API key in the {host.keychain}. You choose a team per project, and every change sent to Linear is reviewed first.</SettingsHelp>
     <p role="status">API key: {connection?.credential ?? "unobserved"}{connection?.account ? ` · verified ${connection.account.name} / ${connection.account.workspaceName}` : " · account not verified"}</p>
     <label className="setting-field">Linear personal API key<SettingsInput type="password" aria-label="Linear personal API key" autoComplete="off" maxLength={4096} value={token} disabled={busy} onChange={(event) => setToken(event.target.value)} /></label>
     <div className="button-row"><button type="button" className="primary" disabled={busy || !token} onClick={() => void run(async () => {
       await sdk.linear.setToken(token); setToken(""); setConnection((await sdk.linear.connection()).connection); setNotice("API key saved. Click Verify to check the account.");
-    })} aria-label="Store Linear key in keychain">Store</button>
+    })} aria-label={`Store Linear key in ${host.keychain}`}>Store</button>
       <button type="button" disabled={busy || Boolean(token)} onClick={() => void run(async () => { setConnection((await sdk.linear.connection(true)).connection); })} aria-label="Verify Linear account">Verify</button>
       <button type="button" className="quiet" aria-label="Remove Linear key" disabled={busy} onClick={() => void run(async () => { await sdk.linear.clearToken(); setToken(""); setConnection((await sdk.linear.connection()).connection); setNotice("API key removed. Open reviews no longer apply."); })}>Remove</button></div>
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}{notice && <Alert as="p" className="fine-print" role="status">{notice}</Alert>}

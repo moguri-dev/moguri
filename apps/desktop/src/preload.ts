@@ -21,6 +21,8 @@ const bridge: DesktopBridge = {
   choosePath: (input) => ipcRenderer.invoke("moguri:choose-path", input),
   homeDirectory: process.argv.find((value) => value.startsWith("--moguri-home="))?.slice("--moguri-home=".length) ?? "",
   automaticOnboarding: process.argv.includes("--moguri-onboarding=automatic"),
+  platform: process.argv.find((value) => value.startsWith("--moguri-platform="))?.slice("--moguri-platform=".length) ?? "darwin",
+  linuxPackage: (["deb", "appimage", "directory"] as const).find((kind) => process.argv.includes(`--moguri-linux-package=${kind}`)) ?? null,
   loadNotificationSound: (profileId, path) => ipcRenderer.invoke("moguri:load-notification-sound", profileId, path),
   openExternal: (url) => ipcRenderer.invoke("moguri:open-external", url),
   about: () => ipcRenderer.invoke("moguri:about"),

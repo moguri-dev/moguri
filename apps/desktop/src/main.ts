@@ -10,21 +10,23 @@ import { fileURLToPath } from "node:url";
 import { createGlobalSkillFolder, ensureConnection, sdkServicePath, globalSkillSources, loadNotificationSoundFile, readConnection, restartMoguriService, reviewServiceStartup, saveArtifactExport, ServiceUpgradeCancelled, stateDirectory, stopMoguriService, waitForStartupService, waitForStorageRelocation, waitForUpdateInstallArm, LoopDelay } from "@moguri-dev/sdk/node";
 import {
   audioBase64, browserUrl, ClientError, defaultNotificationWav, GLOBAL_PROFILE_ID, HtmlPreviewInputSchema, isRecord, MoguriSdk, parse, PROFILE_ID,
-  COMMAND_TIMEOUT_MS, queryTimeoutMs, QUERY_REPLY_GRACE_MS, sessionLocalFolder, shortcutLabel, type Connection, type NotificationToneKind, type Snapshot,
+  COMMAND_TIMEOUT_MS, queryTimeoutMs, QUERY_REPLY_GRACE_MS, sessionLocalFolder, type Connection, type NotificationToneKind, type Snapshot,
 } from "@moguri-dev/sdk";
 import { AttentionNotifier, notificationToneAllowed, type NotificationTone } from "./notifications.ts";
 import { BrowserAttachmentCleanupError, SessionBrowserHost } from "./agent-browser.ts";
 import { CliInstallation } from "./cli-installation.ts";
+import { hostKind, hostShortcutLabel, hostWords, linuxPackage, windowChrome } from "./host-platform.ts";
 import { HtmlPreviewHost } from "./html-preview.ts";
 import { clipboardPng } from "./clipboard-image.ts";
 import { AudioRequestQueue } from "./audio-requests.ts";
-import { microphonePermission } from "./microphone-permission.ts";
+import { microphoneGranted, microphonePermission } from "./microphone-permission.ts";
 import type { DesktopStartupPhase, DesktopStartupStatus } from "./bridge.d.ts";
 import { DesktopServiceStartup } from "./service-startup.ts";
 import { restartOutdatedService } from "./service-version.ts";
 
 protocol.registerSchemesAsPrivileged([{ scheme: "moguri", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 const require = createRequire(import.meta.url);
+const host = hostKind(process.platform), words = hostWords(process.platform);
 let connection: Connection;
 let mainWindow: BrowserWindow | null = null;
 let attentionClient: MoguriSdk | undefined;
@@ -77,7 +79,7 @@ const audioGranted = () => {
   const grant = audioGrant, state = attentionClient?.getState();
   return Boolean(grant && grant.profileId === activeProfileId && grant.epoch === profileEpoch && Date.now() < grant.expires &&
     state?.status === "connected" && (grant.purpose !== "standby" ||
-      (generatedAudio() || process.platform === "darwin" && systemPreferences.getMediaAccessStatus("microphone") === "granted") &&
+      (generatedAudio() || microphoneGranted(process.platform, systemPreferences)) &&
       state.snapshot?.settings.values.voice.enabled !== false &&
       state.snapshot?.settings.values.voice.standby && state.snapshot.sessions.some((session) => session.id === grant.sessionId && session.status !== "archived")) &&
     (grant.purpose !== "capture" || dictationAllowed(state.snapshot, grant.sessionId)));
@@ -230,6 +232,11 @@ else {
     app.on("window-all-closed", () => shutdown(explicitQuitRequested ? "quit" : "window"));
     // D89: an unpackaged app serves ask Moguri from its build's copy; a packaged one from Contents/Resources/moguri-reference.
     if (!app.isPackaged && !process.env.MOGURI_REFERENCE_DIR) process.env.MOGURI_REFERENCE_DIR = join(app.getAppPath(), "dist", "moguri-reference");
+    // The service finds both folders by itself only in the macOS bundle layout, so a packaged Linux app names them.
+    if (app.isPackaged && host === "linux") {
+      process.env.MOGURI_REFERENCE_DIR ||= join(process.resourcesPath, "moguri-reference");
+      process.env.MOGURI_PHONE_CLIENT_DIR ||= join(process.resourcesPath, "moguri-phone");
+    }
     const serviceOptions = () => ({
       stateDir: selectedDirectory(), explicitStateDir: Boolean(process.env.MOGURI_STATE_DIR && process.env.MOGURI_STATE_DIR_EXPLICIT !== "0"),
       runtime: require.resolve("node/bin/node"), servicePath: sdkServicePath(),
@@ -359,9 +366,11 @@ else {
       const suppressed = process.env.MOGURI_TEST_WINDOW === "hidden";
       if (!configuration.values.menuBar && tray) { tray.destroy(); tray = null; }
       if (configuration.values.menuBar && !tray && !suppressed) {
-        const image = nativeImage.createFromPath(join(app.getAppPath(), "dist", "branding", "moguri-tray.png"));
-        if (image.isEmpty()) throw new Error("Moguri's menu-bar image is missing. The configured flag is retained; no empty icon was reported as visible.");
-        image.setTemplateImage(true);
+        // macOS tints its template image for the menu bar. Other trays draw the image as it is, so they get the app icon.
+        const image = host === "mac" ? nativeImage.createFromPath(join(app.getAppPath(), "dist", "branding", "moguri-tray.png")) :
+          nativeImage.createFromPath(join(app.getAppPath(), "dist", "branding", "moguri.png")).resize({ width: 24, height: 24, quality: "best" });
+        if (image.isEmpty()) throw new Error(`Moguri's ${words.trayAdjective} image is missing. The configured flag is retained; no empty icon was reported as visible.`);
+        if (host === "mac") image.setTemplateImage(true);
         tray = new Tray(image); tray.setToolTip("Moguri"); trayMenuKey = "";
         refreshTray();
         // macOS opens the context menu on click; other platforms bring the window forward.
@@ -395,7 +404,7 @@ else {
       let accelerator: string | null = null;
       try { accelerator = electronAccelerator(value); } catch { accelerator = null; }
       if (accelerator && process.env.MOGURI_TEST_WINDOW !== "hidden" && !globalShortcut.register(accelerator, showMain)) {
-        soundError(profileId, new Error(`${shortcutLabel(value)} is already used by another app, so the Open Moguri shortcut is off. Choose another one in Settings / Interface / Keyboard shortcuts.`));
+        soundError(profileId, new Error(`${hostShortcutLabel(value, process.platform)} ${host === "linux" ? "could not be registered: another app uses it, or this desktop has no global shortcuts portal. The" : "is already used by another app, so the"} Open Moguri shortcut is off. Choose another one in Settings / Interface / Keyboard shortcuts.`));
         accelerator = null;
       }
       openShortcut = { value, accelerator: process.env.MOGURI_TEST_WINDOW === "hidden" ? null : accelerator };
@@ -487,8 +496,9 @@ else {
     ipcMain.handle("moguri:application-preferences", async (event) => { trusted(event); return applyApplicationPreferences(); });
     const hidden = process.env.MOGURI_TEST_WINDOW === "hidden";
     const cliInstallation = new CliInstallation(
-      hidden && process.env.MOGURI_TEST_CLI_APP_ROOT ? process.env.MOGURI_TEST_CLI_APP_ROOT : process.platform === "darwin" && app.isPackaged ? app.getAppPath() : null,
+      hidden && process.env.MOGURI_TEST_CLI_APP_ROOT ? process.env.MOGURI_TEST_CLI_APP_ROOT : host !== "other" && app.isPackaged ? app.getAppPath() : null,
       hidden ? process.env.MOGURI_TEST_CLI_HOME ?? join(stateDirectory(), "generated-cli-home") : app.getPath("home"),
+      host === "linux" ? { kind: "linux", package: linuxPackage(app.getAppPath(), process.env) } : { kind: "mac" },
     );
     let cliChangePending = false;
     ipcMain.handle("moguri:cli-installation", async (event, input: unknown) => {
@@ -543,6 +553,7 @@ else {
     ipcMain.handle("moguri:install-update", async (event, id: unknown, expectedDigest: unknown) => {
       trusted(event);
       if (process.env.MOGURI_TEST_WINDOW === "hidden" || !app.isPackaged) throw new Error("A generated hidden or unpackaged window cannot replace the running application. Verify the helper using generated bundles instead.");
+      if (host !== "mac") throw new Error("Moguri installs updates in place on macOS only. Install the newer package from the releases page instead; nothing was changed.");
       if (typeof id !== "string" || !/^[a-f0-9-]{36}$/.test(id) || typeof expectedDigest !== "string" || !/^[a-f0-9]{64}$/.test(expectedDigest) || maintenancePending) throw new Error("Review one exact staged update before its native restart.");
       const scoped = attentionClient;
       if (!scoped) throw new Error("The actual store is not connected.");
@@ -748,7 +759,7 @@ else {
         const file = library.files.find((entry) => entry.path === path);
         let error: string | null = null;
         if (!file) error = "It's no longer in the artifact library. Refresh Artifacts.";
-        else if (project?.workspaceFolderId && file.root === project.path) error = "Moguri doesn't change files in a workspace folder's own checkout. Use Show in Finder instead.";
+        else if (project?.workspaceFolderId && file.root === project.path) error = `Moguri doesn't change files in a workspace folder's own checkout. Use ${words.showInFileManager} instead.`;
         else {
           const metadata = await lstat(path).catch(() => null);
           if (!metadata || metadata.isSymbolicLink() || await realpath(path).catch(() => null) !== path) error = "The exact file is unavailable or changed.";
@@ -943,8 +954,7 @@ else {
         if (attentionClient !== scoped || epoch !== profileEpoch || !validCapture()) throw new Error("The original audio owner changed. No microphone access was granted.");
         if (!await audioRequests.released(audioGranted)) throw new Error("Another explicit microphone permission request is still owned. Finish or cancel it first.");
         if (process.env.MOGURI_TEST_WINDOW === "hidden" && !generated) throw new Error("Hidden audio checks require Chromium's generated media device. No real microphone permission was requested.");
-        const permission = !generated && process.platform === "darwin" ? await microphonePermission(purpose, systemPreferences) :
-          { allowed: generated || purpose !== "standby", prompted: false };
+        const permission = generated ? { allowed: true, prompted: false } : await microphonePermission(purpose, process.platform, systemPreferences);
         if (!permission.allowed) {
           if (purpose === "standby") return null;
           throw new Error("Microphone access was denied. The saved draft was not changed.");
@@ -966,11 +976,11 @@ else {
     async function createWindow() {
       mainWindow = new BrowserWindow({
         title: "Moguri", width: 1440, height: 940, minWidth: 840, minHeight: 620,
-        show: process.env.MOGURI_TEST_WINDOW !== "hidden", titleBarStyle: "hiddenInset", backgroundColor: "#000000",
+        show: process.env.MOGURI_TEST_WINDOW !== "hidden", ...windowChrome(process.platform), backgroundColor: "#000000",
         icon: join(app.getAppPath(), "dist", "branding", "moguri.png"),
         webPreferences: { preload: join(dirname(fileURLToPath(import.meta.url)), "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true,
           // Hidden generated windows never open Getting started by themselves, like native dialogs; a test opts in explicitly.
-          additionalArguments: [`--moguri-home=${homedir()}`, `--moguri-onboarding=${process.env.MOGURI_TEST_WINDOW === "hidden" && process.env.MOGURI_TEST_ONBOARDING !== "1" ? "manual" : "automatic"}`] },
+          additionalArguments: [`--moguri-home=${homedir()}`, `--moguri-platform=${process.platform}`, ...(host === "linux" && app.isPackaged ? [`--moguri-linux-package=${linuxPackage(app.getAppPath(), process.env)}`] : []), `--moguri-onboarding=${process.env.MOGURI_TEST_WINDOW === "hidden" && process.env.MOGURI_TEST_ONBOARDING !== "1" ? "manual" : "automatic"}`] },
       });
       mainWindow.webContents.session.setPermissionRequestHandler((contents, permission, callback, details) => callback(
         contents === mainWindow?.webContents && permission === "media" && details.isMainFrame && details.requestingUrl.startsWith("moguri://app/") &&
@@ -1022,7 +1032,8 @@ else {
       try { await scoped.application.updates.check(true); }
       catch (error) { if (!(error instanceof ClientError && error.code === "update_automatic_blocked")) soundError(scoped.profileId, error); }
     };
-    if (process.env.MOGURI_TEST_WINDOW !== "hidden") {
+    // Only the packaged macOS app updates itself; elsewhere Settings says how to get a newer package.
+    if (process.env.MOGURI_TEST_WINDOW !== "hidden" && host === "mac") {
       void checkUpdates().catch((error: unknown) => soundError(activeProfileId, error));
       updateTimer = setInterval(() => { void checkUpdates().catch((error: unknown) => soundError(activeProfileId, error)); }, 4 * 60 * 60_000);
     }

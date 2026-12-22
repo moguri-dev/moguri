@@ -1,3 +1,4 @@
+import { host, hostIs } from "./host.ts";
 import { SettingsHelp, SettingsInput } from "./SettingsFields.tsx";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { formatDiskBytes, VIRTUAL_DISK_SIZES_GIB, type MoguriSdk, type VirtualDiskStatus } from "@moguri-dev/sdk";
@@ -47,14 +48,14 @@ export function VirtualDiskSettings({ sdk }: { sdk: MoguriSdk }) {
     disk.status === "removing" ? "Turning the disk off..." : disk.status === "ready" && usage ?
       `${disk.pressure?.paused ? "Full: work on the disk is paused." : "Ready."} ${formatDiskBytes(usage.totalBytes - usage.freeBytes)} used of ${formatDiskBytes(usage.totalBytes)}, ${formatDiskBytes(usage.freeBytes)} free. ${status?.worktrees ?? 0} worktree${status?.worktrees === 1 ? "" : "s"} on it.` :
     disk.status === "unmounted" ? "Not mounted." : "Unavailable.";
-  return <section aria-label="Session disk"><SettingsHelp label="More about this setting" target={<h3>Session disk</h3>}>A fixed-size disk image for new session worktrees, so sessions can't fill your Mac. When it's nearly full, Moguri first removes the oldest archived worktrees that are clean and fully pushed, then pauses work on the disk until there's space. Uncommitted or unpushed work is never removed.</SettingsHelp>
+  return <section aria-label="Session disk"><SettingsHelp label="More about this setting" target={<h3>Session disk</h3>}>A fixed-size disk image for new session worktrees, so sessions can't fill {host.yourComputer}. When it's nearly full, Moguri first removes the oldest archived worktrees that are clean and fully pushed, then pauses work on the disk until there's space. Uncommitted or unpushed work is never removed.</SettingsHelp>
     <label className="check-setting"><SettingsInput type="checkbox" aria-label="Limit session worktrees to a virtual disk" checked={active} disabled={!status?.supported || changing}
       onChange={(event) => void configure(event.target.checked ? size : null)} />Limit session worktrees to a virtual disk</label>
     <label className="setting-field">Disk size<select aria-label="Virtual disk size" value={size} disabled={!active || changing || disk?.status !== "ready"}
       onChange={(event) => void configure(Number(event.target.value))}>{sizes.map((value) => <option key={value} value={value}>{value} GB</option>)}</select></label>
     <DiskUsageBar status={status} />
     <p className="fine-print" role="status">{status ? summary : "Reading the disk..."}</p>
-    {status && !status.supported && <p className="fine-print">Virtual disks need macOS.</p>}
+    {status && !status.supported && <p className="fine-print">{hostIs === "mac" ? "Virtual disks need macOS." : `Virtual disks are unsupported on ${host.thisComputer}: they are macOS disk images, and there is no port yet. Session worktrees use the regular data folder.`}</p>}
     {disk?.diagnostic && !transitional(disk.status) && <Alert as="p" tone="warning" className="settings-warning">{disk.diagnostic}</Alert>}
     <p className="fine-print">Existing worktrees stay where they are. Resizing needs no running work on the disk; turning it off needs no worktrees on it.</p>
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}

@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { useState } from "react";
 import { HOSTED_PROVIDERS, type HostedKeyProviderId, type HostedProviderId, type HostedProviderOptions, type MoguriSdk, type ProviderState } from "@moguri-dev/sdk";
 import { SettingsInput } from "./SettingsFields.tsx";
@@ -84,7 +85,7 @@ export function HostedProviderConnect({ provider, options, run, client, disabled
             onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); closeKey(id, true); } }} />
           <button type="submit" className="primary" disabled={disabled || !keys[id]?.trim() || needsConnection}>Save key</button>
           <button type="button" className="quiet" onClick={() => closeKey(id, true)}>Cancel</button>
-          <p className="fine-print">Stored in your OS keychain. It never reaches this window again, logs or model context.</p>
+          <p className="fine-print">Stored in your OS {host.keychain}. It never reaches this window again, logs or model context.</p>
         </form>}
         {login && <div className="device-flow">
           <p>{login.instructions ?? "Complete sign-in in your browser."}</p>

@@ -1,5 +1,6 @@
 import type { ArtifactExport, BrowserState, Connection, Proposal, SkillSource } from "@moguri-dev/sdk";
 import type { CliInstallationRequest, CliInstallationStatus } from "./cli-installation.ts";
+import type { LinuxPackage } from "./host-platform.ts";
 import type { StartupContext } from "./startup-cache.ts";
 import type { RendererTrayAction } from "./tray-menu.ts";
 
@@ -31,6 +32,10 @@ export interface DesktopBridge {
   readonly homeDirectory: string;
   /** False in hidden generated test windows unless they opt in; Getting started then opens only from Settings. */
   readonly automaticOnboarding: boolean;
+  /** The operating system the app runs on, as Node names it: "darwin", "linux". */
+  readonly platform: string;
+  /** How a packaged Linux app was installed; null on macOS and in a source checkout. */
+  readonly linuxPackage: LinuxPackage | null;
   loadNotificationSound(profileId: string, path: string): Promise<{ name: string; audio: string }>;
   openExternal(url: string): Promise<void>;
   /** Build stamps of this app and its bundled TUI (version and full commit), and the runtime versions. */

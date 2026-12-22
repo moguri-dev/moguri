@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { githubItemIdentity, githubSourceOwner, type GithubAction, type GithubBrowse, type GithubItem, type GithubResponse, type GithubScope,
   type MoguriSdk, type Session, type Snapshot } from "@moguri-dev/sdk";
@@ -144,7 +145,7 @@ export function LinkedPullRequest({ sdk, session, snapshot, url, onDirty, openSe
     finally { if (token === generation.current) setLoading(false); }
   };
   useEffect(() => { setSelection(linkedPullRequests.get(key) ?? null); void load(); return () => { generation.current++; }; }, [key]);
-  if (!scope) return <p className="fine-print">Pull request views need a Local project. Remote host and Sandbox do not borrow this Mac's GitHub account.</p>;
+  if (!scope) return <p className="fine-print">Pull request views need a Local project. Remote host and Sandbox do not borrow {host.thisComputer}'s GitHub account.</p>;
   if (!selection) return <div className="pr-view-loading"><p className="fine-print path">{url}</p>{loading && <p className="fine-print" role="status">Reading the pull request...</p>}
     {error && <><Alert as="p" className="inline-error" role="alert">{error}</Alert><button type="button" onClick={() => void load()}>Try again</button></>}</div>;
   return <>{loading && <p className="fine-print" role="status">Refreshing the pull request...</p>}{error && <Alert as="p" className="inline-error" role="alert">{error} The last successful read is shown.</Alert>}

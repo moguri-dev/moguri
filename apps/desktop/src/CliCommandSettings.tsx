@@ -1,3 +1,4 @@
+import { host, hostIs } from "./host.ts";
 import { SettingsAction, SettingsHelp } from "./SettingsFields.tsx";
 import { useEffect, useRef, useState } from "react";
 import type { CliInstallationRequest, CliInstallationStatus } from "./cli-installation.ts";
@@ -25,7 +26,7 @@ export function CliCommandSettings({ onBusy }: { onBusy: (busy: boolean) => void
     } finally { if (request === generation.current) setBusy(false); }
   };
   return <section aria-label="Command line installation">
-    <SettingsHelp label="More about this setting" target={<h3>Command line</h3>}>Installs the <code>moguri</code> command for your macOS user. It needs no admin access and doesn't edit your shell files.</SettingsHelp>
+    <SettingsHelp label="More about this setting" target={<h3>Command line</h3>}>Installs the <code>moguri</code> command for {host.osUser}. It needs no admin access and doesn't edit your shell files.</SettingsHelp>
     {status && <p className="fine-print">Command: <code>{status.path}</code></p>}
     <Alert as="p" role="status">{status?.detail ?? "Reading command installation..."}</Alert>
     <div className="button-row">
@@ -33,9 +34,10 @@ export function CliCommandSettings({ onBusy }: { onBusy: (busy: boolean) => void
       <SettingsAction label="Remove moguri command" icon="Trash" disabled={busy || !status?.digest} onClick={() => { if (status?.digest) void run({ action: "remove", expectedDigest: status.digest }); }} />
       <SettingsAction label="Refresh command status" icon="Refresh" disabled={busy} onClick={() => void run({ action: "status" })} />
     </div>
-    <p className="fine-print">After installing, add it to your shell's PATH:</p>
-    <pre><code>{'export PATH="$HOME/.local/bin:$PATH"'}</code></pre>
-    <p className="fine-print">Add that line to <code>~/.zshrc</code> to keep it, then run <code>moguri</code> to start the TUI. If you move the app, remove the command and install it again.</p>
+    {status?.onPath ? <p className="fine-print"><code>~/.local/bin</code> is already on your PATH. Run <code>moguri</code> in a new terminal to start the TUI. If you move the app, remove the command and install it again.</p> : <>
+      <p className="fine-print">{status?.onPath === false ? <><code>~/.local/bin</code> is not on your PATH yet. Add it:</> : "After installing, add it to your shell's PATH:"}</p>
+      <pre><code>{'export PATH="$HOME/.local/bin:$PATH"'}</code></pre>
+      <p className="fine-print">Add that line to {hostIs === "mac" ? <code>~/.zshrc</code> : host.shellProfile} to keep it, then run <code>moguri</code> to start the TUI. If you move the app, remove the command and install it again.</p></>}
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
   </section>;
 }
