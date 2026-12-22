@@ -14,7 +14,7 @@ export const SECTION_SETTINGS: Record<SettingsTab, readonly string[]> = {
   general: [
     "Your name", "You", "Profiles", "Show Moguri in the menu bar", "Keep agents running when the last window closes",
     "Check for and download updates automatically", "Application", "Command line", "Settings file", "OTLP collector origin", "OTLP trace sampling ratio",
-    "OTLP encoding", "OTLP credential header names", "OpenTelemetry export", "GitHub updates", "Active profile", "Profile name", "Profile accent",
+    "OTLP encoding", "OTLP credential header names", "OTLP credential header values", "OpenTelemetry export", "GitHub updates", "Active profile", "Profile name", "Profile accent",
     "Inspected profile directory", "Enable metadata-only OTLP export", "Also send diagnostic logs", "Add GenAI semantic conventions",
   ],
   repositories: [

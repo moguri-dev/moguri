@@ -49,14 +49,25 @@ export function literalSettingNames(source: string): string[] {
     if (opening && CONTROL_TAGS.has(opening[1]!)) names.push(match[1]!);
   }
   for (const match of source.matchAll(/\sariaLabel="([^"]+)"|<ShortcutEditor label="([^"]+)"/g)) names.push(match[1] ?? match[2]!);
-  for (const match of source.matchAll(/<label className="(?:check-setting|setting-field)[^"]*"[^>]*>([\s\S]*?)<\/label>/g)) {
+  for (const match of source.matchAll(/<label className="(?:check-setting|setting-field|setting-toggle)[^"]*"[^>]*>([\s\S]*?)<\/label>/g)) {
     const inner = match[1]!;
     if (/aria-label=/.test(inner)) continue;
     const text = withoutExpressions(inner).replace(/<(select|small|textarea)\b[\s\S]*?<\/\1>/g, "<x>").split(/<[^>]*>/).map((part) => part.trim()).find((part) => /[A-Za-z]{2}/.test(part));
     if (text && inner.includes("<")) names.push(text);
   }
+  for (const match of source.matchAll(/<fieldset[^>]*\saria-label="([^"]+)"/g)) names.push(match[1]!);
+  // JSON editors and retention rules are drawn by helpers that take the label as an argument.
+  for (const match of source.matchAll(/\b(?:jsonEditor|json)\("[A-Za-z]+", "([^"]+)"/g)) names.push(match[1]!);
+  for (const match of source.matchAll(/\bretentionRule\("([^"]+)"[\s\S]*?"([^"]+)", \(/g)) names.push(match[1]!, match[2]!);
   for (const match of source.matchAll(/<(h3|h4|legend)(?:\s[^>]*)?>([^<{]+)<\/\1>/g)) names.push(match[2]!);
   return names.map(cleanName).filter((name) => name && !ACKNOWLEDGEMENT.test(name));
+}
+
+/** The source between two markers. A marker that is gone fails, so a rewrite of that part cannot drop its settings unnoticed. */
+function between(source: string, from: string, to: string): string {
+  const start = source.indexOf(from), end = source.indexOf(to, start);
+  if (start < 0 || end < 0) throw new Error(`SettingsPanel.tsx no longer has ${JSON.stringify(start < 0 ? from : to)}. Update the settings source scan.`);
+  return source.slice(start, end);
 }
 
 /**
@@ -67,6 +78,8 @@ export function scanSettingsSource(): Map<string, string[]> {
   const index = componentIndex(), panel = withHostWords(readFileSync(join(SOURCE, "SettingsPanel.tsx"), "utf8"));
   const cases = [...panel.matchAll(/^ {6}case "([A-Za-z]+)": return /gm)];
   const sections = new Map<string, string[]>();
+  // Two sections draw settings kept in a constant of SettingsPanel itself. Skills and plugins show the scripts ones too.
+  const shared: Record<string, string> = { kupo: between(panel, "const kupoEngineSelect = <>", "\n  const "), scripts: between(panel, "<><h3>Script reviews</h3>", "{pending.map(") };
   cases.forEach((match, position) => {
     const end = cases[position + 1]?.index ?? panel.indexOf("\n    }\n", match.index);
     const names: string[] = [], visited = new Set<string>(["SettingsPanel"]);
@@ -78,7 +91,7 @@ export function scanSettingsSource(): Map<string, string[]> {
         visited.add(name); visit(component.body);
       }
     };
-    visit(panel.slice(match.index, end));
+    visit(panel.slice(match.index, end) + (shared[match[1]!] ?? ""));
     sections.set(match[1]!, [...new Set(names)]);
   });
   return sections;

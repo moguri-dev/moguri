@@ -16,7 +16,7 @@ import {
   policyScope, profileBudgetScope, profileScope, projectScope, providerScope, settingsScope, skillScope, telemetryScope, websiteScope, type AllowedSite, type Board, type BudgetDocument,
 } from "./ask-moguri-scopes.ts";
 import { EXPERIMENTS, readExperiments, writeExperiment, type Experiment } from "./experiments.ts";
-import { localPath } from "./PathField.tsx";
+import { localPath } from "./local-path.ts";
 import type { SettingsTab } from "./settings-catalog.ts";
 import { AGENT_HARNESSES } from "./settings-map.ts";
 
@@ -46,6 +46,11 @@ const PROJECT = { project: true } as const;
 
 /** Warnings for changes in one direction only: turning a switch on or off, or choosing particular values. */
 const to = (wanted: unknown, warning: string) => (_before: unknown, after: unknown) => same(after, wanted) ? warning : null;
+/** For a list: warns when an entry is added or changed, or when one is taken away. */
+const entries = (value: unknown): unknown[] => Array.isArray(value) ? value : value && typeof value === "object" ? Object.values(value).flatMap(entries) : [];
+const missingFrom = (from: unknown, other: unknown) => entries(from).some((entry) => !entries(other).some((candidate) => same(entry, candidate)));
+const gains = (warning: string) => (before: unknown, after: unknown) => missingFrom(after, before) ? warning : null;
+const loses = (warning: string) => (before: unknown, after: unknown) => missingFrom(before, after) ? warning : null;
 const on = (warning: string) => to(true, warning), off = (warning: string) => to(false, warning);
 const problem = (condition: unknown, reason: string): void => { if (condition) throw new SettingProblem(reason); };
 /** Runs a check Settings itself uses and passes its message on. */
@@ -169,7 +174,7 @@ const scriptChoices = { from: "`none`, or the name of a project script", list: (
 const projectText = (key: "instructionsPath" | "mcpPath" | "planPath", name: string) => text("project", name, P, { max: 4096, accepts: "a path inside the repository" }, wholeProject(key), PROJECT);
 const projectJson = <K extends keyof ProjectSettings>(key: K, name: string, accepts: string, options: SettingOptions<ProjectSettings>) =>
   structured("project", name, P, { schema: ProjectSettingsSchema.properties[key], accepts }, wholeProject(key), { ...PROJECT, ...options });
-const folders = (key: "readOnlyFolders" | "deniedFolders", name: string, protect: string) => list("project", name, P, { schema: ProjectSettingsSchema.properties[key], accepts: "folders inside the repository, such as `docs`" }, wholeProject(key), { ...PROJECT, protect });
+const folders = (key: "readOnlyFolders" | "deniedFolders", name: string, warning: string) => list("project", name, P, { schema: ProjectSettingsSchema.properties[key], accepts: "folders inside the repository, such as `docs`" }, wholeProject(key), { ...PROJECT, protect: loses(warning) });
 const phases = { from: "the id or name of a board phase", list: ({ document }: SettingState<Board>): Choice[] => document.columns.map((column) => ({ value: column.id, label: column.name })) };
 const githubPhase = (key: keyof Board["githubSync"]["phases"]): Lens<Board> => ({ read: ({ document }) => document.githubSync.phases[key],
   write: ({ document }, value: string) => ({ ...document, githubSync: { ...document.githubSync, phases: { ...document.githubSync.phases, [key]: value } } }) });
@@ -178,7 +183,6 @@ const ENVIRONMENTS = { all: ["Local", "Sandbox", "Remote"], protected: ["Sandbox
 type EnvironmentChoice = keyof typeof ENVIRONMENTS;
 const AUTONOMY_WARNING: Record<string, string> = {
   inherit: "New chats follow the shared default, which may let tools and commands run without asking you.",
-  Manual: "New chats ask you before they act.",
   Guided: "New chats make small changes by themselves and ask you before riskier ones.",
   Autopilot: "New chats edit files, run commands and use the network without asking you first.",
   "Autopilot Max": "New chats keep working by themselves, run commands, use the network and push without asking you first. That can also use a lot of model calls.",
@@ -246,8 +250,8 @@ export const ASK_MOGURI_SETTINGS: readonly AskSetting[] = [
     { ...PROJECT, protect: "Moguri runs this command on your computer to build an installer. Read it as you would a command you type yourself." }),
   choice("project", "GitHub read access", P, choices(["public", "Public GitHub API"], ["gh-cli", "Your GitHub CLI account"]), project("repo", "githubAccess"),
     { ...PROJECT, protect: to("gh-cli", "Moguri reads this repository on GitHub with the account you signed in to with gh, including private data it can see.") }),
-  folders("readOnlyFolders", "Read-only folders", "This changes which folders agents may write to in this project. Taking a folder off the list lets them change its files."),
-  folders("deniedFolders", "Denied folders", "This changes which folders agents may open in this project. Taking a folder off the list lets them read its files and send them to a model."),
+  folders("readOnlyFolders", "Read-only folders", "Agents in this project may write to the folder taken off this list, and change its files."),
+  folders("deniedFolders", "Denied folders", "Agents in this project may open the folder taken off this list, read its files and send them to a model."),
   text("project", "Remote workspace path", P, { max: 4096, accepts: "an absolute path on the SSH host", pattern: "^/", empty: "no remote workspace" }, { read: ({ document }) => document.remotePath ?? "", write: ({ document }, value: string) => ({ ...document, remotePath: value || null }) },
     { ...PROJECT, protect: "Agents in Remote sessions work in this folder on your SSH host, outside the Sandbox." }),
   choice("project", "Play button script", P, scriptChoices, absentAs(project("repo", "runScript"), "none"), { ...PROJECT, protect: "The play button runs this script's command on your computer." }),
@@ -276,12 +280,12 @@ export const ASK_MOGURI_SETTINGS: readonly AskSetting[] = [
   projectJson("defaults", "Project startup control overrides", "the new-session controls to override: `env`, `modelId`, `autonomy`, `automaticApprovals`, `budget`, `verbosity`",
     { protect: "This decides what new chats in this project start with, including whether they act without asking you, where they run and how much they may spend." }),
   projectJson("sandbox", "Project SendBox configuration (null inherits global)", "the fields of the SendBox configuration to change, or `null` to follow the global one", { protect: "This chooses the program, image and trust settings that keep Sandbox agents away from the rest of this computer. A wrong one can weaken that isolation." }),
-  projectJson("scripts", "Project scripts", "a list of `{\"name\", \"command\"}`", { protect: "Project scripts are commands that run on your computer. Read each one as you would a command you type yourself." }),
+  projectJson("scripts", "Project scripts", "a list of `{\"name\", \"command\"}`", { protect: gains("Project scripts are commands that run on your computer. Read each one as you would a command you type yourself.") }),
   structured("project", "Reviewed project MCP servers", P, { schema: ProjectSettingsSchema.properties.mcpServers, accepts: "a list of MCP servers, each with `name`, `enabled` and `transport`. Never a token", check: (value: ProjectSettings["mcpServers"], { context }) => {
     // The service keeps project servers apart from global ones by this prefix.
     const prefix = `p-${context.projectId!.slice(0, 8)}-`;
     return value.map((server) => server.id.startsWith(prefix) ? server : { ...server, id: `${prefix}${server.id}` });
-  } }, wholeProject("mcpServers"), { ...PROJECT, protect: "An MCP server runs a program on your computer or connects to an outside service, and gives agents its tools." }),
+  } }, wholeProject("mcpServers"), { ...PROJECT, protect: gains("An MCP server runs a program on your computer or connects to an outside service, and gives agents its tools.") }),
   // The project's board
   toggle("project", "Show Kanban in this project's sessions", boardScope, board("kanban", "visible"), PROJECT),
   choice("project", "Continue work from", boardScope, choices(["kanban", "Kanban cards"], ["github-issues", "Open GitHub issues"], ["github-prs", "Open GitHub pull requests"]), board("kanban", "source"), PROJECT),
@@ -327,7 +331,7 @@ export const ASK_MOGURI_SETTINGS: readonly AskSetting[] = [
   toggle("providers", "Rename the chat when the topic changes", S, { read: ({ document }) => { problem(document.chatTitles?.enabled === false, "Turn on \"Summarize new chat topics automatically\" first."); return document.chatTitles?.refresh !== false; },
     write: profile("chatTitles", "refresh", true, TITLES).write }),
   structured("localModels", "Local model endpoints", S, { schema: SettingsSchema.properties.localModels, accepts: "a list of endpoints with `name`, `enabled`, `baseUrl`, `auth` and `models`. Never a key" }, wholeProfile("localModels"),
-    { protect: "Chats that use these models send your prompts and code to the address set here. A paid or remote server can also cost money." }),
+    { protect: gains("Chats that use these models send your prompts and code to the address set here. A paid or remote server can also cost money.") }),
 
   // Kupo
   choice("kupo", "kupo workflow", S, { from: "`auto`, `single`, `compound`", list: ({ document }) => [...choices(["auto", "Automatic (recommended)"], ["single", "Legacy: classifier with approved solvers"]), { value: "compound", label: "Legacy: reviewed Cascade / Critique in a worktree",
@@ -356,7 +360,7 @@ export const ASK_MOGURI_SETTINGS: readonly AskSetting[] = [
   number("kupo", "Classifier confidence threshold", S, { min: 0, max: 1, integer: false }, profile("kupo", "minimumConfidence")),
   list("kupo", "Approved solvers", S, { schema: Type.Array(Type.String({ minLength: 1 }), { maxItems: 8, uniqueItems: true }), accepts: "ids of up to eight models", check: approvedModels },
     { read: ({ document }) => { engine("single", "Legacy: classifier")(document); return document.kupo.approvedModelIds; }, write: profile("kupo", "approvedModelIds").write }),
-  toggle("kupo", "Enable Cascade", S, kupoWorkflow("cascade")), toggle("kupo", "Enable Critique", S, kupoWorkflow("critique")), toggle("kupo", "Enable Council", S, kupoWorkflow("council"), { protect: on("One request can call three to five models, and each call is billed.") }),
+  toggle("kupo", "Enable Cascade", S, kupoWorkflow("cascade")), toggle("kupo", "Enable Critique", S, kupoWorkflow("critique"), { protect: on("One request can call a second model to review the first, and each call is billed.") }), toggle("kupo", "Enable Council", S, kupoWorkflow("council"), { protect: on("One request can call three to five models, and each call is billed.") }),
   choice("kupo", "Council size", S, choices(["3", "3 models"], ["4", "4 models"], ["5", "5 models"]), kupo((policy) => String(workflows(policy).council.size), (policy, size) => ({ workflows: { ...workflows(policy), council: { ...workflows(policy).council, size: Number(size) as 3 | 4 | 5 } } })),
     { protect: "Each Council request calls this many models, and each call is billed." }),
   structured("kupo", "Advanced automatic routing policy", S, { schema: AutomaticKupoSettingsSchema, accepts: "the fields of Kupo's automatic policy to change, such as `workflows`" }, kupoPolicy("auto"), { protect: "This is Kupo's whole routing policy: which models it may call, whether your data may go to hosted models, and how many billed calls one request can make." }),
@@ -376,7 +380,7 @@ export const ASK_MOGURI_SETTINGS: readonly AskSetting[] = [
 
   // Integrations
   structured("mcpServers", "Configured MCP servers", S, { schema: SettingsSchema.properties.mcpServers, accepts: "a list of MCP servers, each with `name`, `enabled` and `transport`. Never a token" }, wholeProfile("mcpServers"),
-    { protect: "An MCP server runs a program on your computer or connects to an outside service, and gives agents its tools." }),
+    { protect: gains("An MCP server runs a program on your computer or connects to an outside service, and gives agents its tools.") }),
   list("mcpServers", "Tool preference order", S, { schema: ToolPreferencesSchema.properties.order, accepts: `all four of ${toolMethods.map((method) => `\`${method.id}\``).join(", ")}, first choice first` }, { read: ({ document }) => effectiveToolPreferences(document.toolPreferences).order, write: ({ document }, value: never) => ({ ...document, toolPreferences: { order: value } }) }),
   toggle("sql", "Use this daemon", S, { read: ({ document }) => document.integrations?.sql.enabled ?? false, write: ({ document }, enabled: boolean) => ({ ...document, integrations: { ...document.integrations, sql: { endpoint: SQL_ENDPOINT, ...document.integrations?.sql, enabled } } }) },
     { protect: on("Agents can query the databases this daemon serves.") }),
@@ -392,24 +396,24 @@ export const ASK_MOGURI_SETTINGS: readonly AskSetting[] = [
   toggle("phone", "Notify paired phones", phoneScope, direct<Phone>()("notifications", false), { protect: on("Notifications leave this computer through your phone's push service.") }),
   list("phone", "Allowed Tailscale logins", phoneScope, { schema: PhoneGatewaySettingsSchema.properties.allowedLogins, accepts: "Tailscale logins such as `you@example.com`", check: (value: string[], { document }) => {
     problem(value.some((login) => !/^[^\s@]+@[^\s@]+$/.test(login)), "Enter a login such as you@example.com."); problem(!value.length && document.enabled, "Turn off phone access before removing the last login."); return value; } },
-    direct<Phone>()("allowedLogins"), { protect: "People signed in to Tailscale with these logins may pair a phone, read your chats and send prompts to agents on this computer." }),
+    direct<Phone>()("allowedLogins"), { protect: gains("People signed in to Tailscale with these logins may pair a phone, read your chats and send prompts to agents on this computer.") }),
   number("phone", "Phone gateway port", phoneScope, { min: 1024, max: 65_535, integer: true }, direct<Phone>()("port")),
 
   // Permissions
-  choice("permissions", "Default tool permission", S, choices(["ask", "Ask"], ["deny", "Deny"]), profile("permissions", "defaultDecision", "ask"), { protect: "This decides what happens to a tool call no rule covers: ask you, or refuse it." }),
+  choice("permissions", "Default tool permission", S, choices(["ask", "Ask"], ["deny", "Deny"]), profile("permissions", "defaultDecision", "ask"), { protect: to("ask", "A tool call no rule covers is no longer refused: Moguri asks you, and one click lets it run.") }),
   choice("permissions", "Default autonomy", S, [{ value: "inherit", label: "Use the shared default" }, ...autonomyValues.map((value) => ({ value, label: autonomyLabel(value) }))], startup<string>("profile", (values) => values.autonomy ?? "inherit", (value) => value === "inherit" ?
-    defaults("profile", {}, ["autonomy", "automaticApprovals"]) : defaults("profile", { autonomy: value as NonNullable<ControlDefaults["autonomy"]>, automaticApprovals: value === "Autopilot" || value === "Autopilot Max" })), { protect: (_before, after) => AUTONOMY_WARNING[String(after)]! }),
+    defaults("profile", {}, ["autonomy", "automaticApprovals"]) : defaults("profile", { autonomy: value as NonNullable<ControlDefaults["autonomy"]>, automaticApprovals: value === "Autopilot" || value === "Autopilot Max" })), { protect: (_before, after) => AUTONOMY_WARNING[String(after)] ?? null }),
   choice("permissions", "Global allowed environments", policyScope, choices(["all", "Local, Sandbox and Remote"], ["protected", "Sandbox and Remote"], ["sandbox", "Sandbox only"], ["remote", "Remote only"]), {
     read: ({ document }) => (Object.keys(ENVIRONMENTS) as EnvironmentChoice[]).find((key) => same([...ENVIRONMENTS[key]].sort(), [...document.allowedEnvs].sort())) ?? document.allowedEnvs.join(", "),
-    write: (_state, value: EnvironmentChoice) => ({ allowedEnvs: [...ENVIRONMENTS[value]] }) }, { protect: "This applies to every profile. Local lets agents run on this computer without a sandbox around them; Remote runs them on your SSH host." }),
+    write: (_state, value: EnvironmentChoice) => ({ allowedEnvs: [...ENVIRONMENTS[value]] }) }, { protect: (_before, after) => after === "sandbox" ? null : "This applies to every profile. Local lets agents run on this computer without a sandbox around them; Remote runs them on your SSH host." }),
   list("permissions", "Local website allowlist", websiteScope, { schema: Type.Array(Type.Object({ site: Type.String({ minLength: 1, maxLength: 4096 }), scope: WebScopeSchema }, { additionalProperties: false }), { maxItems: 500 }),
     accepts: "sites as `{\"site\": \"docs.example.com\", \"scope\": {\"kind\": \"global\"}}`; a scope can also be `{\"kind\": \"project\", \"projectId\"}`", check: allowed }, direct<{ sites: AllowedSite[] }>()("sites"),
-    { protect: "Agents on this computer may read these websites without asking you. A page's text can try to steer an agent." }),
+    { protect: gains("Agents on this computer may read these websites without asking you. A page's text can try to steer an agent.") }),
   structured("permissions", "Tool and exact-command permissions", S, { schema: permissionSchema, accepts: "`tools` as `{\"tool\", \"decision\", \"pathPrefix\"}` and `commands` as `{\"command\", \"decision\"}`" }, permissionRules,
     { protect: "A rule set to allow lets agents use that tool or run that exact command without asking you, in every chat." }),
   toggle("sendbox", "Check public SendBox releases at startup and every four hours", S, profile("sandboxManagement", "automaticUpdates", null, defaultSandboxManagement())),
   toggle("sendbox", "Prepare private session workspaces automatically", S, profile("sandboxManagement", "automaticWorkspaces", null, defaultSandboxManagement())),
-  toggle("sendbox", "Allow the selected model provider's HTTPS endpoint and DNS aliases", S, profile("sandboxManagement", "automaticProviderNetwork", null, defaultSandboxManagement()), { protect: "This decides whether the Sandbox may reach your model provider over the network by itself." }),
+  toggle("sendbox", "Allow the selected model provider's HTTPS endpoint and DNS aliases", S, profile("sandboxManagement", "automaticProviderNetwork", null, defaultSandboxManagement()), { protect: on("The Sandbox may reach your model provider over the network by itself.") }),
   structured("sendbox", "SendBox configuration", S, { schema: SettingsSchema.properties.sandbox, accepts: "the fields of the SendBox configuration to change" }, wholeProfile("sandbox"), { protect: "This chooses the program, image and trust settings that keep Sandbox agents away from the rest of this computer. A wrong one can weaken that isolation." }),
   structured("remote", "SSH target (null disables)", S, { schema: Type.Union([RemoteTargetSchema, Type.Null()]), accepts: "the SSH target's fields to change, or `null` to turn it off. Never a key or password" }, wholeProfile("remote"), { protect: "Remote sessions run agents, tools and model calls on this SSH host, outside the Sandbox." }),
   toggle("subagents", "Enable read-only subagents", S, profile("subagents", "enabled"), { protect: on("A chat can start extra model calls by itself, and each one is billed.") }),
@@ -486,7 +490,7 @@ export const ASK_MOGURI_SETTINGS: readonly AskSetting[] = [
   text("systemPrompt", "Editable system prompt", S, { max: 65_536, multiline: true }, wholeProfile("systemPrompt"), { protect: SYSTEM_PROMPT_WARNING }),
   toggle("skills", "All skills", skillScope, direct<{ on: boolean }>()("on"), { item: "the skill's name", protect: on("This skill's text is added to the agent's instructions when it is used. It grants no tools by itself.") }),
   list("skills", "Skill gateway", S, { schema: SettingsSchema.properties.skillSources, accepts: "sources as `{\"name\", \"enabled\", \"kind\": \"local\", \"path\"}` or `{\"name\", \"enabled\", \"kind\": \"remote\", \"url\"}`" }, wholeProfile("skillSources", []),
-    { protect: "Skills from these places are offered to agents as instructions. Whoever can change a source can change what agents are told." }),
+    { protect: gains("Skills from these places are offered to agents as instructions. Whoever can change a source can change what agents are told.") }),
   toggle("memory", "Enable repository indexing and search", S, profile("memory", "enabled")),
   toggle("memory", "Add relevant source snippets to model context", S, profile("memory", "useInContext")),
   toggle("memory", "Add reviewed Sky/Terra/Glacier knowledge to model context", S, profile("memory", "useTieredContext", false)),

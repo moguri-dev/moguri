@@ -78,5 +78,5 @@ export const SECRET_SETTINGS: readonly SecretSetting[] = [
   { section: "mcpServers", name: "Client secret, only if required", item: "the MCP server's id" },
   { section: "cache", name: "Bearer token" },
   { section: "providers", name: "Provider API key", open: () => "Accounts" },
-  { section: "general", name: "OTLP credential header value", item: "the header's name", open: (item) => item ? `OTLP ${item} value` : "OTLP credential header names" },
+  { section: "general", name: "OTLP credential header values", item: "the header's name", open: (item) => item ? `OTLP ${item} value` : "OTLP credential header names" },
 ];

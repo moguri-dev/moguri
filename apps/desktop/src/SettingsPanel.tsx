@@ -196,6 +196,13 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
   useEffect(() => setLinkNotice(null), [groupKey]);
   // Each link navigates and reveals once, so moving to another page afterwards is never pulled back.
   const linkProgress = useRef<{ opened: string | null; revealed: string | null }>({ opened: null, revealed: null });
+  // A field that belongs to one row, such as an endpoint's key, opens on the row the link names.
+  useEffect(() => {
+    if (!settingFocus?.item) return;
+    const { item, section } = settingFocus, values = snapshot.settings.values, named = (rows: readonly { id: string; name: string }[] = []) => rows.find((row) => row.id === item || row.name.toLowerCase() === item.toLowerCase())?.id;
+    const row = named(section === "mcpServers" ? values.mcpServers : section === "remote" ? values.remote?.models : section === "localModels" ? values.localModels : []);
+    if (row) ({ mcpServers: setServerId, remote: setRemoteEndpoint, localModels: setModelEndpoint } as Record<string, (id: string) => void>)[section]?.(row);
+  }, [settingFocus?.id]);
   useEffect(() => {
     if (!settingFocus || linkProgress.current.revealed === settingFocus.id) return;
     const section = settingFocus.section as SettingsTab, label = sectionLabel(section), id = settingFocus.id;

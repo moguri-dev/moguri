@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { GUIDANCE_GROUPS, MoguriSdk, WORKFLOW_GUIDANCE_FIELDS, defaultSettings, type BoardConfig, type ProjectSettings, type UserSettings } from "@moguri-dev/sdk";
+import { GUIDANCE_GROUPS, MoguriSdk, WORKFLOW_GUIDANCE_FIELDS, defaultSettings, type BoardConfig, type ProjectSettings, type Snapshot, type UserSettings } from "@moguri-dev/sdk";
 import type { VirtualDiskOptions } from "@moguri-dev/sdk/testing";
 import { ASK_MOGURI_SETTINGS } from "../apps/desktop/src/ask-moguri-registry.ts";
 import { LINK_ONLY, SECRET_SETTINGS, linkOnlyReason } from "../apps/desktop/src/ask-moguri-link-only.ts";
 import { SETTINGS_GROUPS, type SettingsTab } from "../apps/desktop/src/settings-catalog.ts";
-import { planChange, same, undone, type AskContext, type AskSetting, type SettingOperation } from "../apps/desktop/src/ask-moguri-setting.ts";
+import { SettingProblem, planChange, same, undone, type AskContext, type AskSetting, type SettingOperation } from "../apps/desktop/src/ask-moguri-setting.ts";
 import { diskScope } from "../apps/desktop/src/ask-moguri-scopes.ts";
 import { AGENT_HARNESSES, sectionSettings, settingSlug } from "../apps/desktop/src/settings-map.ts";
 import { setupFixture } from "./fixture.ts";
@@ -133,6 +133,16 @@ function generated(setting: AskSetting, state: { document: unknown; context: Ask
   throw new Error(`Give ${setting.section} / ${setting.name} a sample in tests/ask-moguri-registry.test.ts.`);
 }
 
+/** Proposals each kind of setting must refuse, in words the card can show. */
+function refused(setting: AskSetting): SettingOperation[] {
+  const limit = Number(/(?:up to|to) ([\d.]+)(?: characters| \w+)?(?:, or .*)?$/.exec(setting.accepts)?.[1]);
+  if (setting.kind === "toggle") return [set("maybe"), set(1), set(null), add(true)];
+  if (setting.kind === "choice") return [set("no such choice"), set({}), set(null)];
+  if (setting.kind === "number") return [set(limit + 1), set("many"), set(Number.NaN), set(true), { type: "remove", key: "1" }];
+  if (setting.kind === "text") return [set({}), set("Sample\u202etext"), ...(limit ? [set("x".repeat(limit + 1))] : []), add("Sample")];
+  return [set(3), set("Sample\u200b"), { type: "remove", key: "no such entry" }, { type: "edit", key: "no such entry", to: {} }];
+}
+
 /** Runs one registry entry against a real service: reads it, applies a generated change, reads the saved value and undoes it. */
 async function roundTrip(world: World, setting: AskSetting, sample: Sample) {
   const { sdk } = world;
@@ -140,6 +150,7 @@ async function roundTrip(world: World, setting: AskSetting, sample: Sample) {
   const context = (): AskContext => ({ sdk, snapshot: snapshotOf(sdk), ...(setting.project ? { projectId: world.projectId } : {}),
     ...(sample.item ? { item: typeof sample.item === "string" ? sample.item : sample.item(world) } : {}) });
   const loaded = structuredClone(await setting.scope.read(context())), operation = (typeof sample.operation === "function" ? sample.operation(world) : sample.operation) ?? generated(setting, { document: loaded.document, context: context() });
+  for (const invalid of refused(setting)) assert.throws(() => planChange(setting, loaded, context(), invalid), (error) => error instanceof SettingProblem && error.message.length > 10, JSON.stringify(invalid));
   const plan = planChange(setting, loaded, context(), operation);
   assert.equal(plan.unchanged, false, "the sample proposes another value than the saved one");
   assert.equal(setting.show(plan.after, { document: plan.next, context: context() }).trim().length > 0, true, "the new value has words");
@@ -190,4 +201,52 @@ test("every setting reads, checks, saves and undoes against a real service", asy
       });
     }
   } finally { Object.assign(globalThis, previous); }
+});
+
+const settingNamed = (section: SettingsTab, name: string) => ASK_MOGURI_SETTINGS.find((entry) => entry.section === section && entry.name === name)!;
+test("a change that weakens protection or costs money is warned about, and the safe direction is not", async () => {
+  const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();
+  try {
+    const context: AskContext = { sdk, snapshot: snapshotOf(sdk), projectId: fixture.session().projectId }, warning = async (section: SettingsTab, name: string, operation: SettingOperation, item?: string) => {
+      const setting = settingNamed(section, name), loaded = await setting.scope.read(context);
+      return planChange(setting, loaded, { ...context, ...(item ? { item } : {}) }, operation).warning;
+    };
+    const permit = (decision: string) => add({ command: "npm test", decision });
+    for (const [section, name, operation, item] of [["permissions", "Default autonomy", set("Autopilot")], ["permissions", "Default autonomy", set("Autopilot Max")], ["permissions", "Tool and exact-command permissions", permit("allow"), "commands"],
+      ["permissions", "Local website allowlist", add({ site: "docs.example.com", scope: { kind: "global" } })], ["phone", "Let paired phones use session terminals", set(true)], ["github", "Fix broken CI", set(true)], ["general", "Enable metadata-only OTLP export", set(true)],
+      ["retention", "Confirm before deleting a session", set(false)], ["scripts", "Let the agent approve scripts with download or decode findings", set(true)], ["general", "OTLP collector origin", set("https://collector.example.com")],
+      ["project", "Project scripts", add({ name: "test", command: "npm test" })], ["mcpServers", "Configured MCP servers", add(server)]] as [SettingsTab, string, SettingOperation, string?][])
+      assert.ok(((await warning(section, name, operation, item)) ?? "").length > 30, `${section} / ${name} explains what it allows`);
+    for (const [section, name, operation] of [["permissions", "Default autonomy", set("Manual")], ["kupo", "Allow hosted or network routing data", set(false)], ["appearance", "Theme", set("light")], ["permissions", "Default tool permission", set("deny")]] as [SettingsTab, string, SettingOperation][])
+      assert.equal(await warning(section, name, operation), null, `${section} / ${name}`);
+    // The same setting asks in the direction that takes a guard away, and not in the other.
+    const denied = settingNamed("project", "Denied folders");
+    const base = await denied.scope.read(context), blocked = planChange(denied, base, context, add("private"));
+    assert.equal(blocked.warning, null);
+    assert.ok(planChange(denied, { ...base, document: blocked.next }, context, { type: "remove", key: "private" }).warning);
+  } finally { await sdk.disconnect(); await fixture.close(); }
+});
+
+test("Undo puts back only what the card changed, and refuses when that changed again", () => {
+  const previous = { theme: "dark", sounds: { focused: true }, list: ["a"] }, next = { theme: "light", sounds: { focused: true }, list: ["a"] };
+  assert.deepEqual(undone({ theme: "light", sounds: { focused: false }, list: ["a", "b"] }, previous, next), { theme: "dark", sounds: { focused: false }, list: ["a", "b"] });
+  assert.throws(() => undone({ ...next, theme: "system" }, previous, next), (error) => error instanceof SettingProblem && /changed again/.test(error.message));
+});
+
+test("the decision model saves null for Automatic, warns about a slow local model and refuses one that can't decide", async () => {
+  const setting = settingNamed("kupo", "Kupo decision model");
+  const models = [{ modelId: "sample/fast", name: "Fast", location: "hosted", environments: ["Local"], reason: null, warning: null }, { modelId: "sample/slow", name: "Slow", location: "local", environments: ["Local"], reason: null, warning: { message: "Sample: this model is slow." } },
+    { modelId: "sample/off", name: "Off", location: "local", environments: [], reason: "Sample: it is turned off." }];
+  const saves: UserSettings[] = [], values = defaultSettings();
+  let snapshot = { settings: { values, revision: 1 }, provider: { models: [] } } as unknown as Snapshot;
+  const sdk = { getState: () => ({ snapshot }), routing: { decisionModels: async () => ({ models }) }, settings: { update: async (next: UserSettings) => { saves.push(next); snapshot = { ...snapshot, settings: { ...snapshot.settings, values: next, revision: snapshot.settings.revision + 1 } }; } } } as unknown as MoguriSdk;
+  const apply = async (to: string) => {
+    const context = { sdk, snapshot }, loaded = await setting.scope.read(context), plan = planChange(setting, loaded, context, set(to));
+    await setting.scope.save(context, plan.next, loaded);
+    const kupo = saves.at(-1)!.kupo; return { notice: plan.notice, saved: kupo.workflow === "auto" ? kupo.decisionModelId : undefined };
+  };
+  assert.deepEqual(await apply("sample/slow"), { notice: "Sample: this model is slow.", saved: "sample/slow" });
+  assert.deepEqual(await apply("sample/fast"), { notice: null, saved: "sample/fast" });
+  assert.deepEqual(await apply("automatic"), { notice: null, saved: null });
+  await assert.rejects(apply("sample/off"), /can't be chosen now\. Sample: it is turned off\./);
 });
