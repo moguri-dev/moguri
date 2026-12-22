@@ -573,11 +573,10 @@ desktop also opens a new one when no non-Kanban chat is left to select. It reads
 redacted diagnostics to find what isn't working and drafts a bug report you edit
 and open on GitHub yourself. It knows every setting: its answers link to the
 exact one, and the link opens Settings there with the setting marked. Ask it to
-change a look-and-feel preference (theme, color palette, clock, attention dots,
-sounds while focused, default response verbosity) and it shows a card with the
-value now and after; nothing changes until you choose **Apply change**, and
-**Undo** puts it back. Everything else, such as autonomy, permissions, budgets
-and credentials, stays link-only. It can also prepare an MCP server, which
+change any setting and it shows a card with the value now and after; nothing
+changes until you choose **Apply change**, and **Undo** puts it back. A change
+that weakens protection or can cost money explains itself and asks twice, and a
+token or key is only ever typed in Settings. It can also prepare an MCP server, which
 you review and add in Settings yourself.
 Pushes use SSH by default; **Git pushes** in Settings picks SSH, HTTPS or the
 `gh` CLI, globally and per project, and never falls back to another method.

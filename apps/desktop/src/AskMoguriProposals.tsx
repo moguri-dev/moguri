@@ -41,6 +41,8 @@ function useSavedSetting(setting: AskSetting, context: AskContext | null): { loa
   catch (failure) { return { loaded: null, problem: messageOf(failure, "The saved value could not be read."), refresh }; }
 }
 
+/** A warning that belongs to the choice in front of the user, so unlike `Alert` it can't be dismissed. */
+const Caution = ({ children }: { children: ReactNode }) => <p className="app-alert" data-alert-tone="warning"><span className="app-alert-content">{children}</span></p>;
 const isLong = (text: string) => text.includes("\n") || text.length > 160;
 const Shown = ({ text, name }: { text: string; name: string }) => isLong(text) ? <pre className="setting-proposal-long" tabIndex={0} aria-label={name}>{text}</pre> : <>{text}</>;
 /** Now and After, from the saved value and the checked new one. Lists and JSON settings show only what differs. */
@@ -146,8 +148,8 @@ function ChangeCard({ id, sdk, snapshot, proposal }: { id: string; sdk: MoguriSd
     {header}
     {nothing ? <p role="status">{words(after) ? `${name} is already set to ${words(after)}.` : `${name} already has this value.`} Nothing to change.</p> : <Values setting={setting} before={before} after={after} state={state} />}
     {assumed !== null && <p className="fine-print">Moguri assumed it was {assumed}. The value shown under Now is the saved one.</p>}
-    {notice && <Alert as="p" tone="warning">{notice}</Alert>}
-    {!nothing && !live && warning && <Alert as="p" tone="warning"><strong>Read this first.</strong> {warning}</Alert>}
+    {notice && <Caution>{notice}</Caution>}
+    {!nothing && !live && warning && <Caution><strong>Read this first.</strong> {warning}</Caution>}
     {live && !busy && <p role="status">{said("Applied.", "is now")}</p>}
     {reverted && !busy && <p role="status">{said("Undone.", "is")}</p>}
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
@@ -162,7 +164,7 @@ function ChangeCard({ id, sdk, snapshot, proposal }: { id: string; sdk: MoguriSd
       <div className="button-row"><button ref={cancel} type="button" onClick={() => { setConfirming(null); action.current?.focus(); }}>Cancel</button>
         <button type="button" className="danger" onClick={() => void (confirming === "undo" ? undo() : apply())}>{confirming === "undo" ? "Yes, undo it" : "Yes, change it"}</button></div>
     </div>}
-    {!nothing && <p className="fine-print">{warning && !live ? "Nothing changes until you choose Apply change and confirm it." : "Nothing changes until you choose Apply change."} It saves like the same choice in Settings.</p>}
+    {!nothing && !live && <p className="fine-print">{warning ? "Nothing changes until you choose Apply change and confirm it." : "Nothing changes until you choose Apply change."} It saves like the same choice in Settings.</p>}
   </section>;
 }
 

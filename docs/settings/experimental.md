@@ -28,6 +28,5 @@ setting that has already shipped never moves here.
 
 ## Ask Moguri
 
-Ask Moguri can link to this page (`#settings/experimental`) and explain an experiment. It cannot
-propose turning one on or off: experimental features are outside the allowlist in
-[D94](../architecture/decisions.md#d94-ask-moguri-settings-links-confirmed-changes-and-experimental-features).
+Ask Moguri can link to this page (`#settings/experimental`) and explain an experiment. It can
+also propose turning one on or off, on a card you confirm; see [Settings from Ask Moguri](ask-moguri.md).

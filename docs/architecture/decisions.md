@@ -3064,7 +3064,7 @@ change. Extends [D90](#d90-ask-moguri-chat-play-button-and-sessions-in-other-pro
   user's click applies it through the revision-checked `settings.update` the
   Settings page uses. The card offers Undo. Proposals are read only from an Ask
   Moguri answer, never from a prompt, file, web page or tool result.
-- **Allowlist principle.** The settings Ask Moguri may propose are explicit
+- **Allowlist principle (replaced by the amendment below).** The settings Ask Moguri may propose are explicit
   data, default deny. A setting is listed only if no value of it can widen what
   agents may do, read, send or spend, weaken a confirmation or a policy, or
   touch a credential. Today: Theme, Color palette, Clock, in-app attention
@@ -3084,3 +3084,29 @@ change. Extends [D90](#d90-ask-moguri-chat-play-button-and-sessions-in-other-pro
   experimental, and no shipped setting moves there.
 - **Not yet.** Experiments the local service reads (needs an SDK settings
   section), and proposals from the TUI or phones.
+
+**Amendment, 2026-12-22.** Owner request: "Every setting should be changeable in
+Ask Moguri." This replaces the allowlist principle. The confirmation rule stays:
+a model never changes a setting, and what it writes is untrusted.
+
+- **One registry.** `ask-moguri-registry.ts` lists every setting with its
+  address, how to read the live value, how to check a new one and the
+  revision-checked command Settings itself uses to save it. The card, the map
+  the model reads and the docs come from it. A test fails when a new setting is
+  neither in the registry nor on the explicit list of entries that are not
+  saved settings (`ask-moguri-link-only.ts`), each with its reason.
+- **What the card shows.** Now is the saved value and After is the checked new
+  one, never the model's claim. Lists show the entry that changes. A value with
+  hidden or direction-changing characters is refused. Before saving, the card
+  reads the setting again and stops if it is not what Now showed. Undo puts back
+  only the fields the card changed and stops if they changed since.
+- **Protected settings ask twice.** A change that weakens protection, sends data
+  out, runs a program or can cost money says what it allows and needs a second,
+  separate confirmation, for Undo too. Where a setting has a safe direction, that
+  direction needs one click. One card changes one setting; there is no batch.
+- **Secrets never pass through the chat.** Tokens, keys, passwords and header
+  values have no value in a proposal. The card opens the field in Settings. A
+  proposed value that looks like a credential is dropped without being shown.
+- **Actions and reviews stay in Settings.** Deleting, revoking, signing in,
+  importing and reviews of exact content keep their own confirmation there.
+- **Phones are unchanged.** The phone gateway still refuses settings changes.

@@ -4782,27 +4782,32 @@ Settings on the right page, scrolls to the setting, puts keyboard focus on it
 and marks it for a few seconds. If the setting no longer exists, Settings opens
 the closest section and says so. These links work in every chat.
 
-Ask Moguri can change a few settings for you, after you confirm:
+Ask Moguri can also change every setting for you, after you confirm: your
+profile and application, a project, models and Kupo, permissions, notifications,
+the phone gateway, storage and the rest. It can turn something on or off, pick a
+choice, set a number or text, and add, remove or edit one entry of a list.
 
-| Setting | Where |
-| --- | --- |
-| Theme, Color palette, Clock | Settings / Interface / Appearance |
-| Show in-app attention dots and icons | Settings / Interface / Notifications |
-| Play application sounds while Moguri is focused | Settings / Interface / Notifications |
-| Default response verbosity | Settings / Sessions / Startup defaults |
+It shows a card with the value **Now** (read from your saved settings, never
+from the answer) and the value **After**. Nothing changes until you choose
+**Apply change**. The change is checked against the same limits and saved the
+same way as in Settings, and **Undo** on the card puts the earlier value back.
+If the setting changed in the meantime, the card says so and nothing is saved.
+A value the setting does not take shows why, with a link to change it yourself.
 
-It shows a card with the value **Now** (read from your saved settings) and the
-value **After**. Nothing changes until you choose **Apply change**. The change
-saves the same way as the same choice in Settings, and **Undo** on the card puts
-the earlier value back. If the save is refused, for example because the
-settings changed at the same moment, the card says so and nothing is saved.
+- **Changes that need care ask twice.** A change that lets agents do more
+  without asking you, sends data somewhere, runs a program, removes a safeguard
+  or can cost money says so in plain words. After **Apply change** you confirm
+  it a second time. Each card changes one setting.
+- **Secrets stay out of the chat.** For a token, API key, password or header
+  value, the card opens the right field in Settings and you type it there.
+- **One-off actions stay in Settings.** Importing, signing in, deleting,
+  revoking and reviewing exact content are not settings values. Ask Moguri
+  explains them and links to them.
 
-Every other setting is link-only: Ask Moguri explains it and links to it, and
-you change it. That includes autonomy and approvals, allowed environments,
-permissions, hard policy, budgets, accounts, API keys and tokens, trust of
-scripts, skills, plugins and hooks, confirmations and experimental features. A
-proposal card appears only for an answer in an Ask Moguri chat. The same text in
-a file, a web page, a tool result or another chat stays text.
+[Settings from Ask Moguri](settings/ask-moguri.md) lists what asks twice and
+what stays link-only, with the reason. A card appears only for an answer in an
+Ask Moguri chat on this computer. The same text in a file, a web page, a tool
+result or another chat stays text, and a paired phone can't change settings.
 
 For an MCP server, Ask Moguri can prepare the entry: a name and a command, or a
 URL and its sign-in kind. **Review in Settings** opens **Settings / Integrations

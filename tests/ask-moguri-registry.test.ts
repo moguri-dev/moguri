@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { GUIDANCE_GROUPS, MoguriSdk, WORKFLOW_GUIDANCE_FIELDS, defaultSettings, type BoardConfig, type ProjectSettings, type Snapshot, type UserSettings } from "@moguri-dev/sdk";
 import type { VirtualDiskOptions } from "@moguri-dev/sdk/testing";
 import { ASK_MOGURI_SETTINGS } from "../apps/desktop/src/ask-moguri-registry.ts";
-import { LINK_ONLY, SECRET_SETTINGS, linkOnlyReason } from "../apps/desktop/src/ask-moguri-link-only.ts";
+import { LINK_ONLY, LINK_ONLY_REASONS, SECRET_SETTINGS, linkOnlyReason, type LinkOnlyReason } from "../apps/desktop/src/ask-moguri-link-only.ts";
 import { SETTINGS_GROUPS, type SettingsTab } from "../apps/desktop/src/settings-catalog.ts";
 import { SettingProblem, planChange, same, undone, type AskContext, type AskSetting, type SettingOperation } from "../apps/desktop/src/ask-moguri-setting.ts";
 import { diskScope } from "../apps/desktop/src/ask-moguri-scopes.ts";
+import { sectionLabel } from "../apps/desktop/src/settings-links.ts";
 import { AGENT_HARNESSES, sectionSettings, settingSlug } from "../apps/desktop/src/settings-map.ts";
 import { setupFixture } from "./fixture.ts";
 
@@ -203,6 +204,16 @@ test("every setting reads, checks, saves and undoes against a real service", asy
   } finally { Object.assign(globalThis, previous); }
 });
 
+test("the docs list every setting that asks twice, every secret and every link-only entry with its reason", async () => {
+  const page = await readFile("docs/settings/ask-moguri.md", "utf8"), missing = (lines: string[]) => lines.filter((line) => !page.includes(line));
+  const row = (section: SettingsTab, names: readonly string[]) => names.length ? [`| ${sectionLabel(section)} | ${names.join("; ")} |`] : [];
+  const twice = sections.flatMap((section) => row(section, ASK_MOGURI_SETTINGS.filter((entry) => entry.section === section && entry.protect).map((entry) => entry.name)));
+  const secrets = sections.flatMap((section) => row(section, SECRET_SETTINGS.filter((entry) => entry.section === section).map((entry) => entry.name)));
+  const linked = (Object.keys(LINK_ONLY_REASONS) as LinkOnlyReason[]).flatMap((reason) => [LINK_ONLY_REASONS[reason], ...sections.flatMap((section) => row(section, LINK_ONLY[section]?.[reason] ?? []))]);
+  assert.equal(missing([...twice, ...secrets, ...linked]).join("\n"), "", "add or correct these lines in docs/settings/ask-moguri.md");
+  assert.equal(page.split("\n").filter((line) => /^\| (?!Section|---)/.test(line)).length, twice.length + secrets.length + linked.length - Object.keys(LINK_ONLY_REASONS).length, "the page has no row for an entry that is gone");
+});
+
 const settingNamed = (section: SettingsTab, name: string) => ASK_MOGURI_SETTINGS.find((entry) => entry.section === section && entry.name === name)!;
 test("a change that weakens protection or costs money is warned about, and the safe direction is not", async () => {
   const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();
@@ -213,7 +224,7 @@ test("a change that weakens protection or costs money is warned about, and the s
     };
     const permit = (decision: string) => add({ command: "npm test", decision });
     for (const [section, name, operation, item] of [["permissions", "Default autonomy", set("Autopilot")], ["permissions", "Default autonomy", set("Autopilot Max")], ["permissions", "Tool and exact-command permissions", permit("allow"), "commands"],
-      ["permissions", "Local website allowlist", add({ site: "docs.example.com", scope: { kind: "global" } })], ["phone", "Let paired phones use session terminals", set(true)], ["github", "Fix broken CI", set(true)], ["general", "Enable metadata-only OTLP export", set(true)],
+      ["permissions", "Local website allowlist", add({ site: "docs.example.com", scope: { kind: "global" } })], ["phone", "Let paired phones use session terminals", set(true)], ["github", "Fix broken CI", set(true)],
       ["retention", "Confirm before deleting a session", set(false)], ["scripts", "Let the agent approve scripts with download or decode findings", set(true)], ["general", "OTLP collector origin", set("https://collector.example.com")],
       ["project", "Project scripts", add({ name: "test", command: "npm test" })], ["mcpServers", "Configured MCP servers", add(server)]] as [SettingsTab, string, SettingOperation, string?][])
       assert.ok(((await warning(section, name, operation, item)) ?? "").length > 30, `${section} / ${name} explains what it allows`);

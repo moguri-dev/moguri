@@ -16,7 +16,7 @@ const fence = (language: string, value: unknown) => `\`\`\`${language}\n${JSON.s
 const ANSWER = [
   "Change it under [Theme](#settings/appearance/theme) or [the tray icon](#settings/general/show-moguri-in-the-menu-bar). Older links: [a removed setting](#settings/appearance/generated-removed-setting) and [a removed section](#settings/generated-removed-section).",
   fence("moguri-setting-change", { setting: "appearance/theme", from: "system", to: "light" }),
-  fence("moguri-setting-change", { setting: "permissions/default-autonomy", to: "full" }),
+  fence("moguri-setting-change", { setting: "budgets/model-prices", to: "refresh" }),
   fence("moguri-mcp-server", { name: "generated-docs", transport: { type: "stdio", command: "generated-mcp", args: ["--stdio"] } }),
   "Generated closing line.",
 ].join("\n\n");
@@ -50,10 +50,10 @@ test("Ask Moguri links to a setting, applies a change only after the user confir
     await expect(card).toContainText("Moguri assumed it was System.");
     const before = sdk.settings.get()!;
     expect([before.values.appearance.theme, before.values.mcpServers.length]).toEqual(["dark", 0]);
-    // A setting outside the allowlist only gets an explanation and a link.
+    // An entry that is not a saved setting only gets its reason and a link.
     const denied = page.getByRole("region", { name: "Settings suggestion", exact: true });
-    await expect(denied).toContainText("Boundaries / Guardrails / Default autonomy");
-    await expect(denied).toContainText("Moguri can't change this setting from a chat.");
+    await expect(denied).toContainText("Budgets / Model prices");
+    await expect(denied).toContainText("Shows facts to read. There is nothing to change.");
     await expect(denied.getByRole("button")).toHaveText(["Open in Settings"]);
     const server = page.getByRole("region", { name: "Proposed MCP server generated-docs", exact: true });
     await expect(server).toContainText("generated-mcp"); await expect(server).toContainText("Nothing is added yet.");
@@ -139,6 +139,124 @@ test("Ask Moguri links to a setting, applies a change only after the user confir
     await expect(page.locator(".setting-proposal")).toHaveCount(0); await expect(page.getByRole("button", { name: "Apply change", exact: true })).toHaveCount(0);
     await page.getByRole("link", { name: "Theme", exact: true }).click();
     await currentPage(page, "Interface"); await expect(page.getByLabel("Theme", { exact: true })).toBeFocused();
+    expect(errors).toEqual([]);
+  } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
+});
+
+const GENERATED_SECRET = `sk-${"generated0".repeat(4)}`;
+const KINDS = [
+  "Generated settings of every kind.",
+  fence("moguri-setting-change", { setting: "notifications/show-in-app-attention-dots-and-icons", to: false }),
+  fence("moguri-setting-change", { setting: "retention/keep-awake-tail-minutes", to: 25 }),
+  fence("moguri-setting-change", { setting: "general/your-name", to: "Sample Person" }),
+  fence("moguri-setting-change", { setting: "phone/allowed-tailscale-logins", add: "sample@example.com" }),
+  fence("moguri-setting-change", { setting: "project/screenshots-of-ui-changes", project: "project", to: "off" }),
+  fence("moguri-setting-change", { setting: "permissions/default-autonomy", to: "Autopilot Max" }),
+  fence("moguri-setting-change", { setting: "localModels/api-key", item: "sample-local", to: GENERATED_SECRET }),
+  fence("moguri-setting-change", { setting: "retention/completed-archive-days", to: 0 }),
+  "Generated end of the list.",
+].join("\n\n");
+
+test("Ask Moguri cards change a toggle, a number, text, a list and a project setting; a protected one asks twice, a secret only opens its field and an invalid value is refused", async () => {
+  test.setTimeout(ciTime(150_000));
+  const fixture = await setupFixture({ replyText: KINDS });
+  const sdk = await new MoguriSdk(fixture.service.connection).ready();
+  await fixture.configure();
+  const start = sdk.settings.get()!;
+  await sdk.settings.update({ ...start.values, localModels: ["first", "sample"].map((name) => ({ id: `${name}-local`, name: `${name} server`, enabled: true, baseUrl: "http://127.0.0.1:9/v1", auth: "bearer" as const,
+    models: [{ id: `${name}-model`, name: `${name} model`, contextWindow: 32_768, maxTokens: 4096, imageInput: false }] })) }, start.revision);
+  await sdk.sessions.askMoguri(undefined, { modelId: fixture.modelId });
+  const app = await launch(join(fixture.directory, "state"));
+  try {
+    const page = await app.firstWindow(), errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await mkdir(artifacts, { recursive: true });
+    const values = () => sdk.settings.get()!.values;
+    const card = (name: string) => page.getByRole("region", { name: `Proposed change to ${name}`, exact: true });
+    const button = (name: string, label: string) => card(name).getByRole("button", { name: label, exact: true });
+    const askRow = page.locator(".session-row").filter({ hasText: "ask Moguri" }).first();
+    await askRow.click();
+    await page.getByRole("button", { name: "Draft prompt: Report a bug", exact: true }).click();
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(page.getByText("Generated end of the list.", { exact: true })).toBeVisible({ timeout: ciTime(30_000) });
+    const revision = sdk.settings.get()!.revision;
+
+    const toggle = "Show in-app attention dots and icons";
+    await expect(card(toggle).locator("dl")).toHaveText("NowOnAfterOff");
+    await button(toggle, "Apply change").click();
+    await expect(card(toggle).getByRole("status")).toHaveText(`Applied. ${toggle} is now Off.`);
+    await expect.poll(() => [values().notifications.inApp, sdk.settings.get()!.revision]).toEqual([false, revision + 1]);
+
+    const number = "Keep-awake tail minutes";
+    await expect(card(number).locator("dl")).toContainText("After25 minutes");
+    await button(number, "Apply change").click();
+    await expect(card(number).getByRole("status")).toHaveText(`Applied. ${number} is now 25 minutes.`);
+
+    const text = "Your name";
+    await button(text, "Apply change").click();
+    await expect.poll(() => values().user?.name).toBe("Sample Person");
+
+    // A list shows only the entry that is added. Letting a login reach this computer asks twice, and Undo takes only that entry away.
+    const list = "Allowed Tailscale logins";
+    await expect(card(list).locator("dl")).toContainText("sample@example.com"); await expect(card(list)).toContainText("Read this first.");
+    await button(list, "Apply change").click();
+    await card(list).getByRole("group", { name: `Confirm change to ${list}`, exact: true }).getByRole("button", { name: "Yes, change it", exact: true }).click();
+    await expect(card(list).getByRole("status")).toHaveText(`Applied. ${list} is saved.`);
+    const logins = async () => (await sdk.application.phone.status()).gateway.settings.allowedLogins;
+    await expect.poll(logins).toEqual(["sample@example.com"]);
+    await button(list, "Undo").click();
+    await expect(card(list).getByRole("status")).toHaveText(`Undone. ${list} is back as it was.`);
+    await expect.poll(logins).toEqual([]);
+
+    const project = "Screenshots of UI changes";
+    await expect(card(project)).toContainText("/ project");
+    await button(project, "Apply change").click();
+    await expect(card(project).getByRole("status")).toContainText("Applied.");
+
+    // A setting that weakens protection says so and needs a second, separate confirmation. Cancel has the focus and saves nothing.
+    const autonomy = "Default autonomy", confirm = card(autonomy).getByRole("group", { name: `Confirm change to ${autonomy}`, exact: true });
+    await expect(card(autonomy)).toContainText("Read this first."); await expect(confirm).toHaveCount(0);
+    const unprotected = sdk.settings.get()!;
+    await button(autonomy, "Apply change").click();
+    await expect(confirm.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
+    await card(autonomy).scrollIntoViewIfNeeded(); await page.screenshot({ path: join(artifacts, "ask-moguri-protected-setting.png") });
+    await page.keyboard.press("Enter");
+    await expect(confirm).toHaveCount(0); await expect(button(autonomy, "Apply change")).toBeFocused();
+    expect([sdk.settings.get()!.revision, values().startup.profile.autonomy]).toEqual([unprotected.revision, unprotected.values.startup.profile.autonomy]);
+    await button(autonomy, "Apply change").click();
+    await confirm.getByRole("button", { name: "Yes, change it", exact: true }).click();
+    await expect.poll(() => values().startup.profile.autonomy).toBe("Autopilot Max");
+    await expect(card(autonomy).getByRole("status")).toContainText("Applied. Default autonomy is now");
+
+    // The value under Now is always the saved one. A change made elsewhere shows up, and an old card can't overwrite it.
+    const latest = sdk.settings.get()!;
+    await sdk.settings.update({ ...latest.values, lifecycle: { ...latest.values.lifecycle!, tailMinutes: 40 } }, latest.revision);
+    await expect(card(number).getByRole("status")).toContainText("is now 40 minutes");
+    await button(number, "Undo").click();
+    await expect(card(number).getByRole("alert")).toContainText("changed again after you applied it");
+    expect(values().lifecycle?.tailMinutes).toBe(40);
+
+    // An invalid value says why and only links.
+    const invalid = "Completed archive days";
+    await expect(card(invalid)).toContainText("takes a whole number from 1 to 3650 days"); await expect(card(invalid)).toContainText("Nothing was changed.");
+    await expect(card(invalid).getByRole("button")).toHaveText(["Open in Settings"]);
+
+    // A secret is never shown or taken. The card opens the empty field of the right endpoint, focused and marked.
+    const secret = page.getByRole("region", { name: "Enter API key in Settings", exact: true });
+    await expect(secret).toContainText("never takes a token, key or password through a chat"); await expect(secret).not.toContainText(GENERATED_SECRET);
+    await secret.scrollIntoViewIfNeeded(); await page.screenshot({ path: join(artifacts, "ask-moguri-secret.png") });
+    await secret.getByRole("button", { name: "Enter it in Settings", exact: true }).click();
+    await currentPage(page, "Models");
+    const field = page.locator("#settings-section-localModels").getByLabel("API key", { exact: true });
+    await expect(field).toBeFocused(); await expect(field).toHaveValue("");
+    await expect(page.locator("#settings-section-localModels [data-setting-highlight]")).toHaveCount(1);
+    await expect(page.getByLabel("Local model credential endpoint", { exact: true })).toHaveValue("sample-local");
+
+    // A project card opens that project's settings on the changed control.
+    await askRow.click();
+    await button(project, "Open in Settings").click();
+    await expect(page.getByLabel(project, { exact: true })).toBeFocused();
+    await expect(page.getByLabel(project, { exact: true })).toHaveValue("off");
     expect(errors).toEqual([]);
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });

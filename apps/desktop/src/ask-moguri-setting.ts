@@ -113,7 +113,7 @@ export function toggle<D>(section: SettingsTab, name: string, scope: SettingScop
 export function choice<D>(section: SettingsTab, name: string, scope: SettingScope<D>, choices: readonly Choice[] | { from: string; list: (state: SettingState<D>) => readonly Choice[] }, lens: Lens<D>, options: Options<D> = {}): AskSetting {
   const offered = (state: SettingState<D>) => "list" in choices ? choices.list(state) : choices;
   const find = (value: unknown, state: SettingState<D>) => offered(state).find((entry) => entry.value === value);
-  return define<D>({ section, name, kind: "choice", scope, accepts: "list" in choices ? choices.from : choices.map((entry) => `\`${entry.value}\``).join(", "), ...options,
+  return define<D>({ section, name, kind: "choice", scope, accepts: "list" in choices ? choices.from : choices.map((entry) => `\`${entry.value}\`${settingSlug(entry.label) === settingSlug(entry.value) ? "" : ` (${entry.label})`}`).join(", "), ...options,
     read: lens.read, write: writer(lens), show: (value, state) => find(value, state)?.label ?? String(value),
     notice: (value, state) => options.notice?.(value, state) ?? find(value, state)?.notice ?? null,
     check: (value, state) => {

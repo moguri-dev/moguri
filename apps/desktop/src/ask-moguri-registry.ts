@@ -52,6 +52,8 @@ const missingFrom = (from: unknown, other: unknown) => entries(from).some((entry
 const gains = (warning: string) => (before: unknown, after: unknown) => missingFrom(after, before) ? warning : null;
 const loses = (warning: string) => (before: unknown, after: unknown) => missingFrom(before, after) ? warning : null;
 const on = (warning: string) => to(true, warning), off = (warning: string) => to(false, warning);
+/** For a value that names a program, place or host: clearing it needs no warning. */
+const named = (warning: string) => (_before: unknown, after: unknown) => after === "" || after === "none" || after === null ? null : warning;
 const problem = (condition: unknown, reason: string): void => { if (condition) throw new SettingProblem(reason); };
 /** Runs a check Settings itself uses and passes its message on. */
 function reasoned<T>(run: () => T): T { try { return run(); } catch (error) { throw new SettingProblem(error instanceof Error ? error.message : "Settings does not accept that value."); } }
@@ -220,15 +222,15 @@ export const ASK_MOGURI_SETTINGS: readonly AskSetting[] = [
   toggle("general", "Show Moguri in the menu bar", applicationScope, application("menuBar")),
   toggle("general", "Keep agents running when the last window closes", applicationScope, application("keepServiceOnWindowClose", true)),
   toggle("general", "Check for and download updates automatically", applicationScope, application("automaticUpdates"), { protect: off("Moguri stops downloading updates, including security fixes. You have to check for them yourself.") }),
-  toggle("general", "Enable metadata-only OTLP export", telemetryScope, otlp("enabled"), { protect: OTLP_WARNING }),
+  toggle("general", "Enable metadata-only OTLP export", telemetryScope, otlp("enabled"), { protect: on(OTLP_WARNING) }),
   text("general", "OTLP collector origin", telemetryScope, { max: 2048, accepts: "an HTTPS URL, or http:// on 127.0.0.1 or [::1]", empty: "no collector, which also turns the export off" },
-    { read: ({ document }) => document.endpoint ?? "", write: ({ document }, value: string) => reasoned(() => canonicalOtlpInput(value ? { ...document, endpoint: value } : { ...document, endpoint: null, enabled: false, headers: [] })) }, { protect: OTLP_WARNING }),
+    { read: ({ document }) => document.endpoint ?? "", write: ({ document }, value: string) => reasoned(() => canonicalOtlpInput(value ? { ...document, endpoint: value } : { ...document, endpoint: null, enabled: false, headers: [] })) }, { protect: named(OTLP_WARNING) }),
   number("general", "OTLP trace sampling ratio", telemetryScope, { min: 0, max: 1, integer: false }, otlp("samplingRatio"), { protect: OTLP_WARNING }),
   choice("general", "OTLP encoding", telemetryScope, choices(["json", "JSON"], ["protobuf", "Protobuf"]), otlp("encoding"), { protect: OTLP_WARNING }),
   list("general", "OTLP credential header names", telemetryScope, { schema: OtlpInputSchema.properties.headers, accepts: "header names only, such as `x-api-key`. Their values are secrets",
     check: (value: string[]) => value.map((name) => name.toLowerCase()).sort() }, otlp("headers"), { protect: OTLP_WARNING }),
-  toggle("general", "Also send diagnostic logs", telemetryScope, otlp("logs"), { protect: OTLP_WARNING }),
-  toggle("general", "Add GenAI semantic conventions", telemetryScope, otlp("genai"), { protect: OTLP_WARNING }),
+  toggle("general", "Also send diagnostic logs", telemetryScope, otlp("logs"), { protect: on(OTLP_WARNING) }),
+  toggle("general", "Add GenAI semantic conventions", telemetryScope, otlp("genai"), { protect: on(OTLP_WARNING) }),
   text("general", "Profile name", profileScope, { max: 80, pattern: "^[^\\u0000-\\u001f\\u007f]+$" }, direct<{ name: string; color: string | null }>()("name")),
   text("general", "Profile accent", profileScope, { max: 7, accepts: "a color such as `#557799`", pattern: "^#[0-9a-fA-F]{6}$", empty: "no accent" },
     { read: ({ document }) => document.color ?? "", write: ({ document }, value: string) => ({ ...document, color: value || null }) }),
@@ -247,15 +249,15 @@ export const ASK_MOGURI_SETTINGS: readonly AskSetting[] = [
   choice("project", "Installer when session work is done", P, choices(["ask", "Ask"], ["build", "Build"], ["skip", "Skip"]), absentAs(project("repo", "installers"), "ask"),
     { ...PROJECT, protect: to("build", "When a session finishes, Moguri runs this project's installer build without asking.") }),
   text("project", "Installer command", P, { max: 1000, accepts: "a one-line command", empty: "no command" }, { read: project("repo", "installerCommand", "").read, write: ({ document }, value: string) => ({ ...document, repo: { ...document.repo, installerCommand: value || undefined } }) },
-    { ...PROJECT, protect: "Moguri runs this command on your computer to build an installer. Read it as you would a command you type yourself." }),
+    { ...PROJECT, protect: named("Moguri runs this command on your computer to build an installer. Read it as you would a command you type yourself.") }),
   choice("project", "GitHub read access", P, choices(["public", "Public GitHub API"], ["gh-cli", "Your GitHub CLI account"]), project("repo", "githubAccess"),
     { ...PROJECT, protect: to("gh-cli", "Moguri reads this repository on GitHub with the account you signed in to with gh, including private data it can see.") }),
   folders("readOnlyFolders", "Read-only folders", "Agents in this project may write to the folder taken off this list, and change its files."),
   folders("deniedFolders", "Denied folders", "Agents in this project may open the folder taken off this list, read its files and send them to a model."),
   text("project", "Remote workspace path", P, { max: 4096, accepts: "an absolute path on the SSH host", pattern: "^/", empty: "no remote workspace" }, { read: ({ document }) => document.remotePath ?? "", write: ({ document }, value: string) => ({ ...document, remotePath: value || null }) },
-    { ...PROJECT, protect: "Agents in Remote sessions work in this folder on your SSH host, outside the Sandbox." }),
-  choice("project", "Play button script", P, scriptChoices, absentAs(project("repo", "runScript"), "none"), { ...PROJECT, protect: "The play button runs this script's command on your computer." }),
-  choice("project", "Cleanup script", P, scriptChoices, absentAs(project("repo", "cleanupScript"), "none"), { ...PROJECT, protect: "Moguri runs this script's command by itself before it removes a session." }),
+    { ...PROJECT, protect: named("Agents in Remote sessions work in this folder on your SSH host, outside the Sandbox.") }),
+  choice("project", "Play button script", P, scriptChoices, absentAs(project("repo", "runScript"), "none"), { ...PROJECT, protect: named("The play button runs this script's command on your computer.") }),
+  choice("project", "Cleanup script", P, scriptChoices, absentAs(project("repo", "cleanupScript"), "none"), { ...PROJECT, protect: named("Moguri runs this script's command by itself before it removes a session.") }),
   text("project", "Project instruction override", P, { max: 65_536, multiline: true, empty: "no project instructions" }, wholeProject("instructions"), PROJECT),
   toggle("project", "Enable Porto inventory", P, project("porto", "enabled"), PROJECT),
   text("project", "Porto project", P, { max: 128, empty: "no Porto project" }, project("porto", "project"), PROJECT),
@@ -387,7 +389,7 @@ export const ASK_MOGURI_SETTINGS: readonly AskSetting[] = [
   text("sql", "SQL daemon endpoint", S, { max: 2048, accepts: "an HTTPS origin, or http:// on this computer", check: (value) => reasoned(() => sqlEndpoint(value)).origin }, { read: ({ document }) => document.integrations?.sql.endpoint ?? SQL_ENDPOINT,
     write: ({ document }, endpoint: string) => ({ ...document, integrations: { ...document.integrations, sql: { enabled: false, ...document.integrations?.sql, endpoint } } }) }, { protect: "Moguri sends agents' database queries to this address." }),
   toggle("stainless", "Use Stainless", S, stainless("enabled"), { protect: on("Agents can open pages and act on them in the Stainless browser.") }),
-  text("stainless", "Stainless app location", S, { max: 4096, accepts: "the absolute path of the Stainless `.app`", empty: "the usual place", check: (value) => { const path = absolute(value); problem(!path.endsWith(".app"), "Choose the Stainless .app."); return path; } }, stainless("appPath"), { protect: "Moguri runs this app on your computer." }),
+  text("stainless", "Stainless app location", S, { max: 4096, accepts: "the absolute path of the Stainless `.app`", empty: "the usual place", check: (value) => { const path = absolute(value); problem(!path.endsWith(".app"), "Choose the Stainless .app."); return path; } }, stainless("appPath"), { protect: named("Moguri runs this app on your computer.") }),
 
   // Phone
   toggle("phone", "Let paired phones reach Moguri", phoneScope, { read: ({ document }) => document.enabled, write: ({ document }, value: boolean) => { problem(value && !document.allowedLogins.length, "Add the Tailscale login that may connect first."); return { ...document, enabled: value }; } },
@@ -415,7 +417,7 @@ export const ASK_MOGURI_SETTINGS: readonly AskSetting[] = [
   toggle("sendbox", "Prepare private session workspaces automatically", S, profile("sandboxManagement", "automaticWorkspaces", null, defaultSandboxManagement())),
   toggle("sendbox", "Allow the selected model provider's HTTPS endpoint and DNS aliases", S, profile("sandboxManagement", "automaticProviderNetwork", null, defaultSandboxManagement()), { protect: on("The Sandbox may reach your model provider over the network by itself.") }),
   structured("sendbox", "SendBox configuration", S, { schema: SettingsSchema.properties.sandbox, accepts: "the fields of the SendBox configuration to change" }, wholeProfile("sandbox"), { protect: "This chooses the program, image and trust settings that keep Sandbox agents away from the rest of this computer. A wrong one can weaken that isolation." }),
-  structured("remote", "SSH target (null disables)", S, { schema: Type.Union([RemoteTargetSchema, Type.Null()]), accepts: "the SSH target's fields to change, or `null` to turn it off. Never a key or password" }, wholeProfile("remote"), { protect: "Remote sessions run agents, tools and model calls on this SSH host, outside the Sandbox." }),
+  structured("remote", "SSH target (null disables)", S, { schema: Type.Union([RemoteTargetSchema, Type.Null()]), accepts: "the SSH target's fields to change, or `null` to turn it off. Never a key or password" }, wholeProfile("remote"), { protect: named("Remote sessions run agents, tools and model calls on this SSH host, outside the Sandbox.") }),
   toggle("subagents", "Enable read-only subagents", S, profile("subagents", "enabled"), { protect: on("A chat can start extra model calls by itself, and each one is billed.") }),
   choice("subagents", "Maximum parallel children", S, choices(["1", "1"], ["2", "2"]), { read: ({ document }) => String(document.subagents.maxParallel), write: ({ document }, value: string) => ({ ...document, subagents: { ...document.subagents, maxParallel: Number(value) } }) }),
   toggle("scripts", "Let the agent approve scripts with download or decode findings", S, profile("scriptReview", "acceptScannerRisk", false), { protect: on("Scripts that download and run code, install packages or decode hidden content can run on the agent's own \"safe\" verdict, without your review.") }),
