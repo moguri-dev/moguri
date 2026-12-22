@@ -293,6 +293,8 @@ test("Dashboard active sessions follow actual waiting/running/stopping events an
     await page.getByRole("navigation", { name: "Projects and sessions", exact: true }).getByRole("button", { name: fixture.session().title, exact: true }).click();
     await expect(page.getByLabel("Prompt", { exact: true })).toHaveValue("Generated preserved dashboard draft.");
     await page.getByRole("navigation", { name: "Profile resources", exact: true }).getByRole("button", { name: "Dashboard", exact: true }).click();
+    // Without loaded data the page has nothing from before the disconnect to keep showing.
+    await expect(page.getByRole("region", { name: "My work dashboard", exact: true })).toContainText("Updated ");
     await fixture.service.close();
     await expect(active).toContainText("Not connected. Showing the last known activity.");
     await expect(page.getByRole("region", { name: "My work dashboard", exact: true })).toContainText(/Not connected\. Showing data from/); await expect(inProgress).toHaveText("1");
