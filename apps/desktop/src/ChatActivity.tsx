@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
-import { outcomeLabel, type ActivityContent, type ActivityEntry, type ActivityResponse, type BudgetTotals, type MoguriSdk, type TurnInfo, type UsageEstimate } from "@moguri-dev/sdk";
+import { outcomeLabel, type ActivityContent, type ActivityEntry, type ActivityResponse, type BudgetTotals, type MoguriSdk, type RoutingDecision, type TurnInfo, type UsageEstimate } from "@moguri-dev/sdk";
 import { Icon } from "./Icon.tsx";
 import { CopyButton } from "./CopyButton.tsx";
 import { dollars } from "./BudgetControls.tsx";
 import { Alert } from "./Alert.tsx";
+import { decisionLatency } from "./KupoDecision.tsx";
 import { StatusBadge } from "./StatusBadge.tsx";
 import { dayTime } from "./times.tsx";
 const RichMessage = lazy(() => import("./RichMessage.tsx"));
@@ -155,8 +156,10 @@ export function CurrentActivity({ entries, hasMore = false, generating = false }
     {(running.length > 1 || hasMore) && <small>{running.length}{hasMore ? "+" : ""} concurrent</small>}<time role="timer" aria-live="off" aria-label="Elapsed operation time">{activityDuration(elapsed)}</time>
   </div>;
 }
-export function TurnActions({ sdk, sessionId, turnId, info, canCopy }: {
+export function TurnActions({ sdk, sessionId, turnId, info, canCopy, decision }: {
   sdk: MoguriSdk; sessionId: string; turnId: string; info: TurnInfo | undefined; canCopy: boolean;
+  /** Kupo's finished routing decision for this turn (D115). */
+  decision?: RoutingDecision | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null), panel = useRef<HTMLElement>(null);
@@ -172,7 +175,7 @@ export function TurnActions({ sdk, sessionId, turnId, info, canCopy }: {
     };
   }, [open]);
   const harness = harnessUsage(info?.estimate);
-  return <><footer className="turn-actions" aria-label="Response actions">
+  return <>{decision?.warnings.map((warning) => <p className="fine-print turn-decision" key={warning.code}>{warning.message}</p>)}<footer className="turn-actions" aria-label="Response actions">
     <CopyButton label="Copy response" disabled={!canCopy} source={`${sdk.profileId}:${sessionId}:${turnId}`} text={() => sdk.activity.response(sessionId, turnId)} />
     <button ref={button} className="icon-button" type="button" title="Turn information" aria-label="Turn information" aria-controls={open ? panelId : undefined} aria-expanded={open} onClick={() => setOpen((value) => !value)}><Icon name="Info" /></button>
   </footer>
@@ -181,6 +184,7 @@ export function TurnActions({ sdk, sessionId, turnId, info, canCopy }: {
     }}><header><strong>Turn information</strong><button type="button" className="icon-button" aria-label="Close turn information" onClick={() => { setOpen(false); button.current?.focus(); }}><Icon name="Close" /></button></header>
       {error ? <Alert as="p" className="inline-error" role="alert">{error}</Alert> : !info ? <p role="status">No original telemetry was recorded for this turn.</p> : <>
         <dl><dt>{info.models.length > 1 ? "Models" : "Model"}</dt><dd>{info.models.length ? [...new Set(info.models.map((model) => model.modelId))].join(", ") : "Not observed"}</dd>
+          {decision && <><dt>Decision</dt><dd>{`${decision.modelId} (${decision.location}) in ${decisionLatency(decision.latencyMs)}`}</dd></>}
           <dt>Est. USD</dt><dd>{estimatedCost(info.usage, info.estimate)}</dd>
           <dt>Tokens</dt><dd>{usageTokens(info.usage.inputTokens, info.usage.knownInputTokens, info.estimate?.inputTokens, harness, info.estimate?.knownInputTokens)} in / {usageTokens(info.usage.outputTokens, info.usage.knownOutputTokens, info.estimate?.outputTokens, harness, info.estimate?.knownOutputTokens)} out</dd>
           <dt>Cache</dt><dd>{cacheTokens(info.usage.cacheReadTokens, info.usage.knownCacheReadTokens, harness?.cacheReadTokens, harness)} read / {cacheTokens(info.usage.cacheWriteTokens, info.usage.knownCacheWriteTokens, harness?.cacheWriteTokens, harness)} write

@@ -26,6 +26,7 @@ import { ModelAdvice, QuestionCard, questionBatch } from "./QuestionCard.tsx";
 import { SessionBudgetSummary } from "./BudgetControls.tsx";
 import { MyWorkFiltersSchema, RoundupFiltersSchema, autonomyLabel, envLabel, parse, type MyWorkFilters, type RoundupFilters } from "@moguri-dev/sdk";
 import { ActivityRow, CurrentActivity, TurnActions } from "./ChatActivity.tsx";
+import { decisionLatency, KupoDecisionWarnings } from "./KupoDecision.tsx";
 import { NotificationAudio } from "./notification-audio.ts";
 import { ApprovalActions } from "./ApprovalActions.tsx";
 import { SessionGitHub } from "./SessionGitHub.tsx";
@@ -1155,6 +1156,7 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
           {messages.some((message) => message.role === "tool") && activity.loading && <p className="fine-print" role="status">Loading retained operations...</p>}
           {session.turnId === turnId && !activity.error && <CurrentActivity generating entries={(activity.activity?.current ?? []).filter((entry) => entry.turnId === turnId)} hasMore={(activity.activity?.currentCount ?? 0) > (activity.activity?.current.length ?? 0)} />}
           {messages[0]?.turnId && session.turnId !== turnId && <TurnActions sdk={client} sessionId={session.id} turnId={turnId} info={snapshot.sessionTelemetry?.[session.id]?.turns.find((info) => info.turnId === turnId)}
+            decision={snapshot.routings.findLast((routing) => routing.sessionId === session.id && routing.turnId === turnId)?.decision}
             canCopy={messages.some((message) => message.role === "assistant" && Boolean(message.text.trim()))} />}
         </section>
       </div>;
@@ -1249,12 +1251,14 @@ function ContextPanel({ panel, session, project, events, client, run, snapshot, 
       </dl><p className="fine-print">Mention <code>:{sessionShortId(session.id)}</code> or the full ID in a composer to attach a reviewed public snapshot. An ID grants no execution or private-console access.</p></details>
       {snapshot && <SessionCoordinationPanel sdk={client} session={session} snapshot={snapshot} onDirty={onDirty} />}
       {routing && <details><summary>Kupo routing provenance</summary><dl className="facts"><dt>Status</dt><dd>{routing.status}</dd><dt>Workflow</dt><dd>{routing.plan?.pattern ?? "Not selected"}</dd>
-        {routing.mode && <><dt>Mode</dt><dd>{kupoModeLabel(routing.mode, routing.plan && "mode" in routing.plan ? routing.plan.mode : undefined)}</dd></>}<dt>Classifier</dt><dd className="path">{routing.classifierModelId ?? "Not called (one eligible model)"}</dd><dt>Draft / solver</dt><dd className="path">{routing.plan?.modelId ?? "No accepted plan"}</dd>
+        {routing.mode && <><dt>Mode</dt><dd>{kupoModeLabel(routing.mode, routing.plan && "mode" in routing.plan ? routing.plan.mode : undefined)}</dd></>}<dt>Classifier</dt><dd className="path">{routing.classifierModelId ?? "Not called (one eligible model)"}</dd>
+        {routing.decision && <><dt>Decision time</dt><dd>{`${decisionLatency(routing.decision.latencyMs)} (${routing.decision.location} model)`}</dd></>}<dt>Draft / solver</dt><dd className="path">{routing.plan?.modelId ?? "No accepted plan"}</dd>
         {routing.plan?.pattern === "cascade" && <><dt>Gate / escalation</dt><dd className="path">{routing.plan.escalationId}</dd></>}
         {routing.plan?.pattern === "critique" && <><dt>Read-only critic</dt><dd className="path">{routing.plan.criticId}</dd></>}
         {routing.plan?.pattern === "council" && <><dt>Council reviewers</dt><dd className="path">{routing.plan.councilIds.join(", ")}</dd></>}
         <dt>Confidence / threshold</dt><dd>{routing.plan?.confidence ?? "Not classified"} / {routing.policy.minimumConfidence}</dd></dl>
         {routing.plan && <p>{routing.plan.reason}</p>}{routing.diagnostic && <Alert as="p" className="inline-error">{routing.diagnostic}</Alert>}<p className="fine-print">Model-supplied confidence is not calibrated probability or permission. Inspect per-call accounting below for actual dispatches; classifier output never becomes solver instructions.</p></details>}
+      <KupoDecisionWarnings decision={routing?.decision} />
       {execution && <details><summary>Owned remote execution</summary><p className="path">{execution.id}</p><p>{execution.status} / cancellation {execution.cancellation} / {execution.cleanup}</p><p>{execution.diagnostic}</p><button disabled={Boolean(session.turnId)} onClick={() => void run(() => client.remote.reconcile(execution.id))}>Reconcile receipts</button></details>}
       {nativeExecution && <details><summary>Owned native execution</summary><p className="path">{nativeExecution.id}</p><p>{nativeExecution.status} / cancellation {nativeExecution.cancellation} / {nativeExecution.cleanup}</p><p>Model root: {nativeExecution.root ?? "null, project-free"}. Source changes require separate actual-user publication in Sandbox.</p>{nativeExecution.diagnostic && <Alert as="p" tone="warning" className="settings-warning">{nativeExecution.diagnostic}</Alert>}</details>}
       <details><summary>Startup control sources</summary><pre>{JSON.stringify(session.defaults ?? { source: "legacy explicit session controls" }, null, 2)}</pre><p className="fine-print">These sources were recorded when the session was created. Changing defaults does not rewrite this session.</p></details>

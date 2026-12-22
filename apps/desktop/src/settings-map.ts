@@ -44,7 +44,7 @@ export const SECTION_SETTINGS: Record<SettingsTab, readonly string[]> = {
     "Enable automatic Kupo", "Allow hosted or network routing data", "Enable automatic Kupo compaction", "Enable kupo Single", "kupo classifier",
     "Classifier confidence threshold", "Automatic context compaction", "Model capabilities", "Complete policy", "Approved solvers",
     "Saved-policy availability", "Enable Cascade", "Enable Critique", "First AI lab", "Second AI lab", "Enable Council", "Council size",
-    "Use every enabled model", "Preferences", "Workflows", "Models", "Model profile JSON", "Lineage draft model", "Lineage critic model",
+    "Decision model", "Kupo decision model", "Use every enabled model", "Preferences", "Workflows", "Models", "Model profile JSON", "Lineage draft model", "Lineage critic model",
     "Reviewed draft lineage", "Reviewed critic lineage", "Lineage source kind", "Lineage source URL", "Lineage source text", "Lineage review expiry",
     "Lineage review limitations", "Reviewed exact lineage source", "Independent model pair",
   ],

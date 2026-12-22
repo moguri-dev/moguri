@@ -730,7 +730,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
           {draft.kupo.workflow !== "auto" && kupoEngineSelect}
           {draft.kupo.workflow === "auto" ? <>
             <SettingsHelp label="About automatic Kupo" target={<label className="check-setting"><SettingsInput type="checkbox" aria-label="Enable automatic Kupo" checked={draft.kupo.enabled} disabled={saving} onChange={(event) => automatic("kupo", { enabled: event.target.checked })} />Enable automatic Kupo for this profile</label>} descriptionFirst>Kupo picks from your configured models for each task. With one eligible model it uses that model directly; with several it chooses Single, Cascade or Critique (at most one revision).</SettingsHelp>
-            <KupoWorkflowSettings snapshot={snapshot} policy={draft.kupo} models={routingModels} disabled={saving || sectionDirty("kupo")}
+            <KupoWorkflowSettings sdk={sdk} snapshot={snapshot} policy={draft.kupo} models={routingModels} disabled={saving || sectionDirty("kupo")}
               save={(patch) => automatic("kupo", patch)} openStartupDefaults={() => { openSection("startup"); }} />
             <SettingsHelp label="About the configured model pool" target={<label className="check-setting"><SettingsInput type="checkbox" aria-label="Allow hosted or network routing data" checked={draft.kupo.allowHosted} disabled={saving} onChange={(event) => automatic("kupo", { allowHosted: event.target.checked })} />Allow task history to configured hosted or network models</label>}>Turn this off to keep task history on models running on the execution host.</SettingsHelp>
             <h3>Automatic context compaction</h3>

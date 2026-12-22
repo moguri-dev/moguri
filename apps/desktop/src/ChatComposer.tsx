@@ -13,6 +13,7 @@ import { useDecisionStatus } from "./DecisionPanel.tsx";
 import { cacheTokens, estimatedCost, harnessUsage, usageTokens } from "./ChatActivity.tsx";
 import { useDictation, useDictationTranscript } from "./useDictation.ts";
 import { DictationButton } from "./DictationButton.tsx";
+import { KupoDecisionSummary } from "./KupoDecision.tsx";
 import { ModelSubmenu } from "./ModelSubmenu.tsx";
 import { recheckAgentSignIn } from "./agent-sign-in.ts";
 import { modelMenuGroups, readCollapsedProviders, saveCollapsedProviders } from "./model-menu-groups.ts";
@@ -671,6 +672,7 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
       .catch((error: unknown) => { if (active) setModeError(error instanceof Error ? error.message : "Mode readiness could not be read. No option was guessed."); });
     return () => { active = false; };
   }, [sdk, modeScope]);
+  const decision = current?.synthetic ? snapshot.routings.findLast((routing) => routing.sessionId === session.id)?.decision : undefined;
   const revision = useRef(session.revision);
   // Choices here save at once, so only a save in flight is unsaved. Otherwise adopt a newer session revision and its
   // options, so a change from another client never leaves this panel sending an older revision than it shows.
@@ -828,6 +830,7 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
         setWindow(""); setEffort(""); void save({});
       }}>Clear pooled overrides</button>}
     </Alert>}
+    {decision && <KupoDecisionSummary decision={decision} name={snapshot.provider.models.find((model) => model.id === decision.modelId)?.name ?? decision.modelId} />}
     <details className="model-tuning" onToggle={(event) => setDetailsOpen(event.currentTarget.open)}><summary>Model details and setup</summary>
       <p>Only qualified model options are offered. Counts are estimates; overfull context stops without truncating history. Kupo binds tuning to each actual approved role.</p>
       <ModelEvidencePanel sdk={sdk} model={current} scope={JSON.stringify([sdk.profileId, session.id, session.controls.env, current?.id])} remote={session.controls.env === "Remote"} />

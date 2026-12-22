@@ -860,6 +860,7 @@ body:has(.opening-workspace), body:has(#root:empty) { background: var(--brand-ni
 .session-activities > h2 { color: var(--muted); font-size: var(--font-size-xs); font-weight: 500; }
 .turn-actions { display: flex; align-items: center; gap: var(--space-0); margin-top: var(--space-1); opacity: 0; transition: opacity var(--duration-fast) var(--ease-standard); }
 .response-turn:hover > .turn-actions, .response-turn:focus-within > .turn-actions { opacity: 1; }
+.turn-decision { margin: var(--space-2) 0 0; }
 .turn-actions > button { width: 28px; height: 28px; color: var(--muted); }
 .turn-actions > button svg { width: 16px; height: 16px; }
 .turn-info { margin: var(--space-3) 0 var(--space-4); max-width: 560px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--subtle); color: var(--text); padding: var(--space-3) var(--space-3-5); }
@@ -1613,6 +1614,9 @@ summary:hover { color: var(--text); }
 .kupo-class-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin: 0; padding: var(--space-1-5) 0; }
 .kupo-class-row > span { display: flex; flex-direction: column; min-width: 0; }
 .kupo-class-row select { max-width: 200px; }
+.kupo-decision-reasons { max-width: 850px; margin: var(--space-2) 0; padding: 0; list-style: none; }
+.kupo-decision-reasons li { display: flex; flex-direction: column; padding: var(--space-1-5) 0; }
+.kupo-decision-reasons small { color: var(--muted); font-size: var(--font-size-sm); }
 .kupo-lab-list { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
 .kupo-lab-list .check-setting { margin: 0; }
 /* Grouped model lists (D59): provider, then AI lab, collapsed by default. */

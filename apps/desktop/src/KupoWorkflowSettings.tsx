@@ -1,17 +1,18 @@
 import { useState } from "react";
-import { defaultKupoWorkflows, kupoModes, kupoPriceCategory, modelLab, type AutomaticKupoSettings, type KupoWorkflowSettings, type ModelInfo, type Snapshot } from "@moguri-dev/sdk";
+import { defaultKupoWorkflows, kupoModes, kupoPriceCategory, modelLab, type AutomaticKupoSettings, type KupoWorkflowSettings, type ModelInfo, type MoguriSdk, type Snapshot } from "@moguri-dev/sdk";
 import { GroupedModelList, modelListItems } from "./GroupedModelList.tsx";
+import { KupoDecisionModelPicker } from "./KupoDecision.tsx";
 import { SettingsHelp, SettingsInput } from "./SettingsFields.tsx";
 
 type CascadeClass = "economy" | "standard" | "frontier" | "excluded";
 const classNames: Record<CascadeClass, string> = { economy: "Economy", standard: "Standard", frontier: "Frontier", excluded: "Not in Cascade" };
 
 /**
- * Automatic Kupo's everyday settings (D56): preferences, the workflows Kupo may choose and each workflow's own options, and
- * the model pool. Every choice saves immediately through `save`, which patches the automatic policy.
+ * Automatic Kupo's everyday settings (D56): preferences, the workflows Kupo may choose and each workflow's own options, the
+ * model that decides (D115) and the model pool. Every choice saves immediately through `save`, which patches the automatic policy.
  */
-export function KupoWorkflowSettings({ snapshot, policy, models, disabled, save, openStartupDefaults }: {
-  snapshot: Snapshot; policy: AutomaticKupoSettings; models: ModelInfo[]; disabled: boolean;
+export function KupoWorkflowSettings({ sdk, snapshot, policy, models, disabled, save, openStartupDefaults }: {
+  sdk: MoguriSdk; snapshot: Snapshot; policy: AutomaticKupoSettings; models: ModelInfo[]; disabled: boolean;
   save: (patch: Partial<AutomaticKupoSettings>) => void; openStartupDefaults: () => void;
 }) {
   const workflows: KupoWorkflowSettings = policy.workflows ?? defaultKupoWorkflows();
@@ -90,6 +91,8 @@ export function KupoWorkflowSettings({ snapshot, policy, models, disabled, save,
             onChange={(event) => setWorkflows({ council: { ...workflows.council, labs: event.target.checked ? [...workflows.council.labs, lab.id] : workflows.council.labs.filter((id) => id !== lab.id) } })} />{lab.name}</label>)}</div>
       </details>}
     </div>
+
+    <KupoDecisionModelPicker sdk={sdk} snapshot={snapshot} policy={policy} disabled={disabled} save={save} />
 
     <SettingsHelp label="About the Kupo model pool" target={<h3>Models</h3>}>Kupo rechecks every model's Env, context and output limits before each call.</SettingsHelp>
     <label className="check-setting"><SettingsInput type="checkbox" aria-label="Use every enabled model" checked={!pooled} disabled={disabled}

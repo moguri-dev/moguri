@@ -765,6 +765,8 @@ directly in Single, and multiple models support task-based Single, gated
 Cascade, read-only Critique by a model from a different AI lab, or a Council of
 models from at least three labs, each with bounded revisions. Declared capability
 categories guide routing, including pools of three through twenty models.
+You can [choose the model that decides](settings/kupo-routing.md#decision-model);
+local ones carry a speed warning, and each turn shows how long its decision took.
 Only the selected response reaches normal approvals; every actual role is
 metered. AI labs come from model names, not proof of independent training
 (D56); mode-less legacy selections still need reviewed lineage for Critique. Finite

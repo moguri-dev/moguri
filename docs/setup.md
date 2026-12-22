@@ -4358,6 +4358,11 @@ task-data transfer, or narrow the advanced policy to a nonempty explicit
 that a configured proxy never forwards data. Remote inference stays on the
 pinned SSH host and retains its separate credential grant.
 
+**Decision model** on the same page chooses which model makes the routing decision,
+for example a small hosted model or a local one; **Automatic** leaves that to Kupo.
+A local choice warns that it is usually slower, there and on every turn it decides.
+See [Decision model](settings/kupo-routing.md#decision-model).
+
 Cascade gates each proposed response before its tools can run and permits one
 bound escalation. Critique requires a current, exact, user-reviewed distinct
 lineage pair and permits one same-model revision. Without that evidence the
@@ -4369,7 +4374,7 @@ Only the selected response reaches existing Manual/Guided/Autonomous checks.
 All actual router, draft, gate/critic, revision and escalation calls count.
 Unknown accounting, invalid advice, stop or failed persistence blocks continuation.
 Restart never replays paid calls or tools. **Insights / Kupo routing provenance**
-shows the plan and actual per-call models.
+shows the plan, how long the decision took and the actual per-call models.
 
 Finite automatic budgets, images, per-model context/thinking overrides and
 Sandbox response orchestration remain unavailable. A fixed model or the
