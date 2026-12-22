@@ -13,6 +13,7 @@ const sshSpecs = "**/remote*.spec.ts";
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  globalSetup: "./tests/fixtures/electron-setup.ts",
   workers,
   fullyParallel: false,
   // A committed test.only would silently skip the rest of the suite.
