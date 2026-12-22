@@ -151,7 +151,7 @@ other branch except `release/**`, on macOS and Ubuntu: audit, typecheck,
 build and `npm test`. Beside them, [`e2e.yml`](../.github/workflows/e2e.yml)
 runs `test:e2e` on two macOS runners, one Playwright shard each
 (`--shard=N/2`) with two workers (`MOGURI_E2E_WORKERS=2`). The `remote*.spec.ts` files, which run
-real SSH, never run side by side. Together the shards run every spec file exactly once. When one shard fails, **Re-run failed
+real SSH, never run side by side. Electron downloads itself on first use, so the suite does that once before the workers start. Together the shards run every spec file exactly once. When one shard fails, **Re-run failed
 jobs** repeats only that shard. Keep the number of macOS jobs low: when
 GitHub is short of macOS runners it cancels a queued job with "The job was not
 acquired by Runner of type hosted", which a rerun also fixes. Jobs install the public SDK
