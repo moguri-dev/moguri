@@ -32,15 +32,20 @@ async function until(label, seconds, probe) {
   throw new Error(`${label} did not happen within ${seconds} s.${last ? ` Last error: ${last.message}` : ""}`);
 }
 
-/** Processes started from the build under test, except this check, which its Node runs. Chromium's children rewrite their arguments as one string with spaces. */
+/**
+ * Processes started from the build under test, except this check, which its Node runs. Chromium's children rewrite their
+ * arguments as one string with spaces, and the kernel hides the program path of a sandboxed one, so its arguments name it.
+ */
 function processesUnder(root) {
   const found = [];
   for (const entry of readdirSync("/proc")) {
     if (!/^\d+$/.test(entry) || Number(entry) === process.pid) continue;
     try {
-      const exe = readlinkSync(`/proc/${entry}/exe`);
-      if (exe.startsWith(`${root}/`)) found.push({ pid: Number(entry), exe, args: readFileSync(`/proc/${entry}/cmdline`, "utf8").split(/[\0 ]+/).filter(Boolean) });
-    } catch { /* The process ended or belongs to another user: not one of ours. */ }
+      const args = readFileSync(`/proc/${entry}/cmdline`, "utf8").split(/[\0 ]+/).filter(Boolean);
+      let program = args[0] ?? "";
+      try { program = readlinkSync(`/proc/${entry}/exe`); } catch { /* A sandboxed process, or another user's. */ }
+      if (program.startsWith(`${root}/`)) found.push({ pid: Number(entry), args });
+    } catch { /* The process ended while it was read. */ }
   }
   return found;
 }
@@ -71,6 +76,8 @@ async function inside() {
   assert.ok(cliVersion.startsWith(`moguri ${values.version}`), `The bundled moguri command reported "${cliVersion}", not @moguri-dev/tui ${values.version}.`);
   console.log(`moguri --version: ${cliVersion}`);
 
+  // xvfb-run starts its command after a few seconds even when the display server is not up yet.
+  await until("The display server", 60, () => { execFileSync("xdpyinfo", { stdio: ["ignore", "ignore", "pipe"] }); return true; });
   const local = values["local-runtime"];
   let output = "";
   const child = spawn(values.app, local ? ["--remote-debugging-port=0"] : [], { stdio: ["ignore", "pipe", "pipe"] });
@@ -91,7 +98,8 @@ async function inside() {
     const running = await until("The app's renderer process", 60, () => {
       alive();
       const found = processesUnder(root);
-      return found.some(isRenderer) ? found : null;
+      if (!found.some(isRenderer)) throw new Error(`Only these run: ${found.map((entry) => entry.args.slice(0, 2).join(" ")).join("; ") || "none"}`);
+      return found;
     });
     const unsandboxed = running.filter((entry) => entry.args.some((argument) => argument === "--no-sandbox" || argument === "--disable-setuid-sandbox"));
     assert.equal(unsandboxed.length, 0, `The packaged app runs without the Chromium sandbox: ${JSON.stringify(unsandboxed)}`);
