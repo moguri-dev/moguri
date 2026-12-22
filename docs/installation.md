@@ -92,8 +92,9 @@ them yourself: see [development](development.md#linux).
 
 ### Linux requirements
 
-- x64 or arm64 with glibc 2.28 or newer. The packages are checked on Debian 12
-  and Ubuntu 24.04. Other distributions are not tested.
+- x64 or arm64 with glibc 2.28 or newer. Every push checks the `.deb` on Debian
+  12 and the AppImage on Ubuntu 24.04. The arm64 `.deb` was also checked by hand
+  on Ubuntu 22.04 and 24.04. Other distributions are not tested.
 - A desktop session with a D-Bus session bus and an **unlocked Secret Service
   keyring**: GNOME Keyring, KWallet with its Secret Service interface, or
   KeePassXC. Moguri keeps its data key and every credential there and has no
@@ -103,8 +104,11 @@ them yourself: see [development](development.md#linux).
   files, and `openssh-client` for the Remote environment.
 - For the terminal UI's copy action: `wl-clipboard` on Wayland, or `xclip` or
   `xsel` on X11.
-- For the AppImage only: `fusermount3` (package `fuse3`) and unprivileged user
-  namespaces; see [the sandbox note](#appimage-and-the-chromium-sandbox).
+- For the AppImage only: `fusermount3` (package `fuse3`), unprivileged user
+  namespaces (see [the sandbox note](#appimage-and-the-chromium-sandbox)) and
+  the shared libraries the `.deb` would install, among them GTK 3, NSS, ALSA
+  and `libatomic.so.1` for the bundled Node runtime. Minimal systems often
+  lack the last one: Debian and Ubuntu call the package `libatomic1`.
 
 The `.deb` depends on the libraries the app needs and on `xdg-utils`, and
 recommends the rest: `git`, `ripgrep`, a keyring, `libnotify4`, the tray

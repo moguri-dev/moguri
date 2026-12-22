@@ -31,10 +31,13 @@ export const linuxAssetNames = (version) => Object.keys(LINUX_ARCHES).flatMap((a
 /** dpkg sorts "~" before everything, so 1.2.3-beta.1 becomes 1.2.3~beta.1 and stays older than 1.2.3. */
 export const debVersion = (version) => version.replace("-", "~");
 
-/** Shared libraries Electron loads, by their Debian 12 names. Ubuntu 24.04's renamed t64 packages provide the same names. */
+/**
+ * Shared libraries Electron and the bundled Node load, by their Debian 12 names. Ubuntu 24.04's renamed t64 packages provide the same
+ * names; libasound2 has other providers there too, so its real package comes first.
+ */
 export const DEB_DEPENDS = Object.freeze([
-  "libasound2", "libatk-bridge2.0-0", "libatk1.0-0", "libatspi2.0-0", "libc6", "libcairo2", "libcups2", "libdbus-1-3", "libdrm2", "libexpat1",
-  "libgbm1", "libglib2.0-0", "libgtk-3-0", "libnspr4", "libnss3", "libpango-1.0-0", "libx11-6", "libxcb1", "libxcomposite1", "libxdamage1",
+  "libasound2t64 | libasound2", "libatk-bridge2.0-0", "libatk1.0-0", "libatomic1", "libatspi2.0-0", "libc6", "libcairo2", "libcups2", "libdbus-1-3", "libdrm2", "libexpat1",
+  "libgbm1", "libgcc-s1", "libglib2.0-0", "libgtk-3-0", "libnspr4", "libnss3", "libpango-1.0-0", "libstdc++6", "libudev1", "libx11-6", "libxcb1", "libxcomposite1", "libxdamage1",
   "libxext6", "libxfixes3", "libxkbcommon0", "libxrandr2", "xdg-utils",
 ]);
 /** What Moguri needs to be useful but can start without: Git and rg for sessions, a Secret Service keyring, notifications, a tray. */

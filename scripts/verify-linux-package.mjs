@@ -32,18 +32,20 @@ async function until(label, seconds, probe) {
   throw new Error(`${label} did not happen within ${seconds} s.${last ? ` Last error: ${last.message}` : ""}`);
 }
 
-/** Processes started from the build under test, read from /proc. */
+/** Processes started from the build under test, except this check, which its Node runs. Chromium's children rewrite their arguments as one string with spaces. */
 function processesUnder(root) {
   const found = [];
   for (const entry of readdirSync("/proc")) {
-    if (!/^\d+$/.test(entry)) continue;
+    if (!/^\d+$/.test(entry) || Number(entry) === process.pid) continue;
     try {
       const exe = readlinkSync(`/proc/${entry}/exe`);
-      if (exe.startsWith(`${root}/`)) found.push({ pid: Number(entry), exe, args: readFileSync(`/proc/${entry}/cmdline`, "utf8").split("\0").filter(Boolean) });
+      if (exe.startsWith(`${root}/`)) found.push({ pid: Number(entry), exe, args: readFileSync(`/proc/${entry}/cmdline`, "utf8").split(/[\0 ]+/).filter(Boolean) });
     } catch { /* The process ended or belongs to another user: not one of ours. */ }
   }
   return found;
 }
+
+const isRenderer = (entry) => entry.args.includes("--type=renderer");
 
 async function evaluate(target, expression) {
   const socket = new WebSocket(target.webSocketDebuggerUrl);
@@ -89,11 +91,13 @@ async function inside() {
     const running = await until("The app's renderer process", 60, () => {
       alive();
       const found = processesUnder(root);
-      return found.some((entry) => entry.args.includes("--type=renderer")) ? found : null;
+      return found.some(isRenderer) ? found : null;
     });
     const unsandboxed = running.filter((entry) => entry.args.some((argument) => argument === "--no-sandbox" || argument === "--disable-setuid-sandbox"));
     assert.equal(unsandboxed.length, 0, `The packaged app runs without the Chromium sandbox: ${JSON.stringify(unsandboxed)}`);
-    console.log(`Sandbox: ${running.length} processes from ${root}, none with the sandbox turned off.`);
+    const renderer = running.find(isRenderer);
+    assert.match(readFileSync(`/proc/${renderer.pid}/status`, "utf8"), /^Seccomp:\s+2$/m, "The renderer runs without the Chromium sandbox's system call filter.");
+    console.log(`Sandbox: ${running.length} processes from ${root}, none with the sandbox turned off, and the renderer's system calls are filtered.`);
     if (!local) {
       // The pinned SDK cannot start its service on Linux yet, so the app stops at its start error. Its dialog blocks a quiet quit.
       console.log("Local runtime: not checked. The pinned @moguri-dev/sdk does not run Local sessions on Linux (scripts/linux-support.mjs).");
@@ -149,7 +153,8 @@ function container() {
     ${session(`xvfb-run -a ${check("/opt/Moguri/Moguri", "/usr/bin/moguri", "deb")}`)}
     apt-get remove -y -qq moguri >/dev/null
     test ! -e /opt/Moguri/Moguri && test ! -e /usr/bin/moguri` : `
-    apt-get install -y -qq --no-install-recommends fuse3 util-linux $DEPENDS >/dev/null
+    apt-get install -y -qq --no-install-recommends fuse3 util-linux >/dev/null
+    apt-get satisfy -y -qq --no-install-recommends "$DEPENDS" >/dev/null
     install -o tester -g tester -m 0755 /packages/${name} /home/tester/Moguri.AppImage
     export NODE=/home/tester/squashfs-root/opt/Moguri/resources/app/node_modules/node/bin/node
     ${session(`./Moguri.AppImage --appimage-extract >/dev/null
@@ -161,9 +166,10 @@ function container() {
     apt-get install -y -qq --no-install-recommends ${SESSION_TOOLS} >/dev/null
     useradd -m tester
     ${steps}`;
-  const depends = format === "deb" ? "" : execFileSync(process.execPath, ["-e", 'import("./linux-package-files.mjs").then((files) => console.log(files.DEB_DEPENDS.join(" ")))'], { cwd: here, encoding: "utf8" }).trim();
-  // SYS_ADMIN and the unconfined profiles let the sandbox create its namespaces and the AppImage mount itself, as on a desktop.
-  execFileSync("docker", ["run", "--rm", "--init", "--shm-size=1g", "--cap-add", "SYS_ADMIN", "--security-opt", "seccomp=unconfined", "--security-opt", "apparmor=unconfined",
+  const depends = format === "deb" ? "" : execFileSync(process.execPath, ["-e", 'import("./linux-package-files.mjs").then((files) => console.log(files.DEB_DEPENDS.join(", ")))'], { cwd: here, encoding: "utf8" }).trim();
+  // As on a desktop, the unconfined profiles and SYS_ADMIN let the sandbox create its namespaces, and the setuid fusermount3 that
+  // mounts an AppImage may use any capability. The app itself runs as an ordinary user without any.
+  execFileSync("docker", ["run", "--rm", "--init", "--shm-size=1g", "--cap-add", format === "appimage" ? "ALL" : "SYS_ADMIN", "--security-opt", "seccomp=unconfined", "--security-opt", "apparmor=unconfined",
     ...(format === "appimage" ? ["--device", "/dev/fuse"] : []), "-e", `DEPENDS=${depends}`,
     "-v", `${release}:/packages:ro`, "-v", `${here}:/verify:ro`, values.image ?? IMAGES[format], "bash", "-c", script], { stdio: "inherit" });
   console.log(`Verified ${name} in a clean ${values.image ?? IMAGES[format]} container.`);

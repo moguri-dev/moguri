@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { linuxPackage } from "../apps/desktop/src/host-platform.ts";
 import { LINUX_LOCAL_SDK, linuxLocalRuntime } from "../scripts/linux-support.mjs";
-import { APPIMAGE_RUNTIME, appImageRuntimeUrl, appRun, debControl, debVersion, desktopEntry, INSTALL_ROOT, linuxPackageNames } from "../scripts/linux-package-files.mjs";
+import { APPIMAGE_RUNTIME, appImageRuntimeUrl, appRun, DEB_DEPENDS, debControl, debVersion, desktopEntry, INSTALL_ROOT, linuxPackageNames } from "../scripts/linux-package-files.mjs";
 
 test("Linux package names carry the version and Node's architecture name, and other architectures are refused", () => {
   assert.deepEqual(linuxPackageNames("1.2.3", "x64"), { deb: "Moguri-1.2.3-linux-x64.deb", appImage: "Moguri-1.2.3-linux-x64.AppImage", sums: "Moguri-1.2.3-linux-x64.SHA256SUMS" });
@@ -16,6 +16,9 @@ test("the .deb control file orders prereleases before their release and names re
   assert.match(control, /^Package: moguri\nVersion: 1\.2\.3~beta\.1\nArchitecture: amd64\n/);
   assert.match(control, /\nInstalled-Size: 512000\n/); assert.match(control, /\nDescription: A generated description\n /);
   assert.match(control, /\nDepends: .*libgtk-3-0.*libnss3.*xdg-utils\n/);
+  // Ubuntu 24.04 has several providers of the name libasound2, and apt may pick one that plays nothing.
+  assert.match(control, /\nDepends: libasound2t64 \| libasound2, /);
+  for (const library of ["libatomic1", "libgcc-s1", "libstdc++6", "libudev1"]) assert.ok(DEB_DEPENDS.includes(library), library);
   assert.match(control, /\nRecommends: git, ripgrep, gnome-keyring \| kwalletmanager \| keepassxc/);
   assert.ok(control.endsWith("\n")); assert.doesNotMatch(control, /\n\n/);
   assert.match(debControl({ version: "1.2.3", arch: "arm64", installedKiB: 1, description: "Generated" }), /\nArchitecture: arm64\n/);
