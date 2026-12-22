@@ -1,7 +1,8 @@
 name: Auto release
 # Every merge to main ships a desktop release on GitHub-hosted runners (moguri-dev/moguri#154, D91).
 # plan bumps and merges "release: X.Y.Z" when needed; image builds the Sandbox worker image with docker buildx on
-# linux/arm64 (moguri-sdk D93); package validates, packages and attests the app on macOS; publish uploads the draft,
+# linux/arm64 (moguri-sdk D93); e2e runs the hidden Electron suite in two shards; package validates, packages and
+# attests the app on macOS; publish waits for both, uploads the draft,
 # pushes the annotated tag and runs the same verify-and-publish step as release.yml.
 # scripts/release.sh stays the local fallback. See docs/releasing.md.
 on:
@@ -92,6 +93,19 @@ jobs:
           compression-level: 0
           retention-days: 3
 
+  # The same sharded hidden Electron suite as CI, on the release commit, beside the worker image and the package job.
+  e2e:
+    name: End-to-end
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    uses: ./.github/workflows/e2e.yml
+    permissions:
+      contents: read
+      packages: read
+    with:
+      ref: ${{ needs.plan.outputs.commit }}
+      evidence: release-test-evidence-e2e
+
   package:
     name: Validate, package and attest (macOS arm64)
     needs: [plan, image]
@@ -131,9 +145,6 @@ jobs:
       - run: npm test
         env:
           NODE_OPTIONS: --test-reporter=tap
-      - run: npm run test:e2e
-        env:
-          MOGURI_TEST_WINDOW: hidden
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: worker-image
@@ -171,7 +182,8 @@ jobs:
 
   publish:
     name: Draft, tag and publish
-    needs: [plan, package]
+    # Nothing is drafted, tagged or published unless every end-to-end shard passed on this commit.
+    needs: [plan, package, e2e]
     runs-on: macos-15
     timeout-minutes: 60
     permissions:

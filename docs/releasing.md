@@ -34,8 +34,12 @@ next release. The workflow uses only the workflow token with per-job permissions
    image with docker buildx and exports `worker.oci.tar` and `image.json`
    (moguri-sdk D93). The digest is the job's output, never read back from the
    archive.
-3. **Validate, package and attest** (`macos-15`). `npm ci`, audit, typecheck,
-   build, `npm test` and hidden `npm run test:e2e`, then
+3. **End-to-end** (two `macos-15` runners, beside steps 2 and 4). The same
+   [`e2e.yml`](../.github/workflows/e2e.yml) shards as CI run hidden
+   `npm run test:e2e` on the release commit. Nothing is drafted, tagged or
+   published unless every shard passes and leaves the tree clean.
+4. **Validate, package and attest** (`macos-15`). `npm ci`, audit, typecheck,
+   build and `npm test`, then
    `node scripts/package.mjs --worker-archive ... --worker-receipt ... --worker-digest "$DIGEST"`,
    which assembles the bundled Sandbox distribution without Apple `container`,
    then `npm run verify:update`. The image is downloaded outside the checkout,
@@ -44,14 +48,16 @@ next release. The workflow uses only the workflow token with per-job permissions
    accept as an update. The tree must stay clean. Assets are staged
    with `scripts/release/assets.mjs` and the DMG, ZIP and manifest get
    [GitHub artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations).
-4. **Draft, tag and publish** (`macos-15`). `hosted.mjs draft` creates or
+5. **Draft, tag and publish** (`macos-15`). `hosted.mjs draft` creates or
    reuses the draft, uploads only missing assets and pushes the annotated tag;
    then `scripts/release/publish.mjs` runs the same checks as the Release
    workflow and publishes. A tag pushed with the workflow token does not start
    `release.yml`, so nothing publishes twice.
 
 To rerun after a failure, use **Run workflow** on Auto release; it resumes
-from `main`. Asset names are unchanged, so the Homebrew tap updater keeps
+from `main`. While `main` has not moved since the failed run, **Re-run failed
+jobs** on that run is quicker: a failed end-to-end shard reruns alone and
+publishing then continues. Asset names are unchanged, so the Homebrew tap updater keeps
 working. Verify a hosted release with
 `gh attestation verify Moguri-X.Y.Z-macos-arm64.dmg --repo moguri-dev/moguri`.
 

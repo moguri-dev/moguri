@@ -218,6 +218,8 @@ test("closing the window flattens a drawing on a queued prompt's image before it
     await dialog.getByRole("button", { name: "Mark up", exact: true }).click();
     const canvas = dialog.getByRole("application", { name: "Draw on queued-image.png" }); await expect(canvas).toBeFocused();
     await expect.poll(() => dialog.locator(".image-markup img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth)).toBe(1200);
+    // A loaded <img> is not yet a canvas that draws: keys pressed before React has the image's size are ignored.
+    await expect(canvas).not.toHaveAttribute("aria-busy", "true");
     await page.keyboard.press("Space"); for (let step = 0; step < 4; step++) await page.keyboard.press("Shift+ArrowRight"); await page.keyboard.press("Space");
     await expect(dialog.getByRole("status").filter({ hasText: "1 mark" })).toHaveCount(1);
     const closed = app.waitForEvent("close");

@@ -146,7 +146,7 @@ test("captures the website's desktop, terminal and phone screenshots", async () 
     await page.getByRole("button", { name: "Preview attachment gull-point.png", exact: true }).click();
     const preview = page.getByRole("dialog", { name: "Attachment preview gull-point.png", exact: true });
     await preview.getByRole("button", { name: "Mark up", exact: true }).click();
-    const canvas = preview.getByRole("application", { name: "Draw on gull-point.png" }); await expect(canvas).toBeFocused(); await page.waitForTimeout(400);
+    const canvas = preview.getByRole("application", { name: "Draw on gull-point.png" }); await expect(canvas).toBeFocused(); await expect(canvas).not.toHaveAttribute("aria-busy", "true"); await page.waitForTimeout(400);
     const box = (await canvas.boundingBox())!, at = (x: number, y: number) => [box.x + box.width * x, box.y + box.height * y] as const;
     await page.mouse.move(...at(0.215, 0.295)); await page.mouse.down();
     for (let step = 0; step <= 40; step++) { const turn = Math.PI * 2 * step / 38 - Math.PI / 2; await page.mouse.move(...at(0.215 + Math.cos(turn) * 0.085, 0.37 + Math.sin(turn) * 0.075)); }
