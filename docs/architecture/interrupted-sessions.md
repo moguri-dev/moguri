@@ -44,7 +44,8 @@ dropped.
 4. For `edits`, the existing **Unsaved changes** dialog is unchanged.
 5. A request still in flight is not an unsaved edit: a Settings or
    Per-project settings change saving or loading, a Kanban item being created,
-   a plan file or document saving, or a candidate, compound, sandbox,
+   a plan file or document saving, a queued prompt's **Save** waiting for
+   its answer, or a candidate, compound, sandbox,
    checkpoint or GitHub action the user started. The service owns each
    outcome, so closing the window never cancels it. Components report it
    through `usePendingWork` (`apps/desktop/src/pending-work.ts`); while any is

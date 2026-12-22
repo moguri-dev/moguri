@@ -34,6 +34,30 @@ test("closing the window saves an unsaved draft and an open queued-prompt edit f
   } finally { await app.close().catch(() => undefined); await fixture.close(); }
 });
 
+test("closing while a queued prompt's Save is still answering waits for it instead of saving the edit twice", async () => {
+  const fixture = await setupFixture({ responseMode: "text", maxOutputTokens: 128 }), stateDir = join(fixture.directory, "state");
+  const sdk = await new MoguriSdk(fixture.service.connection).ready();
+  await fixture.configure(); await sdk.refresh();
+  await sdk.prompts.add(fixture.sessionId, "Generated held prompt.", { held: true });
+  const app = await launch(stateDir);
+  try {
+    const page = await app.firstWindow();
+    await page.getByRole("button", { name: "Edit queued message 1", exact: true }).click();
+    await page.getByRole("textbox", { name: "Edit queued message", exact: true }).fill("Generated held prompt, saved right before closing.");
+    // A slow connection: the service has applied a request well before the page hears back.
+    await page.evaluate(() => {
+      const original = window.fetch;
+      window.fetch = async (input, init) => { const response = await original(input, init); await new Promise((resolve) => setTimeout(resolve, 600)); return response; };
+    });
+    await page.getByRole("button", { name: "Save queued message 1", exact: true }).click();
+    await expect.poll(() => fixture.session().queue[0]?.text).toBe("Generated held prompt, saved right before closing.");
+    const revision = fixture.session().queueRevision, closed = app.waitForEvent("close");
+    await app.evaluate(({ BrowserWindow }) => { setTimeout(() => BrowserWindow.getAllWindows()[0]!.close(), 0); });
+    await closed;
+    expect(fixture.session().queueRevision).toBe(revision);
+  } finally { await app.close().catch(() => undefined); sdk.disconnect(); await fixture.close(); }
+});
+
 test("reloading with an unsaved draft saves it and reloads instead of closing the app", async () => {
   const fixture = await setupFixture({ responseMode: "text", maxOutputTokens: 128 }), stateDir = join(fixture.directory, "state");
   await fixture.configure();
