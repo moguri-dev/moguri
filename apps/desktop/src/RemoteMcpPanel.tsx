@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { SettingsHelp, SettingsInput } from "./SettingsFields.tsx";
 import { useEffect, useRef, useState } from "react";
 import type { MoguriSdk, RemoteMcpPreview, Session, Snapshot } from "@moguri-dev/sdk";
@@ -58,7 +59,7 @@ export function RemoteMcpPanel({ sdk, snapshot, session, serverId, disabled }: {
       </dl>
       <Alert as="p" tone="warning" className="settings-warning">{preview.warning}</Alert>
       {preview.server.auth !== "none" && <label className="check-setting"><SettingsInput type="checkbox" aria-label="Allow Remote MCP access forwarding" checked={forwardAccess} disabled={disabled || busy}
-        onChange={(event) => setForwardAccess(event.target.checked)} />Send this profile's access credential to this SSH host for this MCP server. It may be a long-lived bearer token that the host can keep; refresh tokens stay on this Mac.</label>}
+        onChange={(event) => setForwardAccess(event.target.checked)} />Send this profile's access credential to this SSH host for this MCP server. It may be a long-lived bearer token that the host can keep; refresh tokens stay on {host.thisComputer}.</label>}
       <label className="check-setting"><SettingsInput type="checkbox" aria-label="Confirm exact Remote MCP review" checked={reviewed} disabled={disabled || busy}
         onChange={(event) => setReviewed(event.target.checked)} />I reviewed this host, folder and MCP server. Tool calls still need approval.</label>
       <button className="primary" disabled={disabled || busy || !ready || !reviewed} onClick={() => void run(async () => {

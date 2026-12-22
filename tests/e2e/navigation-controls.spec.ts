@@ -6,9 +6,10 @@ import { DraftEditor, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { initializeGeneratedRepository } from "../fixtures/git-project.ts";
 import { openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Desktop navigation uses generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 // macOS reads -AppleShowScrollBars from the launch arguments, so a test can pin overlay or classic scroll bars without changing system settings.
 const launch = (directory: string, scrollBars?: "WhenScrolling" | "Always") => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: [...process.env.MOGURI_TEST_APP ? [] : ["."], ...scrollBars ? ["-AppleShowScrollBars", scrollBars] : []], env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden", MOGURI_TEST_SKILL_HOME: directory } });

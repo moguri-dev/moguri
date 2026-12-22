@@ -5,9 +5,10 @@ import { join, resolve } from "node:path";
 import sharp from "sharp";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url), artifacts = resolve(".moguri/artifacts");
-test.skip(process.platform !== "darwin", "Desktop image previews are qualified in hidden macOS Electron.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 async function imageFixture() {
   const fixture = await setupFixture({ imageInput: true, responseMode: "text", replyText: "Generated reply.\n\n![Generated chart](generated-chart.png)" });

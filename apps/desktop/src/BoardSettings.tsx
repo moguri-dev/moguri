@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { SettingsHelp, SettingsInput } from "./SettingsFields.tsx";
 import { useEffect, useRef, useState } from "react";
 import { defaultBoard, githubSyncSettings, kanbanPreferences, type BoardConfig, type KanbanSource, type MoguriSdk, type Project, type Snapshot } from "@moguri-dev/sdk";
@@ -44,7 +45,7 @@ export function BoardSettings({ sdk, project, snapshot, onDirty }: {
     void write({ ...actual.current, [key]: value });
   };
   const kanban = kanbanPreferences(draft);
-  return <section className="board-configuration" aria-label="Board configuration"><SettingsHelp label="More about this setting" target={<h3>Project Kanban</h3>}>Continue work takes one item at a time into a new Local worktree, using the Kanban chat's model and budget, and stops at a draft PR. GitHub access uses this Mac's GitHub CLI login.</SettingsHelp>
+  return <section className="board-configuration" aria-label="Board configuration"><SettingsHelp label="More about this setting" target={<h3>Project Kanban</h3>}>Continue work takes one item at a time into a new Local worktree, using the Kanban chat's model and budget, and stops at a draft PR. GitHub access uses {host.thisComputer}'s GitHub CLI login.</SettingsHelp>
     <fieldset className="settings-fields" disabled={busy}>
       <label className="check-setting"><SettingsInput type="checkbox" checked={kanban.visible} onChange={(event) => automatic("kanban", { ...kanban, visible: event.target.checked })} />Show Kanban in this project's sessions</label>
       <label className="setting-field">Continue work from<select aria-label="Continue work from" value={kanban.source} onChange={(event) => automatic("kanban", { ...kanban, source: event.target.value as KanbanSource })}>

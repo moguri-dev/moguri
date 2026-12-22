@@ -9,6 +9,7 @@ import { NEMOTRON_MODEL } from "@moguri-dev/sdk/testing";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { openProjectMenu, openSettingsSection } from "./navigation.ts";
 import { sdkPath } from "../fixtures/sdk-paths.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url), artifacts = resolve(".moguri/artifacts");
 const launch = (directory: string) => electron.launch({ executablePath: require("electron"), args: [".", "--use-fake-device-for-media-stream"], env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
@@ -20,7 +21,7 @@ async function dropSession(page: Page, title: string) {
     await page.locator(".session-link").filter({ hasText: title }).dispatchEvent("dragend", { dataTransfer: transfer });
   } finally { await transfer.dispose(); }
 }
-test.skip(process.platform !== "darwin", "Desktop interactions are qualified in hidden macOS Electron.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("attachment menu matches the five-source layout, previews retained files/images and removes them without changing the source", async () => {
   const fixture = await setupFixture(), app = await launch(fixture.directory);

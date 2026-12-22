@@ -4,9 +4,10 @@ import { join } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { configureGeneratedReadiness, generatedReadinessCollector, generatedReviewedReadinessCollector } from "../fixtures/model-readiness.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Readiness UI uses generated observations in a hidden macOS app.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 async function desktopReadiness(options: {
   collect?: typeof generatedReadinessCollector; configuration?: Parameters<typeof configureGeneratedReadiness>[2];

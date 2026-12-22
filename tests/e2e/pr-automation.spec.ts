@@ -5,9 +5,10 @@ import { MoguriSdk, withPrAutomationOverride } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Pull request automation settings use generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("automation defaults save immediately, list repository exceptions and open the repository's inherit/on/off overrides", async () => {
   test.setTimeout(ciTime(60_000));

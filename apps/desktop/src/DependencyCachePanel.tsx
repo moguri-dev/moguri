@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { SettingsHelp, SettingsInput, SettingsTextarea } from "./SettingsFields.tsx";
 import { useEffect, useState } from "react";
 import {
@@ -78,13 +79,13 @@ export function DependencyCachePanel({ sdk, project, workspaceId }: { sdk: Mogur
         <label className="check-setting"><SettingsInput type="checkbox" checked={replace} onChange={(event) => setReplace(event.target.checked)} />I want to replace node_modules (root and workspace members) with an install that runs no scripts.</label>
         <button disabled={!accept || !replace || busy || plan.registryScopes?.some((scope) => !scope.metadataSharing)} onClick={() => void operate(true)} aria-label="Install with scripts blocked">Install</button>
       </>}
-      <Alert as="p" tone="warning" className="settings-warning">Install scripts, Python source builds, Cargo build scripts and Go builds are blocked: they need a verified sandbox and never fall back to this Mac.</Alert>
+      <Alert as="p" tone="warning" className="settings-warning">Install scripts, Python source builds, Cargo build scripts and Go builds are blocked: they need a verified sandbox and never fall back to {host.thisComputer}.</Alert>
       {!!plan.readiness?.command.length && <details><summary>Offline cache command (after Prepare)</summary><pre>{JSON.stringify(plan.readiness.command, null, 2)}</pre><p className="fine-print">This command only fetches dependencies. It doesn't allow running package code or builds.</p></details>}
     </div>}
     <details><summary>Private npm/pnpm registries</summary>
 
       <button disabled={busy} onClick={() => void run(loadRegistries)} aria-label="Review saved registries">Review</button>
-      <SettingsHelp label="More about this setting" target={<label className="setting-field">Registry<select value={selectedRegistry} onChange={(event) => chooseRegistry(event.target.value)}><option value="">New registry</option>{registries.map((registry) => <option key={registry.id} value={registry.id}>{registry.name} · {registry.credential}</option>)}</select></label>} descriptionFirst>Moguri doesn't read your .npmrc or token environment variables. Tokens you add here are stored in this profile's keychain.</SettingsHelp>
+      <SettingsHelp label="More about this setting" target={<label className="setting-field">Registry<select value={selectedRegistry} onChange={(event) => chooseRegistry(event.target.value)}><option value="">New registry</option>{registries.map((registry) => <option key={registry.id} value={registry.id}>{registry.name} · {registry.credential}</option>)}</select></label>} descriptionFirst>Moguri doesn't read your .npmrc or token environment variables. Tokens you add here are stored in this profile's {host.keychain}.</SettingsHelp>
       <label className="setting-field">Name<SettingsInput value={registryName} maxLength={80} onChange={(event) => { setRegistryName(event.target.value); setReviewRegistry(false); }} /></label>
       <label className="setting-field">Registry URL (HTTPS)<SettingsInput value={registryUrl} placeholder="https://packages.example.com/npm/" onChange={(event) => { setRegistryUrl(event.target.value); setReviewRegistry(false); }} /></label>
       <label className="setting-field">Packages or @scope/*, one per line<SettingsTextarea value={resources} onChange={(event) => { setResources(event.target.value); setReviewRegistry(false); }} /></label>

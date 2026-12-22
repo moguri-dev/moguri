@@ -10,13 +10,14 @@ import { remoteFixture } from "../fixtures/remote-service.ts";
 import { nativeApiFixture } from "../fixtures/native-api.ts";
 import { profileFixture } from "../fixtures/profiles.ts";
 import { focusByKeyboard, openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 async function openRewind(page: Page) {
   await page.getByRole("navigation", { name: "Conversation turns", exact: true }).getByRole("button", { name: "Checkpoints and rewind", exact: true }).click();
   return page.getByRole("dialog", { name: "Checkpoints and rewind", exact: true }).getByRole("region", { name: "Checkpoints and rewind", exact: true });
 }
-test.skip(process.platform !== "darwin", "Hidden desktop acceptance uses the qualified macOS client.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("Local workspace review rejects stale external edits and requires a fresh explicit conflict decision before preserving the displaced bytes", async ({}) => {
   const f = await setupFixture({ toolCall: { name: "write_file", args: { path: "fixture.txt", text: "Generated desktop owned write.", expectedDigest: digest("generated original\n") } } });
   await reviewNativeTools(f, ["write_file"]); await f.configure(); await f.send("Generated desktop workspace checkpoint."); await f.approve(); await f.terminal();

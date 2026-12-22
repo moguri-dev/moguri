@@ -1,0 +1,90 @@
+name: Linux packages
+# Part of moguri-dev/moguri#161. Builds the .deb and the AppImage on x64 and arm64, installs each in a clean container and
+# starts it. Called by linux.yml on every push and by the release workflows. This workflow never publishes anything.
+#
+# Jobs take their token permissions from the calling job: contents and packages read, plus id-token and attestations
+# write where the caller asks for attestations. That is why no permissions block appears here.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to build. Empty builds the commit that triggered the caller.
+        type: string
+        default: ""
+      attest:
+        description: Attest the packages. Only done when the Linux Local runtime switch is on, because only then are they released.
+        type: boolean
+        default: false
+    outputs:
+      local-runtime:
+        description: Whether the pinned SDK runs Local sessions on Linux (scripts/linux-support.mjs). Linux assets are published only when it is "true".
+        value: ${{ jobs.package.outputs.local-runtime }}
+jobs:
+  package:
+    name: Package and start (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: ubuntu-latest }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    outputs:
+      local-runtime: ${{ steps.gate.outputs.local-runtime }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+          # @moguri-dev/sdk is public on GitHub Packages, which still needs a token; the workflow token can read public packages.
+          registry-url: https://npm.pkg.github.com
+          scope: "@moguri-dev"
+      - run: npm ci --no-fund --no-progress
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm audit --audit-level=moderate
+      - id: gate
+        run: node scripts/linux-support.mjs | tee -a "$GITHUB_OUTPUT"
+      - name: Install the squashfs tool the AppImage is made with
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq squashfs-tools
+      - run: npm run package:linux
+      - name: The build must not change tracked files
+        run: test -z "$(git status --porcelain)" || { git status --short; echo "::error::Packaging changed tracked files."; exit 1; }
+      - name: Install the .deb in a clean Debian 12 container and start it
+        run: node scripts/verify-linux-package.mjs --format deb ${{ steps.gate.outputs.local-runtime == 'true' && '--local-runtime' || '' }}
+      - name: Start the AppImage in a clean Ubuntu 24.04 container
+        run: |
+          # Ubuntu 24.04 hosts forbid unprivileged user namespaces, which the Chromium sandbox of an AppImage needs
+          # (docs/installation.md). The container shares this kernel, so the check allows them on this throwaway runner.
+          if sysctl -n kernel.apparmor_restrict_unprivileged_userns > /dev/null 2>&1; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; fi
+          node scripts/verify-linux-package.mjs --format appimage ${{ steps.gate.outputs.local-runtime == 'true' && '--local-runtime' || '' }}
+      - name: Say what was and was not checked
+        run: |
+          if [ "${{ steps.gate.outputs.local-runtime }}" = "true" ]; then
+            echo "::notice::Linux ${{ matrix.arch }}: window, sandbox, bundled moguri command and the Local service were checked."
+          else
+            echo "::notice::Linux ${{ matrix.arch }}: window, sandbox and bundled moguri command were checked. The Local service is not checked until LINUX_LOCAL_SDK is set in scripts/linux-support.mjs."
+          fi
+      - if: inputs.attest && steps.gate.outputs.local-runtime == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release/*.deb
+            release/*.AppImage
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: linux-packages-${{ matrix.arch }}
+          path: |
+            release/*.deb
+            release/*.AppImage
+            release/*.SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

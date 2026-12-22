@@ -6,12 +6,13 @@ import { isRecord, MoguriError, MoguriSdk, sessionTitle } from "@moguri-dev/sdk"
 import { setupFixture, waitFor } from "../fixture.ts";
 import { initializeGeneratedRepository } from "../fixtures/git-project.ts";
 import { finishIdleSchedule } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const recoveryFixture = () => setupFixture({ workerPath: resolve(".moguri/artifacts/generated-resume-missing-worker.mjs") });
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: process.env.MOGURI_TEST_APP ? [] : ["."], env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
-test.skip(process.platform !== "darwin", "Composer recovery is qualified with generated hidden macOS fixtures.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 async function pauseSession(sdk: MoguriSdk, sessionId: string, modelId: string) {
   const current = () => sdk.getState().snapshot!.sessions.find((entry) => entry.id === sessionId)!;

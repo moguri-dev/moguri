@@ -7,9 +7,10 @@ import { nativeGroupPublicationFixture, nativePublicationFixture } from "../fixt
 import { nativeConfiguration } from "../fixtures/native-target.ts";
 import { nativeApiFixture } from "../fixtures/native-api.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url), configuration = await nativeConfiguration();
-test.skip(process.platform !== "darwin", "Hidden native desktop runs on qualified macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const launch = (state: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: process.env.MOGURI_TEST_APP ? [] : ["."], env: { ...process.env, MOGURI_STATE_DIR: state, MOGURI_TEST_WINDOW: "hidden" } });
 

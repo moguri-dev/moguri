@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { useCallback, useEffect, useState } from "react";
 import type { ApplicationConfiguration, InstructionsSource, InstructionsStatus, MoguriSdk, SettingsFilePreview, SettingsFileStatus } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
@@ -19,7 +20,7 @@ export function SettingsFileSettings({ sdk, revision, onBusy }: { sdk: MoguriSdk
   };
   const restoration = status?.restoration;
   return <section aria-label="Settings file">
-    <SettingsHelp label="More about the settings file" target={<h3>Settings file</h3>}>Every setting of every profile is saved here as you change it. Copy the file to ~/.moguri on a new Mac before you first open Moguri, or import it later. Keys and sign-ins are never in it.</SettingsHelp>
+    <SettingsHelp label="More about the settings file" target={<h3>Settings file</h3>}>Every setting of every profile is saved here as you change it. Copy the file to ~/.moguri on {host.newComputer} before you first open Moguri, or import it later. Keys and sign-ins are never in it.</SettingsHelp>
     <p className="path">{!status ? "Reading the settings file..." : status.path ?? "Off: this Moguri uses its own data folder."}</p>
     {status?.diagnostic && <Alert as="p" tone="warning" className="settings-warning">{status.diagnostic}</Alert>}
     <div className="button-row">

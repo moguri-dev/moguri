@@ -3,9 +3,10 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { setupFixture } from "../fixture.ts";
 import { GeneratedIntakeClock } from "../fixtures/intake-clock.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Hidden desktop execution uses generated macOS fixtures.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("the last upstream failure exposes the two-arrow retry action and red X without requiring or sending a new draft", async () => {
   const clock = new GeneratedIntakeClock(), fixture = await setupFixture({ responseMode: "text", maxOutputTokens: 128,

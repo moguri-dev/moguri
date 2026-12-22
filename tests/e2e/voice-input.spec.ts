@@ -10,9 +10,10 @@ import { setupFixture } from "../fixture.ts";
 import { sha256, transcribeStreamingGguf } from "../fixtures/voice-models.ts";
 import { openSettingsSection } from "./navigation.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native desktop audio qualification is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const launch = (directory: string) => electron.launch({
   executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: [...process.env.MOGURI_TEST_APP ? [] : ["."], "--use-fake-device-for-media-stream"],

@@ -10,6 +10,7 @@ import { MoguriSdk, isRecord, MoguriError } from "@moguri-dev/sdk";
 import { NEMOTRON_MODEL } from "@moguri-dev/sdk/testing";
 import { setupFixture } from "../fixture.ts";
 import { initializeGeneratedRepository } from "../fixtures/git-project.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({
@@ -25,7 +26,7 @@ const close = async (app: ElectronApplication) => {
   });
   await app.close();
 };
-test.skip(process.platform !== "darwin", "Desktop interaction is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("Enter sends, Shift+Enter inserts a line, composition never submits, and modifiers still hold prompts", async () => {
   const fixture = await setupFixture({ responseMode: "text" });

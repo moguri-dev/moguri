@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { host } from "./host.ts";
 import type { McpServerConfig } from "@moguri-dev/sdk";
 import type { McpServerProposal } from "./ask-moguri-proposals.ts";
 import { Alert } from "./Alert.tsx";
@@ -54,7 +55,7 @@ export function McpInstallPanel({ servers, disabled, save, openSettings, proposa
       {prefilled && <p className="fine-print mcp-prefilled" role="status">Filled in from an Ask Moguri proposal. Nothing is saved yet: check every field, then choose Add server. Tokens and sign-in stay with you.</p>}
       <label className="setting-field">Name<input aria-label="MCP server name" value={name} maxLength={120} onChange={(event) => setName(event.target.value)} placeholder="GitHub tools" /></label>
       <label className="setting-field">Runs as<select aria-label="MCP server type" value={kind} onChange={(event) => setKind(event.target.value as "stdio" | "http")}>
-        <option value="stdio">A command on this Mac (stdio)</option><option value="http">A remote URL (Streamable HTTP)</option></select></label>
+        <option value="stdio">A command on {host.thisComputer} (stdio)</option><option value="http">A remote URL (Streamable HTTP)</option></select></label>
       {kind === "stdio" ? <>
         <label className="setting-field">Command<input aria-label="MCP server command" value={command} maxLength={4096} onChange={(event) => setCommand(event.target.value)} placeholder="npx" /></label>
         <label className="setting-field">Arguments, one per line<textarea aria-label="MCP server arguments" rows={3} value={args} onChange={(event) => setArgs(event.target.value)} placeholder={"-y\n@scope/mcp-server"} /></label>

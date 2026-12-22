@@ -4,9 +4,10 @@ import { createRequire } from "node:module";
 import { access, mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { remoteGithubFixture } from "../fixtures/remote-github-service.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native Remote metadata UI is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("desktop reviews the exact SSH account before a no-model private lookup and retains its original host provenance", async () => {
   const f = await remoteGithubFixture();

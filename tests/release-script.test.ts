@@ -78,6 +78,7 @@ exit 0
   await mkdir(join(work, "scripts"), { recursive: true });
   await cp(resolve("scripts/release.sh"), join(work, "scripts/release.sh"));
   await cp(resolve("scripts/release"), join(work, "scripts/release"), { recursive: true });
+  for (const name of ["linux-package-files.mjs", "linux-support.mjs"]) await cp(resolve("scripts", name), join(work, "scripts", name));
   await symlink(resolve("node_modules"), join(work, "node_modules"));
   await writeFile(join(work, ".gitignore"), "node_modules\n/release/\n");
   await writeFile(join(work, "scripts/package.mjs"), `import { mkdir, readFile, writeFile } from "node:fs/promises";

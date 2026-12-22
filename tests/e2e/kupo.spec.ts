@@ -6,11 +6,12 @@ import { routedFixture } from "../fixtures/single-routing.ts";
 import { expandModelGroups, openKupoAdvanced, openModelChoices, openSettingsSection } from "./navigation.ts";
 import { defaultKupoSettings } from "@moguri-dev/sdk";
 import { generatedKupoProfile } from "../fixtures/kupo-profiles.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: process.env.MOGURI_TEST_APP ? [] : ["."], env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
-test.skip(process.platform !== "darwin", "Kupo desktop coverage uses generated hidden macOS fixtures.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("unavailable and unbounded models cannot be checked for Kupo; retained unavailable approvals can only be removed", async () => {
   const fixture = await routedFixture();

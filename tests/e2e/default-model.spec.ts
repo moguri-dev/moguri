@@ -5,11 +5,12 @@ import { join } from "node:path";
 import { isRecord, MoguriError, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { chooseThinkingEffort, openModelChoices, openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: process.env.MOGURI_TEST_APP ? [] : ["."], env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
-test.skip(process.platform !== "darwin", "Shared model defaults are qualified with generated hidden macOS fixtures.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const startup = async (page: Page) => {
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await openSettingsSection(page, "Startup defaults");

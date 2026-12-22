@@ -5,11 +5,12 @@ import { join } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON, words } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: process.env.MOGURI_TEST_APP ? [] : ["."], env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
-test.skip(process.platform !== "darwin", "Settings captions use generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("Linear key actions use concise visible verbs and preserve storage, explicit verification, removal and secret isolation", async () => {
   const secrets = new Map<string, string>(), requests: string[] = [];
@@ -24,7 +25,7 @@ test("Linear key actions use concise visible verbs and preserve storage, explici
   try {
     const page = await app.firstWindow(); await openSettingsSection(page, "Linear");
     const panel = page.getByRole("region", { name: "Linear integration connection", exact: true });
-    const store = panel.getByRole("button", { name: "Store Linear key in keychain", exact: true });
+    const store = panel.getByRole("button", { name: `Store Linear key in ${words.keychain}`, exact: true });
     const verify = panel.getByRole("button", { name: "Verify Linear account", exact: true });
     const remove = panel.getByRole("button", { name: "Remove Linear key", exact: true });
     await expect(store).toHaveText("Store"); await expect(verify).toHaveText("Verify"); await expect(remove).toHaveText("Remove");
@@ -78,7 +79,7 @@ test("contextual settings actions use short captions while retaining their preci
   try {
     const page = await app.firstWindow();
     const actions = [
-      ["General", "Check for updates now", "Check for updates"],
+      process.platform === "darwin" ? ["General", "Check for updates now", "Check for updates"] : ["General", "Open the releases page on GitHub", "Open the releases page"],
       ["GitHub", "Verify GitHub CLI account", "Verify"],
       ["Local models", "Refresh models", "Refresh"],
       ["MCP gateway", "List configured servers", "List"],

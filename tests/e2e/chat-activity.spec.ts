@@ -5,9 +5,10 @@ import { join, resolve } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { waitForWorkspace } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native chat activity is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("desktop expands original operations and public reasoning, copies only the response, and keeps original turn info and usage compact", async () => {
   const fixture = await setupFixture({ reasoning: true, reasoningText: "**Considering testing strategies**\n\nGenerated public provider reasoning.", contextWindow: 32768,

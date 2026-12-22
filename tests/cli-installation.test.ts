@@ -232,3 +232,46 @@ test("translocated apps require an installed copy before publishing a command", 
     await assert.rejects(() => lstat(join(f.home, ".local")), { code: "ENOENT" });
   } finally { await f.close(); }
 });
+
+async function linuxFixture() {
+  const f = await fixture(), appRoot = join(f.directory, "Generated Linux install", "Moguri", "resources", "app");
+  await mkdir(dirname(appRoot), { recursive: true });
+  await rename(f.appRoot, appRoot);
+  return { ...f, appRoot };
+}
+
+test("a Linux folder install publishes the same managed launcher and says whether its folder is on PATH", async () => {
+  const f = await linuxFixture();
+  try {
+    const bin = join(f.home, ".local", "bin");
+    const missing = new CliInstallation(f.appRoot, f.home, { kind: "linux", package: "directory", path: "/usr/bin:/bin", systemCommand: join(f.directory, "absent") });
+    assert.deepEqual({ ...await missing.status(), path: "" }, { path: "", available: true, state: "absent", detail: "The moguri command is not installed.", digest: null, onPath: false });
+    const installed = await missing.install();
+    assert.equal(installed.state, "installed"); assert.equal(installed.onPath, false);
+    assert.deepEqual(JSON.parse((await execute(installed.path, ["linux"], { env: { PATH: "/usr/bin:/bin" } })).stdout).args, ["linux"]);
+    assert.equal((await new CliInstallation(f.appRoot, f.home, { kind: "linux", package: "directory", path: `/usr/bin:${bin}` }).status()).onPath, true);
+    assert.equal((await new CliInstallation(f.appRoot, f.home).status()).available, false, "A macOS app never accepts the Linux layout.");
+    assert.equal((await missing.remove(installed.digest!)).state, "absent");
+  } finally { await f.close(); }
+});
+
+test("an AppImage mount and a system package that already provides the command install nothing and say why", async () => {
+  const f = await linuxFixture();
+  try {
+    const appImage = new CliInstallation(f.appRoot, f.home, { kind: "linux", package: "appimage", path: "" });
+    const refused = await appImage.status();
+    assert.equal(refused.available, false); assert.match(refused.detail, /temporary mount.*\.deb package.*--appimage-extract/);
+    await assert.rejects(() => appImage.install(), /temporary mount/);
+    const systemCommand = join(f.directory, "generated-usr-bin-moguri");
+    await symlink(join(f.appRoot, "dist", "moguri"), systemCommand);
+    const packaged = new CliInstallation(f.appRoot, f.home, { kind: "linux", package: "deb", path: "", systemCommand });
+    const provided = await packaged.status();
+    assert.equal(provided.available, false); assert.equal(provided.state, "absent");
+    assert.equal(provided.detail, `This package already installed the moguri command at ${systemCommand}, so there is nothing to add.`);
+    await assert.rejects(() => packaged.install(), /already installed the moguri command/);
+    await assert.rejects(() => lstat(join(f.home, ".local")), { code: "ENOENT" });
+    const foreign = join(f.directory, "generated-foreign-command");
+    await writeFile(foreign, "#!/bin/sh\n", { mode: 0o755 });
+    assert.equal((await new CliInstallation(f.appRoot, f.home, { kind: "linux", package: "deb", path: "", systemCommand: foreign }).status()).available, true);
+  } finally { await f.close(); }
+});

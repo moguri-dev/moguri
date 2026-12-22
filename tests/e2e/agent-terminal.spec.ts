@@ -4,9 +4,10 @@ import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { MoguriError, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native Agent terminal UI is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("the session Agent tab renders actual approved command output in read-only Ghostty, separate from the private User terminal", async () => {
   const fixture = await setupFixture({ toolCall: { name: "run_command", args: { command: "printf 'GENERATED_AGENT_CONSOLE\\n'", timeoutMs: 2000 } },

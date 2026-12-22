@@ -7,9 +7,10 @@ import { setupFixture, waitFor } from "../fixture.ts";
 import { initializeGeneratedRepository } from "../fixtures/git-project.ts";
 import { scriptReviewFixture } from "../fixtures/script-review.ts";
 import { openSettingsSection, waitForWorkspace, openProjectMenu } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Actual hidden desktop qualification is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const launch = (directory: string) => electron.launch({
   executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
   env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" },

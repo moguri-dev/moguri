@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { useEffect, useId, useRef, useState } from "react";
 import { githubItemIdentity, type GithubItem, type GithubRepository, type GithubResponse, type GithubScope, type GithubSourceBinding, type GithubWorkSource, type MoguriSdk } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
@@ -44,7 +45,7 @@ export function GitHubRepositoryPicker({ sdk, selected, choose, disabled }: {
     {page && <p className="fine-print" role="status">Signed in as {page.account}. {repositories.length} loaded. Public visibility alone does not establish an open-source license.</p>}
     {page?.nextPage && <button type="button" disabled={disabled || busy} onClick={() => void load(page.nextPage!)}>Load more repositories</button>}
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
-    <p className="fine-print">Uses the GitHub CLI account on this Mac, separate from Copilot and updates. No automatic sign-in. You can also enter a repository URL below.</p>
+    <p className="fine-print">Uses the GitHub CLI account on {host.thisComputer}, separate from Copilot and updates. No automatic sign-in. You can also enter a repository URL below.</p>
   </section>;
 }
 

@@ -5,9 +5,10 @@ import { join, resolve } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { openModelChoices, openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native desktop execution is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("local model setup is independent of Copilot and startup controls are inherited without rewriting sessions", async () => {
   const fixture = await setupFixture({ exposeModels: true, modelMetadata: { owned_by: "ds4.c", context_length: 32768 },
     usage: { prompt_tokens: 30, completion_tokens: 12, total_tokens: 42,

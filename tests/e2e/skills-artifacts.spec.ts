@@ -7,9 +7,10 @@ import { setupFixture, waitFor } from "../fixture.ts";
 import { waitForWorkspace } from "./navigation.ts";
 import { initializeGeneratedRepository } from "../fixtures/git-project.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON, words } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Actual hidden desktop qualification is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const screenshots = process.env.MOGURI_SKILLS_CAPTURES;
 
 test("Capabilities installs and toggles skills, lists toolsets and opens a project-free editable script request; Artifacts lists project outputs with their chat", async () => {
@@ -75,7 +76,7 @@ test("Capabilities installs and toggles skills, lists toolsets and opens a proje
     await library.getByRole("button", { name: /Builds and installers/ }).click();
     await expect(library.locator(".artifact-item")).toHaveCount(1);
     if (screenshots) await page.screenshot({ path: join(screenshots, "artifacts.png") });
-    await item.getByRole("button", { name: "Show in Finder", exact: true }).click();
+    await item.getByRole("button", { name: words.showInFileManager, exact: true }).click();
     await expect(library).toContainText(`Located ${join(projectPath, "dist", "Generated.dmg")}`);
 
     await resources.getByRole("button", { name: "Automations", exact: true }).click();
@@ -145,7 +146,7 @@ test("Artifacts never offers or performs Trash for files in a workspace folder's
     const library = page.getByRole("region", { name: "Artifacts library", exact: true });
     await library.getByRole("combobox", { name: "Artifacts project", exact: true }).selectOption(project.id);
     const item = library.locator(".artifact-item", { hasText: "Generated.dmg" });
-    await expect(item.getByRole("button", { name: "Show in Finder", exact: true })).toBeVisible();
+    await expect(item.getByRole("button", { name: words.showInFileManager, exact: true })).toBeVisible();
     await expect(item.getByRole("checkbox")).toHaveCount(0);
     await expect(item.getByRole("button", { name: "Move Generated.dmg to the Trash", exact: true })).toHaveCount(0);
     const path = join(await realpath(alpha), "dist", "Generated.dmg");

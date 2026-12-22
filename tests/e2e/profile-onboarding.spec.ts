@@ -4,9 +4,10 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { profileFixture } from "../fixtures/profiles.ts";
 import { waitFor } from "../fixture.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Profile UI execution is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const anthropicKey = "sk-ant-api03-generated-desktop-import-key";
 
 test("the sidebar profile creates a profile with a swatch or custom accent, opens its onboarding and imports reviewed keys, repositories and skills", async () => {

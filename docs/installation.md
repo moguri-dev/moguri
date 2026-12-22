@@ -3,10 +3,13 @@
 Moguri is a macOS beta for Apple silicon (arm64). Release builds are ad-hoc
 signed and **not notarized**: they are not Developer ID signed production
 releases. To build from source instead, see [development](development.md).
+Linux packages are built and started on every push but are not published yet;
+see [Linux](#linux).
 
 ## Requirements
 
-- A Mac with Apple silicon. There are no Intel or Linux release builds.
+- A Mac with Apple silicon. There are no Intel Mac builds. Linux is in
+  progress and has its own [requirements](#linux-requirements).
 - An account with a supported model provider, or a configured local model.
   See [providers](settings/providers.md).
 - Optional: the **Sandbox** environment installs the pinned SendBox runtime
@@ -73,6 +76,111 @@ recursively from this app only; it does not verify, sign or notarize it.
 Never use this for untrusted downloads or to bypass malware warnings, and do
 not disable Gatekeeper globally.
 
+## Linux
+
+Linux support is in progress
+([moguri-dev/moguri#161](https://github.com/moguri-dev/moguri/issues/161)).
+The desktop app has a Linux build: a `.deb` and an AppImage, for x64 and
+arm64, built, installed in a clean container and started on every push.
+
+**Releases do not carry Linux packages yet.** The released SDK that this app
+pins cannot run Local sessions on Linux, so a package built today opens its
+window and then stops with "Moguri could not start". Linux packages are
+attached to releases from the first version whose pinned SDK has the Linux
+Local runtime ([releasing](releasing.md#linux-packages)). Until then, build
+them yourself: see [development](development.md#linux).
+
+### Linux requirements
+
+- x64 or arm64 with glibc 2.28 or newer. Every push checks the `.deb` on Debian
+  12 and the AppImage on Ubuntu 24.04. The arm64 `.deb` was also checked by hand
+  on Ubuntu 22.04 and 24.04. Other distributions are not tested.
+- A desktop session with a D-Bus session bus and an **unlocked Secret Service
+  keyring**: GNOME Keyring, KWallet with its Secret Service interface, or
+  KeePassXC. Moguri keeps its data key and every credential there and has no
+  plain-text fallback. Without a keyring the app shows the service's reason
+  and does not start.
+- `git` and `rg` (ripgrep) for sessions, `xdg-utils` for opening links and
+  files, and `openssh-client` for the Remote environment.
+- For the terminal UI's copy action: `wl-clipboard` on Wayland, or `xclip` or
+  `xsel` on X11.
+- For the AppImage only: `fusermount3` (package `fuse3`), unprivileged user
+  namespaces (see [the sandbox note](#appimage-and-the-chromium-sandbox)) and
+  the shared libraries the `.deb` would install, among them GTK 3, NSS, ALSA
+  and `libatomic.so.1` for the bundled Node runtime. Minimal systems often
+  lack the last one: Debian and Ubuntu call the package `libatomic1`.
+
+The `.deb` depends on the libraries the app needs and on `xdg-utils`, and
+recommends the rest: `git`, `ripgrep`, a keyring, `libnotify4`, the tray
+library and `openssh-client`. It suggests the clipboard tools.
+
+### Install the .deb (Debian, Ubuntu)
+
+```sh
+sha256sum --check Moguri-<version>-linux-<arch>.SHA256SUMS --ignore-missing
+sudo apt install ./Moguri-<version>-linux-<arch>.deb
+```
+
+`<arch>` is `x64` or `arm64`. The package installs the app under
+`/opt/Moguri`, a menu entry and icons, and two commands: `moguri` (the CLI and
+terminal UI, run by the bundled Node runtime, so no system Node is needed) and
+`moguri-desktop` (the app). Remove it with `sudo apt remove moguri`.
+
+### Run the AppImage (other distributions)
+
+```sh
+sha256sum --check Moguri-<version>-linux-<arch>.SHA256SUMS --ignore-missing
+chmod +x Moguri-<version>-linux-<arch>.AppImage
+./Moguri-<version>-linux-<arch>.AppImage
+```
+
+The AppImage installs nothing: no menu entry and no `moguri` command. Run the
+bundled CLI and terminal UI through it instead:
+
+```sh
+./Moguri-<version>-linux-<arch>.AppImage moguri --version
+./Moguri-<version>-linux-<arch>.AppImage moguri tui
+```
+
+**Settings > General > Command line** refuses to install a launcher from an
+AppImage, because the files it would point to exist only while the AppImage
+is mounted.
+
+#### AppImage and the Chromium sandbox
+
+Moguri never turns the Chromium sandbox off. The `.deb` ships the sandbox
+helper setuid root, as Chromium packages do. An AppImage cannot, so it needs
+unprivileged user namespaces. Ubuntu 23.10 and newer restrict them with
+AppArmor: there the AppImage stops with a message that says so. Use the `.deb`
+on Ubuntu, or allow user namespaces for this boot with
+`sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` if you accept
+that for every program on the machine.
+
+### X11 and Wayland
+
+Moguri follows Electron's default: it runs natively on Wayland in a Wayland
+session and on X11 otherwise. To use XWayland instead, start it with
+`moguri-desktop --ozone-platform=x11`. The window uses the desktop's own frame
+and title bar, and the menu bar stays hidden until you press **Alt**.
+
+### What differs from macOS
+
+| Feature | On Linux |
+| --- | --- |
+| Local and Remote sessions | Need the SDK's Linux Local runtime, which no released SDK has yet. |
+| Sandbox environment | Unsupported. The Env picker shows the service's reason, and a Sandbox chat never runs as Local. |
+| Virtual disks | Unsupported; **Settings > Retention** says why. |
+| Stainless browser | Unsupported; **Settings > Stainless** shows the service's reason. |
+| Updates | The app does not update itself. **Settings > General** says how to update your package and links the releases page: install the newer `.deb`, or download the newer AppImage and delete the old one. |
+| Tray icon | Shown only on desktops with a system tray (GNOME needs an AppIndicator extension). Nothing depends on it. |
+| Shortcuts | **Ctrl** where macOS uses **Cmd**; menus, tooltips and help show the Linux keys. A global shortcut under Wayland needs the desktop's global shortcuts portal. |
+| Microphone | There is no system permission prompt; Moguri's own **Voice dictation** setting is the gate. The local speech runtimes are not qualified on Linux. |
+| Credentials | The Secret Service keyring instead of the macOS Keychain. |
+| State | `$XDG_STATE_HOME/moguri`, or `~/.local/state/moguri`, instead of `~/Library/Application Support/Moguri`. |
+
+Not tested yet: a real GNOME or KDE login, a real tray, a real microphone, and
+distributions other than Debian 12 and Ubuntu 24.04.
+
 ## First use
 
 1. Sign in to a provider. In the desktop app, open **Settings > Models >
@@ -94,6 +202,8 @@ The app bundles the `moguri` CLI and TUI, but does not add them to your PATH.
 Open the app and choose **Settings > General > Command line > Install
 `moguri` command**, then follow
 [the PATH instructions](setup.md#macos-command-line-installation).
+On Linux the `.deb` already provides `moguri`; see
+[Linux command line](setup.md#linux-command-line).
 
 ## Upgrade
 
@@ -120,6 +230,8 @@ cannot downgrade after running a newer version.
 
 Moguri stores its encrypted state in `~/Library/Application Support/Moguri`,
 or in `MOGURI_STATE_DIR` if you set it. Credentials live in the macOS Keychain.
+On Linux the state is in `$XDG_STATE_HOME/moguri` or `~/.local/state/moguri`,
+and credentials are in the Secret Service keyring.
 See [state, policy and diagnostics](setup.md#state-policy-and-diagnostics).
 
 ## Remove Moguri

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { MoguriSdk, UpdateInstallReview, UpdateProgress, UpdateStatus } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
+import { hostIs } from "./host.ts";
+import { linuxUpdateAdvice, RELEASES_URL } from "./host-platform.ts";
 import { SettingsHelp } from "./SettingsFields.tsx";
 
 const POLL_MS = 1500;
@@ -37,7 +39,32 @@ export function updateProgressText(progress: UpdateProgress): string {
  * Check for updates, then install the verified download and restart, as separate explicit steps (D85).
  * "Install update" re-verifies the staged download and shows what will change; "Restart to install" replaces the app.
  */
-export function UpdateActions({ sdk, disabled, prepareMaintenance, onBusy }: {
+export function UpdateActions(props: { sdk: MoguriSdk; disabled: boolean; prepareMaintenance: () => Promise<void>; onBusy?: (busy: boolean) => void }) {
+  return hostIs === "mac" ? <InPlaceUpdateActions {...props} /> : <PackageUpdateAdvice sdk={props.sdk} />;
+}
+
+/**
+ * Off macOS nothing replaces the app in place. This shows the version, the service's own reason and how this package
+ * is updated, with a link to the releases page. It never offers a check, a download or a restart.
+ */
+function PackageUpdateAdvice({ sdk }: { sdk: MoguriSdk }) {
+  const [status, setStatus] = useState<UpdateStatus | null>(null), [error, setError] = useState("");
+  useEffect(() => {
+    let current = true;
+    void sdk.application.updates.status().then((value) => { if (current) setStatus(value.update); })
+      .catch((failure: unknown) => { if (current) setError(failure instanceof Error ? failure.message : "Update status is unavailable."); });
+    return () => { current = false; };
+  }, [sdk]);
+  return <div className="update-actions" data-update-status="unsupported">
+    <p role="status">{status ? `Moguri ${status.currentVersion}.` : "Reading update status…"} {linuxUpdateAdvice(window.moguri.linuxPackage ?? "directory")}</p>
+    {status?.diagnostic && <p className="fine-print">{status.diagnostic}</p>}
+    <div className="button-row"><button type="button" aria-label="Open the releases page on GitHub"
+      onClick={() => void window.moguri.openExternal(RELEASES_URL).catch((failure: unknown) => setError(failure instanceof Error ? failure.message : "The releases page could not open."))}>Open the releases page</button></div>
+    {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
+  </div>;
+}
+
+function InPlaceUpdateActions({ sdk, disabled, prepareMaintenance, onBusy }: {
   sdk: MoguriSdk; disabled: boolean; prepareMaintenance: () => Promise<void>; onBusy?: (busy: boolean) => void;
 }) {
   const [status, setStatus] = useState<UpdateStatus | null>(null), [review, setReview] = useState<UpdateInstallReview | null>(null);

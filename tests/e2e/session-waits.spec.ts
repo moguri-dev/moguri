@@ -5,9 +5,10 @@ import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { GeneratedIntakeClock } from "../fixtures/intake-clock.ts";
 import { openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Hidden desktop execution is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("a chat's waits show their state, links and cancel in the chat and in Automations, and message times follow the clock setting", async () => {
   const clock = new GeneratedIntakeClock(new Date().toISOString()), run = "https://github.com/generated/project/actions/runs/42";
   let finished = false;

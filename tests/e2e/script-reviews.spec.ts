@@ -8,10 +8,11 @@ import { nativeConfiguration } from "../fixtures/native-target.ts";
 import { nativeMilestoneFixture } from "../fixtures/native-milestone-api.ts";
 import { waitFor } from "../fixture.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON, words } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const native = await nativeConfiguration(true);
-test.skip(process.platform !== "darwin", "Actual hidden desktop script review is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("unsafe findings require an explicit full-source user force and still cannot self-approve execution", async ({}, info) => {
   const fixture = await scriptReviewFixture({ unsafe: true });
   await fixture.send("Generated desktop unsafe script review."); await fixture.terminal();
@@ -126,7 +127,7 @@ test("the actual native desktop force discloses a model-free guest and still req
     await page.getByRole("navigation", { name: "Projects and sessions", exact: true }).getByRole("button", { name: f.session().title, exact: true }).click();
     const approval = page.getByRole("region", { name: "Tool approval", exact: true });
     await expect(approval).toContainText("approved SendBox boundary");
-    await expect(approval).not.toContainText("on your Mac");
+    await expect(approval).not.toContainText(`on ${words.yourComputer}`);
     await assertFileAbsent();
     await approval.getByRole("button", { name: "Approve this action", exact: true }).click();
     await expect.poll(() => f.service.controller.snapshot().scriptReviews.find((value) => value.id === review.id)?.nativeExecution?.resultDigest).toBeTruthy();

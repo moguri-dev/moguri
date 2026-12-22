@@ -4,9 +4,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { remoteMemoryFixture } from "../fixtures/remote-memory-service.ts";
 import { openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native Remote repository memory UI is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("desktop explicitly indexes and searches its captured SSH repository and shows actual index outcomes without a model", async () => {
   const f = await remoteMemoryFixture();

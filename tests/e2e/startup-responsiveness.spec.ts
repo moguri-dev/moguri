@@ -11,9 +11,10 @@ import { setupFixture, waitFor } from "../fixture.ts";
 import { generatedIssueRevisions, generatedResponsiveHistory } from "../fixtures/responsive-history.ts";
 import { assertOperationLatency, LATENCY_SAMPLES } from "../fixtures/latency-budgets.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON, localRuntime, LOCAL_RUNTIME_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Hidden desktop startup qualification is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const executablePath = () => process.env.MOGURI_TEST_APP ?? require("electron");
 const args = () => process.env.MOGURI_TEST_APP ? [] : ["."];
 
@@ -135,6 +136,7 @@ test("issue-heavy authenticated startup and visible new-chat acknowledgement sta
 });
 
 test("ordinary first Send acknowledges and renders the exact unsaved prompt within budget with mixed retained history", async () => {
+  test.skip(!localRuntime, LOCAL_RUNTIME_REASON);
   test.setTimeout(ciTime(60_000));
   const f = await setupFixture({ responseMode: "text" }), stateDir = join(f.directory, "state"), projectId = f.session().projectId;
   await f.service.close();

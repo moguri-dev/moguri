@@ -6,9 +6,10 @@ import sharp from "sharp";
 import { MoguriError, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { assertOperationLatency, LATENCY_SAMPLES } from "../fixtures/latency-budgets.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Background attachments are qualified in hidden macOS Electron.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
   env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
 
@@ -101,6 +102,8 @@ test("a queued prompt's editor attaches in the background and saves the result w
     expect(fixture.session().queue[0]!.attachments).toHaveLength(0);
     await page.getByRole("button", { name: "Save queued message 1", exact: true }).click();
     await waitFor(() => fixture.session().queue[0]!.attachments.length === 1);
+    // Closing saves an open edit first, so an editor that has not seen its own save yet would conflict with it and keep the window open.
+    await expect(page.locator(".queued-prompt-editor")).toHaveCount(0);
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });
 

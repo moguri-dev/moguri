@@ -5,11 +5,12 @@ import { kanbanPreferences, MoguriSdk } from "@moguri-dev/sdk";
 import { reviewNativeTools, setupFixture, waitFor } from "../fixture.ts";
 import { githubBoardFixture } from "../fixtures/github-board.ts";
 import { openSettingsSection, showKanban } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: process.env.MOGURI_TEST_APP ? [] : ["."], env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
-test.skip(process.platform !== "darwin", "Generated alert interaction uses hidden Electron.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 async function savedSession(page: Page) {
   await expect(page.getByRole("textbox", { name: "Prompt", exact: true })).toBeVisible();
   await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();

@@ -1,9 +1,10 @@
+import { host } from "./host.ts";
 import { DEFAULT_GIT_PUSH_METHOD, GitPushMethodSchema, parse, type GitPushMethod } from "@moguri-dev/sdk";
 
 const labels: Record<GitPushMethod, string> = { ssh: "Git over SSH", https: "Git over HTTPS", gh: "GitHub CLI (gh)" };
 const needs: Record<GitPushMethod, string> = {
-  ssh: "Uses the SSH keys Git already uses on this Mac.",
-  https: "Uses the credential helper Git already uses on this Mac.",
+  ssh: `Uses the SSH keys Git already uses on ${host.thisComputer}.`,
+  https: `Uses the credential helper Git already uses on ${host.thisComputer}.`,
   gh: "Pushes over HTTPS with the account you signed in to with gh.",
 };
 

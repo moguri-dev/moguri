@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { createContext, useContext, useEffect, useMemo, useState, type ComponentProps } from "react";
 import { createPortal } from "react-dom";
 import { mediaBlob, workspaceMediaPath } from "./workspace-media.ts";
@@ -34,7 +35,7 @@ function RichLink({ href, children }: ComponentProps<"a"> & ExtraProps) {
   if (settingsLink && openSettingsLink && href) return <a href={href} className="settings-link" title={`Opens Settings: ${settingsLinkTitle(settingsLink)}`}
     onClick={(event) => { event.preventDefault(); openSettingsLink(href); }}>{children}</a>;
   const open = (event: { preventDefault(): void; metaKey: boolean; ctrlKey: boolean }, external: boolean) => { event.preventDefault(); if (href) openLink(href, external || event.metaKey || event.ctrlKey); };
-  return <a href={href} title={href ? `${href}\nClick opens it in Moguri's browser; Cmd/Ctrl+click opens your default browser.` : undefined}
+  return <a href={href} title={href ? `${href}\nClick opens it in Moguri's browser; ${host.primaryKey}+click opens your default browser.` : undefined}
     onClick={(event) => open(event, false)} onAuxClick={(event) => { if (event.button === 1) open(event, true); }}>{children}</a>;
 }
 function CodeBlock({ node, children, ...props }: ComponentProps<"pre"> & ExtraProps) {

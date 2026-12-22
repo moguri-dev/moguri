@@ -4,9 +4,10 @@ import { join } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { startService } from "@moguri-dev/sdk/testing";
 import { setupFixture } from "../fixture.ts";
+import { desktopHost, DESKTOP_HOST_REASON, localRuntime, LOCAL_RUNTIME_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Hidden desktop execution is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const launch = (stateDir: string) => electron.launch({ executablePath: require("electron"), args: ["."], env: { ...process.env, MOGURI_STATE_DIR: stateDir, MOGURI_TEST_WINDOW: "hidden" } });
 
 test("closing the window saves an unsaved draft and an open queued-prompt edit first, then closes without asking", async () => {
@@ -75,6 +76,7 @@ test("reloading with an unsaved draft saves it and reloads instead of closing th
 });
 
 test("after a quit, the restart prompt continues interrupted chats and can stop asking", async () => {
+  test.skip(!localRuntime, LOCAL_RUNTIME_REASON);
   const fixture = await setupFixture({ responseMode: "text", maxOutputTokens: 128 }), stateDir = join(fixture.directory, "state");
   await fixture.configure();
   let app = await launch(stateDir), service: Awaited<ReturnType<typeof startService>> | undefined;

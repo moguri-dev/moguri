@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { envLabel, sessionTitle, type Attachment, type AttachmentAccess, type AttachmentTrigger, type ContextPreview, type MoguriSdk, type Project, type Session, type Snapshot } from "@moguri-dev/sdk";
 import { Icon } from "./Icon.tsx";
@@ -45,7 +46,7 @@ export function AttachmentMenu({ sdk, session, project, snapshot, run, attach, c
       <label className="setting-field">Issue, pull request or file<input aria-label="GitHub attachment reference" autoFocus value={url} onChange={(event) => setUrl(event.target.value)} placeholder={project ? "#137 or &owner/repo/README.md" : "owner/repo#137 or &owner/repo/README.md"} /></label>
       <label className="setting-field">Access<select aria-label="GitHub attachment access" value={access} onChange={(event) => setAccess(event.target.value === "gh-cli" ? "gh-cli" : event.target.value === "public" ? "public" : "auto")}><option value="auto">GitHub CLI, or public access</option><option value="public">Public GitHub</option><option value="gh-cli">My GitHub CLI account</option></select></label>
       <button type="button" disabled={!url} onClick={() => previewGithub()}>Preview reference</button>
-      <p>Read-only snapshot. Access uses this Mac's chosen GitHub CLI account or the public API, never an SSH host's account.</p>
+      <p>Read-only snapshot. Access uses {host.thisComputer}'s chosen GitHub CLI account or the public API, never an SSH host's account.</p>
     </>}
     {page === "session" && <>
       <label className="setting-field">Find session<input aria-label="Find context session" autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Session name or exact ID" /></label>

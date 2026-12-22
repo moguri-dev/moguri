@@ -5,9 +5,10 @@ import { join, resolve } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { automaticHome, homeCommand, setupFixture, waitFor } from "../fixture.ts";
 import { existsSync } from "node:fs";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Home-backed native chat execution is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("an ordinary project-free desktop chat shows only chat panels and runs an approved command in its separate Agent terminal", async () => {
   const fixture = await setupFixture({ toolCall: { name: "run_command", args: { command: "pwd", timeoutMs: 2000 } } });

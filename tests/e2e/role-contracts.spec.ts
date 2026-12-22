@@ -4,9 +4,10 @@ import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { roleContractFixture } from "../fixtures/role-contract-api.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Owned role contract inspection is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("desktop inspects original selected-context contracts as data, never quality, permission or model acceptance", async () => {
   const f = await roleContractFixture(), created = await f.run(); await f.settled(created.id);

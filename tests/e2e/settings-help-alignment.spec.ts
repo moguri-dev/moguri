@@ -6,9 +6,10 @@ import { setupFixture } from "../fixture.ts";
 import { githubApplicationFixture } from "../github-workflows-fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
 import { settingsRailEntries } from "../../apps/desktop/src/settings-catalog.ts";
+import { desktopHost, DESKTOP_HOST_REASON, macOnly } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Settings geometry uses generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const aligned = async (target: Locator, info: Locator) => {
   await target.scrollIntoViewIfNeeded();
   const subject = await target.boundingBox(), explanation = await info.boundingBox();
@@ -34,7 +35,8 @@ test("application, command-line and wrapped toggle explanations stay aligned wit
     const updateHelp = application.locator(".settings-help-row").filter({ has: page.getByRole("switch", { name: "Check for and download updates automatically", exact: true }) }).getByRole("button", { name: "More about this setting", exact: true });
     const background = application.getByRole("switch", { name: "Keep agents running when the last window closes", exact: true });
     const backgroundHelp = application.locator(".settings-help-row").filter({ has: page.getByRole("switch", { name: "Keep agents running when the last window closes", exact: true }) }).getByRole("button", { name: "More about this setting", exact: true });
-    await expect(update).toBeEnabled();
+    // Only the macOS app updates itself; elsewhere the switch is off and says why.
+    await expect(update).toBeEnabled({ enabled: !macOnly });
     await page.locator(".settings-content").getByRole("heading", { name: "General", exact: true }).scrollIntoViewIfNeeded();
     await mkdir(".moguri/artifacts", { recursive: true });
     await page.screenshot({ path: process.env.MOGURI_HELP_ALIGNMENT_SCREENSHOT ?? ".moguri/artifacts/settings-info-after.png" });

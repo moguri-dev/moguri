@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { Fragment, type ReactNode } from "react";
 import { describeActivityCall, isRepositoryCreationCall, playwrightBrowserNote, type Snapshot, type ToolCall } from "@moguri-dev/sdk";
 
@@ -28,8 +29,8 @@ export function ApprovalCall({ call, snapshot, boundary }: { call: ToolCall; sna
 export function approvalBoundary(call: ToolCall, env: string): string | null {
   if (isRepositoryCreationCall(call)) return `Creates a new ${call.arguments.visibility === "public" ? "PUBLIC repository, visible to everyone," : "private repository"} on GitHub with your GitHub CLI account. Moguri then sets up its folder, adds it as a project and moves this chat under it. Nothing is committed or pushed.`;
   if (call.name === "run_script") return env === "Sandbox" ? "Executes the exact reviewed bytes inside the approved SendBox boundary, not the Local source checkout. The agent's assessment is not permission or a safety guarantee." :
-    "Executes the exact reviewed script on your Mac without sandbox isolation. The agent's assessment is not permission or a safety guarantee.";
-  if (call.name === "run_command") return env === "Remote" ? "Runs on the configured SSH host, not inside SendBox." : env === "Sandbox" ? "Runs inside the approved SendBox boundary." : "Runs on your Mac without sandbox isolation.";
+    `Executes the exact reviewed script on ${host.yourComputer} without sandbox isolation. The agent's assessment is not permission or a safety guarantee.`;
+  if (call.name === "run_command") return env === "Remote" ? "Runs on the configured SSH host, not inside SendBox." : env === "Sandbox" ? "Runs inside the approved SendBox boundary." : `Runs on ${host.yourComputer} without sandbox isolation.`;
   if (call.name === "mcp_gateway") return "May access host code or external services through the configured MCP. Check the exact server, tool and arguments.";
   if (call.name === "run_subagent") return "Sends the approved context to a separate, tool-less model call.";
   if (call.name.startsWith("propose_")) return "Creates a pending proposal; it isn't applied or enabled.";

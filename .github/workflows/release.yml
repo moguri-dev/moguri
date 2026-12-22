@@ -40,3 +40,51 @@ jobs:
         run: npm audit --audit-level=moderate
       - name: Verify and publish the draft release
         run: node scripts/release/publish.mjs --tag "$TAG" --dir "$RUNNER_TEMP/release-assets"
+
+  # Linux packages for a release made with scripts/release.sh (part of moguri-dev/moguri#161). A Mac cannot build them, so
+  # they are built here from the tagged commit. linux-assets is skipped while linux reports local-runtime=false: set
+  # LINUX_LOCAL_SDK in scripts/linux-support.mjs in the change that bumps the @moguri-dev/sdk pin to turn publishing on.
+  linux:
+    name: Linux packages
+    uses: ./.github/workflows/linux-package.yml
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+      attestations: write
+    with:
+      attest: true
+
+  linux-assets:
+    name: Attach Linux packages
+    needs: [verify-and-publish, linux]
+    if: needs.linux.outputs.local-runtime == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      packages: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          registry-url: https://npm.pkg.github.com
+          scope: "@moguri-dev"
+      # Only the release helpers' own dependencies; package scripts never run here.
+      - run: npm ci --ignore-scripts --no-fund --no-progress
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: linux-packages-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/linux-assets
+      - name: Verify the packages and attach them to the published release
+        run: node scripts/release/linux-assets.mjs attach --tag "$TAG" --dir "$RUNNER_TEMP/linux-assets"

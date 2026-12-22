@@ -8,10 +8,11 @@ import { startService } from "@moguri-dev/sdk/testing";
 import { reviewNativeTools, setupFixture, waitFor } from "../fixture.ts";
 import { dependencyArchive, dependencyProject } from "../fixtures/dependencies.ts";
 import { existsSync } from "node:fs";
+import { desktopHost, DESKTOP_HOST_REASON, words } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const artifacts = resolve(".moguri/artifacts");
-test.skip(process.platform !== "darwin", "Initial desktop checkpoint is validated on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const launchFixtureApp = (stateDir: string) => electron.launch({
   executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: process.env.MOGURI_TEST_APP ? [] : ["."],
@@ -69,7 +70,7 @@ test("local Kanban, read-only merge/Linear integration and the managed dependenc
     await expect(page.locator(".settings-toolbar").getByRole("status")).toHaveText("Saved");
     await openSettingsSection(page, "Linear");
     await page.getByLabel("Linear personal API key", { exact: true }).fill("generated-linear-ui-key");
-    await page.getByRole("button", { name: "Store Linear key in keychain", exact: true }).click();
+    await page.getByRole("button", { name: `Store Linear key in ${words.keychain}`, exact: true }).click();
     await expect(page.getByLabel("Linear personal API key", { exact: true })).toHaveValue("");
     await expect(page.locator(".settings-toolbar").getByRole("status")).toHaveText("Saved");
     await page.getByRole("button", { name: "Back to session", exact: true }).click();

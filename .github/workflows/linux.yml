@@ -1,0 +1,75 @@
+name: Linux desktop
+# Part of moguri-dev/moguri#161. The desktop end-to-end suite under Xvfb and the Linux packages, on every push.
+# Kept apart from ci.yml so the macOS jobs there stay as they are. See docs/development.md.
+on:
+  push:
+    # The same branches and paths as CI.
+    branches: ["**", "!release/**"]
+    paths-ignore: ["**.md"]
+permissions: {}
+concurrency:
+  group: linux-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || 'latest' }}
+  cancel-in-progress: true
+jobs:
+  e2e:
+    name: End-to-end (ubuntu-latest, shard ${{ matrix.shard }} of 4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      # The same harness scaling and latency reporting as the macOS suite in ci.yml.
+      MOGURI_TEST_TIME_SCALE: "4"
+      MOGURI_SKIP_LATENCY_BUDGETS: "1"
+      MOGURI_TEST_WINDOW: hidden
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+          # @moguri-dev/sdk is public on GitHub Packages, which still needs a token; the workflow token can read public packages.
+          registry-url: https://npm.pkg.github.com
+          scope: "@moguri-dev"
+      - name: Install a display server, a keyring, ripgrep and the SSH server the Remote fixtures start
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb dbus-x11 gnome-keyring ripgrep openssh-server
+      - run: npm ci --no-fund --no-progress
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm run build
+      - run: npm exec -- playwright install --with-deps chromium
+      # Each shard has its own display, D-Bus session and unlocked keyring, as a desktop login has. The keyring is new
+      # and empty, and its password is generated here and never leaves this step.
+      - name: Run the hidden Electron suite under Xvfb
+        run: |
+          dbus-run-session -- bash -c '
+            set -euo pipefail
+            head -c 32 /dev/urandom | base64 | tr -d "\n" | gnome-keyring-daemon --unlock --components=secrets > /dev/null
+            xvfb-run -a --server-args="-screen 0 1920x1200x24" npm run test:e2e -- --shard=${{ matrix.shard }}/4
+          '
+        env:
+          # Prints each app's stderr (close refusals, browser-host reports) so runner-only failures can be diagnosed.
+          DEBUG: pw:browser
+      - if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: generated-test-evidence-linux-e2e-${{ matrix.shard }}
+          path: |
+            test-results/
+            .moguri/artifacts/
+          if-no-files-found: ignore
+  packages:
+    name: Packages
+    uses: ./.github/workflows/linux-package.yml
+    permissions:
+      contents: read
+      packages: read

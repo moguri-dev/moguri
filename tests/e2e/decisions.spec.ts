@@ -3,9 +3,10 @@ import { _electron as electron, expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { generatedAdvice, setupDecisions } from "../fixtures/decisions-api.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Actual bounded Local decision worker is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("desktop enables unattended Local Max and inspects its actual provider-attributed technical answer independently of the solver", async () => {
   const f = await setupDecisions({ delegated: false, advice: { replyText: JSON.stringify({ answers: { action: {
     type: "choice", choice: "option1", confidence: 0.98, probabilities: { option0: 0.01, option1: 0.98, askUser: 0.01 },

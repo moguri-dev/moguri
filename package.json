@@ -22,7 +22,8 @@
     "desktop": "node scripts/launch.mjs desktop",
     "service": "node scripts/launch.mjs service",
     "cli": "node dist/cli.mjs",
-    "package:mac": "npm run build && node scripts/package.mjs"
+    "package:mac": "npm run build && node scripts/package.mjs",
+    "package:linux": "npm run build && node scripts/package-linux.mjs"
   },
   "dependencies": {
     "@moguri-dev/sdk": "0.35.1",

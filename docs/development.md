@@ -8,7 +8,9 @@ rules.
 ## Toolchain
 
 - macOS on Apple silicon runs the full suite, the desktop app and packaging.
-  Linux runs the portable foundation only; it is not release qualification.
+  Linux (x64 or arm64) runs typecheck, build, the Node suite, the desktop
+  end-to-end suite under Xvfb and its own packaging; see [Linux](#linux).
+  Windows is not supported.
 - Node.js 26, pinned in [`.node-version`](../.node-version). `package.json`
   enforces it with `engine-strict`.
 - npm (bundled with Node). Dependencies are pinned exactly (`save-exact`).
@@ -42,6 +44,64 @@ npm run desktop                                    # desktop app, same service a
 private directory; use a separate one for development. The service writes
 diagnostics to `service.log` in that directory; see
 [state, policy and diagnostics](setup.md#state-policy-and-diagnostics).
+
+### Linux
+
+Linux desktop support is in progress
+([moguri-dev/moguri#161](https://github.com/moguri-dev/moguri/issues/161)).
+On Debian or Ubuntu, a development machine needs, besides the toolchain above:
+
+```sh
+sudo apt install xvfb dbus-x11 gnome-keyring ripgrep openssh-server squashfs-tools
+npm exec -- playwright install --with-deps chromium   # also installs the libraries Electron needs
+```
+
+The end-to-end suite needs a display, a D-Bus session and an unlocked keyring.
+On a desktop login you have all three. Headless, in a container or over SSH,
+create them for the run; the keyring is new and its password is thrown away:
+
+```sh
+dbus-run-session -- bash -c '
+  head -c 32 /dev/urandom | base64 | gnome-keyring-daemon --unlock --components=secrets > /dev/null
+  xvfb-run -a --server-args="-screen 0 1920x1200x24" npm run test:e2e
+'
+```
+
+An X11 or Wayland window that was never shown does not paint, so
+`MOGURI_TEST_WINDOW=hidden` keeps the window out of the way only on macOS; on
+Linux the test window is shown, which is why the suite runs under Xvfb.
+
+**One switch gates everything that needs the SDK's Linux Local runtime:**
+`LINUX_LOCAL_SDK` in [`scripts/linux-support.mjs`](../scripts/linux-support.mjs).
+It is `null` while no released `@moguri-dev/sdk` runs Local sessions on Linux.
+While it is `null`, on Linux:
+
+- end-to-end tests that start a Local session are skipped with that reason
+  (`localRuntime` in `tests/fixtures/desktop-host.ts`);
+- spec files that attach documents run in a Playwright process of their own
+  (`tests/fixtures/document-process.ts`). The released SDK counts part of the
+  service's own memory as the document parser's on Linux, and refuses the
+  document once that passes 384 MiB;
+- `scripts/verify-linux-package.mjs` checks the window, the sandbox and the
+  bundled `moguri` command, but not that the service connects;
+- releases build the Linux packages and do not attach them.
+
+To turn all of it on, set `LINUX_LOCAL_SDK` to the first SDK version with the
+Linux runtime in the same change that bumps the `@moguri-dev/sdk` pin. Nothing
+else changes: no workflow edit and no test edit. `node scripts/linux-support.mjs`
+prints the current answer. To try an unreleased SDK, install its tarball
+without saving it (`npm install --no-save /path/to/moguri-dev-sdk-<version>.tgz`),
+rebuild, and set `MOGURI_LINUX_LOCAL_RUNTIME=1` for that shell. Never commit a
+`file:` dependency, a tarball or a changed pin; CI and releases never set the
+variable.
+
+Features that have no Linux port show the service's reason instead of hiding
+or pretending: Sandbox, virtual disks, Stainless and in-app updates. Their
+macOS specs are skipped on Linux by name (`MAC_ONLY_REASON`), and
+`tests/e2e/linux-host.spec.ts` checks what Linux shows instead. Host-specific
+words, keys and window chrome come from `apps/desktop/src/host-platform.ts`;
+do not write "Mac", "menu bar", "Finder", "Keychain" or the Cmd glyph into
+the renderer directly.
 
 ## Code layout
 
@@ -126,6 +186,16 @@ budget checks in a spec follow the same switch through
 log includes each hidden app's stderr, such as a refused close or a browser
 host report, for failures that only happen on the runner.
 
+[`linux.yml`](../.github/workflows/linux.yml) runs on the same pushes. It runs
+the desktop end-to-end suite on `ubuntu-latest` in four shards, each with its
+own Xvfb display, D-Bus session and unlocked keyring, with the same time
+scaling as the macOS suite. It also calls
+[`linux-package.yml`](../.github/workflows/linux-package.yml), which builds the
+`.deb` and the AppImage on `ubuntu-latest` (x64) and `ubuntu-24.04-arm`
+(arm64), installs the `.deb` in a clean Debian 12 container and runs the
+AppImage in a clean Ubuntu 24.04 container, and starts each one. It publishes
+nothing.
+
 The tag-triggered
 [`release.yml`](../.github/workflows/release.yml) verifies and publishes
 releases; see [releasing](releasing.md).
@@ -137,6 +207,19 @@ integrity manifest under `release/`. `npm run verify:update` checks the ZIP
 through the production updater and the DMG layout without launching the app.
 Packaging requires `LICENSE.md` and the generated third-party notices in the
 app bundle; see [third-party components](third-party.md).
+
+`npm run package:linux` builds the Linux packages for the architecture it
+runs on, on Linux only: `release/Moguri-<version>-linux-<arch>.deb`, the
+`.AppImage` and a `.SHA256SUMS` file. It needs `dpkg-deb` and `mksquashfs`
+(`squashfs-tools`), and downloads the AppImage runtime, pinned by release and
+SHA-256 in `scripts/linux-package-files.mjs`; pass
+`--appimage-runtime <file>` to `scripts/package-linux.mjs` to use a copy you
+already have, or `--formats deb` to skip the AppImage. The packages are not
+signed. `node scripts/verify-linux-package.mjs --format deb` (or `appimage`)
+installs the package in a clean container with Docker, starts it under Xvfb
+with a D-Bus session and a new keyring, and checks the window, that the
+Chromium sandbox is on and that the bundled `moguri --version` answers.
+`scripts/package.mjs` and the macOS packages are unchanged.
 
 ## Documentation
 

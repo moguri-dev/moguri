@@ -5,9 +5,10 @@ import { join, resolve } from "node:path";
 import { routedFixture } from "../fixtures/single-routing.ts";
 import { defaultSingleKupoSettings } from "@moguri-dev/sdk";
 import { expandModelGroups, openModelChoices } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "The native desktop worker is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("desktop explicitly approves Single policy, labels its real roles and blocks unqualified controls", async () => {
   const fixture = await routedFixture({ configured: false });
   await fixture.sdk.routing.configure(defaultSingleKupoSettings(), fixture.sdk.settings.get()!.revision);

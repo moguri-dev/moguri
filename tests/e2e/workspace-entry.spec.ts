@@ -7,6 +7,7 @@ import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { cloneRepositoryFixture } from "../fixtures/clone-repository.ts";
 import { openModelChoices, waitForWorkspace, openProjectMenu } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({
@@ -19,7 +20,7 @@ const close = async (app: ElectronApplication) => {
   } });
   await app.close();
 };
-test.skip(process.platform !== "darwin", "Native desktop console execution is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("one Start chooser creates project-free chats, project sessions, imported folders and explicit real clones", async () => {
   const fixture = await setupFixture(), source = await cloneRepositoryFixture(), app = await launch(fixture.directory);

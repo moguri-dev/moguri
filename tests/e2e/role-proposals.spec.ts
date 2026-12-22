@@ -4,9 +4,10 @@ import { createRequire } from "node:module";
 import { mkdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { roleProposalFixture } from "../fixtures/role-proposal-api.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native role proposals are qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("desktop loads exact final-role provenance without overwriting a summary and separately reviews staging and source application", async () => {
   const f = await roleProposalFixture(), index = await readFile(join(f.project, ".git/index"));

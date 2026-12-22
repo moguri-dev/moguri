@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { Alert } from "./Alert.tsx";
 import { useEffect, useState } from "react";
 import { DEFAULT_STALE_WORKTREE_DAYS, DEFAULT_VIDEO_FPS, DEFAULT_VIDEO_MAX_FRAMES, REPOSITORY_WORKTREES, type UserSettings } from "@moguri-dev/sdk";
@@ -65,7 +66,7 @@ export function VideoSettings({ value, disabled, commit }: { value: Video | unde
   const fps = value?.fps ?? DEFAULT_VIDEO_FPS, maxFrames = value?.maxFrames ?? DEFAULT_VIDEO_MAX_FRAMES;
   return <>
     <SettingsHelp label="More about this setting" target={<h2>Video attachments</h2>}>An attached video reaches every model as sampled frames, laid out on contact sheets,
-      plus a transcript of its audio. Needs ffmpeg on this Mac.</SettingsHelp>
+      plus a transcript of its audio. Needs ffmpeg on {host.thisComputer}.</SettingsHelp>
     <label className="setting-field">Frames sampled per second
       <SettingsCommitInput type="number" min={0.1} max={30} step={0.1} aria-label="Frames sampled per second of video" defaultValue={fps} key={`fps-${fps}`} disabled={disabled}
         onCommit={(text) => { const parsed = bounded(text, 0.1, 30, false); if (parsed === null) setError("Enter a rate from 0.1 to 30 frames per second."); else change({ fps: parsed === DEFAULT_VIDEO_FPS ? undefined : parsed }); }} /></label>
@@ -75,7 +76,7 @@ export function VideoSettings({ value, disabled, commit }: { value: Video | unde
     <p className="fine-print">A longer video is sampled more sparsely so it never exceeds this many frames.</p>
     <label className="check-setting"><SettingsInput type="checkbox" checked={value?.transcribeAudio !== false} disabled={disabled}
       onChange={(event) => change({ transcribeAudio: event.target.checked ? undefined : false })} />Transcribe the video's audio</label>
-    <p className="fine-print">Uses the voice dictation model on this Mac. The audio is never sent to the chat model.</p>
+    <p className="fine-print">Uses the voice dictation model on {host.thisComputer}. The audio is never sent to the chat model.</p>
     {error && <Alert as="p" role="alert" className="inline-error">{error}</Alert>}
   </>;
 }

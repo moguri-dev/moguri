@@ -1,3 +1,4 @@
+import { host, hostIs } from "./host.ts";
 import { useEffect, useRef, useState } from "react";
 import { defaultStainlessSettings, stainlessSummary, type MoguriSdk, type Session, type StainlessSettings, type StainlessStatus } from "@moguri-dev/sdk";
 import { IntegrationTitle } from "./IntegrationLogo.tsx";
@@ -36,16 +37,17 @@ export function StainlessSettingsPanel({ sdk, revision, settings, saving, save }
     catch (failure) { if (current === generation.current) setError(failure instanceof Error ? failure.message : "The compatibility check did not finish."); }
     finally { setChecking(false); }
   };
-  const installation = status?.installation;
+  const installation = status?.installation, unsupported = Boolean(status && !status.supported);
   return <>
     <SettingsHelp label="More about this setting" target={<h2><IntegrationTitle id="stainless">Stainless</IntegrationTitle></h2>}>Use your installed Stainless browser for previews and agent browser automation. Opening a preview hands one URL to Stainless; agents get a new headless Stainless with a throwaway profile, never your profiles, windows or cookies. While on, every agent browser automation runs in Stainless instead of another Chromium, and stops before launching if Stainless isn't ready. Off by default.</SettingsHelp>
-    <label className="check-setting"><SettingsInput type="checkbox" checked={committed.enabled} disabled={saving} onChange={(event) => void save({ ...committed, enabled: event.target.checked })} />Use Stainless</label>
+    {unsupported && <Alert as="p" tone="warning" className="settings-warning">Stainless is unsupported on {host.thisComputer}. {status?.diagnostic} Previews and agent browsing use Moguri's built-in browser.</Alert>}
+    <label className="check-setting"><SettingsInput type="checkbox" checked={committed.enabled} disabled={saving || unsupported} onChange={(event) => void save({ ...committed, enabled: event.target.checked })} />Use Stainless</label>
     <form className="branch-prefix-form" onSubmit={(event) => { event.preventDefault(); if (pathDirty) void save({ ...committed, appPath: appPath.trim() || null }); }}>
-      <label className="setting-field">Stainless app location<SettingsInput aria-label="Stainless app location" value={appPath} placeholder="/Applications/Stainless.app" spellCheck={false}
+      <label className="setting-field">Stainless app location<SettingsInput aria-label="Stainless app location" value={appPath} placeholder={hostIs === "mac" ? "/Applications/Stainless.app" : ""} disabled={unsupported} spellCheck={false}
         onChange={(event) => setAppPath(event.target.value)} /></label>
       <button type="submit" className="primary" aria-label="Save Stainless app location" disabled={saving || !pathDirty}>Save</button>
     </form>
-    <p className="fine-print">Leave empty to look in /Applications, then ~/Applications. A saved location is used exactly; nothing else is searched.</p>
+    {hostIs === "mac" && <p className="fine-print">Leave empty to look in /Applications, then ~/Applications. A saved location is used exactly; nothing else is searched.</p>}
     <p role="status" aria-label="Stainless status">{status ? stainlessSummary(status) : "Reading Stainless status..."}</p>
     {installation && <dl className="facts">
       <dt>Version</dt><dd>{installation.version ?? "Not declared"}{installation.build !== null ? ` (build ${installation.build})` : ""}{installation.channel ? `, ${installation.channel}` : ""}</dd>
@@ -57,7 +59,7 @@ export function StainlessSettingsPanel({ sdk, revision, settings, saving, save }
     {status?.check?.diagnostic && <Alert as="p" tone="warning" className="settings-warning">{status.check.diagnostic}</Alert>}
     {status?.availability === "missing" && status.supported && <button type="button" onClick={() => void window.moguri.openExternal(RELEASES).catch((failure: unknown) => setError(failure instanceof Error ? failure.message : "The download page could not open."))}>Get Stainless</button>}
     <button type="button" disabled={saving || checking || !committed.enabled || status?.availability !== "found"} onClick={() => void check()}>{checking ? "Checking..." : "Check compatibility"}</button>
-    <p className="fine-print">The check starts a hidden Stainless with a throwaway profile, loads a generated page on this Mac and closes it. Nothing is sent to a model.</p>
+    <p className="fine-print">The check starts a hidden Stainless with a throwaway profile, loads a generated page on {host.thisComputer} and closes it. Nothing is sent to a model.</p>
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
   </>;
 }

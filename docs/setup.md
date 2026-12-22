@@ -4896,6 +4896,25 @@ exits with code 127 and recovery instructions. If you deleted the app, reinstall
 it before using the native removal action. A copy under `/Volumes`, a
 translocated app or an unpackaged development client cannot install the command.
 
+## Linux command line
+
+The Linux packages bundle the same CLI, TUI and pinned Node runtime
+([installation](installation.md#linux)). How `moguri` reaches your PATH
+depends on the package:
+
+- **.deb:** the package installs `/usr/bin/moguri`. **Settings > General >
+  Command line** reports it as already installed and offers nothing to
+  install or remove; `sudo apt remove moguri` removes it with the app.
+- **AppImage:** nothing is installed. Run
+  `./Moguri-<version>-linux-<arch>.AppImage moguri ...`. The settings action
+  refuses, because an AppImage's files exist only while it is mounted.
+- **An unpacked folder** (for example a build from `npm run package:linux`
+  before it is packed): **Install `moguri` command** creates the same managed
+  launcher as on macOS at `~/.local/bin/moguri`, under the same rules. It
+  never edits a shell startup file. When `~/.local/bin` is not on your PATH
+  the action says so and shows the line to add to `~/.bashrc`, or to your
+  shell's own startup file.
+
 ### Manual zsh workaround for older builds
 
 For an older build without the native installer, this is a **manual workaround,

@@ -8,9 +8,10 @@ import { candidateApiFixture } from "../fixtures/candidate-api.ts";
 import { PROTOCOL_VERSION, type CandidateTransportRecord } from "@moguri-dev/sdk";
 import { digest } from "@moguri-dev/sdk/testing";
 import { startService } from "@moguri-dev/sdk/testing";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native candidate clients are qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("recovered partial peer status cannot masquerade as an acknowledged terminal frame", async () => {
   const f = await candidateApiFixture(), id = randomUUID(), hash = "a".repeat(64), resultDigest = f.service.store.putBlob("Generated retained partial result.");
