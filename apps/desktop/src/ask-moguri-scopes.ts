@@ -1,7 +1,7 @@
 import {
   BoardConfigSchema, SettingsSchema, ProjectSettingsSchema, defaultBoard, defaultProjectConfiguration, githubSyncSettings, kanbanPreferences,
   type BoardConfig, type BudgetLimit, type KupoDecisionModel, type ModelCatalogueEntry, type OtlpInput, type PhoneGatewaySettings, type Project, type ProjectSettings,
-  type Snapshot, type UserSettings, type WebAllowance, type WorkspaceFolder,
+  type DependencyRegistryConfig, type DependencyRegistryPreview, type RepositoryTrustPreview, type Snapshot, type UserSettings, type WebAllowance, type WorkspaceFolder,
 } from "@moguri-dev/sdk";
 import type { TSchema } from "typebox";
 import { SettingProblem, same, saved, schemaReason, type AskContext, type SettingScope } from "./ask-moguri-setting.ts";
@@ -203,6 +203,36 @@ export const projectScope: SettingScope<ProjectSettings> = {
     return { document: values, revision };
   },
   save: (context, next, current) => context.sdk.projects.configure(projectOf(context).id, valid(ProjectSettingsSchema, next), current.revision),
+};
+/** Script trust covers exact files, so an untrusted project is read with the review the user would approve. */
+export interface TrustDocument { trusted: boolean; files: number; preview: RepositoryTrustPreview | null }
+export const trustScope: SettingScope<TrustDocument> = {
+  live: false,
+  read: async (context) => {
+    const { id } = projectOf(context), record = liveSnapshot(context).repositoryTrusts.find((trust) => trust.projectId === id), trusted = record?.status === "trusted";
+    return { document: { trusted, files: record?.files ?? 0, preview: trusted ? null : (await context.sdk.repositoryTrust.preview(id)).preview }, revision: record?.revision ?? -1 };
+  },
+  save: (context, next, current) => {
+    if (!next.trusted) return context.sdk.repositoryTrust.revoke(projectOf(context).id, current.revision);
+    if (!current.document.preview) throw new SettingProblem("The scripts to trust could not be read. Review them in Settings.");
+    return context.sdk.repositoryTrust.trust(current.document.preview);
+  },
+};
+const registryConfig = ({ name, url, packages, advisoryUrl, sharePrivateMetadata }: DependencyRegistryPreview): DependencyRegistryConfig => ({ name, url, packages, advisoryUrl, sharePrivateMetadata });
+const registryRevision = (registries: readonly DependencyRegistryPreview[]) => registries.reduce((sum, registry) => sum + registry.revision, registries.length);
+/** Private registries, each saved by itself. The service gives them ids, so entries are matched by name. */
+export const registryScope: SettingScope<DependencyRegistryConfig[]> = {
+  live: false,
+  read: async ({ sdk }) => { const { registries } = await sdk.cache.registries.list(); return { document: registries.map(registryConfig), revision: registryRevision(registries) }; },
+  save: async ({ sdk }, next, current) => {
+    const { registries } = await sdk.cache.registries.list();
+    if (registryRevision(registries) !== current.revision || !same(registries.map(registryConfig), current.document)) throw new SettingProblem("The registries changed while this was being saved.");
+    for (const registry of registries) if (!next.some((entry) => entry.name === registry.name)) await sdk.cache.registries.remove(registry.id, registry.revision);
+    for (const entry of next) {
+      const registry = registries.find((other) => other.name === entry.name);
+      if (!registry || !same(registryConfig(registry), entry)) await sdk.cache.registries.save(entry, registry?.revision ?? 0, registry?.id);
+    }
+  },
 };
 export const isFolderChat = (context: AskContext): boolean => Boolean(projectOf(context).workspaceFolderId);
 export type Board = BoardConfig & Required<Pick<BoardConfig, "kanban" | "githubSync">>;

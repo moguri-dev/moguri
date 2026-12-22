@@ -19,7 +19,7 @@ warn in one direction only: turning a safeguard back on, or clearing the value, 
 | --- | --- |
 | General | Check for and download updates automatically; Enable metadata-only OTLP export; OTLP collector origin; OTLP trace sampling ratio; OTLP encoding; OTLP credential header names; Also send diagnostic logs; Add GenAI semantic conventions |
 | Repositories | Automatically remove projects whose folder is gone |
-| Project | Default project workspace; Installer when session work is done; Installer command; GitHub read access; Read-only folders; Denied folders; Remote workspace path; Play button script; Cleanup script; Porto executable; Fix broken CI; Automatic conflict resolution; Project startup control overrides; Project SendBox configuration (null inherits global); Project scripts; Reviewed project MCP servers; Import open issues and keep linked cards updated; Linked-PR GitHub read access |
+| Project | Default project workspace; Installer when session work is done; Installer command; GitHub read access; Read-only folders; Denied folders; Remote workspace path; Play button script; Cleanup script; Porto executable; Fix broken CI; Automatic conflict resolution; Project startup control overrides; Project SendBox configuration (null inherits global); Project scripts; Reviewed project MCP servers; Import open issues and keep linked cards updated; Linked-PR GitHub read access; Repository script trust |
 | Providers | Enable Claude Agent; Claude Code executable; Enable Codex Agent; Codex executable; Enable Antigravity Agent; Antigravity CLI executable; Enable Gemini CLI Agent; Gemini CLI executable |
 | Local models | Local model endpoints |
 | Kupo routing | Allow hosted or network routing data; Enable Critique; Enable Council; Council size; Advanced automatic routing policy; Complete compound routing policy |
@@ -33,6 +33,7 @@ warn in one direction only: turning a safeguard back on, or clearing the value, 
 | Sandbox | Allow the selected model provider's HTTPS endpoint and DNS aliases; SendBox configuration |
 | Remote SSH | SSH target (null disables) |
 | Subagents | Enable read-only subagents |
+| Dependency cache | Registry |
 | Scripts | Let the agent approve scripts with download or decode findings |
 | Startup defaults | Global and current-profile startup defaults |
 | Confirmations | Scheduling in an idle chat; Interrupted chats after a restart; Ask before attaching content from a session; Ask before closing the terminal pane; Confirm before detaching a child session; Ask before importing a repository a chat wrote code in; Allow Sandbox model retries from the saved workspace snapshot |
@@ -125,7 +126,7 @@ Only filters or selects what this page shows. Nothing is saved.
 | MCP gateway | Server |
 | Sandbox | Retained native execution; Retained native publication |
 | Remote SSH | Remote model credential endpoint; Inspected remote run |
-| Dependency cache | Package manager; Registry |
+| Dependency cache | Package manager |
 | Retention | Stored session filter; Stored session |
 | Artifacts | Retained artifact; Artifact scope; Retained role index; Show archived documents; Retained decision |
 | Candidates | Retained candidate; Retained candidate transport; Retained compound workflow; Retained budget checkpoint; Retained generation report; Retained role proposal |
@@ -180,13 +181,12 @@ Needs a review in Settings of exactly what will change before it is saved.
 
 | Section | Settings |
 | --- | --- |
-| Project | Repository script trust; Remote name; New remote URL; Change remote URL |
+| Project | Remote name; New remote URL; Change remote URL |
 | Kupo routing | Model profile JSON; Lineage draft model; Lineage critic model; Reviewed draft lineage; Reviewed critic lineage; Lineage source kind; Lineage source URL; Lineage source text; Lineage review expiry; Lineage review limitations; Reviewed exact lineage source; Independent model pair |
 | MCP gateway | Allow Remote MCP access forwarding; Confirm exact Remote MCP review |
 | Marketplace | Installed capabilities |
 | Sandbox | SendBox version to review; Publish to your files |
 | Lifecycle hooks | Installed capabilities |
-| Dependency cache | Name; Registry URL (HTTPS); Packages or @scope/*, one per line; Advisory service URL |
 | Retention | Session storage location; Change storage location |
 | Candidates | Reviewed compound input and model cost; Reviewed compound staging and test; Reviewed original checkpoint effects; Reviewed exact peer source; Reviewed accepted-work checkpoint Git branch; Approve one generation call and proposal retention |
 | Skills | Skill permitted paths; Skill file access; Skill artifact signature; Pinned skill publisher; Skill publisher public key; Verify the publisher with an Ed25519 key I trust; Block reason; Saved publisher name; Saved publisher public key; Skill version digest to block |
@@ -199,4 +199,5 @@ A part of another setting that Ask Moguri can change.
 | Section | Settings |
 | --- | --- |
 | Kupo routing | First AI lab; Second AI lab |
+| Dependency cache | Name; Registry URL (HTTPS); Packages or @scope/*, one per line; Advisory service URL |
 | Notifications | Play a sound |

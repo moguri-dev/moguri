@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { GUIDANCE_GROUPS, MoguriSdk, WORKFLOW_GUIDANCE_FIELDS, defaultSettings, type BoardConfig, type ProjectSettings, type Snapshot, type UserSettings } from "@moguri-dev/sdk";
 import type { VirtualDiskOptions } from "@moguri-dev/sdk/testing";
 import { ASK_MOGURI_SETTINGS } from "../apps/desktop/src/ask-moguri-registry.ts";
 import { LINK_ONLY, LINK_ONLY_REASONS, SECRET_SETTINGS, linkOnlyReason, type LinkOnlyReason } from "../apps/desktop/src/ask-moguri-link-only.ts";
 import { SETTINGS_GROUPS, type SettingsTab } from "../apps/desktop/src/settings-catalog.ts";
 import { SettingProblem, planChange, same, undone, type AskContext, type AskSetting, type SettingOperation } from "../apps/desktop/src/ask-moguri-setting.ts";
-import { diskScope } from "../apps/desktop/src/ask-moguri-scopes.ts";
+import { diskScope, trustScope } from "../apps/desktop/src/ask-moguri-scopes.ts";
 import { sectionLabel } from "../apps/desktop/src/settings-links.ts";
 import { AGENT_HARNESSES, sectionSettings, settingSlug } from "../apps/desktop/src/settings-map.ts";
 import { setupFixture } from "./fixture.ts";
@@ -86,6 +88,11 @@ const SAMPLES: Record<string, Sample> = {
   "project/Enable read-only Linear import for this project": { prepare: first("project", "Linear team UUID", set("SAMPLE-team-1"), true) },
   ...Object.fromEntries(AGENT_HARNESSES.map(({ executable }) => [`providers/${executable}`, text("/opt/sample/bin/agent")])),
   "providers/Availability": { item: ({ sdk }) => snapshotOf(sdk).provider.catalogue!.providers[0]!.id }, "providers/Enabled models and sources": { item: ({ sdk }) => snapshotOf(sdk).provider.catalogue!.models[0]!.apiModelId },
+  "project/Repository script trust": { prepare: async ({ sdk, projectId }) => {
+    const folder = snapshotOf(sdk).projects.find((entry) => entry.id === projectId)!.path, git = (...args: string[]) => promisify(execFile)("git", ["-c", "user.name=Generated", "-c", "user.email=generated@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: folder });
+    await writeFile(join(folder, "check.sh"), "#!/bin/sh\nexit 0\n"); await git("init", "-q"); await git("add", "check.sh"); await git("commit", "-qm", "Generated");
+  }, operation: set(true) },
+  "cache/Registry": { operation: add({ name: "Sample registry", url: "https://packages.example.com/npm/", packages: ["@sample/*"], advisoryUrl: "https://advisories.example.com/v1/querybatch", sharePrivateMetadata: false }) },
   "providers/Model source": { item: ({ sdk }) => snapshotOf(sdk).provider.catalogue!.models[0]!.apiModelId, operation: set("sample/other-source") },
   "localModels/Local model endpoints": { operation: add(endpoint) },
   "kupo/Enable kupo Single": { prepare: single }, "kupo/kupo classifier": { prepare: single }, "kupo/Approved solvers": { prepare: single, operation: (world) => add(world.modelId) },
@@ -163,6 +170,7 @@ async function roundTrip(world: World, setting: AskSetting, sample: Sample) {
   const restored = undone(applied.document, loaded.document, plan.next);
   await setting.scope.save(context(), restored, await setting.scope.read(context()));
   const final = await setting.scope.read(context());
+  if (setting.scope === trustScope) { assert.match(setting.show(true, { document: loaded.document, context: context() }), /check\.sh  sha256=[a-f0-9]{64}/); assert.equal(setting.read({ document: final.document, context: context() }), false); return; }
   assert.ok(same(final.document, loaded.document), `undo puts everything back: ${JSON.stringify(final.document).slice(0, 400)}`);
 }
 

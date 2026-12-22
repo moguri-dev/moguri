@@ -1,7 +1,9 @@
 import { _electron as electron, expect, test, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
-import { mkdir } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { promisify } from "node:util";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { HIGHLIGHT_MS } from "../../apps/desktop/src/settings-focus.ts";
 import { setupFixture } from "../fixture.ts";
@@ -152,6 +154,7 @@ const KINDS = [
   fence("moguri-setting-change", { setting: "phone/allowed-tailscale-logins", add: "sample@example.com" }),
   fence("moguri-setting-change", { setting: "project/screenshots-of-ui-changes", project: "project", to: "off" }),
   fence("moguri-setting-change", { setting: "permissions/default-autonomy", to: "Autopilot Max" }),
+  fence("moguri-setting-change", { setting: "project/repository-script-trust", project: "project", to: true }),
   fence("moguri-setting-change", { setting: "localModels/api-key", item: "sample-local", to: GENERATED_SECRET }),
   fence("moguri-setting-change", { setting: "retention/completed-archive-days", to: 0 }),
   "Generated end of the list.",
@@ -162,6 +165,9 @@ test("Ask Moguri cards change a toggle, a number, text, a list and a project set
   const fixture = await setupFixture({ replyText: KINDS });
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
   await fixture.configure();
+  const folder = join(fixture.directory, "project"), git = (...args: string[]) => promisify(execFile)("git", ["-c", "user.name=Generated", "-c", "user.email=generated@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: folder });
+  const commitScript = async (name: string) => { await writeFile(join(folder, name), "#!/bin/sh\nexit 0\n"); await git("add", name); await git("commit", "-qm", "Generated"); };
+  await git("init", "-q"); await commitScript("generated-check.sh");
   const start = sdk.settings.get()!;
   await sdk.settings.update({ ...start.values, localModels: ["first", "sample"].map((name) => ({ id: `${name}-local`, name: `${name} server`, enabled: true, baseUrl: "http://127.0.0.1:9/v1", auth: "bearer" as const,
     models: [{ id: `${name}-model`, name: `${name} model`, contextWindow: 32_768, maxTokens: 4096, imageInput: false }] })) }, start.revision);
@@ -227,6 +233,17 @@ test("Ask Moguri cards change a toggle, a number, text, a list and a project set
     await confirm.getByRole("button", { name: "Yes, change it", exact: true }).click();
     await expect.poll(() => values().startup.profile.autonomy).toBe("Autopilot Max");
     await expect(card(autonomy).getByRole("status")).toContainText("Applied. Default autonomy is now");
+
+    // Script trust covers exactly the scripts the card lists. A script added after that is not trusted unseen.
+    const trust = "Repository script trust", trusting = card(trust).getByRole("group", { name: `Confirm change to ${trust}`, exact: true }).getByRole("button", { name: "Yes, change it", exact: true });
+    await expect(card(trust).locator("dl")).toContainText("generated-check.sh  sha256=");
+    await commitScript("generated-late.sh");
+    await button(trust, "Apply change").click(); await trusting.click();
+    await expect(card(trust).getByRole("alert")).toContainText("This setting changed since you looked.");
+    await expect(card(trust).locator("dl")).toContainText("generated-late.sh");
+    expect(sdk.getState().snapshot!.repositoryTrusts).toEqual([]);
+    await button(trust, "Apply change").click(); await trusting.click();
+    await expect.poll(() => sdk.getState().snapshot!.repositoryTrusts.map((entry) => [entry.status, entry.files])).toEqual([["trusted", 2]]);
 
     // The value under Now is always the saved one. A change made elsewhere shows up, and an old card can't overwrite it.
     const latest = sdk.settings.get()!;

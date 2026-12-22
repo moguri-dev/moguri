@@ -163,7 +163,8 @@ and how to propose.
   shape or an extra field (for example an acknowledgement) is refused.
 - **Confirmation.** The card reads the value before from the live document, not
   from the model. **Apply change** reads it again, stops if it differs from what
-  Now showed, and saves with that revision. **Undo** restores only the fields
+  Now showed, and saves with that revision. For script trust that includes the
+  listed scripts and their digests. **Undo** restores only the fields
   that change touched. A revision conflict or validation error is shown on the
   card and nothing is saved.
 - **Protected settings.** An entry's `protect` returns the warning a change

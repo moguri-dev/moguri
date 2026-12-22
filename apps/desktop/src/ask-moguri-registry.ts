@@ -1,19 +1,20 @@
 import { Type } from "typebox";
 import {
   AutomaticKupoSettingsSchema, BRANCH_PREFIX_PATTERN, BUDGET_WARNING, BoardConfigSchema, BudgetLimitSchema, CompoundSettingsSchema, DEFAULT_PR_AUTOMATION, DEFAULT_PR_TOUR_PROMPT,
-  DEFAULT_SESSION_LIFECYCLE, DEFAULT_STALE_WORKTREE_DAYS, DEFAULT_VIDEO_FPS, DEFAULT_VIDEO_MAX_FRAMES, GUIDANCE_GROUPS, InstructionsSourceSchema, OtlpInputSchema, PR_AUTOMATION_LABELS,
+  DEFAULT_SESSION_LIFECYCLE, DEFAULT_STALE_WORKTREE_DAYS, DEFAULT_VIDEO_FPS, DEFAULT_VIDEO_MAX_FRAMES, DependencyRegistryConfigSchema, GUIDANCE_GROUPS, InstructionsSourceSchema, OtlpInputSchema, PR_AUTOMATION_LABELS,
   PhoneGatewaySettingsSchema, ProjectSettingsSchema, RemoteTargetSchema, SYSTEM_PROMPT_WARNING, SettingsSchema, ToolPreferencesSchema, VIRTUAL_DISK_SIZES_GIB, WORKFLOW_GUIDANCE_FIELDS,
   WebScopeSchema, appearanceErrors, autonomyLabel, autonomyValues, canonicalOtlpInput, canonicalWebSite, defaultClaudeAgentSettings, defaultCodexAgentSettings, defaultAcpAgentSettings,
   defaultCompactionSettings, defaultKupoCompaction, defaultKupoSettings, defaultKupoWorkflows, defaultSandboxManagement, defaultStainlessSettings, effectiveToolPreferences,
   effectivePrTourPrompt, isAgentHarnessModel, kupoModes, parseShortcut, sqlEndpoint, themePalettes, toolMethods, validateShortcutSet,
-  type AutomaticKupoSettings, type BudgetLimit, type ControlDefaults, type OtlpInput, type ProjectSettings, type ThinkingEffort, type UserSettings,
+  type AutomaticKupoSettings, type BudgetLimit, type ControlDefaults, type DependencyRegistryConfig, type OtlpInput, type ProjectSettings, type ThinkingEffort, type UserSettings,
 } from "@moguri-dev/sdk";
 import {
   SettingProblem, choice, list, number, same, structured, text, toggle, type AskSetting, type Choice, type Lens, type SettingOptions, type SettingScope, type SettingState,
 } from "./ask-moguri-setting.ts";
 import {
   applicationScope, autoRemoveScope, boardScope, decisionScope, diskScope, folderSyncScope, globalBudgetScope, isFolderChat, liveSnapshot, modelOf, modelScope, phaseHasIssues, phoneScope,
-  policyScope, profileBudgetScope, profileScope, projectScope, providerScope, settingsScope, skillScope, telemetryScope, websiteScope, type AllowedSite, type Board, type BudgetDocument,
+  policyScope, profileBudgetScope, profileScope, projectScope, providerScope, registryScope, settingsScope, skillScope, telemetryScope, trustScope, websiteScope,
+  type AllowedSite, type Board, type BudgetDocument, type TrustDocument,
 } from "./ask-moguri-scopes.ts";
 import { EXPERIMENTS, readExperiments, writeExperiment, type Experiment } from "./experiments.ts";
 import { localPath } from "./local-path.ts";
@@ -315,6 +316,18 @@ export const ASK_MOGURI_SETTINGS: readonly AskSetting[] = [
     problem(value && !document.linear.teamId, "Save the Linear team UUID first."); return { ...document, linear: { ...document.linear, enabled: value } }; } }, PROJECT),
   text("project", "Linear team UUID", boardScope, { max: 128, accepts: "letters, digits and hyphens", pattern: "^[A-Za-z0-9-]+$", empty: "no team" }, { read: ({ document }) => document.linear.teamId, write: ({ document }, value: string) => {
     problem(!value && document.linear.enabled, "Turn off Linear import for this project first."); return { ...document, linear: { ...document.linear, teamId: value } }; } }, PROJECT),
+
+  { ...toggle("project", "Repository script trust", trustScope, direct<TrustDocument>()("trusted"), { ...PROJECT, protect: (_before, after, { document }) => after
+      ? `Agents may run these exact scripts without the assessment each script gets first. ${document.preview?.warning ?? ""}`.trim() : null }),
+    // The card lists what would be trusted, so approving it covers exactly the files the user could read.
+    show: (value, state) => { const { preview, files } = state.document as TrustDocument;
+      return !value ? "Not trusted" : preview ? [`${preview.files.length} scripts at commit ${preview.head}`, ...preview.files.map((file) => `${file.path}  sha256=${file.digest}`),
+        ...(preview.excluded.length ? ["", "Not included:", ...preview.excluded.map((entry) => `${entry.path}  ${entry.reason}`)] : [])].join("\n") : `Trusted: ${files} existing scripts`; } },
+
+  // Private package registries
+  list("cache", "Registry", registryScope, { schema: Type.Array(DependencyRegistryConfigSchema), accepts: "private npm registries as `{\"name\", \"url\", \"packages\": [\"@scope/*\"], \"advisoryUrl\", \"sharePrivateMetadata\"}`. Never a token",
+    check: (value: DependencyRegistryConfig[]) => { problem(new Set(value.map((entry) => entry.name)).size !== value.length, "Two registries have the same name. Rename one in Settings first."); return value; } },
+    { read: ({ document }) => document, write: (_state, value: DependencyRegistryConfig[]) => value }, { protect: "Projects download the listed packages from this registry, and private package names can go to its advisory service. Saving a registry resets its token, so you enter it again in Settings." }),
 
   // Providers and models
   ...AGENT_HARNESSES.flatMap((entry) => [

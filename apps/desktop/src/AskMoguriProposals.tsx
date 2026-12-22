@@ -43,6 +43,7 @@ function useSavedSetting(setting: AskSetting, context: AskContext | null): { loa
 
 /** A warning that belongs to the choice in front of the user, so unlike `Alert` it can't be dismissed. */
 const Caution = ({ children }: { children: ReactNode }) => <p className="app-alert" data-alert-tone="warning"><span className="app-alert-content">{children}</span></p>;
+const CHANGED = "This setting changed since you looked. Check the values shown here again.";
 const isLong = (text: string) => text.includes("\n") || text.length > 160;
 const Shown = ({ text, name }: { text: string; name: string }) => isLong(text) ? <pre className="setting-proposal-long" tabIndex={0} aria-label={name}>{text}</pre> : <>{text}</>;
 /** Now and After, from the saved value and the checked new one. Lists and JSON settings show only what differs. */
@@ -125,13 +126,16 @@ function ChangeCard({ id, sdk, snapshot, proposal }: { id: string; sdk: MoguriSd
       else setError(intent && !now ? `${message} The saved value can't be read now. Open the setting to check it.` : `${message} Nothing was changed. Try again, or open the setting.`);
     } finally { await saved.refresh(); setBusy(null); }
   };
+  // Script trust covers files the value itself does not name, so what the card says is compared too.
+  const reads = (value: unknown, { document }: Loaded) => setting.show(value, { document, context: place!.context });
   const apply = () => run(plan!, async (context, latest) => {
     const next = planChange(setting, latest, context, operation);
-    if (!same(next.before, plan!.before) || !same(next.after, plan!.after) || next.warning !== plan!.warning) throw new SettingProblem("This setting changed since you looked. Check the values shown here again.");
+    if (!same(next.before, plan!.before) || !same(next.after, plan!.after) || next.warning !== plan!.warning || reads(next.after, latest) !== reads(plan!.after, saved.loaded!)) throw new SettingProblem(CHANGED);
     const record: AppliedChange = { before: next.before, after: next.after, previous: latest.document, next: next.next };
     return { target: next.after, save: async () => { if (!next.unchanged) await setting.scope.save(context, next.next, latest); }, done: () => { appliedChanges.set(id, record); setApplied(record); setReverted(false); } };
   });
   const undo = () => run({ before, after, next: null, unchanged: false, warning: null, notice: null }, async (context, latest) => {
+    if (reads(before, latest) !== reads(before, saved.loaded!)) throw new SettingProblem(CHANGED);
     const document = undone(latest.document, applied!.previous, applied!.next);
     return { target: applied!.before, save: () => setting.scope.save(context, document, latest), done: () => { appliedChanges.delete(id); setReverted(true); } };
   });
