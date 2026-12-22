@@ -2016,7 +2016,7 @@ corrected environment. Opening an updated app restarts a service left by an olde
 anonymously. No account or token is needed, and the app has no token setting.
 The update source stays the Moguri release repository, not the project currently
 being viewed. A Homebrew-managed app reports new releases but updates only through
-`brew upgrade --cask moguri`. If an earlier version saved an update token, remove
+`brew update && brew upgrade --cask moguri`. If an earlier version saved an update token, remove
 it with `moguri updates clear-token`. See the
 [workflow contract](architecture/session-github-workflows.md).
 
@@ -4984,7 +4984,8 @@ get their settings back when you add them. A Moguri started with its own
 
 **Settings / General / GitHub updates** checks the upstream Moguri release
 repository (`moguri-dev/moguri`, formerly `mbianchidev/moguri`). Without a saved token it reads public releases anonymously, contacting
-only `api.github.com` and GitHub's release download host. The optional token is
+only `api.github.com` and GitHub's release download host (on Linux also
+`tuf-repo-cdn.sigstore.dev`, for the keys that check a build). The optional token is
 stored in the secure secret backend and is needed only while the repository is
 private or to raise the rate limit. It is not Copilot sign-in or `gh`
 authentication. Prefer a fine-grained token limited to the release repository with
@@ -5004,6 +5005,11 @@ every profile and keeps terminals open). **Snooze for 1 hour** and **Snooze
 until tomorrow** (9:00 local time) hide the bar for that version; a newer
 download is offered again. Turn off **Check for and download updates
 automatically** in **Settings / General** to stop background downloads.
+
+When Moguri cannot install the update itself (Homebrew, a `.deb`, or an AppImage
+in a folder you cannot write), the bar shows the exact command instead, with
+**Copy**, **Release notes** and **Dismiss** for that version. See
+[updates on Linux](installation.md#updates-on-linux).
 
 The terminal UI updates with the app when it ships inside Moguri.app: it shows
 the same ready update and **F6** offers to open Moguri to install it, or to

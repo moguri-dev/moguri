@@ -62,9 +62,10 @@ this page keeps the full detail.
 - Automatic checks run at app startup and every four hours, and successful checks download and stage
   (verify) the update. Previous label: "Automatically check and stage updates at app startup and every four
   hours".
+- The switch works the same on macOS and Linux. When Homebrew manages the app, a check only reports a new version.
 - Checks read the public Moguri GitHub Releases (`moguri-dev/moguri`, formerly `mbianchidev/moguri`)
   without a token. They contact only
-  `api.github.com` and GitHub's release download host, and send no account, project or usage data. Checks never
+  `api.github.com` and GitHub's release download host (on Linux also `tuf-repo-cdn.sigstore.dev`), and send no account, project or usage data. Checks never
   use a provider login.
 - Installation and restart always require explicit user confirmation.
 - Turning automatic checks off affects future checks only; a download that is already in progress continues
@@ -131,13 +132,21 @@ Previously titled "Private GitHub updates".
   fails the check.
 - Homebrew: when Homebrew manages the app (a `Caskroom/moguri` directory exists under `HOMEBREW_PREFIX`,
   `/opt/homebrew` or `/usr/local`), checks report a newer release without downloading it, and the app never
-  replaces itself. Update with `brew upgrade --cask moguri`.
+  replaces itself. It shows `brew update && brew upgrade --cask moguri` here and in a banner at the top of the
+  window. On Linux the same applies to an AppImage that Homebrew installed.
+- Linux: an AppImage in a folder you can write updates itself. For a `.deb` or any other AppImage, Moguri
+  downloads and verifies the update and shows the command that installs it. Moguri never runs `sudo`. See
+  [updates on Linux](../installation.md#updates-on-linux).
+- The banner has **Copy**, **Release notes** and **Dismiss**. Dismiss hides it for that version only; this page
+  keeps the command.
 - Moguri reads public releases anonymously and checks the manifest, size, SHA-512 and bundle. The app has no
   update token setting. GitHub allows 60 anonymous requests an hour and one check uses four; a rate-limited
   check says so and downloads nothing.
 - A token saved by an earlier version is still used by the service until it is removed. Remove it with
   `moguri updates clear-token`.
 - Status line: "Version" is the version the running service started with.
+- Linux trust: besides the integrity checks, each package needs a signed build attestation from Moguri's release
+  workflow. Checking it contacts `tuf-repo-cdn.sigstore.dev` for the public keys and sends nothing about you.
 - macOS trust: updates do not require Apple signing. The integrity and repository checks Moguri performs are
   not notarization and not an independent signing trust root. Moguri keeps the quarantine attribute and never
   bypasses Gatekeeper or other OS warnings. Downloading and staging an update does not execute new code.

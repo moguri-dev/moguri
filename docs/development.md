@@ -96,7 +96,7 @@ rebuild, and set `MOGURI_LINUX_LOCAL_RUNTIME=1` for that shell. Never commit a
 variable.
 
 Features that have no Linux port show the service's reason instead of hiding
-or pretending: Sandbox, virtual disks, Stainless and in-app updates. Their
+or pretending: Sandbox, virtual disks and Stainless. Their
 macOS specs are skipped on Linux by name (`MAC_ONLY_REASON`), and
 `tests/e2e/linux-host.spec.ts` checks what Linux shows instead. Host-specific
 words, keys and window chrome come from `apps/desktop/src/host-platform.ts`;
@@ -210,7 +210,8 @@ app bundle; see [third-party components](third-party.md).
 
 `npm run package:linux` builds the Linux packages for the architecture it
 runs on, on Linux only: `release/Moguri-<version>-linux-<arch>.deb`, the
-`.AppImage` and a `.SHA256SUMS` file. It needs `dpkg-deb` and `mksquashfs`
+`.AppImage`, a `.SHA256SUMS` file and, when both packages are there, the
+updater's `.manifest.json`. It needs `dpkg-deb` and `mksquashfs`
 (`squashfs-tools`), and downloads the AppImage runtime, pinned by release and
 SHA-256 in `scripts/linux-package-files.mjs`; pass
 `--appimage-runtime <file>` to `scripts/package-linux.mjs` to use a copy you

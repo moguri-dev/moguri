@@ -848,7 +848,9 @@ The explicit 30-minute cap is removed; GitHub-hosted jobs still have the
 
 The in-app updater follows the upstream `moguri-dev/moguri` GitHub Releases
 (formerly `mbianchidev/moguri`).
-A Homebrew-managed app is updated with `brew upgrade --cask moguri` instead.
+A Homebrew-managed app shows `brew update && brew upgrade --cask moguri`
+instead. On Linux an AppImage updates itself; a `.deb` or an AppImage in a
+folder you cannot write shows the command to run.
 Public releases are checked, verified and staged without a token, so once the
 repository is public, packaged apps update automatically, and installs still
 wait for your confirmation. An optional read-only token covers the private

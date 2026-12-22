@@ -2,6 +2,8 @@ name: Linux packages
 # Part of moguri-dev/moguri#161. Builds the .deb and the AppImage on x64 and arm64, installs each in a clean container and
 # starts it. Called by linux.yml on every push and by the release workflows. This workflow never publishes anything.
 #
+# Installed Linux apps accept only updates attested by this file's path. Renaming it stops their updates (docs/releasing.md).
+#
 # Jobs take their token permissions from the calling job: contents and packages read, plus id-token and attestations
 # write where the caller asks for attestations. That is why no permissions block appears here.
 on:

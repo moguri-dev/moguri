@@ -171,7 +171,7 @@ and title bar, and the menu bar stays hidden until you press **Alt**.
 | Sandbox environment | Unsupported. The Env picker shows the service's reason, and a Sandbox chat never runs as Local. |
 | Virtual disks | Unsupported; **Settings > Retention** says why. |
 | Stainless browser | Unsupported; **Settings > Stainless** shows the service's reason. |
-| Updates | The app does not update itself. **Settings > General** says how to update your package and links the releases page: install the newer `.deb`, or download the newer AppImage and delete the old one. |
+| Updates | An AppImage in a folder you can write updates itself. For any other install the app shows the command to run; see [updates on Linux](#updates-on-linux). |
 | Tray icon | Shown only on desktops with a system tray (GNOME needs an AppIndicator extension). Nothing depends on it. |
 | Shortcuts | **Ctrl** where macOS uses **Cmd**; menus, tooltips and help show the Linux keys. A global shortcut under Wayland needs the desktop's global shortcuts portal. |
 | Microphone | There is no system permission prompt; Moguri's own **Voice dictation** setting is the gate. The local speech runtimes are not qualified on Linux. |
@@ -219,12 +219,48 @@ On Linux the `.deb` already provides `moguri`; see
 - **Manually:** quit Moguri, verify and open the new DMG, and drag Moguri onto
   Applications to replace the old app.
 - **With Homebrew:** quit Moguri and run
-  `brew upgrade --cask mbianchidev/tap/moguri`. The app reports new releases
-  but does not download or install them itself.
+  `brew update && brew upgrade --cask moguri`. The app shows a banner with
+  this command when a new version exists, but does not download or install it
+  itself.
+- **On Linux:** see [updates on Linux](#updates-on-linux).
 
 Moguri migrates its local state forward on first start. Migrations are
 one-way: an older Moguri refuses newer state rather than deleting it, so you
 cannot downgrade after running a newer version.
+
+### Updates on Linux
+
+Moguri checks for releases on the same schedule, with the same setting, as on
+macOS. It verifies the size, SHA-512, version and architecture of each download, and a
+signed [build attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations)
+that proves the release workflow of `moguri-dev/moguri` built it. It refuses an
+older version, and it installs nothing when it cannot reach
+`tuf-repo-cdn.sigstore.dev` for the keys that check the attestation.
+
+| How you installed it | What happens |
+| --- | --- |
+| AppImage, in a file and folder you can write | Moguri updates itself: **Restart now** replaces the file and starts the new version. The old file stays beside it until the new version has started, and goes back if it does not start. |
+| AppImage in another place, for example `/opt` | Moguri downloads and verifies the update, then shows the command that replaces the file. |
+| `.deb` | Moguri downloads and verifies the new `.deb`, then shows the `sudo apt install` command for that file. |
+| Homebrew | Moguri says that a new version exists and shows `brew update && brew upgrade --cask moguri`. It downloads nothing. |
+| Unpacked folder | Moguri links the release page. |
+
+The command appears in a banner at the top of the window, with **Copy**,
+**Release notes** and **Dismiss**. Dismiss hides the banner for that version;
+**Settings > General > GitHub updates** keeps the command. Moguri never runs
+`sudo` for you. Run the command in a terminal, then quit Moguri and open it
+again. apt may print a notice that the user `_apt` cannot read the file, because the
+download is in your private state folder; the package is still installed.
+
+An AppImage keeps its file name when it updates itself, so a name without a
+version, such as `Moguri.AppImage`, stays correct.
+
+You can check a download yourself with the
+[GitHub CLI](https://cli.github.com/manual/gh_attestation_verify):
+
+```sh
+gh attestation verify Moguri-<version>-linux-<arch>.deb --repo moguri-dev/moguri
+```
 
 ## Where your data lives
 
