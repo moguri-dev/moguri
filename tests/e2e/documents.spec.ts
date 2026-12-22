@@ -1,4 +1,4 @@
-import { _electron as electron, expect, test } from "@playwright/test";
+import { _electron as electron, expect } from "@playwright/test";
 import { createRequire } from "node:module";
 import { writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -7,9 +7,11 @@ import { setupFixture } from "../fixture.ts";
 import { generatedDocx, generatedPdf, generatedXlsx } from "../fixtures/documents.ts";
 import { finishIdleSchedule } from "./navigation.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { documentProcess, test } from "../fixtures/document-process.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
+test.use(documentProcess("documents"));
 test("native document selection, format chips and bounded previews work for PDF, Word and Excel without model calls", async () => {
   const fixture = await setupFixture();
   const app = await electron.launch({ executablePath: require("electron"), args: ["."], env: { ...process.env, MOGURI_STATE_DIR: join(fixture.directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });

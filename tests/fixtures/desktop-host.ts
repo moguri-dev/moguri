@@ -26,6 +26,9 @@ export const words = hostWords(process.platform);
 /** A hidden test window is never mapped on macOS. On Linux it is mapped on the virtual display, because only a mapped window paints. */
 export const hiddenWindowsAreMapped = !paintsWhileHidden(process.platform);
 
+/** Playwright adds this to every Electron it launches on Linux, where a checkout has no setuid sandbox helper; a spec that spawns Electron itself must too. */
+export const electronSpawnArguments = process.platform === "linux" ? ["--no-sandbox"] : [];
+
 /**
  * The temporary folder to give a launched app. Chromium on Linux keeps its singleton socket there and a socket path
  * holds at most 107 bytes, so a long fixture folder cannot be used; macOS keeps the fixture folder.

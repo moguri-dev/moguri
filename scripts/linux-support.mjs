@@ -8,6 +8,8 @@ import semver from "semver";
 /**
  * First @moguri-dev/sdk version whose Local runtime is qualified on Linux. null until that SDK is released.
  * Set it in the same change that bumps the @moguri-dev/sdk pin in package.json to that version or a later one.
+ * That version must also measure document and data workers by their own memory: on Linux, ru_maxrss includes memory of
+ * the service that spawned them, so a busy service refuses every document (tests/fixtures/document-process.ts).
  */
 export const LINUX_LOCAL_SDK = null;
 

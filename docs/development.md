@@ -78,6 +78,10 @@ While it is `null`, on Linux:
 
 - end-to-end tests that start a Local session are skipped with that reason
   (`localRuntime` in `tests/fixtures/desktop-host.ts`);
+- spec files that attach documents run in a Playwright process of their own
+  (`tests/fixtures/document-process.ts`). The released SDK counts part of the
+  service's own memory as the document parser's on Linux, and refuses the
+  document once that passes 384 MiB;
 - `scripts/verify-linux-package.mjs` checks the window, the sandbox and the
   bundled `moguri` command, but not that the service connects;
 - releases build the Linux packages and do not attach them.

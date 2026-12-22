@@ -1,4 +1,4 @@
-import { _electron as electron, expect, test } from "@playwright/test";
+import { _electron as electron, expect } from "@playwright/test";
 import { createRequire } from "node:module";
 import { writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -12,9 +12,11 @@ import { nativeMilestoneFixture } from "../fixtures/native-milestone-api.ts";
 import { chooseContextWindow } from "./navigation.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { documentProcess, test } from "../fixtures/document-process.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
+test.use(documentProcess("milestones"));
 
 const native = await nativeConfiguration(true);
 for (const cell of milestoneClientCells()) {
