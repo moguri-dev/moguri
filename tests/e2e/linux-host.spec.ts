@@ -1,7 +1,6 @@
 import { _electron as electron, expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { linuxUpdateAdvice } from "../../apps/desktop/src/host-platform.ts";
 import { setupFixture } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
 
@@ -31,15 +30,13 @@ test("the window uses the system frame, an unbroken header and Linux words for k
     const application = page.getByRole("region", { name: "Application preferences", exact: true });
     await expect(application.getByLabel("Show Moguri in the system tray", { exact: true })).toBeVisible();
     await expect(application).toContainText("The icon shows only on desktops with a system tray.");
-    await expect(application.getByRole("switch", { name: "Check for and download updates automatically", exact: true })).toBeDisabled();
-    await expect(application).toContainText("Automatic updates are unsupported on this computer: only the macOS app updates itself.");
+    await expect(application.getByRole("switch", { name: "Check for and download updates automatically", exact: true })).toBeEnabled();
 
     const updates = page.getByRole("region", { name: "Application updates", exact: true });
-    await expect(updates.getByRole("status")).toContainText(linuxUpdateAdvice("directory"));
-    await expect(updates.getByRole("button", { name: "Open the releases page on GitHub", exact: true })).toBeEnabled();
-    await expect(page.getByRole("button", { name: "Check for updates now", exact: true })).toHaveCount(0);
+    await expect(updates).toContainText("Updates are available only in the packaged Linux app.");
+    await expect(updates.getByRole("button", { name: "Check for updates now", exact: true })).toBeDisabled();
     await expect(page.getByRole("button", { name: /Restart to (install|update)/ })).toHaveCount(0);
-    await expect(page.evaluate(() => window.moguri.installUpdate("generated-update", "a".repeat(64)))).rejects.toThrow(/in place on macOS only/);
+    await expect(page.evaluate(() => window.moguri.installUpdate("generated-update", "a".repeat(64)))).rejects.toThrow(/hidden or unpackaged window cannot replace/);
 
     const command = page.getByRole("region", { name: "Command line installation", exact: true });
     await expect(command).not.toContainText("macOS"); await expect(command).not.toContainText(".zshrc");

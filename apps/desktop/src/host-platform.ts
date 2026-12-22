@@ -6,7 +6,6 @@ export const hostKind = (platform: string): HostKind => platform === "darwin" ? 
 
 /** How a Linux build was installed, which decides how it updates and whether its files stay in place. */
 export type LinuxPackage = "deb" | "appimage" | "directory";
-export const RELEASES_URL = "https://github.com/moguri-dev/moguri/releases/latest";
 
 /** Words that name the machine and its desktop. The macOS column is the original wording and must not change. */
 export interface HostWords {
@@ -48,21 +47,13 @@ export function hostShortcutLabel(value: string, platform: string): string {
 }
 
 /**
- * Which Linux package this app runs from. AppImages set APPIMAGE and run from a mount that goes away when the app exits;
- * the .deb installs under /opt/Moguri; anything else is an unpacked folder.
+ * Which Linux package this app runs from. An AppImage sets APPIMAGE and runs from APPDIR, a mount that goes away when the app
+ * exits. APPIMAGE alone can come from the terminal that started this app. The .deb installs under /opt/Moguri; anything else is
+ * an unpacked folder.
  */
 export function linuxPackage(appPath: string, env: NodeJS.ProcessEnv): LinuxPackage {
-  if (env.APPIMAGE) return "appimage";
+  if (env.APPIMAGE && env.APPDIR && appPath.startsWith(`${env.APPDIR}/`)) return "appimage";
   return appPath.startsWith("/opt/Moguri/") ? "deb" : "directory";
-}
-
-/** How to get a newer version on Linux, where nothing updates the app in place. */
-export function linuxUpdateAdvice(kind: LinuxPackage): string {
-  switch (kind) {
-    case "deb": return "Moguri does not update itself on Linux. Download the newer .deb from the releases page and install it over this one with sudo apt install ./Moguri-<version>-linux-<arch>.deb. Your sessions and settings are kept.";
-    case "appimage": return "Moguri does not update itself on Linux. Download the newer AppImage from the releases page, make it executable and open it instead of this file. Your sessions and settings are kept.";
-    case "directory": return "Moguri does not update itself on Linux. Download a newer package from the releases page, or pull and rebuild a source checkout.";
-  }
 }
 
 /** Electron window chrome. macOS keeps its inset traffic lights; other systems use the window manager's own frame. */
