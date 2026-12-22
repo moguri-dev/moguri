@@ -1,0 +1,162 @@
+// Starts a packaged Linux build and checks what a person would see first: the window, the bundled moguri command and the
+// Chromium sandbox. Without --inside it installs the package in a clean container first; that container is removed when
+// the check ends. With --inside it checks the build on this machine and uses only Node's own modules, because the
+// bundled Node runtime of the build under test runs it.
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+
+/** Clean images the packages are installed in, pinned by digest. Debian 12 is the oldest distribution the packages are checked on. */
+const IMAGES = Object.freeze({
+  deb: "docker.io/library/debian:12@sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6",
+  appimage: "docker.io/library/ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09",
+});
+const SESSION_TOOLS = "xvfb xauth dbus dbus-x11 gnome-keyring ca-certificates procps";
+
+const { values } = parseArgs({ options: {
+  format: { type: "string" }, image: { type: "string" }, "local-runtime": { type: "boolean", default: false }, inside: { type: "boolean", default: false },
+  app: { type: "string" }, cli: { type: "string" }, version: { type: "string" }, package: { type: "string" },
+} });
+
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+async function until(label, seconds, probe) {
+  const deadline = Date.now() + seconds * 1000;
+  let last;
+  while (Date.now() < deadline) {
+    try { const value = await probe(); if (value) return value; } catch (error) { last = error; }
+    await sleep(250);
+  }
+  throw new Error(`${label} did not happen within ${seconds} s.${last ? ` Last error: ${last.message}` : ""}`);
+}
+
+/** Processes started from the build under test, read from /proc. */
+function processesUnder(root) {
+  const found = [];
+  for (const entry of readdirSync("/proc")) {
+    if (!/^\d+$/.test(entry)) continue;
+    try {
+      const exe = readlinkSync(`/proc/${entry}/exe`);
+      if (exe.startsWith(`${root}/`)) found.push({ pid: Number(entry), exe, args: readFileSync(`/proc/${entry}/cmdline`, "utf8").split("\0").filter(Boolean) });
+    } catch { /* The process ended or belongs to another user: not one of ours. */ }
+  }
+  return found;
+}
+
+async function evaluate(target, expression) {
+  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  try {
+    await new Promise((done, fail) => { socket.addEventListener("open", done, { once: true }); socket.addEventListener("error", () => fail(new Error("The DevTools socket did not open.")), { once: true }); });
+    const answer = new Promise((done, fail) => {
+      socket.addEventListener("message", (event) => {
+        const message = JSON.parse(String(event.data));
+        if (message.id !== 1) return;
+        if (message.error || message.result?.exceptionDetails) fail(new Error(JSON.stringify(message.error ?? message.result.exceptionDetails)));
+        else done(message.result.result.value);
+      });
+      setTimeout(() => fail(new Error("The window did not answer within 15 s.")), 15_000).unref();
+    });
+    socket.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression, returnByValue: true, awaitPromise: true } }));
+    return await answer;
+  } finally { socket.close(); }
+}
+
+async function inside() {
+  for (const option of ["app", "cli", "version", "package"]) if (!values[option]) throw new Error(`--inside needs --${option}.`);
+  const cliVersion = execFileSync(values.cli, ["--version"], { encoding: "utf8", env: { ...process.env, PATH: "/usr/bin:/bin" } }).trim();
+  assert.ok(cliVersion.startsWith(`moguri ${values.version}`), `The bundled moguri command reported "${cliVersion}", not @moguri-dev/tui ${values.version}.`);
+  console.log(`moguri --version: ${cliVersion}`);
+
+  let output = "";
+  const child = spawn(values.app, ["--remote-debugging-port=0"], { stdio: ["ignore", "pipe", "pipe"] });
+  child.stdout.on("data", (chunk) => { output += chunk; }); child.stderr.on("data", (chunk) => { output += chunk; });
+  const exited = new Promise((done) => child.once("exit", (code, signal) => done({ code, signal })));
+  let ended = false; void exited.then(() => { ended = true; });
+  try {
+    const port = await until("The app's DevTools port", 60, () => {
+      if (ended) throw new Error("The app exited before it opened a window.");
+      return output.match(/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//)?.[1];
+    });
+    const target = await until("The Moguri window", 60, async () => {
+      const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+      return targets.find((entry) => entry.type === "page" && entry.url.endsWith("/dist/desktop/renderer/index.html"));
+    });
+    const seen = await until("The first screen", 60, async () => {
+      const state = await evaluate(target, `(() => ({ host: document.documentElement.dataset.host, platform: window.moguri?.platform,
+        package: window.moguri?.linuxPackage ?? null, title: document.title, rendered: document.getElementById("root")?.childElementCount ?? 0,
+        service: document.querySelector(".app-shell")?.dataset.serviceStatus ?? null, text: document.body.innerText.slice(0, 400) }))()`);
+      return state.rendered > 0 ? state : null;
+    });
+    console.log(`Window: ${JSON.stringify(seen)}`);
+    assert.equal(seen.host, "linux"); assert.equal(seen.platform, "linux"); assert.equal(seen.package, values.package);
+    const root = realpathSync(dirname(execFileSync("readlink", ["-f", `/proc/${child.pid}/exe`], { encoding: "utf8" }).trim()));
+    const running = processesUnder(root), renderers = running.filter((entry) => entry.args.some((argument) => argument === "--type=renderer"));
+    assert.ok(renderers.length > 0, "No renderer process of the packaged app is running.");
+    const unsandboxed = running.filter((entry) => entry.args.some((argument) => argument === "--no-sandbox" || argument === "--disable-setuid-sandbox"));
+    assert.equal(unsandboxed.length, 0, `The packaged app runs without the Chromium sandbox: ${JSON.stringify(unsandboxed)}`);
+    console.log(`Sandbox: ${running.length} processes from ${root}, none with the sandbox turned off.`);
+    if (values["local-runtime"]) {
+      await until("The Local service connection", 120, async () => (await evaluate(target, `document.querySelector(".app-shell")?.dataset.serviceStatus ?? null`)) === "connected");
+      console.log("Service: connected.");
+    }
+    child.kill("SIGTERM");
+    const result = await Promise.race([exited, sleep(60_000).then(() => null)]);
+    assert.ok(result, "The app did not quit within 60 s of SIGTERM.");
+    await until("The end of every process of the packaged app", 30, () => processesUnder(root).length === 0);
+    console.log("Quit: the app and everything it started ended.");
+  } catch (error) {
+    console.error(output.split("\n").slice(-40).join("\n"));
+    throw error;
+  } finally {
+    if (!ended) child.kill("SIGKILL");
+  }
+}
+
+function container() {
+  const format = values.format;
+  if (!IMAGES[format]) throw new Error("Usage: verify-linux-package.mjs --format deb|appimage [--image IMAGE] [--local-runtime]");
+  const here = dirname(fileURLToPath(import.meta.url)), release = resolve("release");
+  const { version } = JSON.parse(readFileSync(join(here, "..", "package.json"), "utf8"));
+  // The moguri command reports the version of the terminal client it comes from.
+  const cliVersion = JSON.parse(readFileSync(join(here, "..", "node_modules", "@moguri-dev", "tui", "package.json"), "utf8")).version;
+  const name = `Moguri-${version}-linux-${process.arch}.${format === "deb" ? "deb" : "AppImage"}`;
+  if (!existsSync(join(release, name))) throw new Error(`${join(release, name)} is missing. Run npm run package:linux first.`);
+  const gate = values["local-runtime"] ? "--local-runtime" : "";
+  const check = (app, cli, kind) => `"$NODE" /verify/verify-linux-package.mjs --inside --app ${app} --cli ${cli} --version ${cliVersion} --package ${kind} ${gate}`;
+  // The keyring is new and empty; its password is random and never leaves the container.
+  const session = (commands) => `runuser -u tester -- dbus-run-session -- bash -euc 'cd ~
+    head -c 32 /dev/urandom | base64 | tr -d "\\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+    ${commands}'`;
+  const steps = format === "deb" ? `
+    apt-get install -y -qq --no-install-recommends /packages/${name} >/dev/null
+    test "$(readlink -f /usr/bin/moguri)" = /opt/Moguri/resources/app/dist/moguri
+    test -u /opt/Moguri/chrome-sandbox
+    test -f /usr/share/applications/moguri.desktop && test -f /usr/share/icons/hicolor/256x256/apps/moguri.png
+    export NODE=/opt/Moguri/resources/app/node_modules/node/bin/node
+    ${session(`xvfb-run -a ${check("/opt/Moguri/Moguri", "/usr/bin/moguri", "deb")}`)}
+    apt-get remove -y -qq moguri >/dev/null
+    test ! -e /opt/Moguri/Moguri && test ! -e /usr/bin/moguri` : `
+    apt-get install -y -qq --no-install-recommends fuse3 util-linux $DEPENDS >/dev/null
+    install -o tester -g tester -m 0755 /packages/${name} /home/tester/Moguri.AppImage
+    export NODE=/home/tester/squashfs-root/opt/Moguri/resources/app/node_modules/node/bin/node
+    ${session(`./Moguri.AppImage --appimage-extract >/dev/null
+      test "$(./Moguri.AppImage moguri --version)" = "$(squashfs-root/opt/Moguri/resources/app/dist/moguri --version)"
+      xvfb-run -a ${check("/home/tester/Moguri.AppImage", "/home/tester/squashfs-root/opt/Moguri/resources/app/dist/moguri", "appimage")}`)}`;
+  const script = `set -euo pipefail
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -qq
+    apt-get install -y -qq --no-install-recommends ${SESSION_TOOLS} >/dev/null
+    useradd -m tester
+    ${steps}`;
+  const depends = format === "deb" ? "" : execFileSync(process.execPath, ["-e", 'import("./linux-package-files.mjs").then((files) => console.log(files.DEB_DEPENDS.join(" ")))'], { cwd: here, encoding: "utf8" }).trim();
+  // SYS_ADMIN and the unconfined profiles let the sandbox create its namespaces and the AppImage mount itself, as on a desktop.
+  execFileSync("docker", ["run", "--rm", "--init", "--shm-size=1g", "--cap-add", "SYS_ADMIN", "--security-opt", "seccomp=unconfined", "--security-opt", "apparmor=unconfined",
+    ...(format === "appimage" ? ["--device", "/dev/fuse"] : []), "-e", `DEPENDS=${depends}`,
+    "-v", `${release}:/packages:ro`, "-v", `${here}:/verify:ro`, values.image ?? IMAGES[format], "bash", "-c", script], { stdio: "inherit" });
+  console.log(`Verified ${name} in a clean ${values.image ?? IMAGES[format]} container.`);
+}
+
+try { if (values.inside) await inside(); else container(); }
+catch (error) { console.error(`ERROR: ${error instanceof Error ? error.message : error}`); process.exit(1); }

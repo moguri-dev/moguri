@@ -16,9 +16,9 @@ export function installedSdkVersion() {
 }
 
 /** MOGURI_LINUX_LOCAL_RUNTIME=1 is for development with an unreleased SDK tarball installed; CI and releases never set it. */
-export function linuxLocalRuntime({ required = LINUX_LOCAL_SDK, installed = installedSdkVersion(), env = process.env } = {}) {
+export function linuxLocalRuntime({ required = LINUX_LOCAL_SDK, installed, env = process.env } = {}) {
   if (env.MOGURI_LINUX_LOCAL_RUNTIME === "1") return true;
-  return required !== null && semver.gte(installed, required);
+  return required !== null && semver.gte(installed ?? installedSdkVersion(), required);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
