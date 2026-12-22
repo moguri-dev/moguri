@@ -41,6 +41,7 @@ import { cancelledByApp } from "./cancelled.ts";
 import type { LoadMedia, OpenLink, RunCommand } from "./RichMessage.tsx";
 import type { TerminalCommand } from "./run-command.ts";
 import { usePanelBadges } from "./PanelBadges.ts";
+import { RepositoryCreation } from "./RepositoryCreation.tsx";
 import { RepositoryProposal } from "./RepositoryProposal.tsx";
 import { InstallerPreference } from "./InstallerPreference.tsx";
 import { AnsweredQuestion, ConversationNavigation } from "./ConversationNavigation.tsx";
@@ -868,6 +869,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       decisionPending={questionBatch(snapshot.questions, pendingQuestion).some((question) => decisionReview?.source.kind === "question" && question.id === decisionReview.source.questionId)} />}
     {session.kind === "metachat" && <ConfigurationProposals sdk={client} snapshot={snapshot} session={session} modal={setNativeModal} />}
     <RepositoryProposal key={`${client.profileId}:${session.id}`} sdk={client} session={session} snapshot={snapshot} />
+    <RepositoryCreation key={`repository-creation:${client.profileId}:${session.id}`} sdk={client} session={session} snapshot={snapshot} />
     <InstallerPreference key={`installer:${client.profileId}:${session.id}`} sdk={client} session={session} snapshot={snapshot} />
     {session.pendingApproval && <section className="approval" aria-label="Tool approval"><div className="approval-body">
       <div className="approval-heading"><span className="attention-dot" /><strong>Your approval is required</strong><span>{autonomyLabel(session.controls.autonomy)}</span></div>
