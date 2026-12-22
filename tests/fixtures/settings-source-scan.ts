@@ -1,7 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { hostWords } from "../../apps/desktop/src/host-platform.ts";
 
 const SOURCE = resolve("apps/desktop/src");
+const listedWords = hostWords("darwin");
+/** Settings are listed by their macOS name, so words that follow the host are read as macOS writes them. */
+const withHostWords = (text: string) => text.replace(/\{host\.([A-Za-z]+)\}/g, (whole, key: string) => listedWords[key as keyof typeof listedWords] ?? whole);
 const CONTROL_TAGS = new Set(["SettingsInput", "SettingsCommitInput", "SettingsTextarea", "PathField", "select", "input", "textarea"]);
 
 interface Component { file: string; body: string }
@@ -10,7 +14,7 @@ interface Component { file: string; body: string }
 function componentIndex(): Map<string, Component> {
   const index = new Map<string, Component>();
   for (const file of readdirSync(SOURCE).filter((name) => name.endsWith(".tsx")).sort()) {
-    const text = readFileSync(join(SOURCE, file), "utf8");
+    const text = withHostWords(readFileSync(join(SOURCE, file), "utf8"));
     const starts = [...text.matchAll(/^(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+([A-Za-z0-9_]+)|^(?:export\s+)?const\s+([A-Za-z0-9_]+)\s*=/gm)];
     starts.forEach((match, position) => {
       const name = match[1] ?? match[2]!;
@@ -60,7 +64,7 @@ export function literalSettingNames(source: string): string[] {
  * component that case renders, followed through the renderer's component files.
  */
 export function scanSettingsSource(): Map<string, string[]> {
-  const index = componentIndex(), panel = readFileSync(join(SOURCE, "SettingsPanel.tsx"), "utf8");
+  const index = componentIndex(), panel = withHostWords(readFileSync(join(SOURCE, "SettingsPanel.tsx"), "utf8"));
   const cases = [...panel.matchAll(/^ {6}case "([A-Za-z]+)": return /gm)];
   const sections = new Map<string, string[]>();
   cases.forEach((match, position) => {

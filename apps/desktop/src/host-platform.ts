@@ -35,6 +35,11 @@ const GENERIC: HostWords = {
 };
 export const hostWords = (platform: string): HostWords => hostKind(platform) === "mac" ? MAC : GENERIC;
 
+/** Settings are listed and addressed by their macOS name on every host, so one settings link works everywhere (D94). */
+export const listedSettingName = (shown: string, platform: string): string => shown.replaceAll(hostWords(platform).tray, MAC.tray);
+/** The name this host shows for a listed setting. */
+export const shownSettingName = (listed: string, platform: string): string => listed.replaceAll(MAC.tray, hostWords(platform).tray);
+
 /** The SDK names the primary modifier "Cmd/Ctrl" for every client. Off macOS only Ctrl exists, and the Command key is Super. */
 export function hostShortcutLabel(value: string, platform: string): string {
   const label = shortcutLabel(value);

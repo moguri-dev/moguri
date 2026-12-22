@@ -1,4 +1,6 @@
 import { SETTINGS_GROUPS, settingsGroupOf, type SettingsTab } from "./settings-catalog.ts";
+import { hostPlatform } from "./host.ts";
+import { shownSettingName } from "./host-platform.ts";
 import { SECTION_SETTINGS, settingSlug } from "./settings-map.ts";
 
 /**
@@ -19,8 +21,11 @@ const FALLBACK_SECTION: SettingsTab = "general";
 
 export const settingsAddress = (section: SettingsTab, name?: string): string => `${SETTINGS_LINK_PREFIX}/${section}${name ? `/${settingSlug(name)}` : ""}`;
 export const sectionLabel = (section: SettingsTab): string => ITEMS.find((item) => item.id === section)!.label;
-/** The listed name of a setting address, or null when the map has no such setting in that section. */
-export const settingName = (section: SettingsTab, slug: string): string | null => SECTION_SETTINGS[section].find((name) => settingSlug(name) === slug) ?? null;
+/** The name this host shows for a setting address, or null when the map has no such setting in that section. */
+export const settingName = (section: SettingsTab, slug: string): string | null => {
+  const listed = SECTION_SETTINGS[section].find((name) => settingSlug(name) === slug);
+  return listed ? shownSettingName(listed, hostPlatform) : null;
+};
 /** "Interface / Appearance / Theme": where a link leads, for link titles and announcements. */
 export function settingsLinkTitle(link: SettingsLink): string {
   const section = sectionLabel(link.section), group = settingsGroupOf(link.section).label;

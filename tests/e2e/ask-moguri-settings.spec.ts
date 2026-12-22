@@ -7,14 +7,14 @@ import { HIGHLIGHT_MS } from "../../apps/desktop/src/settings-focus.ts";
 import { setupFixture } from "../fixture.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
 import { openSettingsSection } from "./navigation.ts";
-import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { desktopHost, DESKTOP_HOST_REASON, words } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url), artifacts = resolve(".moguri/artifacts");
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 const fence = (language: string, value: unknown) => `\`\`\`${language}\n${JSON.stringify(value)}\n\`\`\``;
 const ANSWER = [
-  "Change it under [Theme](#settings/appearance/theme). Older links: [a removed setting](#settings/appearance/generated-removed-setting) and [a removed section](#settings/generated-removed-section).",
+  "Change it under [Theme](#settings/appearance/theme) or [the tray icon](#settings/general/show-moguri-in-the-menu-bar). Older links: [a removed setting](#settings/appearance/generated-removed-setting) and [a removed section](#settings/generated-removed-section).",
   fence("moguri-setting-change", { setting: "appearance/theme", from: "system", to: "light" }),
   fence("moguri-setting-change", { setting: "permissions/default-autonomy", to: "full" }),
   fence("moguri-mcp-server", { name: "generated-docs", transport: { type: "stdio", command: "generated-mcp", args: ["--stdio"] } }),
@@ -90,6 +90,12 @@ test("Ask Moguri links to a setting, applies a change only after the user confir
     // A followed link never pulls the user back: another Settings page opens and stays open.
     await categories(page).getByRole("button", { name: "About", exact: true }).click();
     await currentPage(page, "About"); await expect(page.locator("#settings-section-about")).toBeVisible();
+
+    // One address works on every host, also for a setting whose name follows the host.
+    await openAsk();
+    await page.getByRole("link", { name: "the tray icon", exact: true }).click();
+    await expect(page.getByLabel(`Show Moguri in the ${words.tray}`, { exact: true })).toBeFocused();
+    await expect(page.locator("[data-setting-link-status]")).toContainText(`Showing Show Moguri in the ${words.tray} in General`);
 
     // A stale setting opens its section and says the setting was not found; a stale section opens General and says so.
     await openAsk();

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hostKind, hostShortcutLabel, hostWords, linuxPackage, linuxUpdateAdvice, paintsWhileHidden, windowChrome } from "../apps/desktop/src/host-platform.ts";
+import { hostKind, hostShortcutLabel, hostWords, linuxPackage, linuxUpdateAdvice, paintsWhileHidden, windowChrome, listedSettingName, shownSettingName } from "../apps/desktop/src/host-platform.ts";
 
 test("macOS keeps its original words and other hosts never name a Mac, Finder, the menu bar or a keychain", () => {
   const mac = hostWords("darwin");
@@ -38,4 +38,11 @@ test("only macOS hides the title bar behind inset traffic lights", () => {
 test("a hidden test window stays unmapped only where it still paints", () => {
   assert.equal(paintsWhileHidden("darwin"), true);
   assert.equal(paintsWhileHidden("linux"), false); assert.equal(paintsWhileHidden("win32"), false);
+});
+
+test("a setting keeps one address on every host while its shown name follows the host", () => {
+  const listed = "Show Moguri in the menu bar", linux = "Show Moguri in the system tray";
+  assert.equal(shownSettingName(listed, "darwin"), listed); assert.equal(listedSettingName(listed, "darwin"), listed);
+  assert.equal(shownSettingName(listed, "linux"), linux); assert.equal(listedSettingName(linux, "linux"), listed);
+  assert.equal(listedSettingName("Color palette", "linux"), "Color palette");
 });

@@ -1,5 +1,7 @@
 import { createContext } from "react";
 import type { McpServerProposal } from "./ask-moguri-proposals.ts";
+import { hostPlatform } from "./host.ts";
+import { listedSettingName } from "./host-platform.ts";
 import { settingSlug } from "./settings-map.ts";
 
 /** Follows a settings link in this window. `mcp` also fills the Add a server form with a proposed server; it saves nothing. */
@@ -38,7 +40,8 @@ export function findSettingTarget(section: ParentNode, slug: string): SettingTar
     for (const name of controlNames(control)) candidates.push({ row, focus: control, name });
   }
   for (const title of section.querySelectorAll<HTMLElement>(TITLES)) candidates.push({ row: title, focus: title, name: clean(title.textContent ?? "") });
-  return candidates.find((candidate) => settingSlug(candidate.name) === slug) ?? candidates.find((candidate) => settingSlug(candidate.name).startsWith(`${slug}-`)) ?? null;
+  const address = (candidate: SettingTarget) => settingSlug(listedSettingName(candidate.name, hostPlatform));
+  return candidates.find((candidate) => address(candidate) === slug) ?? candidates.find((candidate) => address(candidate).startsWith(`${slug}-`)) ?? null;
 }
 
 /**

@@ -1,4 +1,6 @@
 import { EXPERIMENTS, type Experiment } from "./experiments.ts";
+import { hostPlatform } from "./host.ts";
+import { shownSettingName } from "./host-platform.ts";
 import type { SettingsTab } from "./settings-catalog.ts";
 
 /**
@@ -165,5 +167,5 @@ export const settingSlug = (name: string): string => name.normalize("NFKD").toLo
 /** Settings search: every query word appears in one setting name of the section. */
 export function settingNameMatches(section: SettingsTab, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return words.length > 0 && SECTION_SETTINGS[section].some((name) => { const text = name.toLowerCase(); return words.every((word) => text.includes(word)); });
+  return words.length > 0 && SECTION_SETTINGS[section].some((name) => { const text = shownSettingName(name, hostPlatform).toLowerCase(); return words.every((word) => text.includes(word)); });
 }
