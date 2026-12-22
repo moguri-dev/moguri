@@ -1,7 +1,7 @@
 name: Auto release
 # Every merge to main ships a desktop release on GitHub-hosted runners (moguri-dev/moguri#154, D91).
 # plan bumps and merges "release: X.Y.Z" when needed; image builds the Sandbox worker image with docker buildx on
-# linux/arm64 (moguri-sdk D93); e2e runs the hidden Electron suite in four shards; package validates, packages and
+# linux/arm64 (moguri-sdk D93); e2e runs the hidden Electron suite in two shards; package validates, packages and
 # attests the app on macOS; publish waits for both, uploads the draft,
 # pushes the annotated tag and runs the same verify-and-publish step as release.yml.
 # scripts/release.sh stays the local fallback. See docs/releasing.md.

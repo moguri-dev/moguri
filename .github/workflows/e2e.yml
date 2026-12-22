@@ -1,7 +1,6 @@
 name: End-to-end tests
-# Called by ci.yml and auto-release.yml. The hidden Electron suite runs one worker per machine, so it is split across four
-# macOS runners with Playwright's --shard: together the shards run every spec file exactly once, and a failed shard
-# is rerun on its own (Re-run failed jobs) instead of repeating the whole suite. See docs/development.md.
+# Called by ci.yml and auto-release.yml. The hidden Electron suite is split across two macOS runners with Playwright's
+# --shard, two workers each: together the shards run every spec file exactly once, and a failed shard is rerun on its own (Re-run failed jobs) instead of repeating the whole suite. See docs/development.md.
 on:
   workflow_call:
     inputs:
@@ -16,7 +15,7 @@ on:
 permissions: {}
 jobs:
   shard:
-    name: Shard ${{ matrix.shard }}/4
+    name: Shard ${{ matrix.shard }}/2
     runs-on: macos-15
     timeout-minutes: 45
     permissions:
@@ -26,11 +25,12 @@ jobs:
       # Every shard reports its own failures; one flaky spec must not hide another shard's result.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2]
     env:
       # Same harness-deadline scale and latency-budget reporting as ci.yml's unit tests. See docs/development.md.
       MOGURI_TEST_TIME_SCALE: "4"
       MOGURI_SKIP_LATENCY_BUDGETS: "1"
+      MOGURI_E2E_WORKERS: "2"
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -48,7 +48,7 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm run build
       - run: npm exec -- playwright install chromium
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/2
         env:
           MOGURI_TEST_WINDOW: hidden
           # Prints each hidden app's stderr (close refusals, browser-host reports) so runner-only failures can be diagnosed.

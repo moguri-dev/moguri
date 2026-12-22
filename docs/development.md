@@ -89,9 +89,11 @@ the real GitHub authorization page. Phase 0 and platform spikes
 [`ci.yml`](../.github/workflows/ci.yml) runs on pushes to `main` and every
 other branch except `release/**`, on macOS and Ubuntu: audit, typecheck,
 build and `npm test`. Beside them, [`e2e.yml`](../.github/workflows/e2e.yml)
-runs `test:e2e` on four macOS runners, one Playwright shard each
-(`--shard=N/4`). Together the shards run every spec file exactly once. When one shard fails, **Re-run failed
-jobs** repeats only that shard. Jobs install the public SDK
+runs `test:e2e` on two macOS runners, one Playwright shard each
+(`--shard=N/2`) with two workers (`MOGURI_E2E_WORKERS=2`). Together the shards run every spec file exactly once. When one shard fails, **Re-run failed
+jobs** repeats only that shard. Keep the number of macOS jobs low: when
+GitHub is short of macOS runners it cancels a queued job with "The job was not
+acquired by Runner of type hosted", which a rerun also fixes. Jobs install the public SDK
 package with the workflow's own `GITHUB_TOKEN`. A new push to a branch cancels
 that branch's superseded run; `main` keeps one run per commit. A push that only
 changes Markdown starts no run. Pull request

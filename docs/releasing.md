@@ -34,7 +34,7 @@ next release. The workflow uses only the workflow token with per-job permissions
    image with docker buildx and exports `worker.oci.tar` and `image.json`
    (moguri-sdk D93). The digest is the job's output, never read back from the
    archive.
-3. **End-to-end** (four `macos-15` runners, beside steps 2 and 4). The same
+3. **End-to-end** (two `macos-15` runners, beside steps 2 and 4). The same
    [`e2e.yml`](../.github/workflows/e2e.yml) shards as CI run hidden
    `npm run test:e2e` on the release commit. Nothing is drafted, tagged or
    published unless every shard passes and leaves the tree clean.

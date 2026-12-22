@@ -55,7 +55,7 @@ jobs:
             test-results/
             .moguri/artifacts/
           if-no-files-found: ignore
-  # The hidden Electron suite, split across four macOS runners beside the unit tests.
+  # The hidden Electron suite, split across two macOS runners beside the unit tests.
   e2e:
     name: End-to-end
     uses: ./.github/workflows/e2e.yml
