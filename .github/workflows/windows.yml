@@ -1,0 +1,100 @@
+name: Windows desktop
+# Part of moguri-dev/moguri#161. The unit tests, the desktop end-to-end suite and the Windows installer, on every push,
+# once the pinned SDK runs Local sessions on Windows (scripts/local-ports.mjs).
+# Kept apart from ci.yml so the macOS jobs there stay as they are. See docs/development.md.
+on:
+  push:
+    # The same branches and paths as CI.
+    branches: ["**", "!release/**"]
+    paths-ignore: ["**.md"]
+permissions: {}
+concurrency:
+  group: windows-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || 'latest' }}
+  cancel-in-progress: true
+jobs:
+  switch:
+    name: Local runtime switch
+    uses: ./.github/workflows/local-ports.yml
+    permissions:
+      contents: read
+      packages: read
+  test:
+    name: ${{ matrix.name }}
+    needs: switch
+    if: needs.switch.outputs.local-runtime == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Unit tests (windows-2025), id: unit, command: npm test }
+          - { name: "End-to-end (windows-2025, shard 1 of 4)", id: e2e-1, command: npm run test:e2e -- --shard=1/4 }
+          - { name: "End-to-end (windows-2025, shard 2 of 4)", id: e2e-2, command: npm run test:e2e -- --shard=2/4 }
+          - { name: "End-to-end (windows-2025, shard 3 of 4)", id: e2e-3, command: npm run test:e2e -- --shard=3/4 }
+          - { name: "End-to-end (windows-2025, shard 4 of 4)", id: e2e-4, command: npm run test:e2e -- --shard=4/4 }
+    defaults:
+      run:
+        shell: bash
+    env:
+      # The same harness scaling and latency reporting as the macOS suite in ci.yml.
+      MOGURI_TEST_TIME_SCALE: "4"
+      MOGURI_SKIP_LATENCY_BUDGETS: "1"
+      MOGURI_TEST_WINDOW: hidden
+    steps:
+      # The runner's TEMP is an 8.3 short path on its slow disk. The tests get a folder on the work disk instead, closed to
+      # other accounts as a real user's is. They also assert exact bytes, so Git must not convert line endings.
+      - name: Give the tests a private temporary folder
+        run: |
+          temporary="$RUNNER_TEMP\\user" && mkdir "$temporary"
+          MSYS_NO_PATHCONV=1 icacls "$temporary" /inheritance:r /grant:r "$USERNAME:(OI)(CI)F" "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F"
+          printf 'TEMP=%s\nTMP=%s\n' "$temporary" "$temporary" >> "$GITHUB_ENV"
+          git config --system core.autocrlf false
+      # A window cannot open larger than the screen, and the runner's is 1024 x 768. Linux CI gives its display this width too.
+      # The tests drag with generated input, which a real pointer resting over the window would interrupt.
+      - name: Set the screen size and move the pointer to its edge
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Cursor]::Position = [System.Drawing.Point]::new(1919, 0)
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+          # @moguri-dev/sdk is public on GitHub Packages, which still needs a token; the workflow token can read public packages.
+          registry-url: https://npm.pkg.github.com
+          scope: "@moguri-dev"
+      - name: Install ripgrep
+        run: choco install ripgrep --no-progress --yes && rg --version
+      - run: npm ci --no-fund --no-progress
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm run build
+      - run: npm exec -- playwright install chromium
+      - run: ${{ matrix.command }}
+        env:
+          # Prints each app's stderr (close refusals, browser-host reports) so runner-only failures can be diagnosed.
+          DEBUG: ${{ matrix.id != 'unit' && 'pw:browser' || '' }}
+      - name: Tests left tracked files unchanged
+        run: test -z "$(git status --porcelain)" || { git status --short; echo "::error::The tests changed tracked files."; exit 1; }
+      - if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: generated-test-evidence-windows-${{ matrix.id }}
+          path: |
+            test-results/
+            .moguri/artifacts/
+          if-no-files-found: ignore
+  package:
+    name: Package
+    uses: ./.github/workflows/windows-package.yml
+    permissions:
+      contents: read
+      packages: read

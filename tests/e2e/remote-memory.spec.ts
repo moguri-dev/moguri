@@ -5,9 +5,11 @@ import { join, resolve } from "node:path";
 import { remoteMemoryFixture } from "../fixtures/remote-memory-service.ts";
 import { openSettingsSection } from "./navigation.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { remoteHost, skipping } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
+test.skip(...skipping(remoteHost));
 
 test("desktop explicitly indexes and searches its captured SSH repository and shows actual index outcomes without a model", async () => {
   const f = await remoteMemoryFixture();
@@ -28,10 +30,10 @@ test("desktop explicitly indexes and searches its captured SSH repository and sh
     await expect(page.locator("pre").filter({ hasText: '"env": "Remote"' })).toBeVisible();
     expect((await f.sdk.memory.state(f.sessionId)).index?.binding.root).toBe(f.workspace);
     await mkdir(resolve(".moguri/artifacts"), { recursive: true });
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1440, 900));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
     await page.locator(".settings-result").scrollIntoViewIfNeeded();
     await page.screenshot({ path: resolve(".moguri/artifacts/remote-memory-desktop.png") });
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1000, 760));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 760));
     await page.locator(".settings-result").scrollIntoViewIfNeeded();
     await page.screenshot({ path: resolve(".moguri/artifacts/remote-memory-compact.png") });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);

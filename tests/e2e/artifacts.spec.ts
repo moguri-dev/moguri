@@ -124,7 +124,7 @@ test("desktop organizes actual documents and verifies a reviewed local repositor
     await copy.getByText("Also commit to a new local branch", { exact: true }).click();
     await copy.getByLabel("Artifact commit branch", { exact: true }).fill("generated/ui-artifact-copy");
     await copy.getByRole("button", { name: "Review repository copy", exact: true }).click();
-    await expect(copy.getByLabel("Reviewed artifact destination", { exact: true })).toContainText("/artifacts/moguri-");
+    await expect(copy.getByLabel("Reviewed artifact destination", { exact: true })).toContainText(/[/\\]artifacts[/\\]moguri-/);
     await copy.getByRole("button", { name: "Write and commit reviewed copy", exact: true }).click();
     await expect(copy).toContainText("Repository copy verified");
     expect(git(["rev-parse", "HEAD"])).toBe(head);

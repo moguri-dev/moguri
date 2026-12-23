@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 import { bundledCliLauncher, CliInstallation } from "../apps/desktop/src/cli-installation.ts";
+import { posixCommand } from "./fixtures/windows.ts";
 
 const execute = promisify(execFile);
 const generatedCli = `console.log(JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd(), pid: process.pid, runtime: process.execPath })); process.exitCode = Number(process.env.GENERATED_EXIT ?? 0);`;
@@ -24,7 +25,7 @@ async function fixture() {
   return { directory, appRoot, home, close: () => rm(directory, { recursive: true, force: true }) };
 }
 
-test("the bundled launcher uses its own Node and preserves arguments, working directory and exit codes", async () => {
+test("the bundled launcher uses its own Node and preserves arguments, working directory and exit codes", posixCommand, async () => {
   const f = await fixture();
   try {
     const path = join(f.appRoot, "dist", "moguri");
@@ -38,7 +39,7 @@ test("the bundled launcher uses its own Node and preserves arguments, working di
   } finally { await f.close(); }
 });
 
-test("the bundled launcher follows absolute and relative symlink chains, as a Homebrew cask binary link needs", async () => {
+test("the bundled launcher follows absolute and relative symlink chains, as a Homebrew cask binary link needs", posixCommand, async () => {
   const f = await fixture();
   try {
     const bin = join(f.directory, "generated-prefix", "bin"), links = join(f.directory, "generated-prefix", "links");
@@ -53,7 +54,7 @@ test("the bundled launcher follows absolute and relative symlink chains, as a Ho
   } finally { await f.close(); }
 });
 
-test("explicit installation publishes an executable bound to this app without changing shell configuration", async () => {
+test("explicit installation publishes an executable bound to this app without changing shell configuration", posixCommand, async () => {
   const f = await fixture();
   try {
     const installation = new CliInstallation(f.appRoot, f.home);
@@ -75,7 +76,7 @@ test("explicit installation publishes an executable bound to this app without ch
   } finally { await f.close(); }
 });
 
-test("both launchers exec the CLI in place and retain normal SIGTERM and SIGINT termination", async () => {
+test("both launchers exec the CLI in place and retain normal SIGTERM and SIGINT termination", posixCommand, async () => {
   const f = await fixture();
   try {
     const installed = await new CliInstallation(f.appRoot, f.home).install();
@@ -95,7 +96,7 @@ test("both launchers exec the CLI in place and retain normal SIGTERM and SIGINT 
   } finally { await f.close(); }
 });
 
-test("removal requires the reviewed unchanged managed command and leaves shell configuration intact", async () => {
+test("removal requires the reviewed unchanged managed command and leaves shell configuration intact", posixCommand, async () => {
   const f = await fixture();
   try {
     const installation = new CliInstallation(f.appRoot, f.home), installed = await installation.install();
@@ -112,7 +113,7 @@ test("removal requires the reviewed unchanged managed command and leaves shell c
   } finally { await f.close(); }
 });
 
-test("installation never replaces existing files, directories, dangling symlinks or the manual workaround", async () => {
+test("installation never replaces existing files, directories, dangling symlinks or the manual workaround", posixCommand, async () => {
   for (const kind of ["file", "directory", "symlink", "workaround"] as const) {
     const f = await fixture();
     try {
@@ -131,7 +132,7 @@ test("installation never replaces existing files, directories, dangling symlinks
   }
 });
 
-test("concurrent installations publish only complete launchers without overwriting another writer", async () => {
+test("concurrent installations publish only complete launchers without overwriting another writer", posixCommand, async () => {
   const f = await fixture();
   try {
     const first = new CliInstallation(f.appRoot, f.home), second = new CliInstallation(f.appRoot, f.home);
@@ -145,7 +146,7 @@ test("concurrent installations publish only complete launchers without overwriti
   } finally { await f.close(); }
 });
 
-test("a moved or missing app fails clearly without substitution and supports explicit remove/reinstall", async () => {
+test("a moved or missing app fails clearly without substitution and supports explicit remove/reinstall", posixCommand, async () => {
   const f = await fixture();
   try {
     const installation = new CliInstallation(f.appRoot, f.home), installed = await installation.install();
@@ -170,7 +171,7 @@ test("a moved or missing app fails clearly without substitution and supports exp
   } finally { await f.close(); }
 });
 
-test("unpackaged or incomplete apps cannot install a command and missing bundle files exit nonzero", async () => {
+test("unpackaged or incomplete apps cannot install a command and missing bundle files exit nonzero", posixCommand, async () => {
   for (const removed of ["cli", "node"] as const) {
     const f = await fixture();
     try {
@@ -188,7 +189,7 @@ test("unpackaged or incomplete apps cannot install a command and missing bundle 
   }
 });
 
-test("installation refuses symlinked command directories instead of writing outside the displayed destination", async () => {
+test("installation refuses symlinked command directories instead of writing outside the displayed destination", posixCommand, async () => {
   const f = await fixture();
   try {
     const elsewhere = join(f.directory, "generated-elsewhere");
@@ -199,7 +200,7 @@ test("installation refuses symlinked command directories instead of writing outs
   } finally { await f.close(); }
 });
 
-test("restart observes actual files without replaying private staging and can remove a now-broken managed launcher", async () => {
+test("restart observes actual files without replaying private staging and can remove a now-broken managed launcher", posixCommand, async () => {
   const f = await fixture();
   try {
     const installation = new CliInstallation(f.appRoot, f.home), { path } = await installation.status();
@@ -220,7 +221,7 @@ test("restart observes actual files without replaying private staging and can re
   } finally { await f.close(); }
 });
 
-test("translocated apps require an installed copy before publishing a command", async () => {
+test("translocated apps require an installed copy before publishing a command", posixCommand, async () => {
   const f = await fixture();
   try {
     const app = resolve(f.appRoot, "../../.."), moved = join(f.directory, "AppTranslocation", "Moguri.app");
@@ -240,7 +241,7 @@ async function linuxFixture() {
   return { ...f, appRoot };
 }
 
-test("a Linux folder install publishes the same managed launcher and says whether its folder is on PATH", async () => {
+test("a Linux folder install publishes the same managed launcher and says whether its folder is on PATH", posixCommand, async () => {
   const f = await linuxFixture();
   try {
     const bin = join(f.home, ".local", "bin");
@@ -255,7 +256,7 @@ test("a Linux folder install publishes the same managed launcher and says whethe
   } finally { await f.close(); }
 });
 
-test("an AppImage mount and a system package that already provides the command install nothing and say why", async () => {
+test("an AppImage mount and a system package that already provides the command install nothing and say why", posixCommand, async () => {
   const f = await linuxFixture();
   try {
     const appImage = new CliInstallation(f.appRoot, f.home, { kind: "linux", package: "appimage", path: "" });

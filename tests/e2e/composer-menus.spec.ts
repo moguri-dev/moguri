@@ -81,7 +81,7 @@ test("the model control opens cascading model, effort and context popups with ex
     await expect.poll(() => fixture.session().controls.modelOptions?.contextWindow).toBe(16384);
     await expect(root.getByRole("button", { name: "Thinking effort", exact: true })).toContainText("Low");
     await expect(root.getByRole("button", { name: "Working context window", exact: true })).toContainText("16.4K");
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(840, 620));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(840, 620));
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(840);
     const effortControl = root.getByRole("button", { name: "Thinking effort", exact: true });
     await expect(effortControl).toBeEnabled();

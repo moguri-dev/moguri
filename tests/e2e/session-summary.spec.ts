@@ -42,7 +42,7 @@ test("sidebar rail counts open their owned views, preserve edits and expose back
     await prompt.fill("Generated saved shortcut draft.");
     await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
     for (const [width, height] of [[1280, 900], [840, 620]] as const) {
-      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setSize(size.width, size.height), { width, height });
+      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height), { width, height });
       expect(await rail.evaluate((element) => {
         const bounds = element.getBoundingClientRect();
         return [...element.querySelectorAll(".panel-badge")].every((badge) => {

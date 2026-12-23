@@ -1,0 +1,41 @@
+name: Local runtime switch
+# Reads the switch in scripts/local-ports.mjs for workflows that must know it before they install anything on Windows: npm refuses
+# to install a @moguri-dev/sdk or @moguri-dev/tui there that does not name Windows as a system it runs on.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to read. Empty reads the commit that triggered the caller.
+        type: string
+        default: ""
+    outputs:
+      local-runtime:
+        description: '"true" when the pinned SDK runs Local sessions on Linux and Windows.'
+        value: ${{ jobs.read.outputs.local-runtime }}
+jobs:
+  read:
+    name: Read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      local-runtime: ${{ steps.switch.outputs.local-runtime }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+          registry-url: https://npm.pkg.github.com
+          scope: "@moguri-dev"
+      - run: npm ci --ignore-scripts --no-fund --no-progress
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - id: switch
+        run: |
+          node scripts/local-ports.mjs | tee -a "$GITHUB_OUTPUT"
+          if [ "$(node scripts/local-ports.mjs)" != "local-runtime=true" ]; then
+            echo "::notice::Windows is not checked: the pinned SDK has no Windows support until LOCAL_PORTS_SDK is set in scripts/local-ports.mjs."
+          fi

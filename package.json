@@ -23,7 +23,8 @@
     "service": "node scripts/launch.mjs service",
     "cli": "node dist/cli.mjs",
     "package:mac": "npm run build && node scripts/package.mjs",
-    "package:linux": "npm run build && node scripts/package-linux.mjs"
+    "package:linux": "npm run build && node scripts/package-linux.mjs",
+    "package:windows": "npm run build && node scripts/package-windows.mjs"
   },
   "dependencies": {
     "@moguri-dev/sdk": "0.35.1",
@@ -32,6 +33,7 @@
     "@types/node": "26.6.5",
     "ghostty-web": "0.4.0",
     "hast-util-to-jsx-runtime": "2.3.6",
+    "koffi": "3.5.1",
     "lowlight": "3.3.0",
     "lucide-react": "1.77.0",
     "node": "26.15.1",
@@ -82,6 +84,7 @@
     "@google/genai": false,
     "protobufjs": false,
     "fsevents": false,
+    "koffi": false,
     "pnpm@12.14.0": false,
     "@moguri-dev/sdk": true
   }

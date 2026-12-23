@@ -11,6 +11,7 @@ import { NEMOTRON_MODEL } from "@moguri-dev/sdk/testing";
 import { setupFixture } from "../fixture.ts";
 import { initializeGeneratedRepository } from "../fixtures/git-project.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { onWindows } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({
@@ -115,7 +116,7 @@ test("both sidebars resize, persist, keep chat usable and reopen from labeled ra
     });
     expect(styles.warning).toEqual(styles.nearby);
     await insights.click();
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(840, 620));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(840, 620));
     expect((await page.getByRole("main").boundingBox())!.width).toBeGreaterThanOrEqual(340);
     await left.press("End"); await right.press("End");
     expect((await page.getByRole("main").boundingBox())!.width).toBeGreaterThanOrEqual(340);
@@ -292,7 +293,7 @@ test("Ctrl+Space starts and finalizes generated local dictation outside the text
     prefixArgs.push("--exit-signal", "SIGTERM");
     await fixture.service.controller.platform.voice.close();
     await page.keyboard.down("Control"); await page.keyboard.down("Space");
-    try { await expect(page.getByRole("alert").filter({ hasText: "Generated native capture failed" })).toContainText("SIGTERM"); }
+    try { await expect(page.getByRole("alert").filter({ hasText: "Generated native capture failed" })).toContainText(onWindows ? "stopped (1)" : "SIGTERM"); }
     finally { await page.keyboard.up("Space"); await page.keyboard.up("Control"); }
     await expect(prompt).toHaveValue("Generated original draft. Generated local dictation.");
     expect(fixture.requests.length).toBe(0);

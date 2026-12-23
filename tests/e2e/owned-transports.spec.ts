@@ -8,9 +8,11 @@ import { openSettingsSection } from "./navigation.ts";
 import { initializeGeneratedRepository } from "../fixtures/git-project.ts";
 import { MoguriError } from "@moguri-dev/sdk";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { remoteHost, skipping } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
+test.skip(...skipping(remoteHost));
 test("hidden desktop retains actual SSH Kupo decision Env, role acknowledgement and provider actor without a Local worker label", async () => {
   const f = await setupRemoteDecisions(true);
   const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],

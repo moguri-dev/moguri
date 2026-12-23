@@ -60,7 +60,7 @@ test("attachment menu matches the five-source layout, previews retained files/im
     await expect.poll(() => fixture.session().draft.attachments.length).toBe(0);
     await expect(prompt).toHaveValue("");
     await expect(page.getByRole("status").filter({ hasText: "Draft saved" })).toHaveText("Draft saved");
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(840, 620));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(840, 620));
     const sideChat = rail.getByRole("button", { name: "Side chat", exact: true });
     await sideChat.scrollIntoViewIfNeeded(); await expect(sideChat).toBeInViewport();
     await expect(page.getByRole("navigation", { name: "Profile resources" }).getByRole("button", { name: "Inbox", exact: true })).toBeVisible();

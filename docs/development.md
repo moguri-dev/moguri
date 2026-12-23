@@ -72,7 +72,7 @@ An X11 or Wayland window that was never shown does not paint, so
 Linux the test window is shown, which is why the suite runs under Xvfb.
 
 **One switch gates everything that needs the SDK's Linux Local runtime:**
-`LINUX_LOCAL_SDK` in [`scripts/linux-support.mjs`](../scripts/linux-support.mjs).
+`LOCAL_PORTS_SDK` in [`scripts/local-ports.mjs`](../scripts/local-ports.mjs).
 It is `null` while no released `@moguri-dev/sdk` runs Local sessions on Linux.
 While it is `null`, on Linux:
 
@@ -86,12 +86,12 @@ While it is `null`, on Linux:
   bundled `moguri` command, but not that the service connects;
 - releases build the Linux packages and do not attach them.
 
-To turn all of it on, set `LINUX_LOCAL_SDK` to the first SDK version with the
+To turn all of it on, set `LOCAL_PORTS_SDK` to the first SDK version with the
 Linux runtime in the same change that bumps the `@moguri-dev/sdk` pin. Nothing
-else changes: no workflow edit and no test edit. `node scripts/linux-support.mjs`
+else changes: no workflow edit and no test edit. `node scripts/local-ports.mjs`
 prints the current answer. To try an unreleased SDK, install its tarball
 without saving it (`npm install --no-save /path/to/moguri-dev-sdk-<version>.tgz`),
-rebuild, and set `MOGURI_LINUX_LOCAL_RUNTIME=1` for that shell. Never commit a
+rebuild, and set `MOGURI_LOCAL_PORTS_RUNTIME=1` for that shell. Never commit a
 `file:` dependency, a tarball or a changed pin; CI and releases never set the
 variable.
 
@@ -102,6 +102,37 @@ macOS specs are skipped on Linux by name (`MAC_ONLY_REASON`), and
 words, keys and window chrome come from `apps/desktop/src/host-platform.ts`;
 do not write "Mac", "menu bar", "Finder", "Keychain" or the Cmd glyph into
 the renderer directly.
+
+### Windows
+
+A Windows 11 or Windows Server 2025 x64 machine needs Node.js 26,
+[Git for Windows](https://gitforwindows.org), ripgrep, and
+[Inno Setup 6](https://jrsoftware.org/isdl.php) for the installer. Use a normal
+clone with `git config core.autocrlf false`; some tests assert exact bytes.
+
+```powershell
+npm ci
+npm run build
+npm test
+npm run test:e2e
+npm run package:windows        # release\Moguri-<version>-windows-x64.exe
+```
+
+- **The same switch** as on Linux, `LOCAL_PORTS_SDK`, decides whether
+  [`windows.yml`](../.github/workflows/windows.yml) runs. Until the pinned
+  packages support Windows, `npm ci` fails there with `EBADPLATFORM`.
+- Test windows are shown, as on Linux.
+- `node scripts/verify-windows-package.mjs` installs the package for your own
+  Windows user, uses it and uninstalls it. It refuses to start when Moguri is
+  installed or has data, so run it on a throwaway machine.
+- A test that cannot apply to Windows is skipped with a named reason from
+  `tests/fixtures/windows.ts`. A test that merely fails there is a defect.
+  `tests/e2e/windows-host.spec.ts` checks what Windows shows.
+- A hidden test window keeps the `moguri` command under its own registry key
+  (`MOGURI_TEST_CLI_REGISTRY_KEY`), never in your PATH.
+- With `MOGURI_STATE_DIR`, use a folder inside your user profile. A folder that
+  other accounts can read, such as one directly under `C:\`, is refused.
+- `Moguri.exe --quit` closes a running app and its service. The installer uses it.
 
 ## Code layout
 
@@ -219,7 +250,7 @@ already have, or `--formats deb` to skip the AppImage. The packages are not
 signed. `node scripts/verify-linux-package.mjs --format deb` (or `appimage`)
 installs the package in a clean container with Docker, starts it under Xvfb
 with a D-Bus session and a new keyring, and checks the window, that the
-Chromium sandbox is on and that the bundled `moguri --version` answers.
+Chromium sandbox is on and that the bundled `moguri about` answers.
 `scripts/package.mjs` and the macOS packages are unchanged.
 
 ## Documentation

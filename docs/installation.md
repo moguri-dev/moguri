@@ -4,12 +4,14 @@ Moguri is a macOS beta for Apple silicon (arm64). Release builds are ad-hoc
 signed and **not notarized**: they are not Developer ID signed production
 releases. To build from source instead, see [development](development.md).
 Linux packages are built and started on every push but are not published yet;
-see [Linux](#linux).
+see [Linux](#linux). The Windows installer waits for the same SDK release; see
+[Windows](#windows).
 
 ## Requirements
 
 - A Mac with Apple silicon. There are no Intel Mac builds. Linux is in
-  progress and has its own [requirements](#linux-requirements).
+  progress and has its own [requirements](#linux-requirements), and so has
+  [Windows](#windows-requirements).
 - An account with a supported model provider, or a configured local model.
   See [providers](settings/providers.md).
 - Optional: the **Sandbox** environment installs the pinned SendBox runtime
@@ -181,6 +183,71 @@ and title bar, and the menu bar stays hidden until you press **Alt**.
 Not tested yet: a real GNOME or KDE login, a real tray, a real microphone, and
 distributions other than Debian 12 and Ubuntu 24.04.
 
+## Windows
+
+Moguri runs natively on Windows 11 and Windows Server 2025, on x64. It does
+not use WSL.
+
+**Releases do not carry the Windows installer yet.** It is attached to releases
+from the first version whose pinned SDK runs Local sessions on Windows
+([releasing](releasing.md#windows-installer)). Until then, build it yourself:
+see [development](development.md#windows).
+
+### Windows requirements
+
+- Windows 11 or Windows Server 2025 on x64. There is no Arm build.
+- [Git for Windows](https://gitforwindows.org). Local sessions run their
+  commands in its Bash. Without it the app opens and says so, and Local chats
+  cannot start. Install it while Moguri runs; Moguri finds it within seconds.
+- `rg` (ripgrep) for searching, for example `winget install BurntSushi.ripgrep.MSVC`.
+- A local folder for your projects. Network folders are refused.
+
+### Install on Windows
+
+1. Download `Moguri-<version>-windows-x64.exe` and
+   `Moguri-<version>-windows-x64.SHA256SUMS` from the same release.
+2. In PowerShell, in the folder that contains both files, verify the download:
+
+   ```powershell
+   (Get-FileHash .\Moguri-<version>-windows-x64.exe).Hash -eq (Get-Content .\Moguri-<version>-windows-x64.SHA256SUMS).Split(' ')[0]
+   ```
+
+   It must print `True`. Do not run a file that fails this check. With the
+   [GitHub CLI](https://cli.github.com) you can also check who built it:
+   `gh attestation verify .\Moguri-<version>-windows-x64.exe --repo moguri-dev/moguri`.
+3. Run the installer. It has no publisher signature, so Microsoft Defender
+   SmartScreen says **Windows protected your PC**. If, and only if, you verified
+   the download: choose **More info**, then **Run anyway**. A PC with Smart App
+   Control or a company policy can refuse unsigned programs entirely.
+
+The installer needs no administrator rights. It puts Moguri in
+`%LOCALAPPDATA%\Programs\Moguri` for your Windows user only, with a Start menu
+entry and an uninstaller. It does not change your PATH: **Settings > General >
+Command line** adds the `moguri` command ([setup](setup.md#windows-command-line)).
+
+`/VERYSILENT` installs without a window. Installing over a running Moguri
+closes it first, which saves drafts and stops its service.
+
+### What differs from macOS on Windows
+
+| Feature | On Windows |
+| --- | --- |
+| Local sessions | Run natively, with Bash from Git for Windows. |
+| Remote sessions | The Remote host is still a Mac or Linux computer. |
+| Sandbox environment | Unsupported. The Env picker shows the service's reason, and a Sandbox chat never runs as Local. |
+| Virtual disks | Unsupported; **Settings > Retention** says why. |
+| Stainless browser | Unsupported; **Settings > Stainless** shows the service's reason. |
+| Voice dictation | No local speech runtime is qualified on Windows. |
+| Updates | Moguri does not check for or install updates. **Settings > General** links the releases page; run a newer installer over the old version. |
+| Tray icon | In the notification area. Windows may keep it in the hidden icons menu. |
+| Shortcuts | **Ctrl** where macOS uses **Cmd**. |
+| Credentials | Windows Credential Manager instead of the macOS Keychain. |
+| State | `%LOCALAPPDATA%\Moguri` instead of `~/Library/Application Support/Moguri`. |
+
+Every push installs, uses and uninstalls Moguri on Windows Server 2025. Not
+tested yet: a Windows 11 desktop, the SmartScreen prompt, a real microphone,
+notifications a person clicks, and phone pairing over a real tailnet.
+
 ## First use
 
 1. Sign in to a provider. In the desktop app, open **Settings > Models >
@@ -203,7 +270,8 @@ Open the app and choose **Settings > General > Command line > Install
 `moguri` command**, then follow
 [the PATH instructions](setup.md#macos-command-line-installation).
 On Linux the `.deb` already provides `moguri`; see
-[Linux command line](setup.md#linux-command-line).
+[Linux command line](setup.md#linux-command-line), and on Windows see
+[Windows command line](setup.md#windows-command-line).
 
 ## Upgrade
 
@@ -223,6 +291,8 @@ On Linux the `.deb` already provides `moguri`; see
   this command when a new version exists, but does not download or install it
   itself.
 - **On Linux:** see [updates on Linux](#updates-on-linux).
+- **On Windows:** download the newest installer from the releases page and run
+  it. It replaces the old version and keeps your data.
 
 Moguri migrates its local state forward on first start. Migrations are
 one-way: an older Moguri refuses newer state rather than deleting it, so you
@@ -268,6 +338,8 @@ Moguri stores its encrypted state in `~/Library/Application Support/Moguri`,
 or in `MOGURI_STATE_DIR` if you set it. Credentials live in the macOS Keychain.
 On Linux the state is in `$XDG_STATE_HOME/moguri` or `~/.local/state/moguri`,
 and credentials are in the Secret Service keyring.
+On Windows the state is in `%LOCALAPPDATA%\Moguri` and credentials are in
+Credential Manager.
 See [state, policy and diagnostics](setup.md#state-policy-and-diagnostics).
 
 ## Remove Moguri
@@ -278,6 +350,12 @@ See [state, policy and diagnostics](setup.md#state-policy-and-diagnostics).
 2. Quit Moguri and move `Moguri.app` from Applications to the Trash, or run
    `brew uninstall --cask mbianchidev/tap/moguri` if you installed it with
    Homebrew.
+
+On Windows, use **Settings > Apps > Installed apps > Moguri > Uninstall**. It
+closes Moguri, removes the app, its Start menu entry and the `moguri` command
+from your PATH, and says where your data stays: `%LOCALAPPDATA%\Moguri`, the
+`.moguri` folder in your user folder and Credential Manager. The app's window
+data stays in `%APPDATA%\moguri`.
 
 Removing the app keeps your state directory and Keychain entries, so a later
 reinstall picks up where you left off. Delete them only if you intend to

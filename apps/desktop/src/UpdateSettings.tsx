@@ -17,7 +17,7 @@ export function UpdateSettings({ sdk, revision, disabled, onBusy, prepareMainten
   }, [sdk, revision]);
   return <section aria-label="Application updates"><SettingsHelp label="More about this setting" target={<h3>GitHub updates</h3>}>Updates come from Moguri's public GitHub releases. No account or token is needed.</SettingsHelp>
     <p className="fine-print">Version: {status?.currentVersion ?? "checking..."}</p>
-    {status?.diagnostic && !status.manual && <Alert as="p" tone="warning" className="settings-warning">{status.diagnostic}</Alert>}
+    {status?.diagnostic && !status.manual && hostIs !== "windows" && <Alert as="p" tone="warning" className="settings-warning">{status.diagnostic}</Alert>}
     {hostIs === "mac" && <Alert as="p" tone="warning" className="settings-warning">Development builds aren't notarized, so macOS may warn when an update installs. Moguri never bypasses Gatekeeper.</Alert>}
     <UpdateActions key={revision} sdk={sdk} disabled={disabled} prepareMaintenance={prepareMaintenance} onBusy={onBusy} />
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}

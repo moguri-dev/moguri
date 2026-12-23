@@ -21,7 +21,7 @@ merged.
   Its parent issue, [#39](https://github.com/moguri-dev/moguri/issues/39), is
   closed; later work, such as the closed
   [#93](https://github.com/moguri-dev/moguri/issues/93), is tracked in its own issue.
-- **Bugs:** include the Moguri version, your macOS version, the client (TUI,
+- **Bugs:** include the Moguri version, your operating system and its version, the client (TUI,
   desktop, CLI or SDK), the environment (Local, Sandbox or Remote), what you
   expected, and the smallest steps that reproduce it. Use generated data;
   never paste credentials, tokens or private repository content.
@@ -31,7 +31,8 @@ merged.
 
 ## Development setup
 
-You need macOS on Apple silicon for the full suite, and Node.js 26 from
+You need macOS on Apple silicon for the full suite (see
+[development](docs/development.md) for Linux and Windows), and Node.js 26 from
 [`.node-version`](.node-version).
 
 ```sh

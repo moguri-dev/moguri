@@ -5,10 +5,14 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { compoundApiFixture } from "../fixtures/compound-api.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { ciTime } from "../fixtures/time-scale.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("desktop reviews public task/plan/architecture/source and model cost, separately approves real project tests, then separately applies the selected candidate", async () => {
+  // Each step stages and compares whole worktrees with Git, which takes much longer where starting a process is slow.
+  test.setTimeout(ciTime(90_000));
+  const step = { timeout: ciTime(30_000) };
   const f = await compoundApiFixture(); await f.configure();
   await f.sdk.command({ type: "draft.save", sessionId: f.sessionId, expectedRevision: f.session().draft.revision, text: "Generated preserved unsent composer draft.", attachments: [] });
   const index = await readFile(join(f.project, ".git/index"));
@@ -31,14 +35,14 @@ test("desktop reviews public task/plan/architecture/source and model cost, separ
     await expect(compound.getByRole("button", { name: "Start reviewed compound", exact: true })).toBeDisabled();
     await compound.getByLabel("Reviewed compound input and model cost", { exact: true }).check();
     await compound.getByRole("button", { name: "Start reviewed compound", exact: true }).click();
-    await expect.poll(() => f.service.controller.snapshot().compoundWorkflows[0]?.status).toBe("waiting_validation");
+    await expect.poll(() => f.service.controller.snapshot().compoundWorkflows[0]?.status, step).toBe("waiting_validation");
     const review = compound.getByRole("region", { name: "Exact compound staging and test review", exact: true });
     await expect(review).toContainText(f.proposal.plan); await expect(review).toContainText(f.proposal.architecture); await expect(review).toContainText(f.command);
     await expect(review.getByRole("button", { name: "Stage and test using reviewed project script", exact: true })).toBeDisabled();
     expect(await f.source()).toBe("generated original\n"); expect(f.session().draft.text).toBe("Generated preserved unsent composer draft.");
     await review.getByLabel("Reviewed compound staging and test", { exact: true }).check();
     await review.getByRole("button", { name: "Stage and test using reviewed project script", exact: true }).click();
-    await expect.poll(() => f.service.controller.snapshot().compoundWorkflows[0]?.status).toBe("proposed");
+    await expect.poll(() => f.service.controller.snapshot().compoundWorkflows[0]?.status, step).toBe("proposed");
     await expect(compound).toContainText("GENERATED_REAL_PROJECT_TEST_PASSED");
     expect(await f.source()).toBe("generated original\n");
     await compound.getByRole("button", { name: "View candidate recommended by workflow", exact: true }).click();

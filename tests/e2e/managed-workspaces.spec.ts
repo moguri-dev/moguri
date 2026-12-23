@@ -7,11 +7,12 @@ import { setupFixture } from "../fixture.ts";
 import { initializeGeneratedRepository } from "../fixtures/git-project.ts";
 import { openProjectMenu, openSettingsSection } from "./navigation.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { posixShell, printedFolder, printFolder } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("desktop worktree creation, new chat, files, diff, plan and terminal all use the same owned root", async () => {
-  const fixture = await setupFixture({ platform: { terminal: { executable: "/bin/sh", args: ["-c", "printf 'GENERATED_WORKTREE_CONSOLE\\n'; pwd; exec cat"] } } });
+  const fixture = await setupFixture({ platform: { terminal: { executable: posixShell, args: ["-c", `printf 'GENERATED_WORKTREE_CONSOLE\\n'; ${printFolder}; exec cat`] } } });
   const git = initializeGeneratedRepository(fixture.project), baseIndex = git(["write-tree"]);
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
   const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."], env: { ...process.env, MOGURI_STATE_DIR: join(fixture.directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
@@ -66,7 +67,7 @@ test("desktop worktree creation, new chat, files, diff, plan and terminal all us
     await page.getByRole("menuitem", { name: "Open project terminal", exact: true }).click();
     await expect.poll(() => sdk.getState().snapshot!.terminals.find((terminal) => terminal.sessionId === selected.id)?.workspaceId).toBe(workspace.id);
     const terminal = sdk.getState().snapshot!.terminals.find((terminal) => terminal.sessionId === selected.id)!;
-    await expect.poll(async () => (await sdk.terminal.read(terminal.id)).data).toContain(workspace.path);
+    await expect.poll(async () => (await sdk.terminal.read(terminal.id)).data).toContain(printedFolder(workspace.path));
     await panels.getByRole("button", { name: "Files", exact: true }).click();
     await page.getByRole("dialog", { name: "Close terminal pane", exact: true }).getByRole("button", { name: "Hide terminal", exact: true }).click();
     await page.getByRole("button", { name: "fixture.txt", exact: true }).click();

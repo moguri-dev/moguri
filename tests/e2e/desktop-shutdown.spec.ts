@@ -7,12 +7,13 @@ import { MoguriSdk, PROTOCOL_VERSION, type StoredEvent } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { posixShell } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("opting out of background work makes last-window close stop its actual service and owned consoles", async () => {
-  const fixture = await setupFixture({ platform: { terminal: { executable: "/bin/sh", args: ["-c", "printf 'GENERATED_APP_CLOSE_READY\\n'; exec cat"] } } });
+  const fixture = await setupFixture({ platform: { terminal: { executable: posixShell, args: ["-c", "printf 'GENERATED_APP_CLOSE_READY\\n'; exec cat"] } } });
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
   await sdk.application.configure({ keepServiceOnWindowClose: false }, (await sdk.application.status()).configuration.revision);
   const app = await electron.launch({
@@ -84,7 +85,7 @@ test("failed owned cleanup blocks app exit and a later Quit retries the same ser
   const values = new Map<string, string>(); let rejectCleanup = true;
   const vault = { read: async (id: string) => values.get(id) ?? null, write: async (id: string, value: string) => { values.set(id, value); },
     remove: async (id: string) => { if (rejectCleanup) throw new Error("Generated app-close cleanup failure."); values.delete(id); } };
-  const fixture = await setupFixture({ platform: { terminal: { vault, executable: "/bin/sh", args: ["-c", "printf 'GENERATED_APP_FAILURE_READY\\n'; exec cat"] } } });
+  const fixture = await setupFixture({ platform: { terminal: { vault, executable: posixShell, args: ["-c", "printf 'GENERATED_APP_FAILURE_READY\\n'; exec cat"] } } });
   const sdk = await new MoguriSdk(fixture.service.connection).ready(), app = await electron.launch({
     executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
     env: { ...process.env, MOGURI_STATE_DIR: join(fixture.directory, "state"), MOGURI_TEST_WINDOW: "hidden" },

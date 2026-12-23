@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import type { MoguriSdk, UpdateInstallReview, UpdateProgress, UpdateStatus } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
+import { hostIs } from "./host.ts";
 import { ManualUpdateDetails } from "./ManualUpdate.tsx";
 import { SettingsHelp } from "./SettingsFields.tsx";
 
+const RELEASES_URL = "https://github.com/moguri-dev/moguri/releases";
 const POLL_MS = 1500;
 const ACTIVE = ["checking", "downloading", "cancelling", "installing"];
 
@@ -61,6 +63,12 @@ export function UpdateActions({ sdk, disabled, prepareMaintenance, onBusy }: {
     finally { setBusy(false); }
   };
   const ready = operation?.status === "ready";
+  if (hostIs === "windows" && status && !status.enabled) return <div className="update-actions">
+    <p role="status">Moguri {status.currentVersion}.</p>
+    <p className="fine-print">Moguri can't check for or install updates on Windows yet. To update, download the newest installer from the releases page and run it. It replaces this version and keeps your data.</p>
+    <div className="button-row"><button type="button" onClick={() => void run(() => window.moguri.openExternal(RELEASES_URL))}>Open the releases page</button></div>
+    {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
+  </div>;
   return <div className="update-actions" data-update-status={operation?.status}>
     <p role="status">{updateSummary(status)}{operation?.diagnostic && !operation.available && !["failed", "partial"].includes(operation.status) ? ` ${operation.diagnostic}` : ""}</p>
     {status?.progress && owned && <div className="update-progress">

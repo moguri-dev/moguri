@@ -4925,6 +4925,18 @@ depends on the package:
   the action says so and shows the line to add to `~/.bashrc`, or to your
   shell's own startup file.
 
+## Windows command line
+
+The installer puts `moguri.cmd`, and a `moguri` script for Git Bash, in
+`%LOCALAPPDATA%\Programs\Moguri\bin`. It does not change your PATH.
+
+**Settings > General > Command line > Install `moguri` command** adds that
+folder to the end of your own user PATH and tells running programs about it.
+Open a new terminal, then run `moguri`. Your other entries, and how Windows
+stores them, stay as they are. If the result would be longer than Windows
+allows, nothing is changed. **Remove `moguri` command** and the uninstaller
+take exactly that folder off again.
+
 ### Manual zsh workaround for older builds
 
 For an older build without the native installer, this is a **manual workaround,
@@ -6244,10 +6256,13 @@ holds prompts, never starts them. Settings-editor save shortcuts are distinct.
 
 ## State, policy and diagnostics
 
-The default state directory is `~/Library/Application Support/Moguri` on macOS.
+The default state directory is `~/Library/Application Support/Moguri` on macOS
+and `%LOCALAPPDATA%\Moguri` on Windows.
 `MOGURI_STATE_DIR=/absolute/private/directory` selects a separate state directory.
 The directory must be user-owned, non-symlink and mode 0700. Connection metadata
-and the SQLite file are mode 0600. Do not commit this directory.
+and the SQLite file are mode 0600. On Windows, which has no such modes, only your
+user, SYSTEM and Administrators may have access, so choose a folder inside your
+user profile. Do not commit this directory.
 A custom state directory is not itself a separate credential profile:
 Default retains its legacy namespace. Create an explicit UUID profile for
 account separation instead of pointing another service at the same database.

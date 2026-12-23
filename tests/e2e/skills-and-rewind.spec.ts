@@ -11,6 +11,7 @@ import { nativeApiFixture } from "../fixtures/native-api.ts";
 import { profileFixture } from "../fixtures/profiles.ts";
 import { focusByKeyboard, openSettingsSection } from "./navigation.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { jsonPath, remoteHost, skipping } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 async function openRewind(page: Page) {
@@ -56,6 +57,7 @@ test("Local workspace review rejects stale external edits and requires a fresh e
 });
 
 test("the hidden desktop restores the actual pinned SSH root without touching the controller checkout or starting another model", async ({}) => {
+  test.skip(...skipping(remoteHost));
   const f = await remoteFixture({ toolCall: { name: "write_file", args: { path: "fixture.txt", text: "Generated desktop peer write.", expectedDigest: digest("generated actual remote source\n") } } });
   await reviewNativeTools(f, ["write_file"]); await f.probe(); await f.select(); await f.send("Generated desktop peer checkpoint."); await f.approve(); await f.terminal();
   await waitFor(() => f.controller.snapshot().checkpoints[0]?.terminal?.afterDigest);
@@ -152,9 +154,9 @@ test("the desktop reviews an exact checkpoint and confirms a conversation branch
     const dialog = page.getByRole("dialog", { name: "Checkpoints and rewind", exact: true });
     const panel = dialog.getByRole("region", { name: "Checkpoints and rewind", exact: true });
     await panel.getByRole("button", { name: "Inspect checkpoint scope", exact: true }).first().click();
-    await expect(panel.getByLabel("Checkpoint scope", { exact: true })).toContainText(fixture.project);
+    await expect(panel.getByLabel("Checkpoint scope", { exact: true })).toContainText(jsonPath(fixture.project));
     await page.keyboard.press("Escape"); await expect(trigger).toBeFocused();
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(840, 620));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(840, 620));
     await trigger.click();
     await expect(dialog).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
@@ -253,7 +255,7 @@ test("Settings skill reviews clear across explicit source chats and profiles wit
     const current = f.sdk.settings.get()!;
     await f.sdk.settings.update({ ...current.values, skillSources: [] }, current.revision);
     await expect(page.getByLabel("Complete skill source review", { exact: true })).toHaveCount(0);
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(840, 620));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(840, 620));
     await openSettingsSection(page, "General");
     await page.getByRole("combobox", { name: "Active profile", exact: true }).selectOption(profile.id);
     await expect(page.getByRole("button", { name: /^Current profile: / })).toContainText("Generated empty skills profile");
@@ -280,7 +282,7 @@ test("sidebar checkpoint inspection clears pruned evidence and a different empty
     await page.locator(`.session-link[data-session-id="${original}"]`).click();
     const panel = await openRewind(page);
     await panel.getByRole("button", { name: "Inspect checkpoint scope", exact: true }).click();
-    await expect(panel.getByLabel("Checkpoint scope", { exact: true })).toContainText(f.project);
+    await expect(panel.getByLabel("Checkpoint scope", { exact: true })).toContainText(jsonPath(f.project));
     const checkpoint = f.service.controller.snapshot().checkpoints[0]!;
     await sdk.checkpoints.prune(original, checkpoint.id, checkpoint.revision);
     await expect(panel.getByLabel("Checkpoint scope", { exact: true })).toHaveCount(0);

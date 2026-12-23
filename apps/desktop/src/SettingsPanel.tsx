@@ -1,4 +1,4 @@
-import { host, shortcutText } from "./host.ts";
+import { host, hostIs, shortcutText } from "./host.ts";
 import { SettingsAction, SettingsCommitInput, SettingsInput, SettingsTextarea } from "./SettingsFields.tsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { autonomyLabel, autonomyValues, envLabel, automaticCompactionPolicy, defaultSettings, defaultCompactionSettings, CLAUDE_AGENT_PROVIDER_ID, CODEX_AGENT_PROVIDER_ID, RETENTION_DAY_CHOICES, BRANCH_PREFIX_PATTERN, DEFAULT_SESSION_LIFECYCLE, DEFAULT_PR_AUTOMATION, DEFAULT_PR_TOUR_PROMPT, defaultClaudeAgentSettings, defaultCodexAgentSettings, defaultAcpAgentSettings, isAgentHarnessModel, parse, appearanceColors, themePalettes, voiceShortcutMode, GUIDANCE_GROUPS, readinessGuidance, routingModelReady, routingWorkingWindow, VerbositySchema, KupoModeSchema, kupoModes, SettingsSchema, AutomaticKupoSettingsSchema, CompoundSettingsSchema, defaultKupoSettings, defaultKupoCompaction, DEFAULT_ROUTER_PROMPT, SYSTEM_PROMPT_WARNING, effectiveToolPreferences, toolMethods, type ArtifactEditorRequest, type ControlDefaults, type Guidance, type ThemeMode, type ThemeColor, type MoguriSdk, type Project, type Session, type SettingsSection, type Snapshot, type UserSettings, type VoiceStatus, type VoiceModelInspection, type VoiceModelDiscovery, type McpToolInfo, type RemoteReadiness, type ProfileCatalog, type ModelInfo } from "@moguri-dev/sdk";
@@ -59,7 +59,7 @@ import { ReorderList } from "./ReorderList.tsx";
 import { Alert } from "./Alert.tsx";
 import { GitPushMethodField } from "./GitPushMethod.tsx";
 import { StainlessSettingsPanel } from "./StainlessPanel.tsx";
-import { PathField, localPath } from "./PathField.tsx";
+import { joinHostPath, PathField, localPath } from "./PathField.tsx";
 import { usePendingWork } from "./pending-work.ts";
 import { clockTime } from "./times.tsx";
 import { ExperimentalSettings } from "./ExperimentalSettings.tsx";
@@ -185,9 +185,12 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
   useEffect(() => {
     if (!policyFocus || !shows(policyLocations[policyFocus.target].tab)) return;
     setSearch("");
-    const frame = requestAnimationFrame(() => {
-      const target = document.getElementById(policyLocations[policyFocus.target].heading);
-      target?.scrollIntoView({ block: "start" }); target?.focus({ preventScroll: true });
+    // The page's own scroll to its section runs in the next frame, so this one waits for the frame after it.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const target = document.getElementById(policyLocations[policyFocus.target].heading);
+        target?.scrollIntoView({ block: "start" }); target?.focus({ preventScroll: true });
+      });
     });
     return () => cancelAnimationFrame(frame);
   }, [policyFocus?.id, groupKey]);
@@ -1164,7 +1167,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
           <PathField label="Model file or folder" ariaLabel="Speech model path" value={modelPath} onChange={(value) => { setModelPath(value); setModelSearch(null); }}
             kind="file-or-folder" choose={() => window.moguri.chooseVoiceModel()} chooseLabel="Choose…" chooseAriaLabel="Choose model file or folder"
             onChosen={(path) => findModels(path)} disabled={saving || searchingModels || reviewJob?.status === "running"}
-            placeholder="~/.cache/huggingface/… or /path/to/model.gguf">
+            placeholder={`~/.cache/huggingface/… or ${joinHostPath(host.exampleFolder, "model.gguf")}`}>
             <button type="button" disabled={saving || searchingModels || !modelPath.trim() || reviewJob?.status === "running"} onClick={() => findModels(modelPath)} aria-label="Review model at this path">Review</button>
             <button type="button" disabled={saving || searchingModels || reviewJob?.status === "running"} onClick={() => findModels()}>Find installed models</button>
           </PathField>
@@ -1226,7 +1229,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
             voiceShortcutMode(committed.voice) === "hold" ? <>Hold <kbd>{shortcutText(committed.voice.shortcut ?? "Control+Space")}</kbd> for push-to-talk.</> :
               <>Press <kbd>{shortcutText(committed.voice.shortcut ?? "Control+Space")}</kbd> to record; press again to finish.</>}</p>}>Release the shortcut to finish; uncheck Hold to make it a toggle instead. Dictated words go into the composer and are never sent automatically.</SettingsHelp>
           <SettingsHelp label="About supported dictation languages" target={<label className="setting-field">Language<select aria-label="Dictation language" disabled={saving} value={draft.voice.language} onChange={(event) => automatic("voice", { language: event.target.value })}><option value="auto">Automatic language detection</option>{voice?.languageLocales.map((locale) => <option key={locale.code} value={locale.code} disabled={locale.tier === "adaptation"}>{locale.code} ({locale.tier})</option>)}</select></label>} descriptionFirst>{committed.voice.model ? "Applies to the managed Nemotron model only; your own model handles language itself." : "NVIDIA documents 40 locales: 19 ready, 13 with broad coverage and 8 that need fine-tuning, which stay disabled here."}</SettingsHelp>
-          <label className="setting-field">Native speech backend<select aria-label="Native speech backend" disabled={saving} value={draft.voice.backend} onChange={(event) => automatic("voice", { backend: event.target.value === "cpu" ? "cpu" : event.target.value === "metal" ? "metal" : "auto" })}><option value="auto">Automatic</option><option value="cpu">CPU</option><option value="metal" disabled={navigator.platform !== "MacIntel"}>Metal (macOS)</option></select></label>
+          <label className="setting-field">Native speech backend<select aria-label="Native speech backend" disabled={saving} value={draft.voice.backend} onChange={(event) => automatic("voice", { backend: event.target.value === "cpu" ? "cpu" : event.target.value === "metal" ? "metal" : "auto" })}><option value="auto">Automatic</option><option value="cpu">CPU</option>{(hostIs === "mac" || draft.voice.backend === "metal") && <option value="metal" disabled={hostIs !== "mac"}>Metal (macOS)</option>}</select></label>
           {!committed.voice.model && <><label className="check-setting"><SettingsInput type="checkbox" checked={acceptLicense} onChange={(event) => setAcceptLicense(event.target.checked)} />I reviewed OpenMDW-1.1 and approve the {voice ? Math.ceil(voice.bytes / 1024 / 1024) : 708} MiB local model download.</label>
           <div className="button-row"><button className="quiet" onClick={() => void run(() => window.moguri.openExternal("https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b"))} aria-label="View license and model card">View license</button><button disabled={!acceptLicense || voice?.modelReady || Boolean(voiceDownload || voiceDisable)} onClick={() => void run(() => sdk.voice.enable(true))} aria-label="Enable and download voice model">Enable and download</button></div></>}
           {voiceDownload && <div className="button-row"><p role="status">{voiceDownload.progress}</p><button type="button" onClick={() => void run(() => sdk.jobs.cancel(voiceDownload.id))} aria-label="Cancel model download">Cancel</button></div>}

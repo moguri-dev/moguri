@@ -117,7 +117,7 @@ test("the new-chat mascot and invitation are centered in the real available chat
     const viewport = page.getByRole("log", { name: "Session transcript", exact: true }), hero = viewport.locator(".session-empty");
     await mkdir(".moguri/artifacts", { recursive: true });
     for (const [width, height] of [[1280, 900], [860, 680]]) {
-      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setSize(size[0]!, size[1]!), [width!, height!]);
+      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size[0]!, size[1]!), [width!, height!]);
       await expect(hero).toBeVisible(); await expect.poll(async () => Math.round((await viewport.boundingBox())!.width)).toBeGreaterThan(200);
       await page.screenshot({ path: ".moguri/artifacts/centered-new-chat-initial.png", animations: "disabled" });
       await centered(hero, viewport);

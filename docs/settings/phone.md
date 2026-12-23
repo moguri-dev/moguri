@@ -39,6 +39,7 @@ back.
 
 Shows the exact `tailscale serve --bg --https=443 http://127.0.0.1:PORT`
 command, with **Copy command**. Moguri never runs `tailscale` itself.
+On Windows, run the command in PowerShell; the Tailscale installer puts `tailscale` on your PATH.
 
 ## Port
 

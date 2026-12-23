@@ -5,6 +5,7 @@ import { compareSessions, isRecord, MoguriError, MoguriSdk } from "@moguri-dev/s
 import { setupFixture, waitFor } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { posixShell } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
@@ -126,7 +127,7 @@ test("choosing no parent uses the same cancellable detach review as dragging", a
 });
 
 test("global terminal navigation and scope selection are removed without opening a hidden chat", async () => {
-  const fixture = await setupFixture({ platform: { terminal: { executable: "/bin/sh", args: ["-c", "printf 'GENERATED_PRIVATE_READY\\n'; exec cat"] } } });
+  const fixture = await setupFixture({ platform: { terminal: { executable: posixShell, args: ["-c", "printf 'GENERATED_PRIVATE_READY\\n'; exec cat"] } } });
   const sdk = await new MoguriSdk(fixture.service.connection).ready(), app = await launch(fixture.directory);
   try {
     const page = await app.firstWindow();

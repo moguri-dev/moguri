@@ -8,6 +8,7 @@ import { assertOperationLatency } from "../fixtures/latency-budgets.ts";
 import { openSettingsSection } from "./navigation.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { posixShell } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
@@ -16,7 +17,7 @@ const launch = (stateDir: string) => electron.launch({ executablePath: process.e
 
 test("last-window close keeps the exact agent and user terminal working; reopening is prompt and explicit Quit stops them", async () => {
   test.setTimeout(ciTime(45_000));
-  const f = await setupFixture({ platform: { terminal: { executable: "/bin/sh", args: ["-c", "printf 'GENERATED_BACKGROUND_CONSOLE\\n'; exec cat"] } } });
+  const f = await setupFixture({ platform: { terminal: { executable: posixShell, args: ["-c", "printf 'GENERATED_BACKGROUND_CONSOLE\\n'; exec cat"] } } });
   const stateDir = join(f.directory, "state"), sdk = await new MoguriSdk(f.service.connection).ready();
   let app: Awaited<ReturnType<typeof electron.launch>> | undefined;
   let finished = false;

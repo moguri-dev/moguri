@@ -1,6 +1,6 @@
 import { _electron as electron, expect, test, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { rm, writeFile } from "node:fs/promises";
 import sharp from "sharp";
 import { MoguriError, MoguriSdk } from "@moguri-dev/sdk";
@@ -155,7 +155,7 @@ test("a queued prompt's slow attachment never reaches a later edit, and closing 
     await app.evaluate(({ BrowserWindow }) => { setTimeout(() => BrowserWindow.getAllWindows()[0]!.close(), 0); });
     await page.waitForTimeout(500); expect(fixture.session().queue[0]!.attachments).toHaveLength(0);
     await release(); await closed;
-    expect(fixture.session().queue[0]!.attachments.map((attachment) => attachment.path.split("/").at(-1))).toEqual(["slow-notes.txt"]);
+    expect(fixture.session().queue[0]!.attachments.map((attachment) => basename(attachment.path))).toEqual(["slow-notes.txt"]);
   } finally { await app.close().catch(() => undefined); sdk.disconnect(); await fixture.close(); }
 });
 
@@ -195,7 +195,7 @@ test("a file still being looked up for a queued prompt is saved with the edit, a
     await page.getByRole("button", { name: "Save queued message 1", exact: true }).click();
     await page.waitForTimeout(300); await expect(editor).toHaveCount(1);
     await release(); await expect(editor).toHaveCount(0);
-    expect(fixture.session().queue[0]!.attachments.map((attachment) => attachment.path.split("/").at(-1))).toEqual(["looked-up-notes.txt"]);
+    expect(fixture.session().queue[0]!.attachments.map((attachment) => basename(attachment.path))).toEqual(["looked-up-notes.txt"]);
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });
 

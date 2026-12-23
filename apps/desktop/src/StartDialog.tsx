@@ -4,7 +4,7 @@ import { Icon } from "./Icon.tsx";
 import { GitHubRepositoryPicker } from "./GitHubPickers.tsx";
 import { PolicyHint } from "./PolicyHint.tsx";
 import { Alert } from "./Alert.tsx";
-import { PathField, localPath } from "./PathField.tsx";
+import { joinHostPath, PathField, localPath } from "./PathField.tsx";
 
 export function StartDialog({ sdk, snapshot, start, close, modal, openRepositories, initialMode = "choose" }: {
   sdk: MoguriSdk; snapshot: Snapshot; start: (projectId: string | null) => Promise<void>; close: () => void; modal: (open: boolean) => void;
@@ -19,7 +19,7 @@ export function StartDialog({ sdk, snapshot, start, close, modal, openRepositori
   const [jobId, setJobId] = useState<string | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const job = snapshot.jobs.find((job) => job.id === jobId), cloning = job?.status === "running" || job?.status === "waiting_input";
   const localAllowed = snapshot.policy.allowedEnvs.includes("Local");
-  const destination = parent.trim() && folder ? `${localPath(parent).replace(/\/$/, "")}/${folder}` : "";
+  const destination = parent.trim() && folder ? joinHostPath(localPath(parent), folder) : "";
   const projects = snapshot.projects.filter((project) => `${project.name} ${project.path}`.toLowerCase().includes(search.toLowerCase())).sort((a, b) => a.name.localeCompare(b.name));
   useEffect(() => {
     const element = dialog.current; element?.showModal(); modal(true);

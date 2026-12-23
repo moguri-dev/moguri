@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import test from "node:test";
 import { packageRoots, writeThirdPartyNotices } from "../scripts/third-party-notices.mjs";
 
@@ -22,7 +22,7 @@ test("bundler module IDs resolve to their exact scoped, nested and virtual packa
     "/generated/app/node_modules/@generated/scoped",
     "/generated/app/node_modules/generated-outer/node_modules/generated-inner",
     "/generated/app/node_modules/generated-plain",
-  ]);
+  ].map((path) => resolve(path)));
 });
 
 test("notices reproduce every license file once and flag bundled components without an OSI-approved license", async () => {

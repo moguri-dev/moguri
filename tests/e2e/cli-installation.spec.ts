@@ -6,12 +6,14 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { setupFixture } from "../fixture.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { posixCommand, skipping } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url), execute = promisify(execFile);
 // Where a packaged app keeps its files, and the shell startup file the instructions name, on this host.
 const packagedRoot = process.platform === "darwin" ? ["Moguri.app", "Contents", "Resources", "app"] : ["Moguri", "resources", "app"];
 const shellProfile = process.platform === "darwin" ? ".zshrc" : ".bashrc";
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
+test.skip(...skipping(posixCommand));
 
 test("explicit native command installation and removal use a generated home, preserve conflicts and show PATH instructions", async () => {
   const fixture = await setupFixture();

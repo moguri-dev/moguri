@@ -6,23 +6,28 @@ import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { lstat, mkdir, readFile, realpath, rename } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, resolve, sep } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { createGlobalSkillFolder, desktopSession, ensureConnection, sdkServicePath, globalSkillSources, loadNotificationSoundFile, readConnection, restartMoguriService, reviewServiceStartup, saveArtifactExport, ServiceUpgradeCancelled, stateDirectory, stopMoguriService, waitForStartupService, waitForStorageRelocation, waitForUpdateInstallArm, LoopDelay } from "@moguri-dev/sdk/node";
+import { createGlobalSkillFolder, desktopSession, ensureConnection, sdkServicePath, globalSkillSources, loadNotificationSoundFile, readConnection, readStateLocation, restartMoguriService, reviewServiceStartup, saveArtifactExport, ServiceUpgradeCancelled, stateDirectory, stopMoguriService, waitForStartupService, waitForStorageRelocation, waitForUpdateInstallArm, LoopDelay } from "@moguri-dev/sdk/node";
 import {
   audioBase64, browserUrl, ClientError, defaultNotificationWav, GLOBAL_PROFILE_ID, HtmlPreviewInputSchema, isRecord, MoguriSdk, parse, PROFILE_ID,
   COMMAND_TIMEOUT_MS, queryTimeoutMs, QUERY_REPLY_GRACE_MS, sessionLocalFolder, type Connection, type NotificationToneKind, type Snapshot,
 } from "@moguri-dev/sdk";
 import { AttentionNotifier, notificationToneAllowed, type NotificationTone } from "./notifications.ts";
 import { BrowserAttachmentCleanupError, SessionBrowserHost } from "./agent-browser.ts";
-import { CliInstallation } from "./cli-installation.ts";
+import { CliInstallation, type CliInstaller } from "./cli-installation.ts";
 import { hostKind, hostShortcutLabel, hostWords, linuxPackage, paintsWhileHidden, windowChrome } from "./host-platform.ts";
 import { HtmlPreviewHost } from "./html-preview.ts";
 import { clipboardPng } from "./clipboard-image.ts";
 import { AudioRequestQueue } from "./audio-requests.ts";
 import { microphoneGranted, microphonePermission } from "./microphone-permission.ts";
 import type { DesktopStartupPhase, DesktopStartupStatus } from "./bridge.d.ts";
+import { nodeRuntimeModule } from "./node-runtime.ts";
 import { DesktopServiceStartup } from "./service-startup.ts";
 import { restartOutdatedService } from "./service-version.ts";
+import { registryUserPath } from "./user-path.ts";
+import { APP_USER_MODEL_ID, QUIT_ARGUMENT, TOAST_ACTIVATOR_CLSID } from "./windows-app.ts";
+import { WindowsCliInstallation } from "./windows-cli-installation.ts";
 
 protocol.registerSchemesAsPrivileged([{ scheme: "moguri", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 const require = createRequire(import.meta.url);
@@ -123,7 +128,7 @@ const trusted = (event: Electron.IpcMainInvokeEvent) => {
     throw new Error("Only Moguri's main renderer may request native capabilities.");
   }
 };
-/** Moves one artifact to the system Trash. Hidden test windows use a generated folder so tests never touch the real Trash. */
+/** Moves one artifact to the system Trash or Recycle Bin. Hidden test windows use a generated folder so tests never touch the real Trash. */
 const moveToTrash = async (path: string) => {
   if (process.env.MOGURI_TEST_WINDOW !== "hidden") return shell.trashItem(path);
   const trash = process.env.MOGURI_TEST_TRASH_DIR;
@@ -136,9 +141,25 @@ if (process.env.MOGURI_STATE_DIR) {
   mkdirSync(userData, { recursive: true, mode: 0o700 });
   app.setPath("userData", userData);
 }
-if (!app.requestSingleInstanceLock()) app.quit();
+if (host === "windows" && app.isPackaged) { app.setAppUserModelId(APP_USER_MODEL_ID); app.setToastActivatorCLSID(TOAST_ACTIVATOR_CLSID); }
+const bringForward = () => { if (mainWindow?.isMinimized()) mainWindow.restore(); mainWindow?.show(); mainWindow?.focus(); };
+/**
+ * Ends the running app through its own quit, which saves drafts and stops its service, and then a service that was left running without
+ * a window. Windows cannot replace or remove a program that still runs, so the installer waits for this.
+ */
+const quitRunningApp = async () => {
+  const deadline = Date.now() + 90_000;
+  while (!app.requestSingleInstanceLock()) {
+    if (Date.now() > deadline) throw new Error("Moguri did not quit within 90 seconds. Close it yourself and try again.");
+    await sleep(1000);
+  }
+  await stopMoguriService();
+};
+if (host === "windows" && process.argv.includes(QUIT_ARGUMENT)) {
+  void quitRunningApp().then(() => app.exit(0), (error: unknown) => { console.error("Moguri could not quit:", error instanceof Error ? error.message : error); app.exit(1); });
+} else if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on("second-instance", () => { mainWindow?.show(); mainWindow?.focus(); });
+  app.on("second-instance", (_event, args) => { if (host === "windows" && args.includes(QUIT_ARGUMENT)) app.quit(); else bringForward(); });
   void app.whenReady().then(async () => {
     const responsiveness = new LoopDelay();
     app.once("will-quit", () => responsiveness.close());
@@ -232,14 +253,14 @@ else {
     app.on("window-all-closed", () => shutdown(explicitQuitRequested ? "quit" : "window"));
     // D89: an unpackaged app serves ask Moguri from its build's copy; a packaged one from Contents/Resources/moguri-reference.
     if (!app.isPackaged && !process.env.MOGURI_REFERENCE_DIR) process.env.MOGURI_REFERENCE_DIR = join(app.getAppPath(), "dist", "moguri-reference");
-    // The service finds both folders by itself only in the macOS bundle layout, so a packaged Linux app names them.
-    if (app.isPackaged && host === "linux") {
+    // The service finds both folders by itself only in the macOS bundle layout, so a packaged Linux or Windows app names them.
+    if (app.isPackaged && host !== "mac") {
       process.env.MOGURI_REFERENCE_DIR ||= join(process.resourcesPath, "moguri-reference");
       process.env.MOGURI_PHONE_CLIENT_DIR ||= join(process.resourcesPath, "moguri-phone");
     }
     const serviceOptions = () => ({
       stateDir: selectedDirectory(), explicitStateDir: Boolean(process.env.MOGURI_STATE_DIR && process.env.MOGURI_STATE_DIR_EXPLICIT !== "0"),
-      runtime: require.resolve("node/bin/node"), servicePath: sdkServicePath(),
+      runtime: require.resolve(nodeRuntimeModule(process.platform)), servicePath: sdkServicePath(),
     });
     // Opening an updated app restarts the service an older build left running (D89).
     const replacesOlderService = app.isPackaged && process.env.MOGURI_TEST_WINDOW !== "hidden";
@@ -341,6 +362,13 @@ else {
         if (error instanceof Error && "code" in error && error.code === "ENOENT") return { ...profile, scopeKey: null };
         throw error;
       }
+      if (host === "windows") {
+        // Windows has no mode bits. This SDK call refuses a folder that is a link, belongs to someone else or lets other accounts in; the key names no store.
+        readStateLocation(directory, "startup-context");
+        const review = await lstat(directory, { bigint: true }), root = await realpath(directory);
+        if (review.dev !== metadata.dev || review.ino !== metadata.ino) throw new Error("The startup presentation root changed during inspection. No cached view was selected.");
+        return { ...profile, scopeKey: createHash("sha256").update(JSON.stringify([root, metadata.dev.toString(), metadata.ino.toString()])).digest("hex") };
+      }
       const uid = process.getuid?.();
       if (uid === undefined || !metadata.isDirectory() || metadata.isSymbolicLink() || metadata.uid !== BigInt(uid) || metadata.mode & 0o077n) {
         throw new Error("The startup presentation root is not the selected private user-owned directory. No cached view was selected.");
@@ -366,9 +394,9 @@ else {
       const suppressed = process.env.MOGURI_TEST_WINDOW === "hidden";
       if (!configuration.values.menuBar && tray) { tray.destroy(); tray = null; }
       if (configuration.values.menuBar && !tray && !suppressed) {
-        // macOS tints its template image for the menu bar. Other trays draw the image as it is, so they get the app icon.
-        const image = host === "mac" ? nativeImage.createFromPath(join(app.getAppPath(), "dist", "branding", "moguri-tray.png")) :
-          nativeImage.createFromPath(join(app.getAppPath(), "dist", "branding", "moguri.png")).resize({ width: 24, height: 24, quality: "best" });
+        // macOS tints its template image for the menu bar. Other trays draw the image as it is, so they get the app icon; Windows picks a size from the .ico.
+        const branding = (name: string) => nativeImage.createFromPath(join(app.getAppPath(), "dist", "branding", name));
+        const image = host === "mac" ? branding("moguri-tray.png") : host === "windows" ? branding("moguri.ico") : branding("moguri.png").resize({ width: 24, height: 24, quality: "best" });
         if (image.isEmpty()) throw new Error(`Moguri's ${words.trayAdjective} image is missing. The configured flag is retained; no empty icon was reported as visible.`);
         if (host === "mac") image.setTemplateImage(true);
         tray = new Tray(image); tray.setToolTip("Moguri"); trayMenuKey = "";
@@ -379,7 +407,7 @@ else {
       return { menuBar: Boolean(tray), suppressed };
     };
     function showMain() {
-      if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.show(); mainWindow.focus(); }
+      if (mainWindow) bringForward();
       else if (!closeRequested && !maintenancePending) void createWindow().catch((error: unknown) => console.error("Moguri window could not reopen:", error instanceof Error ? error.message : "window"));
     }
     /** Renderer flows own confirmations and unsaved-edit guards; a fresh window takes the action once it mounts. */
@@ -475,7 +503,7 @@ else {
           banners.set(banner.id, notification);
           if (banners.size > 100) { const oldest = banners.keys().next().value!; banners.get(oldest)?.close(); banners.delete(oldest); }
           notification.on("click", () => {
-            mainWindow?.show(); mainWindow?.focus();
+            bringForward();
             if (banner.itemId) mainWindow?.webContents.send("moguri:navigate-work", banner.itemId, profileId);
             else if (banner.inbox) mainWindow?.webContents.send("moguri:navigate-inbox", banner.id, profileId);
             else if (banner.proposal) mainWindow?.webContents.send("moguri:navigate-proposal", banner.proposal, profileId);
@@ -495,8 +523,12 @@ else {
     startupPhaseChanged("native");
     ipcMain.handle("moguri:application-preferences", async (event) => { trusted(event); return applyApplicationPreferences(); });
     const hidden = process.env.MOGURI_TEST_WINDOW === "hidden";
-    const cliInstallation = new CliInstallation(
-      hidden && process.env.MOGURI_TEST_CLI_APP_ROOT ? process.env.MOGURI_TEST_CLI_APP_ROOT : host !== "other" && app.isPackaged ? app.getAppPath() : null,
+    const cliAppRoot = hidden && process.env.MOGURI_TEST_CLI_APP_ROOT ? process.env.MOGURI_TEST_CLI_APP_ROOT : host !== "other" && app.isPackaged ? app.getAppPath() : null;
+    // A hidden test window uses its own registry key, so tests never touch the user's PATH.
+    const cliInstallation: CliInstaller = host === "windows" ? new WindowsCliInstallation(cliAppRoot,
+      cliAppRoot ? join(cliAppRoot, "..", "..", "bin") : join(process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"), "Programs", "Moguri", "bin"),
+      registryUserPath(hidden ? process.env.MOGURI_TEST_CLI_REGISTRY_KEY ?? "Software\\Moguri Tests\\Environment" : undefined)) : new CliInstallation(
+      cliAppRoot,
       hidden ? process.env.MOGURI_TEST_CLI_HOME ?? join(stateDirectory(), "generated-cli-home") : app.getPath("home"),
       host === "linux" ? { kind: "linux", package: linuxPackage(app.getAppPath(), process.env) } : { kind: "mac" },
     );
@@ -552,7 +584,7 @@ else {
     });
     ipcMain.handle("moguri:install-update", async (event, id: unknown, expectedDigest: unknown) => {
       trusted(event);
-      if (host === "other") throw new Error("Moguri installs updates on macOS and Linux only. Nothing was changed.");
+      if (host !== "mac" && host !== "linux") throw new Error("Moguri can't install updates on this system. Download the new installer from the releases page. Nothing was changed.");
       if (process.env.MOGURI_TEST_WINDOW === "hidden" || !app.isPackaged) throw new Error("A generated hidden or unpackaged window cannot replace the running application. Verify the helper using generated bundles instead.");
       if (typeof id !== "string" || !/^[a-f0-9-]{36}$/.test(id) || typeof expectedDigest !== "string" || !/^[a-f0-9]{64}$/.test(expectedDigest) || maintenancePending) throw new Error("Review one exact staged update before its native restart.");
       const scoped = attentionClient;
@@ -592,7 +624,7 @@ else {
       trusted(event);
       if (!isRecord(input) || input.kind !== "file" && input.kind !== "folder" || typeof input.title !== "string" || input.title.length > 200 ||
         input.extensions !== undefined && (!Array.isArray(input.extensions) || input.extensions.length > 10 || input.extensions.some((value) => typeof value !== "string" || !/^[a-z0-9]{1,10}$/i.test(value))) ||
-        input.defaultPath !== undefined && (typeof input.defaultPath !== "string" || !input.defaultPath.startsWith("/") || input.defaultPath.length > 4096)) {
+        input.defaultPath !== undefined && (typeof input.defaultPath !== "string" || !isAbsolute(input.defaultPath) || input.defaultPath.length > 4096)) {
         throw new Error("Choose a file or folder with a short title.");
       }
       const extensions = input.extensions as string[] | undefined;
@@ -605,7 +637,7 @@ else {
       trusted(event);
       const epoch = profileEpoch;
       if (profileId !== activeProfileId) throw new Error("Import a sound only for the active profile.");
-      if (typeof path !== "string" || !path.startsWith("/") || path.length > 4096) throw new Error("Enter the sound file's full path, or one starting with ~/.");
+      if (typeof path !== "string" || !isAbsolute(path) || path.length > 4096) throw new Error("Enter the sound file's full path, or one starting with ~/.");
       const sound = await loadNotificationSoundFile(path);
       if (epoch !== profileEpoch || profileId !== activeProfileId) throw new Error("The original profile changed while reading the sound. No audio was rebound.");
       return sound;
@@ -699,7 +731,8 @@ else {
     const deliverLocation = async (action: "show-folder" | "open-remote", location: string) => {
       if (process.env.MOGURI_TEST_WINDOW === "hidden") return { opened: false, location };
       if (action === "show-folder") {
-        const error = await shell.openPath(location);
+        // Windows runs what it opens, and proj can name proj.bat beside the folder proj. Only a folder can end with a separator.
+        const error = await shell.openPath(host === "windows" ? join(location, sep) : location);
         if (error) throw new Error(`The Local folder could not be opened: ${error}`);
       } else await shell.openExternal(location);
       return { opened: true, location };
@@ -747,13 +780,13 @@ else {
       const client = attentionClient, epoch = profileEpoch;
       const current = () => {
         if (!client || client !== attentionClient || profileId !== activeProfileId || profileId !== client.profileId || epoch !== profileEpoch ||
-          client.getState().status !== "connected") throw new Error("The original profile changed or disconnected. Nothing more was moved to the Trash.");
+          client.getState().status !== "connected") throw new Error(`The original profile changed or disconnected. Nothing more was moved to the ${words.trash}.`);
       };
       current();
       const library = await client!.artifacts.library(projectId);
       current();
       const project = projectId === null ? null : client!.getState().snapshot?.projects.find((value) => value.id === projectId);
-      if (projectId !== null && !project) throw new Error("This project is no longer in the profile. Nothing was moved to the Trash.");
+      if (projectId !== null && !project) throw new Error(`This project is no longer in the profile. Nothing was moved to the ${words.trash}.`);
       const results: { path: string; trashed: boolean; error?: string }[] = [];
       for (const path of paths as string[]) {
         current();
@@ -765,7 +798,7 @@ else {
           const metadata = await lstat(path).catch(() => null);
           if (!metadata || metadata.isSymbolicLink() || await realpath(path).catch(() => null) !== path) error = "The exact file is unavailable or changed.";
         }
-        if (!error) try { await moveToTrash(path); } catch (failure) { error = failure instanceof Error ? failure.message : "It couldn't be moved to the Trash."; }
+        if (!error) try { await moveToTrash(path); } catch (failure) { error = failure instanceof Error ? failure.message : `It couldn't be moved to the ${words.trash}.`; }
         if (error) console.error("Moguri artifact Trash:", path, error);
         results.push({ path, trashed: !error, ...(error ? { error } : {}) });
       }
@@ -978,7 +1011,7 @@ else {
       mainWindow = new BrowserWindow({
         title: "Moguri", width: 1440, height: 940, minWidth: 840, minHeight: 620,
         show: process.env.MOGURI_TEST_WINDOW !== "hidden" || !paintsWhileHidden(process.platform), ...windowChrome(process.platform), backgroundColor: "#000000",
-        icon: join(app.getAppPath(), "dist", "branding", "moguri.png"),
+        icon: join(app.getAppPath(), "dist", "branding", host === "windows" ? "moguri.ico" : "moguri.png"),
         webPreferences: { preload: join(dirname(fileURLToPath(import.meta.url)), "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true,
           // Hidden generated windows never open Getting started by themselves, like native dialogs; a test opts in explicitly.
           additionalArguments: [`--moguri-home=${homedir()}`, `--moguri-platform=${process.platform}`, ...(host === "linux" && app.isPackaged ? [`--moguri-linux-package=${linuxPackage(app.getAppPath(), process.env)}`] : []), `--moguri-onboarding=${process.env.MOGURI_TEST_WINDOW === "hidden" && process.env.MOGURI_TEST_ONBOARDING !== "1" ? "manual" : "automatic"}`] },

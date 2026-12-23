@@ -1,4 +1,4 @@
-import { host } from "./host.ts";
+import { host, hostIs } from "./host.ts";
 import { useCallback, useEffect, useState } from "react";
 import type { MoguriSdk, PhoneGatewayStatus } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
@@ -88,10 +88,10 @@ export function PhoneSettings({ sdk }: { sdk: MoguriSdk }) {
       <SettingsInput aria-label="Tailscale login to allow" placeholder="you@example.com" value={login} onChange={(event) => setLogin(event.target.value)} />
       <button type="submit" disabled={busy || !LOGIN.test(login.trim()) || settings.allowedLogins.includes(login.trim())}>Add</button>
     </form>
-    <p className="fine-print">Use the login Tailscale shows for your account, for example in the Tailscale menu or with <code>tailscale status</code>.</p>
+    <p className="fine-print">Use the login Tailscale shows for your account, for example in {hostIs === "windows" ? "the menu of its notification-area icon" : "the Tailscale menu"} or with <code>tailscale status</code>.</p>
 
     <h3>Expose it on your tailnet</h3>
-    <p className="fine-print">Run this once in Terminal. Moguri never runs it for you and never uses Funnel, so the gateway stays private to your tailnet.</p>
+    <p className="fine-print">Run this once in {host.terminal}. Moguri never runs it for you and never uses Funnel, so the gateway stays private to your tailnet.</p>
     <div className="button-row"><code className="setting-command">{status.serveCommand}</code><CopyButton label="Copy command" text={status.serveCommand} /></div>
     <label className="setting-field">Local port<SettingsInput aria-label="Phone gateway port" inputMode="numeric" value={portValue} onChange={(event) => setPort(event.target.value)} /></label>
     <div className="button-row"><button type="button" disabled={busy || !portValid || portNumber === settings.port}

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { MoguriSdk, Snapshot, WorkspaceFolderObservation, WorkspaceFolderPreview } from "@moguri-dev/sdk";
 import { SettingsAction, SettingsHelp, SettingsInput } from "./SettingsFields.tsx";
 import { Alert } from "./Alert.tsx";
-import { PathField, localPath } from "./PathField.tsx";
+import { joinHostPath, PathField, localPath } from "./PathField.tsx";
 import { usePendingWork } from "./pending-work.ts";
 import { Icon } from "./Icon.tsx";
 import { removeMissingProject, useMissingProjects } from "./missing-projects.ts";
@@ -66,7 +66,7 @@ export function WorkspaceFolderPanel({ sdk, snapshot, onDirty }: { sdk: MoguriSd
     {notice && <p role="status" className="fine-print">{notice}</p>}
     {!preview && <PathField label="Folder" ariaLabel="Workspace folder path" value={folderPath} onChange={setFolderPath} kind="folder"
       choose={() => window.moguri.chooseProject("workspace")} chooseAriaLabel="Choose workspace folder"
-      onChosen={(path) => void run((owned) => load(path, owned))} disabled={busy || !localAllowed} placeholder="~/workspace or /path/to/folder">
+      onChosen={(path) => void run((owned) => load(path, owned))} disabled={busy || !localAllowed} placeholder={`~/workspace or ${joinHostPath(host.exampleFolder, "folder")}`}>
       <button type="button" disabled={busy || !localAllowed || !folderPath.trim()} onClick={() => void run((owned) => load(localPath(folderPath), owned))}>Find repositories</button>
     </PathField>}
     {preview && <section aria-label="Workspace folder review" className="github-write-review workspace-folder-review">

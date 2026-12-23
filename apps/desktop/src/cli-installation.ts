@@ -10,8 +10,16 @@ export interface CliInstallationStatus {
   state: "absent" | "installed" | "stale" | "conflict";
   detail: string;
   digest: string | null;
-  /** Linux only: whether the command's folder is on the PATH the app was started with. */
+  /** Linux: whether the command's folder is on the PATH the app was started with. Windows: whether it is on the user's PATH. */
   onPath?: boolean;
+}
+/** What Settings / General / Command line needs from a host. */
+export interface CliInstaller {
+  readonly path: string;
+  status(): Promise<CliInstallationStatus>;
+  install(): Promise<CliInstallationStatus>;
+  /** Changes nothing unless `expectedDigest` is the one the reviewed status carried. */
+  remove(expectedDigest: string): Promise<CliInstallationStatus>;
 }
 
 /** Where the app's files live and how the command reaches a shell. `path` and `systemCommand` are injectable for tests. */
@@ -55,7 +63,7 @@ function installedCliLauncher(appRoot: string): string {
 
 interface InstalledCommand { metadata: Stats; appRoot: string | null; digest: string | null }
 
-export class CliInstallation {
+export class CliInstallation implements CliInstaller {
   readonly path: string;
   private readonly appRoot: string | null;
   private readonly host: CliHost;

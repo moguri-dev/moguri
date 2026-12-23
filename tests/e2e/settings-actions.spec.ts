@@ -6,6 +6,7 @@ import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
 import { desktopHost, DESKTOP_HOST_REASON, words } from "../fixtures/desktop-host.ts";
+import { onWindows } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
@@ -79,7 +80,7 @@ test("contextual settings actions use short captions while retaining their preci
   try {
     const page = await app.firstWindow();
     const actions = [
-      ["General", "Check for updates now", "Check for updates"],
+      ["General", ...(onWindows ? ["Open the releases page", "Open the releases page"] as const : ["Check for updates now", "Check for updates"] as const)],
       ["GitHub", "Verify GitHub CLI account", "Verify"],
       ["Local models", "Refresh models", "Refresh"],
       ["MCP gateway", "List configured servers", "List"],

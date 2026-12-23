@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { linuxPackage } from "../apps/desktop/src/host-platform.ts";
-import { LINUX_LOCAL_SDK, linuxLocalRuntime } from "../scripts/linux-support.mjs";
+import { LOCAL_PORTS_SDK, localPortsRuntime } from "../scripts/local-ports.mjs";
 import { APPIMAGE_RUNTIME, appImageRuntimeUrl, appRun, DEB_DEPENDS, debControl, debVersion, desktopEntry, INSTALL_ROOT, linuxPackageNames } from "../scripts/linux-package-files.mjs";
 
 test("Linux package names carry the version and Node's architecture name, and other architectures are refused", () => {
@@ -44,11 +44,11 @@ test("the AppImage entry point never turns the sandbox off and its runtime is pi
 });
 
 test("one switch decides what needs the SDK's Linux Local runtime", () => {
-  assert.equal(linuxLocalRuntime({ required: null, installed: "9.9.9", env: {} }), false);
-  assert.equal(linuxLocalRuntime({ required: "0.36.0", installed: "0.35.1", env: {} }), false);
-  assert.equal(linuxLocalRuntime({ required: "0.36.0", installed: "0.36.0", env: {} }), true);
-  assert.equal(linuxLocalRuntime({ required: "0.36.0", installed: "0.37.2", env: {} }), true);
-  assert.equal(linuxLocalRuntime({ required: null, installed: "0.35.1", env: { MOGURI_LINUX_LOCAL_RUNTIME: "1" } }), true);
-  assert.equal(linuxLocalRuntime({ required: null, installed: "0.35.1", env: { MOGURI_LINUX_LOCAL_RUNTIME: "0" } }), false);
-  assert.ok(LINUX_LOCAL_SDK === null || /^\d+\.\d+\.\d+/.test(LINUX_LOCAL_SDK));
+  assert.equal(localPortsRuntime({ required: null, installed: "9.9.9", env: {} }), false);
+  assert.equal(localPortsRuntime({ required: "0.36.0", installed: "0.35.1", env: {} }), false);
+  assert.equal(localPortsRuntime({ required: "0.36.0", installed: "0.36.0", env: {} }), true);
+  assert.equal(localPortsRuntime({ required: "0.36.0", installed: "0.37.2", env: {} }), true);
+  assert.equal(localPortsRuntime({ required: null, installed: "0.35.1", env: { MOGURI_LOCAL_PORTS_RUNTIME: "1" } }), true);
+  assert.equal(localPortsRuntime({ required: null, installed: "0.35.1", env: { MOGURI_LOCAL_PORTS_RUNTIME: "0" } }), false);
+  assert.ok(LOCAL_PORTS_SDK === null || /^\d+\.\d+\.\d+/.test(LOCAL_PORTS_SDK));
 });

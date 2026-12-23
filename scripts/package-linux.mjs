@@ -59,9 +59,9 @@ await cp(phoneClient, join(resources, "moguri-phone"), { recursive: true, derefe
 await access(join(resources, "moguri-phone", "index.html"));
 await cp("dist/moguri-reference", join(resources, "moguri-reference"), { recursive: true, dereference: true });
 await access(join(resources, "moguri-reference", "VERSION"));
-const cli = execFileSync(join(root, "dist", "moguri"), ["--version"], { encoding: "utf8", env: { PATH: "/usr/bin:/bin" } }).trim();
+const cli = execFileSync(join(root, "dist", "moguri"), ["about"], { encoding: "utf8", env: { PATH: "/usr/bin:/bin" } }).trim();
 const tui = require("@moguri-dev/tui/package.json").version;
-if (!cli.startsWith(`moguri ${tui}`)) throw new Error(`The packaged moguri command reported "${cli}", not the pinned @moguri-dev/tui ${tui}.`);
+if (!cli.split(/\s+/).join(" ").includes(` @moguri-dev/tui ${tui} `)) throw new Error(`The packaged moguri command reported "${cli}", not the pinned @moguri-dev/tui ${tui}.`);
 
 const { default: sharp } = await import("sharp");
 const icons = join(work, `icons-${arch}`);

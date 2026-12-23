@@ -164,7 +164,7 @@ test("fenced-code copy stays reachable after horizontal scrolling while inline c
     await inline.click();
     const placements: Array<{ left: number; right: number }> = [];
     for (const [width, height] of [[1280, 900], [840, 620]] as const) {
-      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setSize(size.width, size.height), { width, height });
+      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height), { width, height });
       const pre = response.locator("pre");
       await pre.scrollIntoViewIfNeeded();
       await pre.evaluate((block) => { block.scrollLeft = block.scrollWidth - block.clientWidth; });

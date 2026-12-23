@@ -40,7 +40,7 @@ async function imageFixture() {
     env: { ...process.env, MOGURI_STATE_DIR: join(fixture.directory, "state"), MOGURI_TEST_WINDOW: "hidden" },
   });
   const page = await app.firstWindow();
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1280, 900));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 900));
   await mkdir(artifacts, { recursive: true });
   return { fixture, sdk, app, page, close: async () => {
     await page.keyboard.press("Escape");
@@ -83,7 +83,7 @@ test("attached images stay compact and expand only after explicit activation", a
     await owned.page.keyboard.press("Escape");
     await expect(dialog).not.toBeVisible();
     await expect(owned.page.getByLabel("Prompt", { exact: true })).toHaveValue("Generated image preview draft.");
-    await owned.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(840, 620));
+    await owned.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(840, 620));
     const portrait = composer.getByRole("button", { name: "Preview attachment generated-portrait.png", exact: true });
     await portrait.scrollIntoViewIfNeeded(); await portrait.click();
     const small = owned.page.getByRole("dialog", { name: "Attachment preview generated-portrait.png", exact: true });

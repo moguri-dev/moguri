@@ -30,7 +30,7 @@ test("Ghostty detachment discards queued input, reconnects one existing PTY and 
     manager.read = async (...args) => { const result = await read(...args); if (!result.data.length && result.terminal.status === "running") emptyPages++; return result; };
     await page.getByRole("button", { name: "Terminal", exact: true }).click();
     const input = page.getByRole("textbox", { name: "Ghostty terminal", exact: true });
-    await expect(input).toBeAttached();
+    await expect(input).toHaveAttribute("aria-disabled", "false");
     const terminal = fixture.service.controller.snapshot().terminals[0]!;
     await expect.poll(async () => (await sdk.terminal.read(terminal.id)).data).toContain("GENERATED_GHOSTTY_REATTACH_READY");
     await expect.poll(() => emptyPages).toBeGreaterThanOrEqual(2);
@@ -51,9 +51,9 @@ test("Ghostty detachment discards queued input, reconnects one existing PTY and 
     expect(actual.data).not.toContain("QUEUED_NEVER_SUBMIT");
     expect(JSON.stringify(fixture.service.controller.events(0))).not.toContain("QUEUED_NEVER_SUBMIT");
     await mkdir(artifacts, { recursive: true });
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1440, 900));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
     await page.screenshot({ path: join(artifacts, "terminal-reattached-desktop.png") });
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1000, 760));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 760));
     await page.screenshot({ path: join(artifacts, "terminal-reattached-compact.png") });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     await page.getByRole("button", { name: "Close terminal", exact: true }).click();
@@ -79,9 +79,8 @@ test("the native desktop reconnects after an actual service restart to the same 
   try {
     const page = await app.firstWindow(), failures: string[] = []; page.on("pageerror", (error) => failures.push(error.message));
     await page.getByRole("button", { name: "Terminal", exact: true }).click();
-    const input = page.getByRole("textbox", { name: "Ghostty terminal", exact: true }); await expect(input).toBeAttached();
+    const input = page.getByRole("textbox", { name: "Ghostty terminal", exact: true }); await expect(input).toHaveAttribute("aria-disabled", "false");
     const terminal = fixture.service.controller.snapshot().terminals[0]!, owner = fixture.service.controller.snapshot().terminalOwners[0]!;
-    await expect(input).toHaveAttribute("aria-disabled", "false");
     await input.focus(); await page.keyboard.type("GENERATED_BEFORE_NATIVE_RESTART");
     await expect.poll(async () => (await sdk.terminal.read(terminal.id)).data).toContain("GENERATED_BEFORE_NATIVE_RESTART");
     // Hold only this generated Electron main while replacing its fixture service,
