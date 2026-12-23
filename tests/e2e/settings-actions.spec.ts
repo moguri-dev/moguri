@@ -79,7 +79,7 @@ test("contextual settings actions use short captions while retaining their preci
   try {
     const page = await app.firstWindow();
     const actions = [
-      process.platform === "darwin" ? ["General", "Check for updates now", "Check for updates"] : ["General", "Open the releases page on GitHub", "Open the releases page"],
+      ["General", "Check for updates now", "Check for updates"],
       ["GitHub", "Verify GitHub CLI account", "Verify"],
       ["Local models", "Refresh models", "Refresh"],
       ["MCP gateway", "List configured servers", "List"],

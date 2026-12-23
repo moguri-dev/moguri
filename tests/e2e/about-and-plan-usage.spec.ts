@@ -7,7 +7,6 @@ import { defaultCodexAgentSettings, MoguriSdk, PROTOCOL_VERSION, SDK_BUILD } fro
 import { setupFixture } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
-import { macOnly } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 /** A generated `codex app-server` that answers only the status and limit reads. */
@@ -32,8 +31,7 @@ test("the logo opens the versions and the sidebar circle opens each plan's limit
     await logo.focus(); await page.keyboard.press("Enter");
     await expect(about).toContainText(`SDK${SDK_BUILD.version}`);
     await expect(about).toContainText(`Protocol${PROTOCOL_VERSION}`);
-    // Only the macOS app updates itself; other hosts say how to get a newer package and link the releases page.
-    await expect(about.getByRole("button", { name: macOnly ? "Open the releases page on GitHub" : "Check for updates now", exact: true })).toBeVisible();
+    await expect(about.getByRole("button", { name: "Check for updates now", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(about).toHaveCount(0); await expect(logo).toBeFocused();
 
@@ -41,8 +39,7 @@ test("the logo opens the versions and the sidebar circle opens each plan's limit
     await page.getByRole("button", { name: "Settings", exact: true }).click(); await openSettingsSection(page, "User guidance");
     const guidance = page.getByLabel("Global user guidance", { exact: true }), unsaved = about.getByText("Save or reload your open changes before you update.", { exact: true });
     await guidance.fill("Generated open edit."); await logo.click();
-    if (macOnly) await expect(unsaved).toHaveCount(0);
-    else { await expect(unsaved).toBeVisible(); await expect(about.getByRole("button", { name: "Check for updates now", exact: true })).toBeDisabled(); }
+    await expect(unsaved).toBeVisible(); await expect(about.getByRole("button", { name: "Check for updates now", exact: true })).toBeDisabled();
     await page.keyboard.press("Escape"); await guidance.fill(""); await logo.click();
     await expect(about).toBeVisible(); await expect(unsaved).toHaveCount(0); await page.keyboard.press("Escape");
 
