@@ -29,7 +29,7 @@ These decisions define the implementation stack and constraints for the [impleme
 | D05 | Moguri owns a thin agent loop and uses `pi-ai` for providers and authentication. | `pi-ai` stops supporting a required provider, or its API churn costs more than an own adapter. |
 | D06 | Rust helpers handle process control, PTYs, file search and Git reads. | A spike shows Node equivalents meet the budgets with less complexity. |
 | D07 | The local client API is HTTP on loopback plus WebSocket events, protected by a token; Remote workers use a separate scoped SSH channel. | Non-SSH network clients require a different authenticated transport. |
-| D08 | macOS ships first, Linux next, Windows later. | Windows users become a priority. |
+| D08 | macOS ships first, then Linux and Windows x64. | Users ask for Windows on Arm. |
 | D09 | The VS Code and `vslocal` extension follows a stable TUI and desktop protocol. | The protocol stays unstable after the first release. |
 | D10 | Env defaults to Local; Sandbox uses native SendBox. User-only allowed-env policy may permit only Sandbox or Remote for new turns. | Phase 0 cannot prove the worker boundary, transport, or required containment on a supported host. |
 | D11 | Users choose a fixed model or `kupo`, a synthetic router/orchestrator spanning approved local and hosted models with single, cascade, and critique/revision workflows. | Evaluation cannot meet the chosen quality, cost, latency, or isolation budgets. |
@@ -354,7 +354,18 @@ qualification gates; old passing package/image receipts cannot qualify it.
 - **Updates.** Superseded on 2026-12-23 by [D95](#d95-linux-updates-and-the-update-command-banner): an AppImage replaces itself, and everything else shows the command to run.
 - **Sandbox.** The Chromium sandbox is never turned off. The `.deb` ships the setuid helper; the AppImage needs unprivileged user namespaces and says so when they are restricted.
 - **Command line.** The `.deb` installs `/usr/bin/moguri`. The AppImage runs it as `Moguri.AppImage moguri`. A folder install gets the same managed `~/.local/bin/moguri` launcher as macOS.
-- **Windows will need:** a Windows Local runtime in the SDK (process trees with job objects, ConPTY terminals, Credential Manager or DPAPI for the data key, `%LOCALAPPDATA%` state), a TUI port, an installer (NSIS or MSIX) with code signing, a `moguri.cmd` launcher and a PATH entry, Squirrel or MSIX updates, Windows title bar and shortcut labels in `host-platform.ts`, path and line-ending handling in worktrees, and a Windows CI runner for the end-to-end suite.
+- **Windows would need (as seen then; replaced by the revision below):** a Windows Local runtime in the SDK (process trees with job objects, ConPTY terminals, Credential Manager or DPAPI for the data key, `%LOCALAPPDATA%` state), a TUI port, an installer (NSIS or MSIX) with code signing, a `moguri.cmd` launcher and a PATH entry, Squirrel or MSIX updates, Windows title bar and shortcut labels in `host-platform.ts`, path and line-ending handling in worktrees, and a Windows CI runner for the end-to-end suite.
+
+**Revision, 2026-12-23: Windows desktop, phase 2 of moguri-dev/moguri#161.** Windows 11 and Windows Server 2025, x64, native. The runtime half is in the SDK's `docs/platform-support.md`.
+
+- **No WSL.** Local needs Git for Windows for Bash. The composer shows the service's reason when it is missing.
+- **Installer.** One `.exe` made by Inno Setup 6, which GitHub's Windows runners have. Per user, in `%LOCALAPPDATA%\Programs\Moguri`, without administrator rights. The folder is fixed because the terminal UI starts `Moguri.exe` from it. MSIX was not chosen: it must be signed, and it virtualizes the folders and registry that the command and the state use.
+- **Unsigned.** There is no certificate, so SmartScreen warns. A GitHub build attestation says who built the file.
+- **Closing before files change.** The installer and uninstaller run `Moguri.exe --quit`, which saves drafts and stops the service, and then check that no Moguri program is left running. They never kill one.
+- **Updates.** Unsupported: an unsigned program that replaces itself has no publisher for Windows to check. The app links the releases page and does not claim to look for updates.
+- **Command line.** The installer never touches PATH. Settings edits the user's PATH value in the registry, keeps its type and every other entry, refuses a result that is too long, and broadcasts the change. `setx` is not used, because it cuts the value at 1024 characters.
+- **Opening folders.** Windows runs what it opens, and a folder `app` can have a program `app.bat` beside it. Folders are opened with a trailing separator, and files are only ever selected in File Explorer.
+- **Gate.** The same `LOCAL_PORTS_SDK` switch as Linux, for CI and for release assets.
 
 ## D09. VS Code and `vslocal` extension
 

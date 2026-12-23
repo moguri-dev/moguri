@@ -292,7 +292,7 @@ installs each in a clean container and starts it.
 Local sessions cannot run, so the `linux-assets` job is skipped while
 `node scripts/local-ports.mjs` prints `local-runtime=false`. To turn
 publishing on, set `LOCAL_PORTS_SDK` in `scripts/local-ports.mjs` to the
-first `@moguri-dev/sdk` version with the Linux Local runtime, in the change
+first `@moguri-dev/sdk` version with the Linux and Windows Local runtime, in the change
 that bumps the SDK pin. No workflow edit is needed. From then on:
 
 - the package check also waits for the app's service to connect;
@@ -306,7 +306,34 @@ that bumps the SDK pin. No workflow edit is needed. From then on:
   notes;
 - `publish.mjs`'s final check accepts those ten names as optional assets.
 
-### What the Linux updater reads
+## Windows installer
+
+Both release workflows have a `windows` job that calls
+[`windows-package.yml`](../.github/workflows/windows-package.yml), behind the
+same `LOCAL_PORTS_SDK` switch as the Linux packages. While the switch is off
+the job builds nothing, because npm refuses to install the pinned
+`@moguri-dev/sdk` and `@moguri-dev/tui` on Windows until they name it as a
+supported system. Once it is on, the job builds
+`Moguri-<version>-windows-x64.exe` on `windows-2025` with Inno Setup 6, installs
+it silently, runs a Local session in the installed app, installs over it,
+uninstalls it, and attests the installer.
+
+`windows-assets` then attaches the installer, its `.SHA256SUMS` and its
+`.sigstore.json` after the macOS release is published
+(`scripts/release/windows-assets.mjs`), with the same checks as on Linux, and
+adds a "Windows" section to the release notes. The two attach jobs share a
+concurrency group, because both edit the notes.
+
+- The installer is **unsigned**, so SmartScreen warns. No signing certificate
+  exists.
+- There is no updater manifest, because Moguri does not update itself on
+  Windows.
+- The app ID `dev.moguri.app`, the install folder and the toast activator CLSID
+  in `apps/desktop/src/windows-app.ts` must not change: a newer installer finds
+  the old version by them, and the terminal UI starts `Moguri.exe` from that
+  folder.
+
+## What the Linux updater reads
 
 The updater in `@moguri-dev/sdk` looks for these files of its own architecture.
 A release without the manifest is not offered on Linux, so a release that is

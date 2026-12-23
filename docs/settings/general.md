@@ -62,7 +62,7 @@ this page keeps the full detail.
 - Automatic checks run at app startup and every four hours, and successful checks download and stage
   (verify) the update. Previous label: "Automatically check and stage updates at app startup and every four
   hours".
-- The switch works the same on macOS and Linux. When Homebrew manages the app, a check only reports a new version.
+- The switch works the same on macOS and Linux. On Windows it is off and disabled, because Moguri does not update itself there. When Homebrew manages the app, a check only reports a new version.
 - Checks read the public Moguri GitHub Releases (`moguri-dev/moguri`, formerly `mbianchidev/moguri`)
   without a token. They contact only
   `api.github.com` and GitHub's release download host (on Linux also `tuf-repo-cdn.sigstore.dev`), and send no account, project or usage data. Checks never
@@ -134,6 +134,7 @@ Previously titled "Private GitHub updates".
   `/opt/homebrew` or `/usr/local`), checks report a newer release without downloading it, and the app never
   replaces itself. It shows `brew update && brew upgrade --cask moguri` here and in a banner at the top of the
   window. On Linux the same applies to an AppImage that Homebrew installed.
+- Windows: download the newest installer from the releases page and run it. The page is linked here.
 - Linux: an AppImage in a folder you can write updates itself. For a `.deb` or any other AppImage, Moguri
   downloads and verifies the update and shows the command that installs it. Moguri never runs `sudo`. See
   [updates on Linux](../installation.md#updates-on-linux).
