@@ -347,7 +347,7 @@ qualification gates; old passing package/image receipts cannot qualify it.
 **Revision, 2026-12-22: Linux desktop, phase 1 of moguri-dev/moguri#161.** Linux is the next platform and Windows is phase 2.
 
 - **Formats.** A `.deb` (Debian, Ubuntu) and an AppImage (everything else), for x64 and arm64, built on GitHub-hosted `ubuntu-latest` and `ubuntu-24.04-arm`. Every bundled binary is a prebuilt that needs glibc 2.28 or older, so the build host's glibc does not matter. No RPM, Flatpak or Snap yet: a Flatpak or Snap sandbox would sit between the service and the user's repositories, tools and keyring.
-- **Gate.** No release attaches Linux packages until the pinned SDK runs Local sessions on Linux. `LINUX_LOCAL_SDK` in `scripts/linux-support.mjs` is the single switch for that, for the tests that need a Local session and for the package check that waits for the service.
+- **Gate.** No release attaches Linux packages until the pinned SDK runs Local sessions on Linux. `LOCAL_PORTS_SDK` in `scripts/local-ports.mjs` is the single switch for that, for the tests that need a Local session and for the package check that waits for the service.
 - **One code base.** Host differences live in `apps/desktop/src/host-platform.ts`: words, shortcut labels and window chrome. The macOS strings and behavior are unchanged.
 - **Window.** The desktop's own frame and title bar, with the menu bar hidden until Alt. Electron's default display choice is kept: native Wayland in a Wayland session, X11 otherwise, `--ozone-platform=x11` for XWayland.
 - **Unsupported, with the reason.** Sandbox, virtual disks and Stainless show the service's sentence. A Sandbox chat never runs as Local.

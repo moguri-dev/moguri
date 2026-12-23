@@ -43,7 +43,7 @@ jobs:
 
   # Linux packages for a release made with scripts/release.sh (part of moguri-dev/moguri#161). A Mac cannot build them, so
   # they are built here from the tagged commit. linux-assets is skipped while linux reports local-runtime=false: set
-  # LINUX_LOCAL_SDK in scripts/linux-support.mjs in the change that bumps the @moguri-dev/sdk pin to turn publishing on.
+  # LOCAL_PORTS_SDK in scripts/local-ports.mjs in the change that bumps the @moguri-dev/sdk pin to turn publishing on.
   linux:
     name: Linux packages
     uses: ./.github/workflows/linux-package.yml

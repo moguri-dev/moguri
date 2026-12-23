@@ -290,8 +290,8 @@ installs each in a clean container and starts it.
 
 **No release publishes them yet.** A release must not ship a Linux build whose
 Local sessions cannot run, so the `linux-assets` job is skipped while
-`node scripts/linux-support.mjs` prints `local-runtime=false`. To turn
-publishing on, set `LINUX_LOCAL_SDK` in `scripts/linux-support.mjs` to the
+`node scripts/local-ports.mjs` prints `local-runtime=false`. To turn
+publishing on, set `LOCAL_PORTS_SDK` in `scripts/local-ports.mjs` to the
 first `@moguri-dev/sdk` version with the Linux Local runtime, in the change
 that bumps the SDK pin. No workflow edit is needed. From then on:
 

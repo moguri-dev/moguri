@@ -19,7 +19,7 @@ on:
         default: false
     outputs:
       local-runtime:
-        description: Whether the pinned SDK runs Local sessions on Linux (scripts/linux-support.mjs). Linux assets are published only when it is "true".
+        description: Whether the pinned SDK runs Local sessions on Linux (scripts/local-ports.mjs). Linux assets are published only when it is "true".
         value: ${{ jobs.package.outputs.local-runtime }}
 jobs:
   package:
@@ -51,7 +51,7 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm audit --audit-level=moderate
       - id: gate
-        run: node scripts/linux-support.mjs | tee -a "$GITHUB_OUTPUT"
+        run: node scripts/local-ports.mjs | tee -a "$GITHUB_OUTPUT"
       - name: Install the squashfs tool the AppImage is made with
         run: |
           sudo apt-get update -qq
@@ -72,7 +72,7 @@ jobs:
           if [ "${{ steps.gate.outputs.local-runtime }}" = "true" ]; then
             echo "::notice::Linux ${{ matrix.arch }}: window, sandbox, bundled moguri command and the Local service were checked."
           else
-            echo "::notice::Linux ${{ matrix.arch }}: window, sandbox and bundled moguri command were checked. The Local service is not checked until LINUX_LOCAL_SDK is set in scripts/linux-support.mjs."
+            echo "::notice::Linux ${{ matrix.arch }}: window, sandbox and bundled moguri command were checked. The Local service is not checked until LOCAL_PORTS_SDK is set in scripts/local-ports.mjs."
           fi
       - id: attest
         if: inputs.attest && steps.gate.outputs.local-runtime == 'true'

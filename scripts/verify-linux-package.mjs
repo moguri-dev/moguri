@@ -108,7 +108,7 @@ async function inside() {
     console.log(`Sandbox: ${running.length} processes from ${root}, none with the sandbox turned off, and the renderer's system calls are filtered.`);
     if (!local) {
       // The pinned SDK cannot start its service on Linux yet, so the app stops at its start error. Its dialog blocks a quiet quit.
-      console.log("Local runtime: not checked. The pinned @moguri-dev/sdk does not run Local sessions on Linux (scripts/linux-support.mjs).");
+      console.log("Local runtime: not checked. The pinned @moguri-dev/sdk does not run Local sessions on Linux (scripts/local-ports.mjs).");
       child.kill("SIGKILL"); await exited;
       for (const entry of processesUnder(root)) process.kill(entry.pid, "SIGKILL");
       return;

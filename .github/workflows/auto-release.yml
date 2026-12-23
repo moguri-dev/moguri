@@ -221,7 +221,7 @@ jobs:
 
   # Linux packages (part of moguri-dev/moguri#161). Every release builds and starts them, and that is all it does until the
   # pinned SDK runs Local sessions on Linux: linux-assets is skipped while linux reports local-runtime=false. To turn
-  # publishing on, set LINUX_LOCAL_SDK in scripts/linux-support.mjs in the change that bumps the @moguri-dev/sdk pin; no
+  # publishing on, set LOCAL_PORTS_SDK in scripts/local-ports.mjs in the change that bumps the @moguri-dev/sdk pin; no
   # workflow edit is needed. Neither job is needed by publish, so the macOS release never waits for or depends on them.
   linux:
     name: Linux packages
