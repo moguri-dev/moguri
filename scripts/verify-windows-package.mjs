@@ -100,7 +100,7 @@ const model = await fixtureProvider({ exposeModels: true, respond: (request) => 
   const index = request.messages.findLastIndex((message) => message.role === "user");
   const prompt = JSON.stringify(request.messages[index]?.content ?? ""), tools = request.messages.slice(index + 1).filter((message) => message.role === "tool").length;
   if (prompt.includes("generated edit") && tools === 0) return { tool: { name: "write_file", args: { path: "generated.txt", text: "Generated Windows edit.\n", expectedDigest: "absent" } } };
-  if (prompt.includes("generated edit") && tools === 1) return { tool: { name: "run_command", args: { command: "cat generated.txt > generated-copy.txt", timeoutMs: 20_000 } } };
+  if (prompt.includes("generated edit") && tools === 1) return { tool: { name: "run_command", args: { command: "cat generated.txt > generated-copy.txt && printf %s \"$PATH\" > generated-path.txt && node --version > generated-node.txt", timeoutMs: 20_000 } } };
   if (prompt.includes("generated long command") && tools === 0) return { tool: { name: "run_command", args: { command: tree, timeoutMs: 300_000 } } };
   return { text: "Generated reply from the scripted model." };
 } });
@@ -163,8 +163,10 @@ try {
   await send(id, "Please make the generated edit.");
   assert.equal((await settled(id)).status, "completed"); assert.equal(approved.size, 1, "the command waited for an approval");
   assert.equal(await readFile(join(project, "generated.txt"), "utf8"), "Generated Windows edit.\n"); assert.equal(await readFile(join(project, "generated-copy.txt"), "utf8"), "Generated Windows edit.\n");
+  assert.doesNotMatch(await readFile(join(project, "generated-path.txt"), "utf8"), /node_modules/, "the app adds none of its own program folders to a command's PATH");
+  assert.match(await readFile(join(project, "generated-node.txt"), "utf8"), /^v\d+\./);
   await eventually("The session in the window", 30, () => read(`document.body.innerText.includes("Generated Windows session")`));
-  say("The installed app ran a Local session: it edited a file and ran an approved command.");
+  say("The installed app ran a Local session: it edited a file and ran an approved command, which found the user's own Node.");
 
   // Windows would run project.bat for a folder named without its separator.
   const ran = join(temporary, "generated-ran.txt"), { path } = sdk.getState().snapshot.projects.find((value) => value.id === projectId);

@@ -39,6 +39,8 @@ const app = resolve(packaged), resources = join(app, "resources"), root = join(r
 for (const path of ["LICENSE.md", "dist/THIRD_PARTY_NOTICES.md", "dist/cli.mjs"]) await access(join(root, path));
 const bundledNode = execFileSync(join(root, "node_modules", nodeRuntimeModule("win32")), ["--version"], { encoding: "utf8" }).trim(), pinnedNode = `v${(await readFile(".node-version", "utf8")).trim()}`;
 if (bundledNode !== pinnedNode) throw new Error(`The bundled Node runtime is ${bundledNode}, not the pinned ${pinnedNode}.`);
+// The service puts this folder on PATH for dependency installs, and Git Bash would start the package's placeholder instead of node.exe.
+await rm(join(root, "node_modules", "node", "bin", "node"), { force: true });
 // The app names these two folders to the service itself (apps/desktop/src/main.ts): D86 phone client and D89 ask Moguri reference.
 await cp(phoneClient, join(resources, "moguri-phone"), { recursive: true, dereference: true });
 await access(join(resources, "moguri-phone", "index.html"));
@@ -50,6 +52,8 @@ const tui = require("@moguri-dev/tui/package.json").version;
 if (!cli.startsWith(`moguri ${tui}`)) throw new Error(`The packaged moguri command reported "${cli}", not the pinned @moguri-dev/tui ${tui}.`);
 
 const files = (await readdir(app, { recursive: true, withFileTypes: true })).filter((entry) => !entry.isDirectory()).map((entry) => relative(app, join(entry.parentPath, entry.name)));
+const npmPrograms = files.filter((path) => /(?:^|[\\/])node_modules[\\/]\.bin[\\/]/.test(path));
+if (npmPrograms.length) throw new Error(`The package must not carry npm's command folder: ${npmPrograms.slice(0, 5).join(", ")}`);
 const longest = files.reduce((left, right) => right.length > left.length ? right : left);
 if (longest.length > LONGEST_INSTALLED_PATH) throw new Error(`${longest} is ${longest.length} characters long. Windows could not install it for every user name; the most is ${LONGEST_INSTALLED_PATH}.`);
 

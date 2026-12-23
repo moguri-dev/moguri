@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { access } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { nodeRuntimeModule } from "../apps/desktop/src/node-runtime.ts";
+import { nodeRuntimeModule, withoutNpmPrograms } from "../apps/desktop/src/node-runtime.ts";
 
 const require = createRequire(import.meta.url);
 const [target = "tui", ...args] = process.argv.slice(2);
@@ -19,6 +19,7 @@ const phoneClientDir = (() => {
   try { return resolve(require.resolve("@moguri-dev/mobile-client/package.json"), "../dist"); }
   catch { console.warn("@moguri-dev/mobile-client is not installed; the phone gateway will have no client to serve. Run npm ci."); return undefined; }
 })();
+if (process.env.PATH) process.env.PATH = withoutNpmPrograms(process.env.PATH, process.platform);
 const child = spawn(runtime, [entry, ...args], { stdio: "inherit", env: { ...process.env, ...(profile ? { MOGURI_PROFILE_ID: profile } : {}), ...(phoneClientDir ? { MOGURI_PHONE_CLIENT_DIR: phoneClientDir } : {}) } });
 child.on("error", (error) => { console.error(`Moguri ${target} could not start: ${error.message}`); process.exitCode = 1; });
 child.on("exit", (code, signal) => { process.exitCode = code ?? (signal ? 1 : 0); });

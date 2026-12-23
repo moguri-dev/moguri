@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { nodeRuntimeModule, withoutNpmPrograms } from "../apps/desktop/src/node-runtime.ts";
 import { APP_USER_MODEL_ID, QUIT_ARGUMENT, TOAST_ACTIVATOR_CLSID } from "../apps/desktop/src/windows-app.ts";
 import { windowsIcon } from "../scripts/build-icons.mjs";
 import { linuxAssetNames } from "../scripts/linux-package-files.mjs";
@@ -12,6 +13,13 @@ import { verifyWindowsAssets, windowsNotes } from "../scripts/release/windows-as
 import { installerDefinitions, LONGEST_INSTALLED_PATH, windowsAssetNames, windowsFileVersion, windowsPackageNames } from "../scripts/windows-package-files.mjs";
 
 const version = "1.2.3-beta.1";
+
+test("a Windows service started through npm gets PATH without npm's own program folders, where node is a placeholder", () => {
+  assert.equal(nodeRuntimeModule("win32"), "node/bin/node.exe"); assert.equal(nodeRuntimeModule("linux"), "node/bin/node");
+  const path = String.raw`C:\generated\node_modules\.bin;C:\node_modules\.bin\;D:/generated/NODE_MODULES/.bin;C:\Program Files\nodejs;;C:\generated.bin;C:\generated\node_modules\.bin\tools`;
+  assert.equal(withoutNpmPrograms(path, "win32"), String.raw`C:\Program Files\nodejs;;C:\generated.bin;C:\generated\node_modules\.bin\tools`);
+  for (const platform of ["darwin", "linux"]) assert.equal(withoutNpmPrograms("/generated/node_modules/.bin:/usr/bin", platform), "/generated/node_modules/.bin:/usr/bin");
+});
 
 test("the Windows icon lists each PNG with its size and place", () => {
   const images = [{ size: 16, png: Buffer.from("generated-small") }, { size: 256, png: Buffer.from("generated-large-image") }];
