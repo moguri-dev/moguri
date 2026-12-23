@@ -8,6 +8,7 @@ import { setupFixture, waitFor } from "../fixture.ts";
 import { generatedRepository } from "../fixtures/git.ts";
 import { finishIdleSchedule, openModelChoices, openProjectMenu, openSettingsSection } from "./navigation.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { posixShell } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 const artifacts = resolve(".moguri/artifacts");
@@ -179,7 +180,7 @@ test("a queued prompt's edit attaches project context, Cancel discards it and Sa
 });
 
 test("held prompts, shared slash actions, nested sessions, real Ghostty and project settings work end to end", async () => {
-  const fixture = await setupFixture({ platform: { terminal: { executable: "/bin/sh", args: ["-c", "printf '\\033[32mGENERATED_GHOSTTY_READY\\033[0m\\n'; exec cat"] } } });
+  const fixture = await setupFixture({ platform: { terminal: { executable: posixShell, args: ["-c", "printf '\\033[32mGENERATED_GHOSTTY_READY\\033[0m\\n'; exec cat"] } } });
   await generatedRepository(fixture.project);
   await writeFile(join(fixture.project, "fixture.txt"), "Generated local diff.\n");
   const sdk = await new MoguriSdk(fixture.service.connection).ready();

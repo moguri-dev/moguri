@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 import { ciTime } from "./fixtures/time-scale.ts";
+import { releaseMachine } from "./fixtures/windows.ts";
 
 const run = promisify(execFile);
 
@@ -37,7 +38,7 @@ const flaky = `flaky() { local f="$FAKE_STATE/$1" n=0; [ -f "$f" ] && n=$(cat "$
   if [ "$n" -lt "$2" ]; then echo 'Post "https://api.github.com/graphql": net/http: TLS handshake timeout' >&2; exit 1; fi; }
 `;
 
-test("watching a run survives a dropped connection while the run is still going", { timeout: ciTime(60_000) }, async () => {
+test("watching a run survives a dropped connection while the run is still going", { ...releaseMachine, timeout: ciTime(60_000) }, async () => {
   const result = await harness(`watch_run 42 "main CI" 60 && echo watched`, `${flaky}case "$1 $2" in
   "run watch") flaky watch 1 ;;
   "run view") case "$*" in
@@ -58,7 +59,7 @@ esac
   }
 });
 
-test("a run that really failed still stops the release after its watch ends", { timeout: ciTime(60_000) }, async () => {
+test("a run that really failed still stops the release after its watch ends", { ...releaseMachine, timeout: ciTime(60_000) }, async () => {
   const result = await harness(`watch_run 42 "main CI" 60`, `case "$1 $2" in
   "run watch") touch "$FAKE_STATE/watched"; exit 1 ;;
   "run view") case "$*" in
@@ -88,7 +89,7 @@ const checks = (state: string) => `${flaky}case "$1 $2" in
 esac
 `;
 
-test("watching PR checks survives a dropped connection while checks are pending", { timeout: ciTime(60_000) }, async () => {
+test("watching PR checks survives a dropped connection while checks are pending", { ...releaseMachine, timeout: ciTime(60_000) }, async () => {
   const result = await harness(`PR_URL=https://github.com/moguri-dev/moguri/pull/900; gate_pr_checks && echo gated`, checks("pending"));
   try {
     assert.equal(result.code, 0, result.stderr);
@@ -100,7 +101,7 @@ test("watching PR checks survives a dropped connection while checks are pending"
   }
 });
 
-test("a failed PR check still stops the release when its watch ends", { timeout: ciTime(60_000) }, async () => {
+test("a failed PR check still stops the release when its watch ends", { ...releaseMachine, timeout: ciTime(60_000) }, async () => {
   const result = await harness(`PR_URL=https://github.com/moguri-dev/moguri/pull/900; gate_pr_checks`, checks("failed"));
   try {
     assert.notEqual(result.code, 0);
@@ -123,7 +124,7 @@ EOF
 chmod +x "$FAKE_STATE/bin/container"
 `;
 
-test("a dead Apple container DNS forwarder is restarted when only the builder runs", { timeout: ciTime(60_000) }, async () => {
+test("a dead Apple container DNS forwarder is restarted when only the builder runs", { ...releaseMachine, timeout: ciTime(60_000) }, async () => {
   const result = await harness(`${fakeContainer(1, "buildkit\\n")}check_container_dns && echo resolved`, "");
   try {
     assert.equal(result.code, 0, result.stderr);
@@ -137,7 +138,7 @@ test("a dead Apple container DNS forwarder is restarted when only the builder ru
   }
 });
 
-test("Apple container is not restarted under other running containers", { timeout: ciTime(60_000) }, async () => {
+test("Apple container is not restarted under other running containers", { ...releaseMachine, timeout: ciTime(60_000) }, async () => {
   const result = await harness(`${fakeContainer(1, "buildkit\\nmy-db\\n")}check_container_dns`, "");
   try {
     assert.notEqual(result.code, 0);
@@ -148,7 +149,7 @@ test("Apple container is not restarted under other running containers", { timeou
   }
 });
 
-test("DNS that still fails after the restart stops the release", { timeout: ciTime(60_000) }, async () => {
+test("DNS that still fails after the restart stops the release", { ...releaseMachine, timeout: ciTime(60_000) }, async () => {
   const result = await harness(`${fakeContainer(2, "")}check_container_dns`, "");
   try {
     assert.notEqual(result.code, 0);
@@ -158,7 +159,7 @@ test("DNS that still fails after the restart stops the release", { timeout: ciTi
   }
 });
 
-test("opening the release PR is not repeated, and a PR GitHub created despite an error is found", { timeout: ciTime(60_000) }, async () => {
+test("opening the release PR is not repeated, and a PR GitHub created despite an error is found", { ...releaseMachine, timeout: ciTime(60_000) }, async () => {
   const result = await harness(`JOURNAL="$FAKE_STATE/journal"; VERSION=0.33.0; TAG=v0.33.0; BRANCH=release/v0.33.0; open_pr && echo "url=$PR_URL"`,
     `${flaky}case "$1 $2" in
   "pr create") flaky create 1 ;;

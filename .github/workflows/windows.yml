@@ -1,5 +1,6 @@
 name: Windows desktop
-# Part of moguri-dev/moguri#161. The unit tests, the desktop end-to-end suite and the Windows installer, on every push.
+# Part of moguri-dev/moguri#161. The unit tests, the desktop end-to-end suite and the Windows installer, on every push,
+# once the pinned SDK runs Local sessions on Windows (scripts/local-ports.mjs).
 # Kept apart from ci.yml so the macOS jobs there stay as they are. See docs/development.md.
 on:
   push:
@@ -11,8 +12,16 @@ concurrency:
   group: windows-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || 'latest' }}
   cancel-in-progress: true
 jobs:
+  switch:
+    name: Local runtime switch
+    uses: ./.github/workflows/local-ports.yml
+    permissions:
+      contents: read
+      packages: read
   test:
     name: ${{ matrix.name }}
+    needs: switch
+    if: needs.switch.outputs.local-runtime == 'true'
     runs-on: windows-2025
     timeout-minutes: 90
     permissions:

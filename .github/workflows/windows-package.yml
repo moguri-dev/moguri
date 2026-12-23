@@ -1,6 +1,7 @@
 name: Windows package
 # Part of moguri-dev/moguri#161. Builds the Windows x64 installer, installs it for the runner's user, runs the installed app and
 # uninstalls it. Called by windows.yml on every push and by the release workflows. This workflow never publishes anything.
+# Nothing is built until the pinned SDK runs Local sessions on Windows (scripts/local-ports.mjs).
 #
 # The release notes tell people to check the installer's attestation, and attaching it to a release checks that this file made it.
 #
@@ -14,23 +15,28 @@ on:
         type: string
         default: ""
       attest:
-        description: Attest the installer. Only done when the Local runtime switch is on, because only then is it released.
+        description: Attest the installer.
         type: boolean
         default: false
     outputs:
       local-runtime:
         description: Whether the pinned SDK runs Local sessions on Windows (scripts/local-ports.mjs). The installer is published only when it is "true".
-        value: ${{ jobs.package.outputs.local-runtime }}
+        value: ${{ jobs.switch.outputs.local-runtime }}
 jobs:
+  switch:
+    name: Local runtime switch
+    uses: ./.github/workflows/local-ports.yml
+    with:
+      ref: ${{ inputs.ref }}
   package:
     name: Package, install and start (x64)
+    needs: switch
+    if: needs.switch.outputs.local-runtime == 'true'
     runs-on: windows-2025
     timeout-minutes: 60
     defaults:
       run:
         shell: bash
-    outputs:
-      local-runtime: ${{ steps.gate.outputs.local-runtime }}
     steps:
       # The checkout keeps the line endings of the repository, so the packaged files are the same as on the other systems.
       - run: git config --system core.autocrlf false
@@ -49,22 +55,13 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm audit --audit-level=moderate
-      - id: gate
-        run: node scripts/local-ports.mjs | tee -a "$GITHUB_OUTPUT"
       - run: npm run package:windows
       - name: The build must not change tracked files
         run: test -z "$(git status --porcelain)" || { git status --short; echo "::error::Packaging changed tracked files."; exit 1; }
       - name: Install it, run the installed app, install over it and uninstall
         run: node scripts/verify-windows-package.mjs
-      - name: Say what was and was not checked
-        run: |
-          if [ "${{ steps.gate.outputs.local-runtime }}" = "true" ]; then
-            echo "::notice::Windows x64: installer, installed app, Local session, moguri command and uninstaller were checked."
-          else
-            echo "::notice::Windows x64: installer and uninstaller were checked. The app and its Local service are not checked until LOCAL_PORTS_SDK is set in scripts/local-ports.mjs."
-          fi
       - id: attest
-        if: inputs.attest && steps.gate.outputs.local-runtime == 'true'
+        if: inputs.attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: release/*.exe

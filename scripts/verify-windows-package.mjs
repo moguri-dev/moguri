@@ -12,9 +12,8 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { tsImport } from "tsx/esm/api";
-import { changeUserPath, pathHas, pathWith, registryUserPath } from "../apps/desktop/src/user-path.ts";
+import { pathHas, pathWith, registryUserPath } from "../apps/desktop/src/user-path.ts";
 import { APP_USER_MODEL_ID } from "../apps/desktop/src/windows-app.ts";
-import { localPortsRuntime } from "./local-ports.mjs";
 import { windowsPackageNames } from "./windows-package-files.mjs";
 
 const { fixtureProvider } = await tsImport("../tests/fixture.ts", import.meta.url);
@@ -22,10 +21,10 @@ const run = promisify(execFile), sleep = (ms) => new Promise((done) => setTimeou
 const { version } = JSON.parse(await readFile("package.json", "utf8")), require = createRequire(import.meta.url), tui = require("@moguri-dev/tui/package.json").version;
 if (process.platform !== "win32") throw new Error("This check runs on Windows only.");
 const local = process.env.LOCALAPPDATA, installer = resolve("release", windowsPackageNames(version).installer);
-const app = join(local, "Programs", "Moguri"), exe = join(app, "Moguri.exe"), bin = join(app, "bin"), root = join(app, "resources", "app"), state = join(local, "Moguri");
+const app = join(local, "Programs", "Moguri"), exe = join(app, "Moguri.exe"), bin = join(app, "bin"), root = join(app, "resources", "app"), state = join(local, "Moguri"), profile = join(process.env.APPDATA, "Moguri");
 const uninstallKey = `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${APP_USER_MODEL_ID}_is1`;
 if (!existsSync(installer)) throw new Error(`${installer} is missing. Run npm run package:windows first.`);
-for (const path of [app, state]) if (existsSync(path)) throw new Error(`${path} exists. This check only runs for a user who never used Moguri, so it cannot touch real data.`);
+for (const path of [app, state, profile]) if (existsSync(path)) throw new Error(`${path} exists. This check only runs for a user who never used Moguri, so it cannot touch real data.`);
 
 const say = (text) => console.log(`- ${text}`);
 async function eventually(what, seconds, probe) {
@@ -52,13 +51,12 @@ async function silently(program, args, what) {
 let child, output = "";
 /** Starts the installed app and waits until its window shows a connected Local service. Returns a function that reads the page. */
 async function start() {
-  const profile = await electronData();
-  if (profile) await rm(join(profile, "DevToolsActivePort"), { force: true });
+  output = "";
   child = spawn(exe, ["--remote-debugging-port=0"], { stdio: ["ignore", "pipe", "pipe"], env: appEnvironment });
   child.stdout.on("data", (chunk) => { output += chunk; }); child.stderr.on("data", (chunk) => { output += chunk; });
   const started = child;
   const alive = () => { if (started.exitCode !== null) throw new Error(`The app exited with ${started.exitCode}.`); };
-  const port = await eventually("The app's DevTools port", 90, () => { alive(); return output.match(/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\/(?![\s\S]*DevTools listening)/)?.[1]; });
+  const port = await eventually("The app's DevTools port", 90, () => { alive(); return output.match(/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//)?.[1]; });
   const target = await eventually("The Moguri page", 60, async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((entry) => entry.type === "page" && entry.url.startsWith("moguri://app")));
   const read = (expression) => evaluate(target, expression);
   await eventually("The Local service connection", 120, async () => { alive(); return await read(`document.querySelector(".app-shell")?.dataset.serviceStatus`) === "connected"; });
@@ -78,7 +76,6 @@ async function evaluate(target, expression) {
     });
   } finally { socket.close(); }
 }
-const electronData = async () => [join(process.env.APPDATA, "Moguri"), join(process.env.APPDATA, "moguri")].find((path) => existsSync(path));
 const quit = async () => {
   await run(exe, ["--quit"], { timeout: 120_000 });
   await eventually("The end of the app and its service", 30, async () => !(await processesWith(app)).length);
@@ -100,6 +97,8 @@ const model = await fixtureProvider({ exposeModels: true, respond: (request) => 
   return { text: "Generated reply from the scripted model." };
 } });
 const store = registryUserPath(), originalPath = store.read();
+// Removing the last entry also removes the separator in front of it.
+const entries = (value) => (value?.text ?? "").replace(/;$/, "");
 let sdk, finished = false;
 try {
   await silently(installer, [], "Installing");
@@ -110,92 +109,96 @@ try {
   assert.ok(!pathHas(store.read()?.text ?? "", bin), "the installer leaves PATH alone; Settings adds the command");
   say(`Installed ${version} for this user in ${app}, with a Start menu entry and an uninstaller.`);
 
-  if (!localPortsRuntime()) say("Local sessions: not checked. The pinned @moguri-dev/sdk does not run them on Windows (scripts/local-ports.mjs).");
-  else {
-    let read = await start();
-    const page = await read(`({ host: document.documentElement.dataset.host, platform: window.moguri.platform, text: document.body.innerText })`);
-    assert.equal(page.host, "windows"); assert.equal(page.platform, "win32"); assert.doesNotMatch(page.text, /macOS|Linux|this Mac/);
-    const running = await processesWith(app);
-    assert.ok(running.some(({ command }) => command.includes("--type=renderer")), "a renderer runs"); assert.ok(!running.some(({ command }) => command.includes("--no-sandbox")), "no process runs without the Chromium sandbox");
+  let read = await start();
+  const page = await read(`({ host: document.documentElement.dataset.host, platform: window.moguri.platform, text: document.body.innerText })`);
+  assert.equal(page.host, "windows"); assert.equal(page.platform, "win32"); assert.doesNotMatch(page.text, /macOS|Linux|this Mac/);
+  const running = await processesWith(app);
+  assert.ok(running.some(({ command }) => command.includes("--type=renderer")), "a renderer runs"); assert.ok(!running.some(({ command }) => command.includes("--no-sandbox")), "no process runs without the Chromium sandbox");
 
-    // The command: added through the app's own bridge, as the Install button does.
-    const before = store.read();
-    const added = await read(`window.moguri.cliInstallation({ action: "install" })`);
-    assert.equal(added.state, "installed"); assert.equal(store.read().text, pathWith(before?.text ?? "", bin)); assert.equal(store.read().kind, before?.kind ?? "expandable");
-    const freshPath = (await powershell("[Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')")).stdout.trim();
-    const shell = { env: { ...process.env, PATH: freshPath, Path: freshPath }, windowsHide: true, timeout: 60_000 };
-    for (const [name, program, args] of [["cmd", "cmd.exe", ["/d", "/c", "moguri --version"]], ["PowerShell", "powershell.exe", ["-NoProfile", "-Command", "moguri --version"]], ["Git Bash", join(git, "bin", "bash.exe"), ["-c", "moguri --version"]]]) {
-      const { stdout } = await run(program, args, shell);
-      assert.ok(stdout.startsWith(`moguri ${tui}`), `moguri --version in ${name} printed ${JSON.stringify(stdout)}`);
-      await assert.rejects(run(program, args.with(-1, args.at(-1).replace("--version", "generated-unknown-command")), shell), (error) => typeof error.code === "number" && error.code !== 0, `${name} passes the exit code on`);
-    }
-    const removed = await read(`window.moguri.cliInstallation({ action: "remove", expectedDigest: ${JSON.stringify(added.digest)} })`);
-    assert.equal(removed.state, "absent"); assert.equal(store.read()?.text ?? "", before?.text ?? "");
-    await read(`window.moguri.cliInstallation({ action: "install" })`);
-    say("moguri runs from cmd, PowerShell and Git Bash after Settings added it to PATH, and removing it restored PATH exactly.");
-
-    const { MoguriSdk } = await import(pathToFileURL(join(root, "node_modules", "@moguri-dev", "sdk", "dist", "sdk", "index.mjs")).href);
-    const { readConnection } = await import(pathToFileURL(join(root, "node_modules", "@moguri-dev", "sdk", "dist", "sdk", "node.mjs")).href);
-    const connect = async () => { sdk = await new MoguriSdk(await readConnection(state)).ready(); };
-    const current = (id) => sdk.sessions.get(id), approved = new Set();
-    const approve = async (id) => {
-      const approval = current(id).pendingApproval;
-      if (!approval || approved.has(approval.id)) return;
-      approved.add(approval.id);
-      await sdk.command({ type: "approval.respond", sessionId: id, approvalId: approval.id, allow: true });
-    };
-    const settled = (id) => eventually("The end of the turn", 120, async () => { await approve(id); const value = current(id); return !value.turnId && ["completed", "stopped", "partial", "failed"].includes(value.status) && value; });
-    const send = async (id, text) => {
-      await sdk.command({ type: "draft.save", sessionId: id, expectedRevision: current(id).draft.revision, text, attachments: [] });
-      await eventually("The saved draft", 20, () => current(id).draft.text === text);
-      await sdk.command({ type: "message.send", sessionId: id, expectedRevision: current(id).draft.revision, delivery: "queue" });
-    };
-    await connect();
-    const settings = sdk.settings.get();
-    await sdk.settings.update({ ...settings.values, localModels: [{ id: "generated-windows", name: "Generated scripted model", enabled: true, baseUrl: `${model.baseUrl}/v1`, auth: "none",
-      models: [{ id: model.modelId, name: "Generated scripted model", contextWindow: model.contextWindow, maxTokens: 4096, imageInput: false }] }] }, settings.revision);
-    const scripted = await eventually("The scripted model", 30, () => sdk.getState().snapshot.provider.models.find((candidate) => candidate.source === "local"));
-    const { id } = await sdk.sessions.create((await sdk.projects.add(project)).id, "Generated Windows session");
-    await sdk.sessions.configure(id, { ...current(id).controls, env: "Local", modelId: scripted.id, autonomy: "Manual" });
-    await send(id, "Please make the generated edit.");
-    assert.equal((await settled(id)).status, "completed"); assert.equal(approved.size, 1, "the command waited for an approval");
-    assert.equal(await readFile(join(project, "generated.txt"), "utf8"), "Generated Windows edit.\n"); assert.equal(await readFile(join(project, "generated-copy.txt"), "utf8"), "Generated Windows edit.\n");
-    await eventually("The session in the window", 30, () => read(`document.body.innerText.includes("Generated Windows session")`));
-    say("The installed app ran a Local session: it edited a file and ran an approved command.");
-
-    await send(id, "Please run the generated long command.");
-    await eventually("The generated command tree", 90, async () => { await approve(id); return (await processesWith(wait)).filter(({ command }) => command.includes(`${wait}.exe`) || command.includes(wait)).length >= 4; });
-    await sdk.command({ type: "session.stop", sessionId: id });
-    assert.notEqual((await settled(id)).status, "completed");
-    await eventually("The end of the stopped command's processes", 10, async () => !(await processesWith(wait)).length);
-    say("Stopping a turn ended every process its command had started.");
-
-    sdk.disconnect(); sdk = undefined;
-    await quit(); read = await start(); await connect();
-    assert.equal(current(id).title, "Generated Windows session");
-    await eventually("The scripted model after the restart", 30, () => sdk.getState().snapshot.provider.models.some((candidate) => candidate.id === scripted.id));
-    await sdk.command({ type: "session.resume", sessionId: id });
-    await send(id, "Please continue after the generated restart.");
-    assert.equal((await settled(id)).status, "completed"); assert.ok(JSON.stringify(model.requests.at(-1)).includes("generated edit"), "the resumed turn carries the earlier conversation");
-    sdk.disconnect(); sdk = undefined;
-    say("After Moguri.exe --quit and a new start, the session was there and continued.");
-
-    // Installing again while the app and its service run closes both first and keeps the command on PATH.
-    await silently(installer, [], "Installing again");
-    assert.equal(child.exitCode, 0, "the installer closed the running app"); assert.deepEqual(await processesWith(app), []); assert.ok(pathHas(store.read().text, bin));
-    await start();
-    say("Installing over the running app closed it first, and the new copy starts.");
+  // The command: added through the app's own bridge, as the Install button does.
+  const before = store.read();
+  const added = await read(`window.moguri.cliInstallation({ action: "install" })`);
+  assert.equal(added.state, "installed"); assert.equal(store.read().text, pathWith(before?.text ?? "", bin)); assert.equal(store.read().kind, before?.kind ?? "expandable");
+  const freshPath = (await powershell("[Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')")).stdout.trim();
+  const shell = { env: { ...process.env, PATH: freshPath, Path: freshPath }, windowsHide: true, timeout: 60_000 };
+  for (const [name, program, args] of [["cmd", "cmd.exe", ["/d", "/c", "moguri --version"]], ["PowerShell", "powershell.exe", ["-NoProfile", "-Command", "moguri --version"]], ["Git Bash", join(git, "bin", "bash.exe"), ["-c", "moguri --version"]]]) {
+    const { stdout } = await run(program, args, shell);
+    assert.ok(stdout.startsWith(`moguri ${tui}`), `moguri --version in ${name} printed ${JSON.stringify(stdout)}`);
+    await assert.rejects(run(program, args.with(-1, args.at(-1).replace("--version", "generated-unknown-command")), shell), (error) => typeof error.code === "number" && error.code !== 0, `${name} passes the exit code on`);
   }
+  const removed = await read(`window.moguri.cliInstallation({ action: "remove", expectedDigest: ${JSON.stringify(added.digest)} })`);
+  assert.equal(removed.state, "absent"); assert.equal(entries(store.read()), entries(before)); assert.equal(store.read().kind, before?.kind ?? "expandable");
+  await read(`window.moguri.cliInstallation({ action: "install" })`);
+  say("moguri runs from cmd, PowerShell and Git Bash after Settings added it to PATH, and removing it restored PATH exactly.");
 
-  await writeFile(join(state, "generated-marker.txt"), "generated").catch(async (error) => { if (error.code !== "ENOENT") throw error; await mkdir(state); await writeFile(join(state, "generated-marker.txt"), "generated"); });
-  if (!pathHas(store.read()?.text ?? "", bin)) await changeUserPath(store, (text) => pathWith(text, bin));
+  const { MoguriSdk } = await import(pathToFileURL(join(root, "node_modules", "@moguri-dev", "sdk", "dist", "sdk", "index.mjs")).href);
+  const { readConnection } = await import(pathToFileURL(join(root, "node_modules", "@moguri-dev", "sdk", "dist", "sdk", "node.mjs")).href);
+  const connect = async () => { sdk = await new MoguriSdk(await readConnection(state)).ready(); };
+  const current = (id) => sdk.sessions.get(id), approved = new Set();
+  const approve = async (id) => {
+    const approval = current(id).pendingApproval;
+    if (!approval || approved.has(approval.id)) return;
+    approved.add(approval.id);
+    await sdk.command({ type: "approval.respond", sessionId: id, approvalId: approval.id, allow: true });
+  };
+  const settled = (id) => eventually("The end of the turn", 120, async () => { await approve(id); const value = current(id); return !value.turnId && ["completed", "stopped", "partial", "failed"].includes(value.status) && value; });
+  const send = async (id, text) => {
+    await sdk.command({ type: "draft.save", sessionId: id, expectedRevision: current(id).draft.revision, text, attachments: [] });
+    await eventually("The saved draft", 20, () => current(id).draft.text === text);
+    await sdk.command({ type: "message.send", sessionId: id, expectedRevision: current(id).draft.revision, delivery: "queue" });
+  };
+  await connect();
+  const settings = sdk.settings.get();
+  await sdk.settings.update({ ...settings.values, localModels: [{ id: "generated-windows", name: "Generated scripted model", enabled: true, baseUrl: `${model.baseUrl}/v1`, auth: "none",
+    models: [{ id: model.modelId, name: "Generated scripted model", contextWindow: model.contextWindow, maxTokens: 4096, imageInput: false }] }] }, settings.revision);
+  const scripted = await eventually("The scripted model", 30, () => sdk.getState().snapshot.provider.models.find((candidate) => candidate.source === "local"));
+  const { id: projectId } = await sdk.projects.add(project), { id } = await sdk.sessions.create(projectId, "Generated Windows session");
+  await sdk.sessions.configure(id, { ...current(id).controls, env: "Local", modelId: scripted.id, autonomy: "Manual" });
+  await send(id, "Please make the generated edit.");
+  assert.equal((await settled(id)).status, "completed"); assert.equal(approved.size, 1, "the command waited for an approval");
+  assert.equal(await readFile(join(project, "generated.txt"), "utf8"), "Generated Windows edit.\n"); assert.equal(await readFile(join(project, "generated-copy.txt"), "utf8"), "Generated Windows edit.\n");
+  await eventually("The session in the window", 30, () => read(`document.body.innerText.includes("Generated Windows session")`));
+  say("The installed app ran a Local session: it edited a file and ran an approved command.");
+
+  // Windows would run project.bat for a folder named without its separator.
+  const ran = join(temporary, "generated-ran.txt"), { path } = sdk.getState().snapshot.projects.find((value) => value.id === projectId);
+  await writeFile(`${project}.bat`, `@echo ran> "${ran}"\r\n`);
+  assert.equal((await read(`window.moguri.projectLocation(${JSON.stringify(sdk.profileId)}, ${JSON.stringify(projectId)}, ${JSON.stringify(path)}, "show-folder")`)).opened, true);
+  const windows = "(New-Object -ComObject Shell.Application).Windows() | Where-Object { $_.LocationURL -like '*/project' }";
+  await eventually("The project folder in File Explorer", 60, async () => (await powershell(`@(${windows}).Count`)).stdout.trim() !== "0");
+  assert.ok(!existsSync(ran), "opening the folder ran a program of the same name"); await powershell(`${windows} | ForEach-Object { $_.Quit() }`);
+  say("Showing the project folder opened File Explorer and did not run the project.bat beside it.");
+
+  await send(id, "Please run the generated long command.");
+  await eventually("The generated command tree", 90, async () => { await approve(id); return (await processesWith(wait)).filter(({ command }) => command.includes(`${wait}.exe`) || command.includes(wait)).length >= 4; });
+  await sdk.command({ type: "session.stop", sessionId: id });
+  assert.notEqual((await settled(id)).status, "completed");
+  await eventually("The end of the stopped command's processes", 10, async () => !(await processesWith(wait)).length);
+  say("Stopping a turn ended every process its command had started.");
+
+  sdk.disconnect(); sdk = undefined;
+  await quit(); read = await start(); await connect();
+  assert.equal(current(id).title, "Generated Windows session");
+  await eventually("The scripted model after the restart", 30, () => sdk.getState().snapshot.provider.models.some((candidate) => candidate.id === scripted.id));
+  await sdk.command({ type: "session.resume", sessionId: id });
+  await send(id, "Please continue after the generated restart.");
+  assert.equal((await settled(id)).status, "completed"); assert.ok(JSON.stringify(model.requests.at(-1)).includes("generated edit"), "the resumed turn carries the earlier conversation");
+  sdk.disconnect(); sdk = undefined;
+  say("After Moguri.exe --quit and a new start, the session was there and continued.");
+
+  // Installing again while the app and its service run closes both first and keeps the command on PATH.
+  await silently(installer, [], "Installing again");
+  assert.equal(child.exitCode, 0, "the installer closed the running app"); assert.deepEqual(await processesWith(app), []); assert.ok(pathHas(store.read().text, bin));
+  await start();
+  say("Installing over the running app closed it first, and the new copy starts.");
+
   await silently(join(app, "unins000.exe"), [], "Uninstalling");
   // The uninstaller finishes in a copy of itself after the first process has ended.
   await eventually("The removal of the app", 60, () => !existsSync(app));
-  assert.ok(!pathHas(store.read()?.text ?? "", bin), "the uninstaller took the command off PATH"); assert.equal(store.read()?.text ?? "", originalPath?.text ?? "");
+  assert.ok(!pathHas(store.read()?.text ?? "", bin), "the uninstaller took the command off PATH"); assert.equal(entries(store.read()), entries(originalPath));
   assert.ok(!existsSync(join(process.env.APPDATA, "Microsoft", "Windows", "Start Menu", "Programs", "Moguri.lnk"))); await assert.rejects(run("reg.exe", ["query", uninstallKey]));
   assert.deepEqual(await processesWith(app), []);
-  assert.equal(await readFile(join(state, "generated-marker.txt"), "utf8"), "generated"); if (localPortsRuntime()) assert.ok(existsSync(join(state, "service.log")), "the app's own data stayed");
+  assert.ok(existsSync(join(state, "service.log")) && existsSync(profile), "the app's own data stayed");
   say("Uninstalling closed Moguri, removed the app, its Start menu entry and the command, and kept the data.");
   finished = true;
 } finally {

@@ -6,9 +6,11 @@ import { GLOBAL_PROFILE_ID, type ApplicationUpdate } from "@moguri-dev/sdk";
 import { startService } from "@moguri-dev/sdk/testing";
 import { setupFixture } from "../fixture.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { packageUpdates, skipping } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
+test.skip(...skipping(packageUpdates));
 const vault = { read: async () => null, write: async () => {}, remove: async () => {} };
 const entry = (name: string) => ({ name, bytes: 1, sha512: "a".repeat(128) });
 const record = (id: string, version: string, staged: string | null): ApplicationUpdate => ({ id, commandId: `generated-${id}`, currentVersion: "1.0.0", installation: null, diagnostic: null, stagedBundle: staged,
