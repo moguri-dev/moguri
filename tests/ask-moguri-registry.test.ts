@@ -14,6 +14,7 @@ import { diskScope, trustScope } from "../apps/desktop/src/ask-moguri-scopes.ts"
 import { sectionLabel } from "../apps/desktop/src/settings-links.ts";
 import { AGENT_HARNESSES, sectionSettings, settingSlug } from "../apps/desktop/src/settings-map.ts";
 import { setupFixture } from "./fixture.ts";
+import { virtualDisk } from "./fixtures/windows.ts";
 
 const sections = SETTINGS_GROUPS.flatMap((group) => group.items.map((item) => item.id as SettingsTab));
 
@@ -192,6 +193,7 @@ function standIn(sdk: MoguriSdk): MoguriSdk {
 }
 const STAND_IN = new Set(["voice/Enable voice dictation", "project/Import open issues and keep linked cards updated", "providers/Model source", "instructions/Instructions repository", "instructions/Instructions branch or tag", "instructions/Instructions file"]);
 
+const NEEDS_VIRTUAL_DISK = new Set(["retention/Limit session worktrees to a virtual disk", "retention/Virtual disk size"]);
 const driver: NonNullable<VirtualDiskOptions["driver"]> = { supported: true, create: async () => {}, attach: async () => {}, detach: async () => {}, resize: async () => {}, compact: async () => {},
   mounted: () => true, space: () => ({ freeBytes: 50 * 1024 ** 3, totalBytes: 50 * 1024 ** 3 }) };
 test("every setting reads, checks, saves and undoes against a real service", async (suite) => {
@@ -201,7 +203,7 @@ test("every setting reads, checks, saves and undoes against a real service", asy
   try {
     for (const setting of ASK_MOGURI_SETTINGS) {
       const key = `${setting.section}/${setting.name}`;
-      await suite.test(key, async () => {
+      await suite.test(key, NEEDS_VIRTUAL_DISK.has(key) ? virtualDisk : {}, async () => {
         const fixture = await setupFixture({ reasoning: true, virtualDisk: { driver, intervalMs: 100 } }), sdk = await new MoguriSdk(fixture.service.connection).ready();
         try {
           const folder = join(fixture.directory, "sample-folder"); await mkdir(folder);

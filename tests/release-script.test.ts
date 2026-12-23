@@ -7,9 +7,10 @@ import test from "node:test";
 import { promisify } from "node:util";
 import { isTransientGhError, withGhRetry } from "../scripts/release/github.mjs";
 import { ciTime } from "./fixtures/time-scale.ts";
+import { MAC_ONLY_REASON } from "./fixtures/desktop-host.ts";
 
 const run = promisify(execFile);
-const supported = process.platform === "darwin" && process.arch === "arm64";
+const releaseHost = { skip: !(process.platform === "darwin" && process.arch === "arm64") && MAC_ONLY_REASON.release };
 
 // A generated checkout whose origin keeps its real production form, served by an SSH shim from a local bare repository.
 async function generatedRelease(repository = "moguri-dev/moguri") {
@@ -153,7 +154,7 @@ test("gh helper calls retry transient failures and stop at once on permanent one
   }
 });
 
-test("a dry run retries transient GitHub failures in the script and its helpers, but not permanent ones", { skip: !supported, timeout: ciTime(120_000) }, async () => {
+test("a dry run retries transient GitHub failures in the script and its helpers, but not permanent ones", { ...releaseHost, timeout: ciTime(120_000) }, async () => {
   const fixture = await generatedRelease();
   try {
     fixture.env.FAKE_GH_FLAKY = "1";
@@ -181,7 +182,7 @@ test("a dry run retries transient GitHub failures in the script and its helpers,
   }
 });
 
-test("a dry run previews a first release without commits, refs, worktrees, journals or GitHub writes", { skip: !supported, timeout: ciTime(120_000) }, async () => {
+test("a dry run previews a first release without commits, refs, worktrees, journals or GitHub writes", { ...releaseHost, timeout: ciTime(120_000) }, async () => {
   const fixture = await generatedRelease();
   try {
     const before = await fixture.snapshot();
@@ -199,7 +200,7 @@ test("a dry run previews a first release without commits, refs, worktrees, journ
   }
 });
 
-test("dry runs reject invalid, backwards and misrouted releases and warn about skipped versions", { skip: !supported, timeout: ciTime(120_000) }, async () => {
+test("dry runs reject invalid, backwards and misrouted releases and warn about skipped versions", { ...releaseHost, timeout: ciTime(120_000) }, async () => {
   const fixture = await generatedRelease();
   try {
     const invalid = await fixture.release("--dry-run", "1.0");
@@ -227,7 +228,7 @@ test("dry runs reject invalid, backwards and misrouted releases and warn about s
   }
 });
 
-test("dry runs follow a pre-transfer mbianchidev/moguri origin and reject any other origin", { skip: !supported, timeout: ciTime(120_000) }, async () => {
+test("dry runs follow a pre-transfer mbianchidev/moguri origin and reject any other origin", { ...releaseHost, timeout: ciTime(120_000) }, async () => {
   const fixture = await generatedRelease("mbianchidev/moguri");
   try {
     const moved = await fixture.release("--dry-run", "v0.33.0");
@@ -244,7 +245,7 @@ test("dry runs follow a pre-transfer mbianchidev/moguri origin and reject any ot
   }
 });
 
-test("a dry run resumes an existing open release PR instead of creating another bump", { skip: !supported, timeout: ciTime(120_000) }, async () => {
+test("a dry run resumes an existing open release PR instead of creating another bump", { ...releaseHost, timeout: ciTime(120_000) }, async () => {
   const fixture = await generatedRelease();
   try {
     const head = (await fixture.git(fixture.work, "rev-parse", "HEAD")).stdout.trim();
@@ -262,7 +263,7 @@ test("a dry run resumes an existing open release PR instead of creating another 
   }
 });
 
-test("local-only validation keeps its artifacts and removes its owned worktree, temporary directory and lock", { skip: !supported, timeout: ciTime(120_000) }, async () => {
+test("local-only validation keeps its artifacts and removes its owned worktree, temporary directory and lock", { ...releaseHost, timeout: ciTime(120_000) }, async () => {
   const fixture = await generatedRelease();
   try {
     const remote = (await fixture.snapshot()).remote;
@@ -282,7 +283,7 @@ test("local-only validation keeps its artifacts and removes its owned worktree, 
   }
 });
 
-test("a release bundles the newest stable TUI and never goes back to an older one", { skip: !supported, timeout: ciTime(120_000) }, async () => {
+test("a release bundles the newest stable TUI and never goes back to an older one", { ...releaseHost, timeout: ciTime(120_000) }, async () => {
   const fixture = await generatedRelease();
   try {
     const bumped = async (latest: string) => {
@@ -302,7 +303,7 @@ test("a release bundles the newest stable TUI and never goes back to an older on
   }
 });
 
-test("a failed or terminated validation leaves no owned worktree, temporary directory, lock or remote change", { skip: !supported, timeout: ciTime(120_000) }, async () => {
+test("a failed or terminated validation leaves no owned worktree, temporary directory, lock or remote change", { ...releaseHost, timeout: ciTime(120_000) }, async () => {
   const fixture = await generatedRelease();
   try {
     const remote = (await fixture.snapshot()).remote;

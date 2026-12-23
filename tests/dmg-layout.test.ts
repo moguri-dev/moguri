@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import sharp from "sharp";
 import { buildDmg, dmgBackground, DMG_LAYOUT, mountDmg, prepareDmgTools, unmountDmg, verifyDmgLayout } from "../scripts/dmg-layout.ts";
 import { ciTime } from "./fixtures/time-scale.ts";
+import { macOnly, MAC_ONLY_REASON } from "./fixtures/desktop-host.ts";
 
 const run = promisify(execFile);
 test("DMG artwork matches the reference window, icon proportions and centered dashed arrow at both densities", async () => {
@@ -27,7 +28,7 @@ test("DMG artwork matches the reference window, icon proportions and centered da
   }
 });
 
-test("a real headless DMG retains exact Finder geometry and portable retina artwork and rejects altered bounds", { skip: process.platform !== "darwin", timeout: ciTime(180_000) }, async () => {
+test("a real headless DMG retains exact Finder geometry and portable retina artwork and rejects altered bounds", { skip: macOnly && MAC_ONLY_REASON.diskImage, timeout: ciTime(180_000) }, async () => {
   const parent = resolve(".moguri"); await mkdir(parent, { recursive: true });
   const directory = await mkdtemp(join(parent, "generated-dmg-layout-")), mountpoint = join(directory, "mount");
   let mounted = false;

@@ -10,6 +10,7 @@ export const skipping = ({ skip }: { skip: string | false }): [boolean, string] 
 export const posixCommand = notOnWindows("it checks the shell launcher of macOS and Linux. tests/windows-cli-installation.test.ts checks the Windows command.");
 export const releaseMachine = notOnWindows("releases are prepared on a Mac or a Linux runner.");
 export const remoteHost = notOnWindows("it starts a whole Remote host, which is a Mac or Linux computer.");
+export const virtualDisk = notOnWindows("Moguri has no virtual disk there. tests/e2e/windows-host.spec.ts checks that Windows says so.");
 export const packageUpdates = notOnWindows("an update replaces a macOS or Linux package. tests/e2e/windows-host.spec.ts checks what Windows shows instead.");
 
 /** A POSIX shell for a generated console: /bin/sh, or on Windows the one of Git for Windows, which Local needs there anyway. */

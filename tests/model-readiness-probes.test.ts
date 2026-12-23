@@ -25,7 +25,10 @@ import {
   type ReadinessExecutingBoundary,
 } from "@moguri-dev/sdk/testing";
 import { ModelReadinessPanel } from "../apps/desktop/src/ModelReadinessPanel.tsx";
+import { onWindows } from "./fixtures/windows.ts";
 
+/** A path of the invented computer, spelled as this host spells paths. */
+const at = (path: string) => onWindows ? `C:${path.replaceAll("/", "\\")}` : path;
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const GiB = 1024 ** 3, now = Date.parse("2026-11-05T18:00:00.000Z");
 const target: ModelReadinessTarget = {
@@ -34,7 +37,7 @@ const target: ModelReadinessTarget = {
   endpointBindingDigest: hash("generated-endpoint"), modelBindingDigest: hash("generated-model-binding"),
 };
 const configuration: LocalRuntimeConfiguration = {
-  kind: "llama-cpp", executablePath: "/generated/llama-cli", modelPath: "/generated/model.gguf",
+  kind: "llama-cpp", executablePath: at("/generated/llama-cli"), modelPath: at("/generated/model.gguf"),
 };
 const requirements: ModelRequirements = {
   provenance: { kind: "user-supplied-model-requirements", actor: "user", sourceDigest: hash("generated-requirements"), recordedAt: new Date(now).toISOString() },
@@ -100,7 +103,7 @@ function generatedFixture() {
 
 test("bounded collection records reviewed runtime identity, actual host facts and model header without inference or a network probe", async () => {
   const fixture = generatedFixture();
-  const report = await collectModelReadiness({ target, runtime: configuration, requirements, mode: "required", storagePath: "/generated/root" },
+  const report = await collectModelReadiness({ target, runtime: configuration, requirements, mode: "required", storagePath: at("/generated/root") },
     { signal: new AbortController().signal, probes: fixture.suite, executableReview: fixture.review, now: () => now });
   assert.equal(Value.Check(ModelReadinessReportSchema, report), true);
   assert.equal(report.evaluation.status, "satisfied"); assert.equal(report.evaluation.requiredSatisfied, true);
@@ -115,7 +118,7 @@ test("bounded collection records reviewed runtime identity, actual host facts an
   ]);
   assert.equal(fixture.inspections.some((inspection) => inspection.path === configuration.modelPath && inspection.hash), false);
   assert.equal(isModelReadinessReportCurrent(report, target, now), true);
-  assert.equal(JSON.stringify(report).includes("/generated/"), false);
+  assert.equal(/[/\\]generated[/\\]/.test(JSON.stringify(report)), false);
 });
 
 test("the Node file observer reads only a bounded owned source fixture and refuses an oversized identity read", async () => {
@@ -187,7 +190,7 @@ test("executing-boundary mismatches fail before probing and the factory runner c
     assert.throws(() => createExecutingNodeReadinessProbeSuite(wrong, boundary), { code: "model_readiness_provenance" });
   const probes = createExecutingNodeReadinessProbeSuite(actualTarget, boundary);
   await assert.rejects(() => probes.run({
-    id: "llama-cpp-version", executablePath: "/generated/unreviewed-program", args: ["--version"],
+    id: "llama-cpp-version", executablePath: at("/generated/unreviewed-program"), args: ["--version"],
     signal: new AbortController().signal, timeoutMs: 100, maxOutputBytes: 1024,
   }), { code: "model_readiness_provenance" });
 });
@@ -200,7 +203,7 @@ test("fixed NVIDIA observations retain each device's driver and memory without p
     return request.id === "nvidia-gpu" ? "555.42.01, 24576, 20480\n555.42.01, 8192, 4096\n" : "version: 9911 (abcdef01234567)\n";
   };
   const report = await collectModelReadiness({
-    target, runtime: configuration, storagePath: "/generated/root", mode: "required",
+    target, runtime: configuration, storagePath: at("/generated/root"), mode: "required",
     requirements: { ...requirements, accelerator: "cuda", minimumDriverVersion: "550.0.0", minimumVramBytes: 16 * GiB, minimumFreeVramBytes: 16 * GiB },
   }, { signal: new AbortController().signal, probes: fixture.suite, executableReview: fixture.review, now: () => now });
   const devices = report.observations.accelerators.filter((device) => device.kind === "cuda");
@@ -227,7 +230,7 @@ test("Metal support comes from display evidence, while shared RAM, absent driver
     ] });
   };
   const report = await collectModelReadiness({
-    target, runtime: configuration, storagePath: "/generated/root",
+    target, runtime: configuration, storagePath: at("/generated/root"),
     requirements: { ...requirements, operatingSystems: ["darwin"], architectures: ["arm64"], accelerator: "metal", minimumVramBytes: 8 * GiB },
   }, { signal: new AbortController().signal, probes: fixture.suite, now: () => now });
   const devices = report.observations.accelerators.filter((device) => device.kind === "metal");
@@ -248,14 +251,14 @@ test("known probe failures become explicit unknowns and unexpected observer erro
   const fixture = generatedFixture();
   fixture.suite.run = async () => { throw new ReadinessProbeFailure("exited-nonzero"); };
   const report = await collectModelReadiness({
-    target, runtime: configuration, requirements, mode: "required", storagePath: "/generated/root",
+    target, runtime: configuration, requirements, mode: "required", storagePath: at("/generated/root"),
   }, { signal: new AbortController().signal, probes: fixture.suite, executableReview: fixture.review, now: () => now });
   assert.equal(report.observations.runtime?.version.status, "unknown");
   assert.equal(report.observations.runtime?.version.evidence.code, "probe-exit-failed");
   assert.equal(report.evaluation.requiredSatisfied, false);
   fixture.suite.run = async () => { throw new Error("generated-private-token and generated-private-home"); };
   await assert.rejects(() => collectModelReadiness({
-    target, runtime: configuration, requirements, storagePath: "/generated/root",
+    target, runtime: configuration, requirements, storagePath: at("/generated/root"),
   }, { signal: new AbortController().signal, probes: fixture.suite, executableReview: fixture.review, now: () => now }),
   (error: unknown) => error instanceof Error && "code" in error && error.code === "model_readiness_probe_failed" &&
     !error.message.includes("generated-private"));
@@ -274,7 +277,7 @@ test("metadata-only discovery does not execute unreviewed, mutable, symlinked, O
     const executableReview = variant === "unreviewed" ? undefined : {
       ...fixture.review, runtimeKind: runtime.kind!, configurationDigest: modelReadinessConfigurationDigest(runtime),
     };
-    const report = await collectModelReadiness({ target, runtime, requirements, storagePath: "/generated/root" },
+    const report = await collectModelReadiness({ target, runtime, requirements, storagePath: at("/generated/root") },
       { signal: new AbortController().signal, probes: fixture.suite, executableReview, now: () => now });
     assert.equal(fixture.requests.length, 0, variant);
     assert.equal(report.observations.runtime?.version.status, "unknown", variant);
@@ -286,13 +289,13 @@ test("metadata-only discovery does not execute unreviewed, mutable, symlinked, O
 
 test("pre-abort and in-flight cancellation propagate without publishing or dispatching later probes", { timeout: ciTime(2000) }, async () => {
   const pre = generatedFixture(), stopped = new AbortController(); stopped.abort("generated-private-reason");
-  await assert.rejects(() => collectModelReadiness({ target, storagePath: "/generated/root" },
+  await assert.rejects(() => collectModelReadiness({ target, storagePath: at("/generated/root") },
     { signal: stopped.signal, probes: pre.suite, now: () => now }), { code: "model_readiness_cancelled" });
   assert.equal(pre.inspections.length, 0); assert.equal(pre.requests.length, 0);
   const fixture = generatedFixture(), started = Promise.withResolvers<void>(), late = Promise.withResolvers<string>(), controller = new AbortController();
   let observedSignal: AbortSignal | undefined;
   fixture.suite.run = async (request) => { observedSignal = request.signal; fixture.requests.push(request); started.resolve(); return late.promise; };
-  const pending = collectModelReadiness({ target, runtime: configuration, requirements, storagePath: "/generated/root" },
+  const pending = collectModelReadiness({ target, runtime: configuration, requirements, storagePath: at("/generated/root") },
     { signal: controller.signal, probes: fixture.suite, executableReview: fixture.review, now: () => now });
   const rejected = assert.rejects(() => pending, (error: unknown) => error instanceof Error && "code" in error &&
     error.code === "model_readiness_cancelled" && !error.message.includes("generated-private"));
@@ -304,13 +307,13 @@ test("pre-abort and in-flight cancellation propagate without publishing or dispa
 test("both probe and total deadlines abort unresponsive read-only fixtures and never publish partial evidence", { timeout: ciTime(2000) }, async () => {
   const fixture = generatedFixture(); let observedSignal: AbortSignal | undefined;
   fixture.suite.run = async (request) => { observedSignal = request.signal; return new Promise<string>(() => {}); };
-  await assert.rejects(() => collectModelReadiness({ target, runtime: configuration, requirements, storagePath: "/generated/root" },
+  await assert.rejects(() => collectModelReadiness({ target, runtime: configuration, requirements, storagePath: at("/generated/root") },
     { signal: new AbortController().signal, probes: fixture.suite, executableReview: fixture.review,
       now: () => now, timeoutMs: 200, probeTimeoutMs: 15 }), { code: "model_readiness_timeout" });
   assert.equal(observedSignal?.aborted, true);
   const filesystem = generatedFixture(); let hostSignal: AbortSignal | undefined;
   filesystem.suite.hostFacts = async (signal) => { hostSignal = signal; return new Promise<ReadinessHostFacts>(() => {}); };
-  await assert.rejects(() => collectModelReadiness({ target, storagePath: "/generated/root" },
+  await assert.rejects(() => collectModelReadiness({ target, storagePath: at("/generated/root") },
     { signal: new AbortController().signal, probes: filesystem.suite, now: () => now, timeoutMs: 15 }), { code: "model_readiness_timeout" });
   assert.equal(hostSignal?.aborted, true); assert.equal(filesystem.requests.length, 0);
 });
@@ -318,7 +321,7 @@ test("both probe and total deadlines abort unresponsive read-only fixtures and n
 test("oversized UTF-8 version or hardware output is rejected rather than truncated into a green observation", async () => {
   const fixture = generatedFixture();
   fixture.suite.run = async () => "λ".repeat(40);
-  await assert.rejects(() => collectModelReadiness({ target, runtime: configuration, requirements, storagePath: "/generated/root" },
+  await assert.rejects(() => collectModelReadiness({ target, runtime: configuration, requirements, storagePath: at("/generated/root") },
     { signal: new AbortController().signal, probes: fixture.suite, executableReview: fixture.review,
       now: () => now, maxOutputBytes: 64 }), { code: "model_readiness_output_limit" });
 });
@@ -333,7 +336,7 @@ test("replaced executable bytes are rejected before dispatch and after a late su
         return { ...result, sha256: hash("generated-replaced-binary"), identityDigest: hash("generated-replaced-identity") };
       return result;
     };
-    await assert.rejects(() => collectModelReadiness({ target, runtime: configuration, requirements, storagePath: "/generated/root" },
+    await assert.rejects(() => collectModelReadiness({ target, runtime: configuration, requirements, storagePath: at("/generated/root") },
       { signal: new AbortController().signal, probes: fixture.suite, executableReview: fixture.review, now: () => now }),
     { code: "model_readiness_stale" });
     assert.equal(fixture.requests.length, when === "before" ? 0 : 1);
@@ -342,7 +345,7 @@ test("replaced executable bytes are rejected before dispatch and after a late su
 
 test("freshness rejects every changed owner/binding, future or expired evidence, including expiry during collection", async () => {
   const fixture = generatedFixture();
-  const report = await collectModelReadiness({ target, runtime: configuration, requirements, storagePath: "/generated/root" },
+  const report = await collectModelReadiness({ target, runtime: configuration, requirements, storagePath: at("/generated/root") },
     { signal: new AbortController().signal, probes: fixture.suite, executableReview: fixture.review, now: () => now });
   const changes: ModelReadinessTarget[] = [
     { ...target, profileId: "another-profile" }, { ...target, sessionId: "another-session" },
@@ -355,7 +358,7 @@ test("freshness rejects every changed owner/binding, future or expired evidence,
   assert.equal(isModelReadinessReportCurrent(report, target, now + report.freshness.maxAgeMs), false);
   const expires = generatedFixture(); let clock = now;
   expires.suite.run = async () => { clock += 61_000; return "version: 9911 (abcdef01234567)\n"; };
-  await assert.rejects(() => collectModelReadiness({ target, runtime: configuration, requirements, mode: "required", storagePath: "/generated/root" },
+  await assert.rejects(() => collectModelReadiness({ target, runtime: configuration, requirements, mode: "required", storagePath: at("/generated/root") },
     { signal: new AbortController().signal, probes: expires.suite, executableReview: expires.review, now: () => clock }),
   { code: "model_readiness_stale" });
 });
@@ -363,12 +366,12 @@ test("freshness rejects every changed owner/binding, future or expired evidence,
 test("binding changes during a read and mismatched native/SSH origins cannot publish controller-host evidence", async () => {
   const fixture = generatedFixture(), current = { ...target };
   fixture.suite.run = async () => { current.modelBindingDigest = hash("new-model-binding"); return "version: 9911 (abcdef01234567)\n"; };
-  await assert.rejects(() => collectModelReadiness({ target, runtime: configuration, requirements, storagePath: "/generated/root" },
+  await assert.rejects(() => collectModelReadiness({ target, runtime: configuration, requirements, storagePath: at("/generated/root") },
     { signal: new AbortController().signal, probes: fixture.suite, executableReview: fixture.review, currentTarget: () => current, now: () => now }),
   { code: "model_readiness_stale" });
   for (const env of ["Remote", "Sandbox"] as const) {
     const wrong = generatedFixture();
-    await assert.rejects(() => collectModelReadiness({ target: { ...target, env, peerDigest: hash(`generated-${env}`) }, storagePath: "/generated/root" },
+    await assert.rejects(() => collectModelReadiness({ target: { ...target, env, peerDigest: hash(`generated-${env}`) }, storagePath: at("/generated/root") },
       { signal: new AbortController().signal, probes: wrong.suite, now: () => now }), { code: "model_readiness_provenance" });
     assert.equal(wrong.inspections.length, 0);
   }
@@ -379,7 +382,7 @@ test("bounded universal Mach-O headers preserve actual architectures without sel
   fixture.facts.operatingSystem = "darwin"; fixture.facts.architecture = "arm64";
   fixture.files.set(configuration.executablePath!, installed(configuration.executablePath!, universalMacho()));
   const report = await collectModelReadiness({
-    target, runtime: configuration, storagePath: "/generated/root", mode: "required",
+    target, runtime: configuration, storagePath: at("/generated/root"), mode: "required",
     requirements: { ...requirements, operatingSystems: ["darwin"], architectures: ["arm64"] },
   }, { signal: new AbortController().signal, probes: fixture.suite, executableReview: fixture.review, now: () => now });
   assert.deepEqual(report.observations.runtime?.binary.architectures, ["x64", "arm64"]);
@@ -390,7 +393,7 @@ test("inconsistent memory/storage and potentially identifying release text remai
   const fixture = generatedFixture();
   fixture.facts.freeRamBytes = 64 * GiB; fixture.facts.osRelease = "generated-private-serial";
   fixture.suite.files.storage = async () => ({ totalBytes: null, availableBytes: null, code: "storage-access-denied" });
-  const report = await collectModelReadiness({ target, runtime: configuration, requirements, mode: "required", storagePath: "/generated/root" },
+  const report = await collectModelReadiness({ target, runtime: configuration, requirements, mode: "required", storagePath: at("/generated/root") },
     { signal: new AbortController().signal, probes: fixture.suite, executableReview: fixture.review, now: () => now });
   assert.equal(report.observations.host.freeRamBytes.value, null);
   assert.equal(report.observations.host.freeRamBytes.evidence.code, "free-memory-inconsistent");
@@ -413,17 +416,17 @@ test("untrusted diagnostic labels, oversized identities and unsolicited weight d
       if (path === configuration.modelPath && variant === "weight-digest") return { ...file, sha256: hash("generated-unrequested-weight-digest") };
       return file;
     };
-    await assert.rejects(() => collectModelReadiness({ target, runtime: configuration, requirements, storagePath: "/generated/root" },
+    await assert.rejects(() => collectModelReadiness({ target, runtime: configuration, requirements, storagePath: at("/generated/root") },
       { signal: new AbortController().signal, probes: fixture.suite, executableReview: fixture.review, now: () => now }),
     (error: unknown) => error instanceof Error && "code" in error && error.code === "model_readiness_probe_failed" && !error.message.includes("generated-private"));
   }
 });
 
 test("noncanonical runtime/model locations are rejected before any injected filesystem or program call", async () => {
-  for (const runtime of [{ ...configuration, executablePath: "/generated/../llama-cli" },
-    { ...configuration, modelPath: "/generated/./model.gguf" }]) {
+  for (const runtime of [{ ...configuration, executablePath: at("/generated/../llama-cli") },
+    { ...configuration, modelPath: at("/generated/./model.gguf") }]) {
     const fixture = generatedFixture();
-    await assert.rejects(() => collectModelReadiness({ target, runtime, storagePath: "/generated/root" },
+    await assert.rejects(() => collectModelReadiness({ target, runtime, storagePath: at("/generated/root") },
       { signal: new AbortController().signal, probes: fixture.suite, now: () => now }), { code: "model_readiness_invalid" });
     assert.equal(fixture.inspections.length, 0); assert.equal(fixture.requests.length, 0);
   }
@@ -431,13 +434,13 @@ test("noncanonical runtime/model locations are rejected before any injected file
 
 test("collection captures root and mode before awaiting host facts and rejects non-canonical calendar evidence", async () => {
   const fixture = generatedFixture();
-  const input = { target, runtime: configuration, requirements, mode: "informational" as "informational" | "required", storagePath: "/generated/root" };
+  const input = { target, runtime: configuration, requirements, mode: "informational" as "informational" | "required", storagePath: at("/generated/root") };
   const storagePaths: string[] = [], storage = fixture.suite.files.storage.bind(fixture.suite.files);
-  fixture.suite.hostFacts = async () => { input.storagePath = "/generated/changed-root"; input.mode = "required"; return fixture.facts; };
+  fixture.suite.hostFacts = async () => { input.storagePath = at("/generated/changed-root"); input.mode = "required"; return fixture.facts; };
   fixture.suite.files.storage = async (path, signal) => { storagePaths.push(path); return storage(path, signal); };
   const report = await collectModelReadiness(input,
     { signal: new AbortController().signal, probes: fixture.suite, executableReview: fixture.review, now: () => now });
-  assert.deepEqual(storagePaths, ["/generated/root"]); assert.equal(report.mode, "informational");
+  assert.deepEqual(storagePaths, [at("/generated/root")]); assert.equal(report.mode, "informational");
   const malformed = { ...report, freshness: {
     observedAt: "2026-02-31T18:00:00.000Z", expiresAt: "2026-03-03T18:01:00.000Z", maxAgeMs: 60_000,
   } };
@@ -446,7 +449,7 @@ test("collection captures root and mode before awaiting host facts and rejects n
 
 test("the browser-safe panel uses native controls and evidence tables, never a fabricated endpoint health badge", async () => {
   const fixture = generatedFixture();
-  const report = await collectModelReadiness({ target, runtime: configuration, requirements, storagePath: "/generated/root" },
+  const report = await collectModelReadiness({ target, runtime: configuration, requirements, storagePath: at("/generated/root") },
     { signal: new AbortController().signal, probes: fixture.suite, executableReview: fixture.review, now: () => now });
   const render = (owningTarget: ModelReadinessTarget, clock = now) => renderToStaticMarkup(createElement(ModelReadinessPanel, {
     target: owningTarget, initialReport: report, now: () => clock, onProbe: async () => report,
@@ -465,7 +468,7 @@ test("the browser-safe panel uses native controls and evidence tables, never a f
 
 test("the readiness panel has strict types and bundles for browsers without the SDK service runtime", { timeout: ciTime(120_000) }, async () => {
   const paths = ["apps/desktop/src/ModelReadinessPanel.tsx", "tests/model-readiness-probes.test.ts"];
-  const configPath = resolve(".model-readiness-virtual-typecheck.json");
+  const configPath = resolve(".model-readiness-virtual-typecheck.json").replaceAll("\\", "/");
   const configuration = JSON.stringify({
     compilerOptions: { target: "ES2024", lib: ["ES2024", "DOM", "DOM.Iterable"], module: "ESNext", moduleResolution: "Bundler",
       jsx: "react-jsx", strict: true, skipLibCheck: true, noEmit: true, allowImportingTsExtensions: true,

@@ -7,9 +7,10 @@ import { isRecord, MoguriSdk } from "@moguri-dev/sdk";
 import { startService } from "@moguri-dev/sdk/testing";
 import { waitFor } from "./fixture.ts";
 import { AttentionNotifier, type Banner } from "../apps/desktop/src/notifications.ts";
+import { localSessions } from "./fixtures/desktop-host.ts";
 import { projectScriptReview } from "@moguri-dev/sdk/testing";
 
-test("native review grants and results advance once without rebinding a source, owner or retained observation", { skip: process.platform !== "darwin" }, async () => {
+test("native review grants and results advance once without rebinding a source, owner or retained observation", localSessions, async () => {
   const f = await scriptReviewFixture({ autopilot: true });
   try {
     await f.send("Generated native projection contract."); await f.terminal();
@@ -36,7 +37,7 @@ test("native review grants and results advance once without rebinding a source, 
   } finally { await f.close(); }
 });
 
-test("descriptive findings do not contradict an explicit safe full-source assessment", { skip: process.platform !== "darwin" }, async () => {
+test("descriptive findings do not contradict an explicit safe full-source assessment", localSessions, async () => {
   const findings = ["The generated script prints one fixture value and does not access the network."];
   const fixture = await scriptReviewFixture({ findings });
   try {
@@ -52,7 +53,7 @@ test("descriptive findings do not contradict an explicit safe full-source assess
   } finally { await fixture.close(); }
 });
 
-test("safe review approval clears only its notification, preserves an exact pending execution and survives restart without replay", { skip: process.platform !== "darwin" }, async () => {
+test("safe review approval clears only its notification, preserves an exact pending execution and survives restart without replay", localSessions, async () => {
   const f = await scriptReviewFixture();
   let reopened: Awaited<ReturnType<typeof startService>> | undefined, sdk: MoguriSdk | undefined;
   try {
@@ -91,7 +92,7 @@ test("safe review approval clears only its notification, preserves an exact pend
   } finally { sdk?.disconnect(); await reopened?.close(); await f.close(); }
 });
 
-test("review approval rejects unsafe, changed, concurrent and unpersisted decisions without lifting execution policy", { skip: process.platform !== "darwin" }, async () => {
+test("review approval rejects unsafe, changed, concurrent and unpersisted decisions without lifting execution policy", localSessions, async () => {
   const unsafe = await scriptReviewFixture({ unsafe: true });
   try {
     await unsafe.send("Generated unsafe non-approval."); await unsafe.terminal();
@@ -121,7 +122,7 @@ test("review approval rejects unsafe, changed, concurrent and unpersisted decisi
   } finally { await f.close(); }
 });
 
-test("a legitimate script larger than 64 KiB reaches the actual assessment model as one complete exact source", { skip: process.platform !== "darwin" }, async () => {
+test("a legitimate script larger than 64 KiB reaches the actual assessment model as one complete exact source", localSessions, async () => {
   const fixture = await scriptReviewFixture({ unsafe: true, sourcePadding: 96000 });
   try {
     await fixture.send("Generated larger complete-source review."); await fixture.terminal();
@@ -136,7 +137,7 @@ test("a legitimate script larger than 64 KiB reaches the actual assessment model
   } finally { await fixture.close(); }
 });
 
-test("the owning agent receives the entire source and assesses it before normal Manual execution approval", { skip: process.platform !== "darwin" }, async () => {
+test("the owning agent receives the entire source and assesses it before normal Manual execution approval", localSessions, async () => {
   const fixture = await scriptReviewFixture();
   try {
     await fixture.send("Generated complete repository-script review request.");
@@ -152,7 +153,7 @@ test("the owning agent receives the entire source and assesses it before normal 
   } finally { await fixture.close(); }
 });
 
-test("even explicit Autopilot cannot request execution approval or run an agent-reported unsafe script", { skip: process.platform !== "darwin" }, async () => {
+test("even explicit Autopilot cannot request execution approval or run an agent-reported unsafe script", localSessions, async () => {
   const fixture = await scriptReviewFixture({ unsafe: true, attemptUnsafe: true, autopilot: true });
   try {
     await fixture.send("Generated unsafe repository-script review request."); await fixture.terminal();
@@ -164,7 +165,7 @@ test("even explicit Autopilot cannot request execution approval or run an agent-
   } finally { await fixture.close(); }
 });
 
-test("an explicit user force overrides only unsafe advice and still waits for Manual permission without another model call", { skip: process.platform !== "darwin" }, async () => {
+test("an explicit user force overrides only unsafe advice and still waits for Manual permission without another model call", localSessions, async () => {
   const fixture = await scriptReviewFixture({ unsafe: true });
   try {
     await fixture.send("Generated unsafe repository-script review request."); await fixture.terminal();
@@ -181,7 +182,7 @@ test("an explicit user force overrides only unsafe advice and still waits for Ma
   } finally { await fixture.close(); }
 });
 
-test("user force cannot adopt changed source bytes or lift a hard execution denial", { skip: process.platform !== "darwin" }, async () => {
+test("user force cannot adopt changed source bytes or lift a hard execution denial", localSessions, async () => {
   const fixture = await scriptReviewFixture({ unsafe: true });
   try {
     await fixture.send("Generated unsafe repository-script review request."); await fixture.terminal();
@@ -199,7 +200,7 @@ test("user force cannot adopt changed source bytes or lift a hard execution deni
   } finally { await fixture.close(); }
 });
 
-test("public repository scripts require website approval, deliver the whole source before assessment and never re-download on execution", { skip: process.platform !== "darwin" }, async () => {
+test("public repository scripts require website approval, deliver the whole source before assessment and never re-download on execution", localSessions, async () => {
   const fixture = await scriptReviewFixture({ publicUrl: true });
   try {
     await fixture.send("Generated public repository-script review request.");
@@ -221,7 +222,7 @@ test("public repository scripts require website approval, deliver the whole sour
   } finally { await fixture.close(); }
 });
 
-test("retained unsafe review survives genuine service restart and a missing force receipt cannot authorize another execution", { skip: process.platform !== "darwin" }, async () => {
+test("retained unsafe review survives genuine service restart and a missing force receipt cannot authorize another execution", localSessions, async () => {
   const fixture = await scriptReviewFixture({ unsafe: true });
   let reopened: Awaited<ReturnType<typeof startService>> | undefined, sdk: MoguriSdk | undefined;
   try {
@@ -248,7 +249,7 @@ test("retained unsafe review survives genuine service restart and a missing forc
   } finally { sdk?.disconnect(); await reopened?.close(); await fixture.close(); }
 });
 
-test("the actual TUI queued force owns only its original command and still requires normal execution permission", { skip: process.platform !== "darwin" }, async () => {
+test("the actual TUI queued force owns only its original command and still requires normal execution permission", localSessions, async () => {
   const fixture = await scriptReviewFixture({ unsafe: true });
   try {
     await fixture.send("Generated queued script review."); await fixture.terminal();
@@ -272,7 +273,7 @@ test("the actual TUI queued force owns only its original command and still requi
   } finally { await fixture.close(); }
 });
 
-test("a complete safe review still follows explicitly delegated Autopilot policy without another approval or model", { skip: process.platform !== "darwin" }, async () => {
+test("a complete safe review still follows explicitly delegated Autopilot policy without another approval or model", localSessions, async () => {
   const fixture = await scriptReviewFixture({ autopilot: true });
   try {
     await fixture.send("Generated explicit automatic reviewed script.");
@@ -283,7 +284,7 @@ test("a complete safe review still follows explicitly delegated Autopilot policy
   } finally { await fixture.close(); }
 });
 
-test("failed original job persistence cannot start a forced script, publish an approval or authorize replay", { skip: process.platform !== "darwin" }, async () => {
+test("failed original job persistence cannot start a forced script, publish an approval or authorize replay", localSessions, async () => {
   const fixture = await scriptReviewFixture({ unsafe: true });
   try {
     await fixture.send("Generated retained failure-bound script review."); await fixture.terminal();

@@ -12,11 +12,16 @@ export const DESKTOP_HOST_REASON = "Hidden desktop windows run on macOS, Linux a
 export const localRuntime = process.platform === "darwin" || desktopHost && localPortsRuntime();
 export const LOCAL_RUNTIME_REASON = "Local sessions run on macOS, and on Linux and Windows from the SDK release named by LOCAL_PORTS_SDK in scripts/local-ports.mjs.";
 
+/** The options of a node:test test that runs a Local session. */
+export const localSessions: { skip: string | false } = { skip: !localRuntime && LOCAL_RUNTIME_REASON };
+
 /** Features only macOS has. Other hosts show them as unsupported, which tests/e2e/linux-host.spec.ts and windows-host.spec.ts check. */
 export const macOnly = process.platform !== "darwin";
 export const MAC_ONLY_REASON = {
   sandbox: "Sandbox Env needs the macOS virtualization the SDK uses; other hosts report it as unsupported.",
   updates: "This stages a generated macOS app; the SDK covers Linux packages, and tests/e2e/manual-updates.spec.ts covers what each host shows.",
+  diskImage: "A DMG is made with macOS tools.",
+  release: "scripts/release.sh runs on a Mac with Apple silicon.",
   stainless: "Stainless is a macOS browser; other hosts show the service's reason instead.",
 } as const;
 

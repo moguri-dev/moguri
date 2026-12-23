@@ -18,7 +18,11 @@ import {
 } from "./fixtures/milestone-combinations.ts";
 import { coveringArrayDocument, coveringArrayPath, coveringMilestoneCells, coveringTuples, generateCoveringCells } from "./fixtures/milestone-covering.ts";
 import { cellTimeout, concurrency, native, runCell, runNativeMatrix, runSourceMatrix, setupTimeout } from "./fixtures/milestone-runner.ts";
+import { localSessions } from "./fixtures/desktop-host.ts";
+import { remoteHost } from "./fixtures/windows.ts";
 
+/** Why this host cannot run a cell of an environment, or false. A Remote cell also needs the Local runtime of this computer. */
+const unavailable = (env: MilestoneCell["env"]) => env === "Sandbox" ? !native : localSessions.skip || env === "Remote" && remoteHost.skip;
 const caseFile = "tests/milestone-combinations.test.ts";
 const cells = coveringMilestoneCells();
 const sourceCells = cells.filter((cell) => cell.env !== "Sandbox");
@@ -49,7 +53,7 @@ test("the checked-in covering array covers every supported axis pair and require
 });
 
 test("missing qualification artifacts retain every covering not-run/native-unqualified cell instead of dropping the report", {
-  skip: process.platform !== "darwin", timeout: 15000,
+  ...localSessions, timeout: 15000,
 }, async () => {
   const directory = await mkdtemp(join(tmpdir(), "moguri-generated-matrix-preflight-"));
   try {
@@ -122,7 +126,7 @@ test("native finite critique document and text turns settle inside the existing 
 for (const env of ["Local", "Remote", "Sandbox"] as const)
   for (const selection of milestoneAxes.selection)
     test(`exact arbitrary ${env}/${selection} window and genuine effort traverse the owning worker without changing capacity`, {
-      skip: process.platform !== "darwin" || env === "Sandbox" && !native, timeout: 90000,
+      skip: unavailable(env), timeout: 90000,
     }, async () => {
       const fixture = env === "Sandbox" ? await nativeMilestoneFixture(native!) :
         await routedFixture({ env, legacy: false, configured: false, reasoningRoles: true, imageInput: true, toolInput: true });
@@ -133,7 +137,7 @@ for (const env of ["Local", "Remote", "Sandbox"] as const)
     });
 
 for (const env of ["Local", "Remote", "Sandbox"] as const) test(`${env} manual Kupo effort cells reject every level and workflow before dispatch`, {
-  skip: process.platform !== "darwin" || env === "Sandbox" && !native, timeout: 60000,
+  skip: unavailable(env), timeout: 60000,
 }, async () => {
   const fixture = env === "Sandbox" ? await nativeMilestoneFixture(native!) :
     await routedFixture({ env, legacy: false, configured: false, reasoningRoles: true, imageInput: true, toolInput: true });
@@ -156,7 +160,7 @@ for (const env of ["Local", "Remote", "Sandbox"] as const) test(`${env} manual K
 
 for (const env of ["Local", "Remote", "Sandbox"] as const) for (const selection of milestoneAxes.selection)
 test(`mixed approved image/document ${env}/${selection} context reaches every actual role without a path or body fallback`, {
-  skip: process.platform !== "darwin" || env === "Sandbox" && !native, timeout: 90000,
+  skip: unavailable(env), timeout: 90000,
 }, async () => {
   const fixture = env === "Sandbox" ? await nativeMilestoneFixture(native!) :
     await routedFixture({ env, legacy: false, configured: false, reasoningRoles: true, imageInput: true, toolInput: true });
@@ -190,7 +194,7 @@ async function actorGroup(group: TestContext, env: MilestoneCell["env"], selecti
 }
 
 test("every Local/SSH selection and cap preserves actual Manual/Guided/Autopilot answers or one bounded-model Max decision", {
-  skip: process.platform !== "darwin", concurrency,
+  skip: unavailable("Remote"), concurrency,
   timeout: setupTimeout + actorGroupTimeout * Math.ceil(2 * milestoneAxes.selection.length / concurrency),
 }, async (t) => {
   await Promise.all((["Local", "Remote"] as const).flatMap((env) => milestoneAxes.selection.map((selection) =>
@@ -206,7 +210,7 @@ test("every native selection and cap preserves actual Manual/Guided/Autopilot an
 
 for (const env of ["Local", "Remote"] as const) for (const selection of ["fixed", "automatic-single"] as const)
 test(`configured ${env}/${selection} retains approved image/document drafts when its actual transport has no effort override`, {
-  skip: process.platform !== "darwin", timeout: 30000,
+  skip: unavailable(env), timeout: 30000,
 }, async () => {
   const fixture = await routedFixture({ env, configured: false, legacy: false, imageInput: true, toolInput: true });
   try {
@@ -236,7 +240,7 @@ test(`configured ${env}/${selection} retains approved image/document drafts when
 });
 
 test("covering Local/SSH source cells execute every required pair and tuple through the service and SDK", {
-  skip: process.platform !== "darwin", concurrency,
+  skip: unavailable("Remote"), concurrency,
   timeout: setupTimeout + Math.ceil(new Set(sourceCells.map(coveringGroup)).size / concurrency) *
     (setupTimeout + cellTimeout * Math.max(...sourceCells.map((cell) => sourceCells.filter((other) => coveringGroup(other) === coveringGroup(cell)).length))),
 }, (t) => runSourceMatrix(t, { method: "covering-array", caseFile, cells, groupId: coveringGroup }));
