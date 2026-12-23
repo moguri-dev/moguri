@@ -3,12 +3,13 @@ import { createRequire } from "node:module";
 import { access } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { nodeRuntimeModule } from "../apps/desktop/src/node-runtime.ts";
 
 const require = createRequire(import.meta.url);
 const [target = "tui", ...args] = process.argv.slice(2);
 if (!["tui", "desktop", "service"].includes(target)) throw new Error("Choose tui, desktop, or service.");
 if (target === "desktop") await access(resolve("dist/desktop/main.mjs")).catch(() => { throw new Error("Build Moguri first with npm run build."); });
-const runtime = target === "desktop" ? (await import("electron")).default : require.resolve("node/bin/node");
+const runtime = target === "desktop" ? (await import("electron")).default : require.resolve(nodeRuntimeModule(process.platform));
 const profile = target === "desktop" ? parseArgs({ args, strict: false, allowPositionals: true, options: { profile: { type: "string" } } }).values.profile : undefined;
 // The local service ships inside the installed @moguri-dev/sdk package and the TUI inside @moguri-dev/tui.
 const entry = target === "desktop" ? "." : target === "service" ? resolve(require.resolve("@moguri-dev/sdk/package.json"), "../dist/service.mjs") : resolve(require.resolve("@moguri-dev/tui/package.json"), "../dist/tui.mjs");
