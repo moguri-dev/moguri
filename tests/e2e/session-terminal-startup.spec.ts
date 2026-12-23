@@ -6,11 +6,13 @@ import { isRecord, MoguriError, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { remoteFixture } from "../fixtures/remote-service.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { remoteHost, skipping } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: process.env.MOGURI_TEST_APP ? [] : ["."], env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
-test.skip(process.platform !== "darwin", "Native session-terminal admission qualification is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("explicit session navigation opens the newly selected console, preserves exact roots and does not renew an X-closed same-session intent", async () => {
   const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();
@@ -23,7 +25,7 @@ test("explicit session navigation opens the newly selected console, preserves ex
     const terminal = page.getByRole("navigation", { name: "Sidebar panels" }).getByRole("button", { name: "Terminal", exact: true });
     const input = page.getByRole("textbox", { name: "Ghostty terminal", exact: true });
     await terminal.click(); await expect(input).toHaveAttribute("aria-disabled", "false");
-    const first = await waitFor(() => sdk.getState().snapshot!.terminals.find((entry) => entry.sessionId === fixture.sessionId));
+    const first = await waitFor(() => sdk.getState().snapshot!.terminals.find((entry) => entry.sessionId === fixture.sessionId && entry.status === "running"));
     // The shell starts at the pane's real width, so zsh never draws a first prompt for 80 columns and then a second one.
     const opened = fixture.service.controller.events(0).find((event) => event.event_type === "terminal.changed" && event.payload.terminal.id === first.id);
     if (opened?.event_type !== "terminal.changed") throw new Error("Missing generated terminal open record.");
@@ -120,8 +122,8 @@ test("hidden Chats selection cannot arm a restored pane, but visible Chats navig
     await expect.poll(() => sdk.getState().snapshot!.terminals.filter((entry) => entry.status === "closed").length).toBe(2);
     await navigation.getByRole("button", { name: "Chats", exact: true }).click();
     await expect.poll(() => sdk.getState().snapshot!.terminals.length).toBe(3);
-    const opened = sdk.getState().snapshot!.terminals.find((entry) => entry.status === "running")!;
-    expect(opened.sessionId).toBe(chat.id); expect(opened.binding?.root).toBe(await realpath(fixture.home));
+    const running = () => sdk.getState().snapshot!.terminals.find((entry) => entry.status === "running");
+    await expect.poll(() => running()?.sessionId).toBe(chat.id); expect(running()?.binding?.root).toBe(await realpath(fixture.home));
     expect(fixture.requests).toHaveLength(0);
   } finally { await app?.close(); sdk.disconnect(); await fixture.close(); }
 });
@@ -145,6 +147,7 @@ test("allowed-env policy still blocks startup and plus without substituting anot
 });
 
 test("a Remote console probe settles its own gate before the pending explicit open is consumed", async () => {
+  test.skip(...skipping(remoteHost));
   const fixture = await remoteFixture({ exposeModels: false }), sdk = await new MoguriSdk(fixture.service.connection).ready();
   await fixture.probe(); await sdk.sessions.env(fixture.sessionId, "Remote");
   const query = fixture.controller.platform.query.bind(fixture.controller.platform), dispatch = fixture.controller.dispatch.bind(fixture.controller);

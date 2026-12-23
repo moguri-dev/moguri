@@ -5,9 +5,10 @@ import { mkdir } from "node:fs/promises";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Generated hidden desktop qualification is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("Local website settings manage real session, project and profile grants with concise actions and explicit errors", async () => {
   const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();
@@ -46,7 +47,7 @@ test("Local website settings manage real session, project and profile grants wit
     await expect(panel).toContainText("session.example.invalid");
     await expect(panel).toContainText("global.example.invalid");
     await expect(panel).not.toContainText("project.example.invalid");
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(860, 680));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(860, 680));
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(860);
     expect(await panel.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(false);
     await mkdir(".moguri/artifacts", { recursive: true });

@@ -6,9 +6,10 @@ import sharp from "sharp";
 import { DraftEditor, MoguriError, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { finishIdleSchedule } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "The desktop checkpoint is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("long clipboard text becomes an exact scoped file and modifier queueing never injects its body or starts inference", async () => {
   const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();
   const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."], env: { ...process.env, MOGURI_STATE_DIR: join(fixture.directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
@@ -101,7 +102,7 @@ test("clipboard images, exact folder review and typed GitHub/session triggers pr
     await expect.poll(() => fixture.session().draft.attachments.map((attachment) => attachment.kind)).toEqual(["folder", "github_issue", "session"]);
     expect(fixture.service.controller.snapshot().sessions.find((session) => session.id === source.id)?.status).toBe("completed");
     expect(fixture.requests.length).toBe(2);
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(840, 620));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(840, 620));
     await page.screenshot({ path: resolve(".moguri/artifacts/typed-context-compact.png") });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     expect(errors).toEqual([]);

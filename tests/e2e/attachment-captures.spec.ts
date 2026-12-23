@@ -1,14 +1,15 @@
 import { _electron as electron, expect, test, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { rm, writeFile } from "node:fs/promises";
 import sharp from "sharp";
 import { MoguriError, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { assertOperationLatency, LATENCY_SAMPLES } from "../fixtures/latency-budgets.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Background attachments are qualified in hidden macOS Electron.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
   env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
 
@@ -101,6 +102,8 @@ test("a queued prompt's editor attaches in the background and saves the result w
     expect(fixture.session().queue[0]!.attachments).toHaveLength(0);
     await page.getByRole("button", { name: "Save queued message 1", exact: true }).click();
     await waitFor(() => fixture.session().queue[0]!.attachments.length === 1);
+    // Closing saves an open edit first, so an editor that has not seen its own save yet would conflict with it and keep the window open.
+    await expect(page.locator(".queued-prompt-editor")).toHaveCount(0);
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });
 
@@ -152,7 +155,7 @@ test("a queued prompt's slow attachment never reaches a later edit, and closing 
     await app.evaluate(({ BrowserWindow }) => { setTimeout(() => BrowserWindow.getAllWindows()[0]!.close(), 0); });
     await page.waitForTimeout(500); expect(fixture.session().queue[0]!.attachments).toHaveLength(0);
     await release(); await closed;
-    expect(fixture.session().queue[0]!.attachments.map((attachment) => attachment.path.split("/").at(-1))).toEqual(["slow-notes.txt"]);
+    expect(fixture.session().queue[0]!.attachments.map((attachment) => basename(attachment.path))).toEqual(["slow-notes.txt"]);
   } finally { await app.close().catch(() => undefined); sdk.disconnect(); await fixture.close(); }
 });
 
@@ -192,7 +195,7 @@ test("a file still being looked up for a queued prompt is saved with the edit, a
     await page.getByRole("button", { name: "Save queued message 1", exact: true }).click();
     await page.waitForTimeout(300); await expect(editor).toHaveCount(1);
     await release(); await expect(editor).toHaveCount(0);
-    expect(fixture.session().queue[0]!.attachments.map((attachment) => attachment.path.split("/").at(-1))).toEqual(["looked-up-notes.txt"]);
+    expect(fixture.session().queue[0]!.attachments.map((attachment) => basename(attachment.path))).toEqual(["looked-up-notes.txt"]);
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });
 
@@ -218,6 +221,8 @@ test("closing the window flattens a drawing on a queued prompt's image before it
     await dialog.getByRole("button", { name: "Mark up", exact: true }).click();
     const canvas = dialog.getByRole("application", { name: "Draw on queued-image.png" }); await expect(canvas).toBeFocused();
     await expect.poll(() => dialog.locator(".image-markup img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth)).toBe(1200);
+    // A loaded <img> is not yet a canvas that draws: keys pressed before React has the image's size are ignored.
+    await expect(canvas).not.toHaveAttribute("aria-busy", "true");
     await page.keyboard.press("Space"); for (let step = 0; step < 4; step++) await page.keyboard.press("Shift+ArrowRight"); await page.keyboard.press("Space");
     await expect(dialog.getByRole("status").filter({ hasText: "1 mark" })).toHaveCount(1);
     const closed = app.waitForEvent("close");

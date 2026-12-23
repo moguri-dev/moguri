@@ -4,11 +4,12 @@ import { join } from "node:path";
 import { MoguriSdk, effectiveToolPreferences } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: process.env.MOGURI_TEST_APP ? [] : ["."], env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
-test.skip(process.platform !== "darwin", "Generated command/settings clients use hidden native Electron.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 async function returnToSavedSession(page: Page) {
   await expect(page.locator(".settings-toolbar").getByRole("status")).toHaveText("Saved");

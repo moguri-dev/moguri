@@ -2,9 +2,10 @@ import { _electron as electron, expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { setupFixture } from "../fixture.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Side chat context uses generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("each desktop side question includes both original and later main work without reopening or changing read-only controls", async () => {
   const fixture = await setupFixture({ responseMode: "text" });

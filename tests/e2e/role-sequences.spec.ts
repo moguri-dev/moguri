@@ -4,9 +4,10 @@ import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { roleSequenceFixture } from "../fixtures/role-sequence-api.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native retained-role inspection is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("desktop reads exact retained role data, preserves immutable input and edits metadata without dispatch", async () => {
   const f = await roleSequenceFixture(); f.start(0); f.result(0); f.start(1); f.result(1); f.complete();

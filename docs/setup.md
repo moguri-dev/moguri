@@ -618,6 +618,45 @@ moguri project folders
 
 Details and limits: [workspace folders](architecture/workspace-folders.md).
 
+## Starting a project from a chat
+
+Ask for it in any ordinary chat, free or under a project, for example "create a
+new private repository my-org/price-tool for this". The agent uses Moguri's
+`create_repository` tool; it does not run `gh repo create`.
+
+- **Moguri always asks first.** The approval card reads **Create private GitHub
+  repository** (or **Create PUBLIC GitHub repository**) with `owner/name`, and
+  lists the owner, the name and the visibility. No autonomy level skips this
+  question and it can't be remembered: the card has no approval scope.
+- **Private by default.** A repository is public only when your own prompt says
+  "public". Otherwise a public request is refused before you are asked.
+- **What Moguri does after you approve.** It creates the empty repository on
+  GitHub with your GitHub CLI account, makes the local folder a Git repository
+  with `origin` set, and adds it as a project. Nothing is committed or pushed.
+  The folder is named after the repository: inside Home for a free chat, next
+  to the current project for a project chat.
+- **The chat moves.** When the running turn ends, the same chat is listed under
+  the new project and stays open. It keeps its history, attachments, queued
+  prompts, draft and usage, and its transcript says "Moved to project NAME."
+  Its next turn works in the new folder. If the chat was under another project,
+  that project, its branch and its worktree are left as they are.
+- **If something stops.** A card above the composer, **New repository
+  request**, lists what exists: the GitHub repository, the folder, the project
+  and the chat. **Retry** runs only the missing steps and never creates a second
+  repository. When GitHub gave no answer, the button reads **Check GitHub**
+  and only looks the repository up. **Dismiss** closes the request. Nothing is
+  ever deleted automatically.
+
+Not available for group chats, side and child chats, Sandbox and Remote host
+chats, read-only chats, a group orchestrator, a board task's run, or a chat
+linked to a pull request or task. A paired phone can deny the approval but not
+allow it. A project can't be removed while a chat that moved out of it still
+exists; delete that chat first. Cloning, forking and `git init` never move a
+chat. The contract is the SDK's
+[repository-creation.md](https://github.com/moguri-dev/moguri-sdk/blob/main/docs/architecture/repository-creation.md).
+`tests/e2e/repository-creation.spec.ts` covers the approval, the move, a
+stopped request, retry and dismiss against a GitHub that exists only in the test.
+
 ## Importing repositories and changing a remote
 
 Open **Settings / Repositories**, paste one HTTPS/SSH repository URL per line
@@ -1150,7 +1189,7 @@ To check a development build from a source checkout, start the service with
 2. **Moguri:** in **Settings > Integrations > Phone** (or with
    `/phone allow you@example.com` and `/phone on`), add your login and turn the
    gateway on.
-3. **Serve:** run `tailscale serve --bg --https=443 http://127.0.0.1:47821`.
+3. **Serve:** run `tailscale serve --bg --https=443 http://127.0.0.1:47831`.
    `tailscale serve status` then shows the `https://<mac>.<tailnet>.ts.net`
    address. Do not use Funnel: it would make the gateway public.
 4. **Phone:** install the Tailscale app, log in with the same account and
@@ -1977,7 +2016,7 @@ corrected environment. Opening an updated app restarts a service left by an olde
 anonymously. No account or token is needed, and the app has no token setting.
 The update source stays the Moguri release repository, not the project currently
 being viewed. A Homebrew-managed app reports new releases but updates only through
-`brew upgrade --cask moguri`. If an earlier version saved an update token, remove
+`brew update && brew upgrade --cask moguri`. If an earlier version saved an update token, remove
 it with `moguri updates clear-token`. See the
 [workflow contract](architecture/session-github-workflows.md).
 
@@ -4319,6 +4358,11 @@ task-data transfer, or narrow the advanced policy to a nonempty explicit
 that a configured proxy never forwards data. Remote inference stays on the
 pinned SSH host and retains its separate credential grant.
 
+**Decision model** on the same page chooses which model makes the routing decision,
+for example a small hosted model or a local one; **Automatic** leaves that to Kupo.
+A local choice warns that it is usually slower, there and on every turn it decides.
+See [Decision model](settings/kupo-routing.md#decision-model).
+
 Cascade gates each proposed response before its tools can run and permits one
 bound escalation. Critique requires a current, exact, user-reviewed distinct
 lineage pair and permits one same-model revision. Without that evidence the
@@ -4330,7 +4374,7 @@ Only the selected response reaches existing Manual/Guided/Autonomous checks.
 All actual router, draft, gate/critic, revision and escalation calls count.
 Unknown accounting, invalid advice, stop or failed persistence blocks continuation.
 Restart never replays paid calls or tools. **Insights / Kupo routing provenance**
-shows the plan and actual per-call models.
+shows the plan, how long the decision took and the actual per-call models.
 
 Finite automatic budgets, images, per-model context/thinking overrides and
 Sandbox response orchestration remain unavailable. A fixed model or the
@@ -4731,6 +4775,55 @@ it recognizes are already replaced. Edit the title, text and repository, then
 choose **Open on GitHub** for a prefilled new issue in your browser, or copy the
 text. Nothing is posted until you submit it on GitHub.
 
+### Settings from Ask Moguri
+
+Ask where something is changed and the answer links to it. A settings link opens
+Settings on the right page, scrolls to the setting, puts keyboard focus on it
+and marks it for a few seconds. If the setting no longer exists, Settings opens
+the closest section and says so. These links work in every chat.
+
+Ask Moguri can also change every setting for you, after you confirm: your
+profile and application, a project, models and Kupo, permissions, notifications,
+the phone gateway, storage and the rest. It can turn something on or off, pick a
+choice, set a number or text, and add, remove or edit one entry of a list.
+
+It shows a card with the value **Now** (read from your saved settings, never
+from the answer) and the value **After**. Nothing changes until you choose
+**Apply change**. The change is checked against the same limits and saved the
+same way as in Settings, and **Undo** on the card puts the earlier value back.
+If the setting changed in the meantime, the card says so and nothing is saved.
+A value the setting does not take shows why, with a link to change it yourself.
+
+- **Changes that need care ask twice.** A change that lets agents do more
+  without asking you, sends data somewhere, runs a program, removes a safeguard
+  or can cost money says so in plain words. After **Apply change** you confirm
+  it a second time. Each card changes one setting.
+- **Secrets stay out of the chat.** For a token, API key, password or header
+  value, the card opens the right field in Settings and you type it there.
+- **One-off actions stay in Settings.** Importing, signing in, deleting,
+  revoking and reviewing exact content are not settings values. Ask Moguri
+  explains them and links to them.
+
+[Settings from Ask Moguri](settings/ask-moguri.md) lists what asks twice and
+what stays link-only, with the reason. A card appears only for an answer in an
+Ask Moguri chat on this computer. The same text in a file, a web page, a tool
+result or another chat stays text, and a paired phone can't change settings.
+
+For an MCP server, Ask Moguri can prepare the entry: a name and a command, or a
+URL and its sign-in kind. **Review in Settings** opens **Settings / Integrations
+/ MCP gateway** with the **Add a server** form filled in. You check it, choose
+**Add server** and sign in yourself. Ask Moguri never handles a token or secret,
+and cannot add, enable or sign in to a server or integration.
+
+### Experimental features
+
+**Settings / Experimental** lists features you can try before they are
+finished, each as a switch with a one-line description. Switches save when you
+change them, apply to the current profile on this Mac and start off.
+Experimental features may change, stop working or be removed in any update. No
+experiment ships in this version, so the page shows an empty state. Details:
+[Experimental features](settings/experimental.md).
+
 ## How agents push
 
 **Settings / Integrations / GitHub / Git pushes** chooses how every push leaves
@@ -4813,6 +4906,37 @@ exits with code 127 and recovery instructions. If you deleted the app, reinstall
 it before using the native removal action. A copy under `/Volumes`, a
 translocated app or an unpackaged development client cannot install the command.
 
+## Linux command line
+
+The Linux packages bundle the same CLI, TUI and pinned Node runtime
+([installation](installation.md#linux)). How `moguri` reaches your PATH
+depends on the package:
+
+- **.deb:** the package installs `/usr/bin/moguri`. **Settings > General >
+  Command line** reports it as already installed and offers nothing to
+  install or remove; `sudo apt remove moguri` removes it with the app.
+- **AppImage:** nothing is installed. Run
+  `./Moguri-<version>-linux-<arch>.AppImage moguri ...`. The settings action
+  refuses, because an AppImage's files exist only while it is mounted.
+- **An unpacked folder** (for example a build from `npm run package:linux`
+  before it is packed): **Install `moguri` command** creates the same managed
+  launcher as on macOS at `~/.local/bin/moguri`, under the same rules. It
+  never edits a shell startup file. When `~/.local/bin` is not on your PATH
+  the action says so and shows the line to add to `~/.bashrc`, or to your
+  shell's own startup file.
+
+## Windows command line
+
+The installer puts `moguri.cmd`, and a `moguri` script for Git Bash, in
+`%LOCALAPPDATA%\Programs\Moguri\bin`. It does not change your PATH.
+
+**Settings > General > Command line > Install `moguri` command** adds that
+folder to the end of your own user PATH and tells running programs about it.
+Open a new terminal, then run `moguri`. Your other entries, and how Windows
+stores them, stay as they are. If the result would be longer than Windows
+allows, nothing is changed. **Remove `moguri` command** and the uninstaller
+take exactly that folder off again.
+
 ### Manual zsh workaround for older builds
 
 For an older build without the native installer, this is a **manual workaround,
@@ -4877,7 +5001,8 @@ get their settings back when you add them. A Moguri started with its own
 
 **Settings / General / GitHub updates** checks the upstream Moguri release
 repository (`moguri-dev/moguri`, formerly `mbianchidev/moguri`). Without a saved token it reads public releases anonymously, contacting
-only `api.github.com` and GitHub's release download host. The optional token is
+only `api.github.com` and GitHub's release download host (on Linux also
+`tuf-repo-cdn.sigstore.dev`, for the keys that check a build). The optional token is
 stored in the secure secret backend and is needed only while the repository is
 private or to raise the rate limit. It is not Copilot sign-in or `gh`
 authentication. Prefer a fine-grained token limited to the release repository with
@@ -4897,6 +5022,11 @@ every profile and keeps terminals open). **Snooze for 1 hour** and **Snooze
 until tomorrow** (9:00 local time) hide the bar for that version; a newer
 download is offered again. Turn off **Check for and download updates
 automatically** in **Settings / General** to stop background downloads.
+
+When Moguri cannot install the update itself (Homebrew, a `.deb`, or an AppImage
+in a folder you cannot write), the bar shows the exact command instead, with
+**Copy**, **Release notes** and **Dismiss** for that version. See
+[updates on Linux](installation.md#updates-on-linux).
 
 The terminal UI updates with the app when it ships inside Moguri.app: it shows
 the same ready update and **F6** offers to open Moguri to install it, or to
@@ -6126,10 +6256,13 @@ holds prompts, never starts them. Settings-editor save shortcuts are distinct.
 
 ## State, policy and diagnostics
 
-The default state directory is `~/Library/Application Support/Moguri` on macOS.
+The default state directory is `~/Library/Application Support/Moguri` on macOS
+and `%LOCALAPPDATA%\Moguri` on Windows.
 `MOGURI_STATE_DIR=/absolute/private/directory` selects a separate state directory.
 The directory must be user-owned, non-symlink and mode 0700. Connection metadata
-and the SQLite file are mode 0600. Do not commit this directory.
+and the SQLite file are mode 0600. On Windows, which has no such modes, only your
+user, SYSTEM and Administrators may have access, so choose a folder inside your
+user profile. Do not commit this directory.
 A custom state directory is not itself a separate credential profile:
 Default retains its legacy namespace. Create an explicit UUID profile for
 account separation instead of pointing another service at the same database.

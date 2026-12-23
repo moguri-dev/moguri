@@ -7,6 +7,8 @@ import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { cloneRepositoryFixture } from "../fixtures/clone-repository.ts";
 import { openModelChoices, waitForWorkspace, openProjectMenu } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { posixShell } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({
@@ -19,7 +21,7 @@ const close = async (app: ElectronApplication) => {
   } });
   await app.close();
 };
-test.skip(process.platform !== "darwin", "Native desktop console execution is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("one Start chooser creates project-free chats, project sessions, imported folders and explicit real clones", async () => {
   const fixture = await setupFixture(), source = await cloneRepositoryFixture(), app = await launch(fixture.directory);
@@ -125,7 +127,7 @@ test("project-free Autopilot stays permissionless and a side chat can explicitly
 
 test("an empty workspace creates no console, while explicitly created chats keep separate HOME consoles", async () => {
   const root = await mkdtemp(join(tmpdir(), "moguri-generated-home-console-"));
-  const fixture = await setupFixture({ platform: { terminal: { defaultRoot: root, executable: "/bin/sh", args: ["-c", "printf 'GENERATED_HOME_UI_READY\\n'; exec cat"] } } });
+  const fixture = await setupFixture({ platform: { terminal: { defaultRoot: root, executable: posixShell, args: ["-c", "printf 'GENERATED_HOME_UI_READY\\n'; exec cat"] } } });
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
   await sdk.sessions.delete(fixture.sessionId, true);
   const app = await launch(fixture.directory);

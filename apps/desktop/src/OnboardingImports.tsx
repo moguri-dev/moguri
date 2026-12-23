@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { useEffect, useState } from "react";
 import { hostedProvider, type HostedKeyProviderId, type MoguriSdk, type ProfileImportResponse } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
@@ -17,7 +18,7 @@ function items(kind: ImportKind, review: ProfileImportResponse): Item[] {
       const name = hostedProvider(provider.providerId)?.name ?? provider.providerId;
       return { key: `hosted:${provider.providerId}`, label: `${name} key`, disabled: provider.configured || provider.credential !== "api_key",
         detail: provider.configured ? "Already set up here." : provider.credential === "oauth" ? "Signed in there. Sign-ins aren't copied; sign in again here." :
-          provider.credential === "api_key" ? "Copied into this profile's own keychain slot." : "No key is stored there." };
+          provider.credential === "api_key" ? `Copied into this profile's own ${host.keychain} slot.` : "No key is stored there." };
     }),
     ...preview.localEndpoints.map((endpoint): Item => ({ key: `endpoint:${endpoint.id}`, label: endpoint.name, disabled: endpoint.configured,
       detail: endpoint.configured ? "An endpoint with this ID is already here." : `${endpoint.baseUrl}, ${endpoint.models} model${endpoint.models === 1 ? "" : "s"}${endpoint.keyStored ? ", with its key" : ""}` })),
@@ -27,7 +28,7 @@ function items(kind: ImportKind, review: ProfileImportResponse): Item[] {
 }
 const nouns: Record<ImportKind, string> = { models: "model providers", repositories: "repositories", skills: "skill sources" };
 const notes: Record<ImportKind, string> = {
-  models: `Keys are copied inside Moguri into this profile's own keychain slots, so each can be removed or rotated on its own. The other profile isn't changed.`,
+  models: `Keys are copied inside Moguri into this profile's own ${host.keychain} slots, so each can be removed or rotated on its own. The other profile isn't changed.`,
   repositories: "They're added at the same folders, not cloned, so both profiles use one checkout. The other profile isn't changed.",
   skills: "The sources are added here; marketplace skills stay off until you trust them in this profile. The other profile isn't changed.",
 };

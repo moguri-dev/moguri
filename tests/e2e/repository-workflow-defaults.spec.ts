@@ -7,9 +7,11 @@ import { setupFixture, waitFor } from "../fixture.ts";
 import { initializeGeneratedRepository } from "../fixtures/git-project.ts";
 import { scriptReviewFixture } from "../fixtures/script-review.ts";
 import { openSettingsSection, waitForWorkspace, openProjectMenu } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { posixShell, printedFolder, printFolder } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Actual hidden desktop qualification is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const launch = (directory: string) => electron.launch({
   executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
   env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" },
@@ -55,7 +57,7 @@ test("repository trust is an explicit keyboard-usable baseline decision, indepen
 });
 
 test("New chat creates a real default worktree and its desktop console never falls back to the original checkout", async () => {
-  const f = await setupFixture({ platform: { terminal: { executable: "/bin/sh", args: ["-c", "printf 'GENERATED_DEFAULT_ROOT\\n'; pwd; exec cat"] } } });
+  const f = await setupFixture({ platform: { terminal: { executable: posixShell, args: ["-c", `printf 'GENERATED_DEFAULT_ROOT\\n'; ${printFolder}; exec cat`] } } });
   const git = initializeGeneratedRepository(f.project), index = git(["write-tree"]), sdk = await new MoguriSdk(f.service.connection).ready();
   await writeFile(join(f.project, "generated-user-edit.txt"), "Generated user edit remains on the original root.\n");
   const app = await launch(f.directory);
@@ -70,7 +72,7 @@ test("New chat creates a real default worktree and its desktop console never fal
     await page.getByRole("menuitem", { name: "Open project terminal", exact: true }).click();
     await expect.poll(() => sdk.getState().snapshot?.terminals.find((terminal) => terminal.sessionId === session.id)?.workspaceId).toBe(workspace.id);
     const terminal = sdk.getState().snapshot!.terminals.find((terminal) => terminal.sessionId === session.id)!;
-    await expect.poll(async () => (await sdk.terminal.read(terminal.id)).data).toContain(workspace.path);
+    await expect.poll(async () => (await sdk.terminal.read(terminal.id)).data).toContain(printedFolder(workspace.path));
     await sdk.terminal.close(terminal.id);
     expect(git(["branch", "--show-current"])).toBe("main"); expect(git(["write-tree"])).toBe(index);
     expect(await readFile(join(f.project, "generated-user-edit.txt"), "utf8")).toBe("Generated user edit remains on the original root.\n");
@@ -110,7 +112,7 @@ test("Inbox search, type and read filters select original script/error notificat
     await inbox.getByRole("button", { name: "Clear filters", exact: true }).press("Enter");
     await expect(search).toHaveValue("");
     await expect(inbox.getByRole("region", { name: "Repository script reviews", exact: true })).toBeVisible();
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(900, 740));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(900, 740));
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     expect(f.review()?.approval).toBeUndefined();
     expect(f.requests).toHaveLength(calls);

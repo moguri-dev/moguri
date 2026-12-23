@@ -3,9 +3,10 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { setupFixture } from "../fixture.ts";
 import { GeneratedIntakeClock } from "../fixtures/intake-clock.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Hidden desktop execution is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("Automations creates recurring workflows with or without a project, runs them in new chats, saves the schedule switch immediately and reports runs in Inbox", async () => {
   const clock = new GeneratedIntakeClock(), fixture = await setupFixture({ responseMode: "text", maxOutputTokens: 128, platform: { intakeClock: clock } });
   await fixture.configure();

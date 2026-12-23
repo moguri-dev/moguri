@@ -4,13 +4,15 @@ import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { MoguriError, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { posixShell } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native Agent terminal UI is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("the session Agent tab renders actual approved command output in read-only Ghostty, separate from the private User terminal", async () => {
   const fixture = await setupFixture({ toolCall: { name: "run_command", args: { command: "printf 'GENERATED_AGENT_CONSOLE\\n'", timeoutMs: 2000 } },
-    platform: { terminal: { executable: "/bin/sh", args: ["-c", "printf 'GENERATED_PRIVATE_USER_CONSOLE\\n'; exec cat"] } } });
+    platform: { terminal: { executable: posixShell, args: ["-c", "printf 'GENERATED_PRIVATE_USER_CONSOLE\\n'; exec cat"] } } });
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
   await fixture.configure(); await fixture.send("Generated dedicated Agent terminal."); await fixture.approve(); await fixture.terminal();
   const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
@@ -57,7 +59,7 @@ test("the session Agent tab renders actual approved command output in read-only 
     expect(JSON.stringify(fixture.requests).includes("GENERATED_NOT_STDIN")).toBe(false);
     await mkdir(resolve(".moguri/artifacts"), { recursive: true });
     await page.screenshot({ path: resolve(".moguri/artifacts/agent-terminal-desktop.png") });
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(840, 620));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(840, 620));
     await page.screenshot({ path: resolve(".moguri/artifacts/agent-terminal-compact.png") });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     await tabs.getByRole("tab", { name: "Agent", exact: true }).focus();
@@ -71,7 +73,7 @@ test("the session Agent tab renders actual approved command output in read-only 
 
 test("live Agent output follows its actual command and stopping it preserves the private User console", async () => {
   const fixture = await setupFixture({ toolCall: { name: "run_command", args: { command: "printf 'GENERATED_AGENT_LIVE\\n'; sleep 30", timeoutMs: 30000 } },
-    platform: { terminal: { executable: "/bin/sh", args: ["-c", "printf GENERATED_PRIVATE_READY; exec cat"] } } });
+    platform: { terminal: { executable: posixShell, args: ["-c", "printf GENERATED_PRIVATE_READY; exec cat"] } } });
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
   await fixture.configure();
   const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
@@ -110,7 +112,7 @@ test("live Agent output follows its actual command and stopping it preserves the
 
 test("a held Agent output read never populates another session", async () => {
   const fixture = await setupFixture({ toolCall: { name: "run_command", args: { command: "printf GENERATED_FIRST_AGENT_OUTPUT", timeoutMs: 2000 } },
-    platform: { terminal: { executable: "/bin/sh", args: ["-c", "exec cat"] } } });
+    platform: { terminal: { executable: posixShell, args: ["-c", "exec cat"] } } });
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
   await fixture.configure(); await fixture.send("Generated first command."); await fixture.approve(); await fixture.terminal();
   await sdk.sessions.rename(fixture.sessionId, "Generated first Agent session");
@@ -146,7 +148,7 @@ test("a held Agent output read never populates another session", async () => {
 });
 
 test("an unavailable Agent source is an explicit error, not an empty command history", async () => {
-  const fixture = await setupFixture({ platform: { terminal: { executable: "/bin/sh", args: ["-c", "exec cat"] } } });
+  const fixture = await setupFixture({ platform: { terminal: { executable: posixShell, args: ["-c", "exec cat"] } } });
   const query = fixture.service.controller.platform.query.bind(fixture.service.controller.platform);
   fixture.service.controller.platform.query = async (input) => {
     if (input.type === "activity.list" && input.toolName === "run_command") throw new MoguriError("generated_agent_source", "Generated Agent source is unavailable; retained history was preserved.", 503);
@@ -170,7 +172,7 @@ test("an unavailable Agent source is an explicit error, not an empty command his
 });
 
 test("a harness command shows its status while running, then its output from the left edge without a cursor or an empty native command list", async () => {
-  const fixture = await setupFixture({ platform: { terminal: { executable: "/bin/sh", args: ["-c", "exec cat"] } } });
+  const fixture = await setupFixture({ platform: { terminal: { executable: posixShell, args: ["-c", "exec cat"] } } });
   const controller = fixture.service.controller, snapshot = controller.snapshot.bind(controller);
   const call = { id: "generated-harness-call", name: "Bash", arguments: { command: "printf generated-harness" }, harness: "claude-agent" as const };
   const shared = { timestamp: new Date().toISOString(), turnId: "generated-harness-turn" };

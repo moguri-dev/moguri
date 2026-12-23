@@ -15,6 +15,8 @@ type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
 const autoRemoveKey = (profileId: string) => `${AUTO_REMOVE_KEY}.${profileId}`;
 export const readAutoRemoveMissing = (profileId: string, storage: Storage = localStorage) => storage.getItem(autoRemoveKey(profileId)) === "true";
 export const writeAutoRemoveMissing = (profileId: string, value: boolean, storage: Storage = localStorage) => storage.setItem(autoRemoveKey(profileId), String(value));
+/** Saves the choice and tells every open view of it. */
+export const saveAutoRemoveMissing = (profileId: string, value: boolean) => { writeAutoRemoveMissing(profileId, value); window.dispatchEvent(new Event(AUTO_REMOVE_EVENT)); };
 
 export type MissingRemoval = { outcome: "removed" } | { outcome: "skipped"; reason: string };
 
@@ -80,6 +82,6 @@ export function useMissingProjects(sdk: MoguriSdk, snapshot: Snapshot, runAutoma
         kept.length ? `Kept: ${kept.join("; ")}.` : ""].filter(Boolean).join(" "));
     })();
   }, [sdk, runAutomatic, autoRemove, missingKey]);
-  const setAutoRemove = (value: boolean) => { writeAutoRemoveMissing(sdk.profileId, value); window.dispatchEvent(new Event(AUTO_REMOVE_EVENT)); };
+  const setAutoRemove = (value: boolean) => saveAutoRemoveMissing(sdk.profileId, value);
   return { missing, autoRemove, setAutoRemove, notice };
 }

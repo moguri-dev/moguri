@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { prepareBrowserMicrophone } from "../apps/desktop/src/browser-audio.ts";
-import { microphonePermission } from "../apps/desktop/src/microphone-permission.ts";
+import { microphoneGranted, microphonePermission } from "../apps/desktop/src/microphone-permission.ts";
 
 test("repeated focus-only standby checks never ask for first-time, denied, restricted or unknown OS permission", async () => {
   for (const status of ["not-determined", "denied", "restricted", "unknown"] as const) {
     let prompts = 0;
     for (let focus = 0; focus < 4; focus++) {
-      assert.deepEqual(await microphonePermission("standby", {
+      assert.deepEqual(await microphonePermission("standby", "darwin", {
         getMediaAccessStatus: (kind) => { assert.equal(kind, "microphone"); return status; },
         askForMediaAccess: async () => { prompts++; return true; },
       }), { allowed: false, prompted: false });
@@ -22,15 +22,15 @@ test("one explicit activation may grant permission, later focus only checks it, 
     getMediaAccessStatus: () => status,
     askForMediaAccess: async () => { prompts++; status = "granted"; return true; },
   };
-  assert.deepEqual(await microphonePermission("standby", permissions), { allowed: false, prompted: false });
-  assert.deepEqual(await microphonePermission("capture", permissions), { allowed: true, prompted: true });
+  assert.deepEqual(await microphonePermission("standby", "darwin", permissions), { allowed: false, prompted: false });
+  assert.deepEqual(await microphonePermission("capture", "darwin", permissions), { allowed: true, prompted: true });
   for (let focus = 0; focus < 4; focus++) {
-    assert.deepEqual(await microphonePermission("standby", permissions), { allowed: true, prompted: false });
+    assert.deepEqual(await microphonePermission("standby", "darwin", permissions), { allowed: true, prompted: false });
   }
-  assert.deepEqual(await microphonePermission("capture", permissions), { allowed: true, prompted: false });
-  assert.deepEqual(await microphonePermission("devices", permissions), { allowed: true, prompted: false });
+  assert.deepEqual(await microphonePermission("capture", "darwin", permissions), { allowed: true, prompted: false });
+  assert.deepEqual(await microphonePermission("devices", "darwin", permissions), { allowed: true, prompted: false });
   status = "denied";
-  assert.deepEqual(await microphonePermission("standby", permissions), { allowed: false, prompted: false });
+  assert.deepEqual(await microphonePermission("standby", "darwin", permissions), { allowed: false, prompted: false });
   assert.equal(prompts, 1);
 });
 
@@ -38,17 +38,31 @@ test("only explicit capture and device discovery request OS permission, preservi
   for (const purpose of ["capture", "devices"] as const) {
     for (const allowed of [true, false]) {
       let prompts = 0;
-      assert.deepEqual(await microphonePermission(purpose, {
+      assert.deepEqual(await microphonePermission(purpose, "darwin", {
         getMediaAccessStatus: () => "not-determined",
         askForMediaAccess: async (kind) => { assert.equal(kind, "microphone"); prompts++; return allowed; },
       }), { allowed, prompted: true });
       assert.equal(prompts, 1);
     }
-    await assert.rejects(() => microphonePermission(purpose, {
+    await assert.rejects(() => microphonePermission(purpose, "darwin", {
       getMediaAccessStatus: () => "unknown",
       askForMediaAccess: async () => { throw new Error("Generated OS permission failure."); },
     }), /Generated OS permission failure/);
   }
+});
+
+test("Linux has no operating-system microphone prompt to ask or read, and unqualified hosts never get standby", async () => {
+  const permissions = {
+    getMediaAccessStatus: (): never => { throw new Error("Linux must not read a macOS permission status."); },
+    askForMediaAccess: async (): Promise<never> => { throw new Error("Linux must not open a macOS permission prompt."); },
+  };
+  for (const purpose of ["capture", "devices", "standby"] as const) {
+    assert.deepEqual(await microphonePermission(purpose, "linux", permissions), { allowed: true, prompted: false });
+    assert.deepEqual(await microphonePermission(purpose, "win32", permissions), { allowed: purpose !== "standby", prompted: false });
+  }
+  assert.equal(microphoneGranted("linux", permissions), true);
+  assert.equal(microphoneGranted("win32", permissions), false);
+  assert.equal(microphoneGranted("darwin", { getMediaAccessStatus: () => "denied" }), false);
 });
 
 test("standby without an existing native permission grant opens no media and releases no unrelated grant", async (t) => {

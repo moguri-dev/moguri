@@ -7,9 +7,10 @@ import { setupFixture, waitFor } from "../fixture.ts";
 import { waitForWorkspace } from "./navigation.ts";
 import { initializeGeneratedRepository } from "../fixtures/git-project.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { DESKTOP_HOST_REASON, desktopHost, words } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Actual hidden desktop qualification is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const screenshots = process.env.MOGURI_SKILLS_CAPTURES;
 
 test("Capabilities installs and toggles skills, lists toolsets and opens a project-free editable script request; Artifacts lists project outputs with their chat", async () => {
@@ -75,7 +76,7 @@ test("Capabilities installs and toggles skills, lists toolsets and opens a proje
     await library.getByRole("button", { name: /Builds and installers/ }).click();
     await expect(library.locator(".artifact-item")).toHaveCount(1);
     if (screenshots) await page.screenshot({ path: join(screenshots, "artifacts.png") });
-    await item.getByRole("button", { name: "Show in Finder", exact: true }).click();
+    await item.getByRole("button", { name: words.showInFileManager, exact: true }).click();
     await expect(library).toContainText(`Located ${join(projectPath, "dist", "Generated.dmg")}`);
 
     await resources.getByRole("button", { name: "Automations", exact: true }).click();
@@ -103,9 +104,9 @@ test("Artifacts deletes selected saved notes and moves selected files to the Tra
     const deleteSelected = library.getByRole("button", { name: /^Delete selected/ });
     await expect(deleteSelected).toBeDisabled();
 
-    await library.getByRole("button", { name: "Move Generated-a.dmg to the Trash", exact: true }).click();
+    await library.getByRole("button", { name: `Move Generated-a.dmg to the ${words.trash}`, exact: true }).click();
     const confirm = library.getByRole("alertdialog", { name: "Confirm artifact deletion", exact: true });
-    await expect(confirm).toContainText("Move 1 file to the Trash?");
+    await expect(confirm).toContainText(`Move 1 file to the ${words.trash}?`);
     await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(confirm).toHaveCount(0);
     expect(await readdir(dist)).toContain("Generated-a.dmg");
@@ -115,9 +116,9 @@ test("Artifacts deletes selected saved notes and moves selected files to the Tra
     await library.getByRole("checkbox", { name: "Select Generated deletable note", exact: true }).check();
     await expect(deleteSelected).toHaveText("Delete selected (3)");
     await deleteSelected.click();
-    await expect(confirm).toContainText("Move 2 files to the Trash and delete 1 saved note?");
+    await expect(confirm).toContainText(`Move 2 files to the ${words.trash} and delete 1 saved note?`);
     await confirm.getByRole("button", { name: "Delete", exact: true }).click();
-    await expect(library.getByRole("status").filter({ hasText: "Moved 2 files to the Trash. Deleted 1 saved note." })).toBeVisible();
+    await expect(library.getByRole("status").filter({ hasText: `Moved 2 files to the ${words.trash}. Deleted 1 saved note.` })).toBeVisible();
     expect((await readdir(dist)).sort()).toEqual(["Generated-keep.pdf"]);
     expect((await readdir(trash)).map((name) => name.replace(/^[0-9a-f-]{36}-/, "")).sort()).toEqual(["Generated-a.dmg", "Generated-b.zip"]);
     await waitFor(() => !f.service.controller.snapshot().artifacts.some((artifact) => artifact.id === note.id));
@@ -145,9 +146,9 @@ test("Artifacts never offers or performs Trash for files in a workspace folder's
     const library = page.getByRole("region", { name: "Artifacts library", exact: true });
     await library.getByRole("combobox", { name: "Artifacts project", exact: true }).selectOption(project.id);
     const item = library.locator(".artifact-item", { hasText: "Generated.dmg" });
-    await expect(item.getByRole("button", { name: "Show in Finder", exact: true })).toBeVisible();
+    await expect(item.getByRole("button", { name: words.showInFileManager, exact: true })).toBeVisible();
     await expect(item.getByRole("checkbox")).toHaveCount(0);
-    await expect(item.getByRole("button", { name: "Move Generated.dmg to the Trash", exact: true })).toHaveCount(0);
+    await expect(item.getByRole("button", { name: `Move Generated.dmg to the ${words.trash}`, exact: true })).toHaveCount(0);
     const path = join(await realpath(alpha), "dist", "Generated.dmg");
     const results = await page.evaluate(([profileId, projectId, file]) => window.moguri.trashArtifacts(profileId, projectId, [file]), [sdk.profileId, project.id, path] as const);
     expect(results).toEqual([{ path, trashed: false, error: expect.stringContaining("workspace folder") }]);
@@ -182,12 +183,12 @@ test("Artifacts All projects lists every project and project-free note with its 
     await expect(library.locator(".artifact-item")).toHaveCount(1);
     await library.getByRole("searchbox", { name: "Search artifacts", exact: true }).fill("");
 
-    await secondFile.getByRole("button", { name: "Move Generated-second.zip to the Trash", exact: true }).click();
+    await secondFile.getByRole("button", { name: `Move Generated-second.zip to the ${words.trash}`, exact: true }).click();
     const confirm = library.getByRole("alertdialog", { name: "Confirm artifact deletion", exact: true });
     await expect(confirm).toContainText(`dist/Generated-second.zip (${second.name})`);
     await confirm.getByRole("button", { name: "Delete", exact: true }).click();
     // The deletion also starts a rescan, whose "Looking for output files..." status can still be showing beside this notice.
-    await expect(library.getByRole("status").filter({ hasText: "Moved 1 file to the Trash." })).toBeVisible();
+    await expect(library.getByRole("status").filter({ hasText: `Moved 1 file to the ${words.trash}.` })).toBeVisible();
     expect(await readdir(join(secondRoot, "dist"))).toEqual([]);
     expect(await readdir(join(first.path, "dist"))).toEqual(["Generated-first.dmg"]);
     await expect(firstFile).toBeVisible();

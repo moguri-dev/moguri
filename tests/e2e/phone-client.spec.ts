@@ -5,9 +5,10 @@ import { mkdir } from "node:fs/promises";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { GENERATED_LOGIN as LOGIN, generatedServe } from "../fixtures/phone-serve.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "The bundled phone client is qualified with the macOS app.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("the bundled phone client pairs with the pinned SDK's gateway, sends, approves, stops and loses access when unpaired", async () => {
   const fixture = await setupFixture({ phone: { port: 0, staticDir: join(dirname(require.resolve("@moguri-dev/mobile-client/package.json")), "dist") } });

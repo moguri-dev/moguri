@@ -4,11 +4,12 @@ import { join } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: process.env.MOGURI_TEST_APP ? [] : ["."], env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
-test.skip(process.platform !== "darwin", "Compact controls use generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("MCP retains its accessible X and Linear uses a concise Remove action, each clearing only its original generated backend", async () => {
   const mcp = new Map<string, string>(), linear = new Map<string, string>();

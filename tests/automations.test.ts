@@ -14,6 +14,7 @@ import { setupFixture, waitFor } from "./fixture.ts";
 import { GeneratedIntakeClock } from "./fixtures/intake-clock.ts";
 import { AttentionNotifier, notificationToneAllowed, type Banner } from "../apps/desktop/src/notifications.ts";
 import { initializeGeneratedRepository } from "./fixtures/git-project.ts";
+import { localSessions } from "./fixtures/desktop-host.ts";
 
 const at = (value: string) => Date.parse(value);
 const iso = (value: number | null) => value === null ? null : new Date(value).toISOString();
@@ -49,7 +50,7 @@ test("automation schedules resolve DST gaps and overlaps, weekdays and intervals
 const prompts = (...texts: string[]): AutomationDefinition["steps"] => texts.map((text) => ({ kind: "prompt" as const, text }));
 const runEntries = (snapshot: Pick<Snapshot, "attention">, runId: string): Attention[] => snapshot.attention.filter((entry) => entry.reason === "automation" && entry.messageId === runId);
 
-test("explicit activation gates automations; each recurring run gets a new chat and chains its prompt steps", { skip: process.platform !== "darwin" }, async () => {
+test("explicit activation gates automations; each recurring run gets a new chat and chains its prompt steps", localSessions, async () => {
   const clock = new GeneratedIntakeClock(), fixture = await setupFixture({ responseMode: "text", maxOutputTokens: 128, platform: { intakeClock: clock } });
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
   try {
@@ -85,7 +86,7 @@ test("explicit activation gates automations; each recurring run gets a new chat 
   } finally { sdk.disconnect(); await fixture.close(); }
 });
 
-test("a project-free automation runs as an ordinary Home-bound chat, and each run's start and outcome reach Inbox without answering or approving", { skip: process.platform !== "darwin" }, async () => {
+test("a project-free automation runs as an ordinary Home-bound chat, and each run's start and outcome reach Inbox without answering or approving", localSessions, async () => {
   const clock = new GeneratedIntakeClock(), fixture = await setupFixture({ responseMode: "text", maxOutputTokens: 128, platform: { intakeClock: clock } });
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
   try {
@@ -153,7 +154,7 @@ test("a project-free automation runs as an ordinary Home-bound chat, and each ru
   } finally { sdk.disconnect(); await fixture.close(); }
 });
 
-test("an overlapping occurrence is skipped while a run is active, and Stop ends the run without later steps", { skip: process.platform !== "darwin" }, async () => {
+test("an overlapping occurrence is skipped while a run is active, and Stop ends the run without later steps", localSessions, async () => {
   const clock = new GeneratedIntakeClock(), fixture = await setupFixture({ responseMode: "text", maxOutputTokens: 128, platform: { intakeClock: clock } });
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
   try {
@@ -188,7 +189,7 @@ test("an overlapping occurrence is skipped while a run is active, and Stop ends 
   } finally { sdk.disconnect(); await fixture.close(); }
 });
 
-test("missed occurrences coalesce into one run after restart, and interrupted runs are never replayed", { skip: process.platform !== "darwin" }, async () => {
+test("missed occurrences coalesce into one run after restart, and interrupted runs are never replayed", localSessions, async () => {
   const clock = new GeneratedIntakeClock(), fixture = await setupFixture({ responseMode: "text", maxOutputTokens: 128, platform: { intakeClock: clock } });
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
   const stateDir = join(fixture.directory, "state"), reopen = () => startService({ stateDir, provider: fixture.provider, retentionKey: fixture.retentionKey, platform: { intakeClock: clock } });
@@ -237,7 +238,7 @@ test("missed occurrences coalesce into one run after restart, and interrupted ru
   } finally { await reopened?.close(); sdk.disconnect(); await fixture.close(); }
 });
 
-test("a script step runs the exact repository-trusted entrypoint without a model call, under normal approval", { skip: process.platform !== "darwin" }, async () => {
+test("a script step runs the exact repository-trusted entrypoint without a model call, under normal approval", localSessions, async () => {
   const clock = new GeneratedIntakeClock(), fixture = await setupFixture({ responseMode: "text", maxOutputTokens: 128, platform: { intakeClock: clock } });
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
   try {
@@ -298,7 +299,7 @@ steps:
   assert.throws(() => parseAutomationWorkflow({ name: "Generated", schedule: { kind: "daily", time: "09:00", timeZone: "UTC" }, steps: [{ prompt: "x" }], controls: { budget: "lots" } }), /controls/);
 });
 
-test("the shared /automations command reads and controls the same service state as other clients", { skip: process.platform !== "darwin" }, async () => {
+test("the shared /automations command reads and controls the same service state as other clients", localSessions, async () => {
   const clock = new GeneratedIntakeClock(), fixture = await setupFixture({ responseMode: "text", maxOutputTokens: 128, platform: { intakeClock: clock } });
   const sdk = await new MoguriSdk(fixture.service.connection).ready(), other = await new MoguriSdk(fixture.service.connection).ready();
   try {
@@ -321,7 +322,7 @@ test("the shared /automations command reads and controls the same service state 
   } finally { other.disconnect(); sdk.disconnect(); await fixture.close(); }
 });
 
-test("automatic model recovery keeps a run's step alive until the retried turn completes", { skip: process.platform !== "darwin" }, async () => {
+test("automatic model recovery keeps a run's step alive until the retried turn completes", localSessions, async () => {
   const clock = new GeneratedIntakeClock(), fixture = await setupFixture({ httpFailure: { status: 408, message: "Timed out reading request body. Generated fixture; no personal inference.", remaining: 1 },
     responseMode: "text", maxOutputTokens: 128, platform: { intakeClock: clock } });
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
@@ -341,7 +342,7 @@ test("automatic model recovery keeps a run's step alive until the retried turn c
   } finally { sdk.disconnect(); await fixture.close(); }
 });
 
-test("deleting an automation while stopping its active run settles the run and removes its queued step", { skip: process.platform !== "darwin" }, async () => {
+test("deleting an automation while stopping its active run settles the run and removes its queued step", localSessions, async () => {
   const fixture = await setupFixture({ responseMode: "text", maxOutputTokens: 128 });
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
   try {
@@ -362,7 +363,7 @@ test("deleting an automation while stopping its active run settles the run and r
   } finally { sdk.disconnect(); await fixture.close(); }
 });
 
-test("a script step after a prompt step waits for queued chat work instead of blocking", { skip: process.platform !== "darwin" }, async () => {
+test("a script step after a prompt step waits for queued chat work instead of blocking", localSessions, async () => {
   // The run chat's first-topic naming call is not chat work; only solver requests are counted and the first one is slowed.
   const naming = (request: Record<string, unknown>) => JSON.stringify(request.messages).includes(CHAT_TITLE_PROMPT.split("\n")[0]!);
   let solved = 0;

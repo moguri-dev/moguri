@@ -52,6 +52,14 @@ Follow the [installation guide](docs/installation.md) for the exact steps.
 **With Homebrew.** `brew install --cask mbianchidev/tap/moguri` installs the
 same DMG and the `moguri` command; the first launch still needs **Open Anyway**.
 
+**On Linux.** [Releases](https://github.com/moguri-dev/moguri/releases) have a
+`.deb` and an AppImage, for x64 and arm64. See
+[installation](docs/installation.md#linux).
+
+**On Windows.** [Releases](https://github.com/moguri-dev/moguri/releases) have an
+installer for Windows 11 on x64. It is not signed, so Windows warns. Local
+sessions need Git for Windows. See [installation](docs/installation.md#windows).
+
 **From source** (macOS on Apple silicon, Node.js 26, and a classic GitHub
 token with `read:packages` in `~/.npmrc`, which GitHub Packages needs even for the public `@moguri-dev/sdk` and `@moguri-dev/tui`;
 see [development](docs/development.md#setup-and-running)):
@@ -80,14 +88,14 @@ read IDE login files.
   commands and external tools, and edits project files without asking. Guided
   recommends, and you confirm. Autonomous and Autopilot approve tools
   automatically within hard policy, which always wins.
-- **Explicit execution boundaries.** Run on your Mac (Local), in a SendBox VM
+- **Explicit execution boundaries.** Run on your own computer (Local), in a SendBox VM
   (Sandbox) or on your own SSH machine (Remote host). Moguri never silently falls
   back to Local.
 - **Budgets and honest accounting.** Optional token and USD caps cover every
   model call. Unknown usage is shown as unknown, never as zero cost.
 - **Nothing is lost.** Drafts, queues, sessions and artifacts survive
   restarts and crashes. Stopping work records exactly what was cancelled.
-- **Tradeoffs.** macOS on Apple silicon only, beta quality, and many
+- **Tradeoffs.** Releases for macOS on Apple silicon only so far, beta quality, and many
   advanced workflows are not built yet (see the [roadmap record](docs/remaining-milestone-gaps.md)).
 
 ## How it works

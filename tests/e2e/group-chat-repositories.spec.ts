@@ -4,9 +4,10 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { git, groupGithubFixture } from "../fixtures/group-github.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Group chat repositories use generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const launch = (stateDir: string) => electron.launch({ executablePath: require("electron"), args: ["."],
   env: { ...process.env, MOGURI_STATE_DIR: stateDir, MOGURI_TEST_WINDOW: "hidden" } });
 

@@ -92,6 +92,31 @@ never chooses Max, which tends to degrade results. The composer's mode list
 (`routing.modes`) shows which workflows each mode can run with the current models, with eligible pairs
 and Council models.
 
+## Decision model
+
+With more than one eligible model, one model call decides which workflow and models handle a request.
+**Decision model** (`kupo.decisionModelId`, protocol 137, SDK D115) chooses the model that makes that
+call. It can be a small hosted model or a local one, inside or outside Kupo's pool, and it never answers
+the task unless it is in the pool.
+
+- **Automatic** (the default) saves `null`: Kupo picks the decision model from its own pool.
+- Every model of the profile is listed with its location and the environments where it can decide. A
+  model that can't decide is not selectable, and **Why N models can't decide** gives the reason for each,
+  for example hosted data that this policy does not allow.
+- A local choice shows the SDK's slow model warning under the picker, with the time last measured in this
+  profile. A hosted model has no warning here.
+- A saved model that is missing or blocked stays selected and says why. Kupo never replaces it: the turn
+  stops until you choose another one or Automatic.
+- The choice saves immediately. If the list can't be read, the page shows the error, keeps the saved
+  choice and still lets you return to Automatic.
+
+After a turn, the chat shows the decision's warnings under the response, and **Turn information** shows
+the deciding model and its measured time. **Insights / Kupo routing provenance** and the composer's model
+menu show the same for the latest decision. A turn with one eligible model has no decision.
+
+A paired phone can't read the list or change this setting. In the terminal, use
+`/kupo decision [MODEL_ID|auto]`.
+
 ## Configured model pool
 
 Selecting Kupo uses all eligible configured models by default, including models configured later. Turn

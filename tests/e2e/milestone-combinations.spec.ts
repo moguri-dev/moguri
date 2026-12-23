@@ -1,4 +1,4 @@
-import { _electron as electron, expect, test } from "@playwright/test";
+import { _electron as electron, expect } from "@playwright/test";
 import { createRequire } from "node:module";
 import { writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -10,15 +10,20 @@ import { configureMilestoneRouting, milestoneCellId, milestoneCalls, milestoneCl
 import { nativeConfiguration } from "../fixtures/native-target.ts";
 import { nativeMilestoneFixture } from "../fixtures/native-milestone-api.ts";
 import { chooseContextWindow } from "./navigation.ts";
+import { onWindows, remoteHost, skipping } from "../fixtures/windows.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { documentProcess, test } from "../fixtures/document-process.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Required client combinations use a generated hidden macOS app, not physical native qualification.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
+test.use(documentProcess("milestones"));
 
 const native = await nativeConfiguration(true);
 for (const cell of milestoneClientCells()) {
 const { env, selection } = cell;
 test(`desktop ${env}/${selection} preserves its document draft while configuring exact controls and separately approving the selected tool`, async () => {
+  if (env === "Remote") test.skip(...skipping(remoteHost));
   test.skip(env === "Sandbox" && !native, "This client needs exact reviewed native installation/current payload receipts.");
   test.setTimeout(ciTime(45000));
   const fixture = env === "Sandbox" ? await nativeMilestoneFixture(native!) :
@@ -87,7 +92,7 @@ test(`desktop ${env}/${selection} preserves its document draft while configuring
 }
 
 test("unchanged model snapshots do not restart finishing readiness or erase pending caps; actual policy changes still block them", async () => {
-  const fixture = await routedFixture({ env: "Remote", configured: false, legacy: false, reasoningRoles: true, imageInput: true, toolInput: true });
+  const fixture = await routedFixture({ env: onWindows ? "Local" : "Remote", configured: false, legacy: false, reasoningRoles: true, imageInput: true, toolInput: true });
   let app: Awaited<ReturnType<typeof electron.launch>> | undefined;
   const query = fixture.service.controller.platform.query.bind(fixture.service.controller.platform);
   let readinessReads = 0;

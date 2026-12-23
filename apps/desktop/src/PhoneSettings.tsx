@@ -1,3 +1,4 @@
+import { host, hostIs } from "./host.ts";
 import { useCallback, useEffect, useState } from "react";
 import type { MoguriSdk, PhoneGatewayStatus } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
@@ -61,7 +62,7 @@ export function PhoneSettings({ sdk }: { sdk: MoguriSdk }) {
       Tailscale Serve. A paired phone can read chats, send, steer or queue prompts, stop work and answer questions or one-off approvals. It can also show a chat's
       changes, files, plan, pull request, GitHub items, side chat and tour, and review, push a new branch or merge after the same confirmations. Terminals and
       notifications are separate switches below, both off until you turn them on. It can't change
-      settings, permissions, credentials, autonomy or Envs, and it only reaches Moguri while this Mac is awake and on your tailnet.</SettingsHelp>
+      settings, permissions, credentials, autonomy or Envs, and it only reaches Moguri while {host.thisComputer} is awake and on your tailnet.</SettingsHelp>
     <label className="check-setting"><SettingsInput type="checkbox" aria-label="Let paired phones reach Moguri" checked={settings.enabled}
       disabled={busy || !settings.allowedLogins.length && !settings.enabled} onChange={(event) => void configure({ enabled: event.target.checked })} />Let paired phones reach Moguri</label>
     <p className="fine-print" role="status">{state}</p>
@@ -87,10 +88,10 @@ export function PhoneSettings({ sdk }: { sdk: MoguriSdk }) {
       <SettingsInput aria-label="Tailscale login to allow" placeholder="you@example.com" value={login} onChange={(event) => setLogin(event.target.value)} />
       <button type="submit" disabled={busy || !LOGIN.test(login.trim()) || settings.allowedLogins.includes(login.trim())}>Add</button>
     </form>
-    <p className="fine-print">Use the login Tailscale shows for your account, for example in the Tailscale menu or with <code>tailscale status</code>.</p>
+    <p className="fine-print">Use the login Tailscale shows for your account, for example in {hostIs === "windows" ? "the menu of its notification-area icon" : "the Tailscale menu"} or with <code>tailscale status</code>.</p>
 
     <h3>Expose it on your tailnet</h3>
-    <p className="fine-print">Run this once in Terminal. Moguri never runs it for you and never uses Funnel, so the gateway stays private to your tailnet.</p>
+    <p className="fine-print">Run this once in {host.terminal}. Moguri never runs it for you and never uses Funnel, so the gateway stays private to your tailnet.</p>
     <div className="button-row"><code className="setting-command">{status.serveCommand}</code><CopyButton label="Copy command" text={status.serveCommand} /></div>
     <label className="setting-field">Local port<SettingsInput aria-label="Phone gateway port" inputMode="numeric" value={portValue} onChange={(event) => setPort(event.target.value)} /></label>
     <div className="button-row"><button type="button" disabled={busy || !portValid || portNumber === settings.port}
@@ -101,7 +102,7 @@ export function PhoneSettings({ sdk }: { sdk: MoguriSdk }) {
     <div className="button-row"><button type="button" className="primary" disabled={busy || !settings.enabled}
       onClick={() => void run(async () => setPairing(await sdk.application.phone.pair()), "No pairing code was created.")}>Pair a phone</button></div>
     {pairing && remaining > 0 && <div className="phone-pairing" role="status" aria-live="polite">
-      <p>On your phone, open your Mac's tailnet address (from <code>tailscale serve status</code>) and type:</p>
+      <p>On your phone, open {host.yourComputer}'s tailnet address (from <code>tailscale serve status</code>) and type:</p>
       <p className="phone-pairing-code" aria-label={`Pairing code ${pairing.code.split("").join(" ")}`}>{pairing.code}</p>
       <p className="fine-print">Works once. Expires in {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}.</p>
     </div>}

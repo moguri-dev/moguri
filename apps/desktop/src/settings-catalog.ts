@@ -1,17 +1,19 @@
 import { fuzzyMatch } from "@moguri-dev/sdk";
+import { settingNameMatches } from "./settings-map.ts";
 
 // Settings pages (docs/design.md#settings-rail-structure). The rail lists only the groups; each group is one page that shows all
-// of its items as sections. Item ids are stable deep-link targets: openSettings, policy hints and restored layouts scroll to an item.
+// of its items as sections. Item ids are stable deep-link targets: openSettings, policy hints, restored layouts and settings links
+// (settings-map.ts) scroll to an item.
 export const SETTINGS_GROUPS = [
   { label: "General", items: [
-    { id: "general", label: "General", keywords: "profiles create rename color accounts application menu bar automatic updates restart OpenTelemetry OTLP collector metadata export sampling", aliases: ["your name getting started onboarding setup", "settings.json file export import backup reinstall new laptop"] },
+    { id: "general", label: "General", keywords: "profiles create rename color accounts application menu bar system tray automatic updates restart OpenTelemetry OTLP collector metadata export sampling", aliases: ["your name getting started onboarding setup", "settings.json file export import backup reinstall new laptop"] },
     { id: "repositories", label: "Repositories", keywords: "bulk multiple import clone URL list bullet parent destination remote move organization", aliases: ["workspace folder sync trust"] },
     { id: "project", label: "Project", keywords: "Kanban board cards continue work show hide GitHub issues PR Linear folder upstream remote repository documentation merge conflicts CI planning debugging overrides", aliases: ["fix broken CI automatic conflict resolution override", "PR tour prompt override"] },
   ] },
   { label: "Models", items: [
     { id: "providers", label: "Providers", keywords: "GitHub Copilot login sign in connect subscription authentication enable disable models sources duplicates provider selection OpenRouter Anthropic OpenAI ChatGPT Claude Codex", aliases: ["chat topic naming", "small local naming model"] },
     { id: "localModels", label: "Local models", keywords: "Ollama llama.cpp ds4 endpoints provider API key credentials" },
-    { id: "kupo", label: "Kupo routing", keywords: "automatic configured capabilities single cascade critique classifier solver" },
+    { id: "kupo", label: "Kupo routing", keywords: "automatic configured capabilities single cascade critique classifier decision solver" },
     { id: "decisions", label: "Decision providers", keywords: "System One Autopilot Max" },
   ] },
   { label: "Integrations", items: [
@@ -57,6 +59,9 @@ export const SETTINGS_GROUPS = [
     { id: "voice", label: "Voice dictation", keywords: "microphone input device shortcut push to talk speech transcription language backend" },
     { id: "notifications", label: "Notifications", keywords: "sound needs input completed custom audio desktop banners attention" },
   ] },
+  { label: "Experimental", items: [
+    { id: "experimental", label: "Experimental features", keywords: "experiments beta labs early access unfinished feature flags" },
+  ] },
   { label: "About", items: [
     { id: "about", label: "About Moguri", keywords: "version commit build hash SDK TUI Electron Chromium protocol" },
   ] },
@@ -74,6 +79,6 @@ export function searchSettings(query: string) {
     const text = query.replace(/[_-]/g, " ");
     const label = "keywords" in group ? `${group.label} ${group.keywords}` : group.label;
     return fuzzyMatch(text, `${label} ${item.label} ${item.keywords}`) ||
-      "aliases" in item && item.aliases.some((alias) => fuzzyMatch(text, `${group.label} ${alias}`));
+      "aliases" in item && item.aliases.some((alias) => fuzzyMatch(text, `${group.label} ${alias}`)) || settingNameMatches(item.id, text);
   }) })).filter((group) => group.items.length > 0);
 }

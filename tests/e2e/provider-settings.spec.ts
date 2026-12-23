@@ -6,9 +6,10 @@ import { join } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Provider settings use generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("provider cards show each service's logo and text status, and the API key form opens and closes without saving", async () => {
   const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();

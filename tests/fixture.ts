@@ -1,6 +1,6 @@
 import "./fixtures/agent-config-isolation.ts";
 import { createServer, type ServerResponse } from "node:http";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { githubCopilotProvider } from "@earendil-works/pi-ai/providers/github-copilot";
@@ -19,6 +19,7 @@ import { legacySessionControlsJournal } from "./fixtures/legacy-session-controls
 import { legacyCheckpointJournal } from "./fixtures/legacy-checkpoint-journal.ts";
 import type { MoguriSdk } from "@moguri-dev/sdk";
 import { ciTime } from "./fixtures/time-scale.ts";
+import { removeGenerated } from "./fixtures/windows.ts";
 export const GENERATED_RETENTION_KEY = Buffer.alloc(32, 0x67);
 export async function admitGeneratedSkill(sdk: MoguriSdk, sessionId: string, skillId: string, expectedDigest: string) {
   const { inspection } = await sdk.skills.inspect(sessionId, skillId, expectedDigest);
@@ -299,14 +300,14 @@ export async function setupFixture(options: GeneratedProviderOptions & { workerP
       try { await release(); } catch (error) { failures.push(error); }
     }
     if (failures.length) throw new AggregateError(failures, `Generated fixture cleanup is unconfirmed; retained ${directory}.`);
-    await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    await removeGenerated(directory);
   })();
   try {
     await Promise.all([mkdir(project), mkdir(home)]);
     await writeFile(join(project, "fixture.txt"), "generated original\n");
     const fixture = await fixtureProvider(options);
     resources.push(fixture.close);
-    const terminalSecrets = new Map<string, string>(), telemetrySecrets = new Map<string, string>();
+    const terminalSecrets = new Map<string, string>(), telemetrySecrets = new Map<string, string>(), registrySecrets = new Map<string, string>();
     const terminalSlot = (id: string) => { if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,100}$/.test(id)) throw new Error("Generated terminal credential must fit the explicit production secret-backend namespace."); return id; };
     const terminalVault = { read: async (id: string) => terminalSecrets.get(terminalSlot(id)) ?? null, write: async (id: string, value: string) => { terminalSecrets.set(terminalSlot(id), value); }, remove: async (id: string) => { terminalSecrets.delete(terminalSlot(id)); } };
     const program = options.platform?.terminal?.executable ? {} : { executable: process.execPath,
@@ -320,6 +321,8 @@ export async function setupFixture(options: GeneratedProviderOptions & { workerP
     }) }, terminal: { ...program, defaultRoot: home, ...options.platform?.terminal, vault: options.platform?.terminal?.vault ?? terminalVault },
       telemetry: { vault: options.platform?.telemetry?.vault ?? { read: async (id: string) => telemetrySecrets.get(id) ?? null,
         write: async (id: string, value: string) => { telemetrySecrets.set(id, value); }, remove: async (id: string) => { telemetrySecrets.delete(id); } } },
+      cache: { ...options.platform?.cache, vault: options.platform?.cache?.vault ?? { read: async (id: string) => registrySecrets.get(id) ?? null,
+        write: async (id: string, value: string) => { registrySecrets.set(id, value); }, remove: async (id: string) => { registrySecrets.delete(id); } } },
       // D90: ask Moguri reads the docs and code the tested build bundles.
       reference: options.platform?.reference ?? (process.env.MOGURI_TEST_APP ? resolve(dirname(process.env.MOGURI_TEST_APP), "..", "Resources", "moguri-reference") : resolve("dist", "moguri-reference")) };
     // A generated virtual disk stays mounted after the service stops (by design), so the fixture unmounts it before removing its folder.

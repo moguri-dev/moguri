@@ -2,14 +2,15 @@ import { _electron as electron, expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { mkdir, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { profileFixture } from "../fixtures/profiles.ts";
 import { waitFor } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url), artifacts = resolve(".moguri/artifacts");
 const packagedWorker = process.env.MOGURI_TEST_APP ? resolve(process.env.MOGURI_TEST_APP, "../../Resources/app/node_modules/@moguri-dev/sdk/dist/worker.mjs") : undefined;
-test.skip(process.platform !== "darwin", "Profile UI execution is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const launch = (stateDir: string, profileId = "default") => electron.launch({
   executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
   env: { ...process.env, MOGURI_STATE_DIR: stateDir, MOGURI_PROFILE_ID: profileId, MOGURI_TEST_WINDOW: "hidden" },
@@ -143,7 +144,7 @@ test("switching profiles waits for an attachment that is still being captured, g
   const a = await fixture.sdk.sessions.create(null, "Generated capturing chat"), b = await beta.sessions.create(null, "Generated other profile chat");
   const path = join(fixture.stateDir, "..", "generated-profile-notes.txt"); await writeFile(path, "Generated profile notes.");
   const app = await launch(fixture.stateDir);
-  const attachments = () => fixture.sdk.getState().snapshot!.sessions.find((session) => session.id === a.id)!.draft.attachments.map((attachment) => attachment.path.split("/").at(-1));
+  const attachments = () => fixture.sdk.getState().snapshot!.sessions.find((session) => session.id === a.id)!.draft.attachments.map((attachment) => basename(attachment.path));
   try {
     const page = await app.firstWindow(), current = page.getByRole("button", { name: /^Current profile: / });
     await page.getByRole("button", { name: "Generated capturing chat", exact: true }).click();

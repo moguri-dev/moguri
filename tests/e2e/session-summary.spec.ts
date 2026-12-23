@@ -5,9 +5,10 @@ import { join } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { generatedRepository } from "../fixtures/git.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Desktop interaction qualification is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: process.env.MOGURI_TEST_APP ? [] : ["."], env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
 
@@ -41,7 +42,7 @@ test("sidebar rail counts open their owned views, preserve edits and expose back
     await prompt.fill("Generated saved shortcut draft.");
     await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
     for (const [width, height] of [[1280, 900], [840, 620]] as const) {
-      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setSize(size.width, size.height), { width, height });
+      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height), { width, height });
       expect(await rail.evaluate((element) => {
         const bounds = element.getBoundingClientRect();
         return [...element.querySelectorAll(".panel-badge")].every((badge) => {

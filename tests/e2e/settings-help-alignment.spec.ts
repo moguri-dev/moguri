@@ -6,9 +6,11 @@ import { setupFixture } from "../fixture.ts";
 import { githubApplicationFixture } from "../github-workflows-fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
 import { settingsRailEntries } from "../../apps/desktop/src/settings-catalog.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { onWindows } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Settings geometry uses generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const aligned = async (target: Locator, info: Locator) => {
   await target.scrollIntoViewIfNeeded();
   const subject = await target.boundingBox(), explanation = await info.boundingBox();
@@ -34,12 +36,12 @@ test("application, command-line and wrapped toggle explanations stay aligned wit
     const updateHelp = application.locator(".settings-help-row").filter({ has: page.getByRole("switch", { name: "Check for and download updates automatically", exact: true }) }).getByRole("button", { name: "More about this setting", exact: true });
     const background = application.getByRole("switch", { name: "Keep agents running when the last window closes", exact: true });
     const backgroundHelp = application.locator(".settings-help-row").filter({ has: page.getByRole("switch", { name: "Keep agents running when the last window closes", exact: true }) }).getByRole("button", { name: "More about this setting", exact: true });
-    await expect(update).toBeEnabled();
+    await expect(update).toBeEnabled({ enabled: !onWindows });
     await page.locator(".settings-content").getByRole("heading", { name: "General", exact: true }).scrollIntoViewIfNeeded();
     await mkdir(".moguri/artifacts", { recursive: true });
     await page.screenshot({ path: process.env.MOGURI_HELP_ALIGNMENT_SCREENSHOT ?? ".moguri/artifacts/settings-info-after.png" });
     for (const width of [1200, 860]) {
-      await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setSize(width, 900), width);
+      await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 900), width);
       await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
       await aligned(title, titleHelp);
       await aligned(command.getByRole("heading", { name: "Command line", exact: true }), command.getByRole("button", { name: "More about this setting", exact: true }));
@@ -47,7 +49,7 @@ test("application, command-line and wrapped toggle explanations stay aligned wit
       await aligned(update, updateHelp);
       const checked = await update.isChecked();
       await updateHelp.click();
-      await expect(page.getByRole("tooltip")).toContainText("Installing and restarting always waits for your confirmation");
+      await expect(page.getByRole("tooltip")).toContainText(onWindows ? "Not available on Windows yet." : "Installing and restarting always waits for your confirmation");
       await expect(update).toBeChecked({ checked });
       await updateHelp.focus(); await page.keyboard.press("Escape");
       await expect(page.getByRole("tooltip")).toHaveCount(0);
@@ -95,7 +97,7 @@ test("every settings category keeps visible information on its actual title or f
         if (await summary.isVisible() && !await summary.evaluate((node) => (node.parentElement as HTMLDetailsElement).open)) await summary.click();
       }
       for (const width of [1280, 860]) {
-        await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setSize(width, 900), width);
+        await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 900), width);
         await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
         const rows = await settings.locator("button.info-button").evaluateAll((buttons) => buttons.filter((button) => button.getClientRects().length).map((button) => {
           const help = button.closest(".setting-help"), target = help?.previousElementSibling;

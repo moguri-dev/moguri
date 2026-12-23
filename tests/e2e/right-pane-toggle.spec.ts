@@ -6,11 +6,12 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { MoguriError, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { generatedRepository } from "../fixtures/git.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: process.env.MOGURI_TEST_APP ? [] : ["."], env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
-test.skip(process.platform !== "darwin", "Native pane-toggle qualification is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("Code change reports its pending read and recovers from failure without claiming a clean workspace", async () => {
   const fixture = await setupFixture(), gate = Promise.withResolvers<void>();
@@ -32,7 +33,7 @@ test("Code change reports its pending read and recovers from failure without cla
     await expect.poll(() => entered).toBe(true);
     const refresh = pane.getByRole("button", { name: "Refresh diff", exact: true });
     for (const [width, height] of [[1280, 900], [840, 620]] as const) {
-      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setSize(size.width, size.height), { width, height });
+      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height), { width, height });
       await page.screenshot({ path: test.info().outputPath(`changes-loading-${width}.png`) });
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     }
@@ -73,7 +74,7 @@ test("pending plan reload locks the original edit and preserves it when the read
     await editor.fill("Generated original unsaved plan edit.");
     paused = true; await reload.click(); await expect.poll(() => entered).toBe(true);
     for (const [width, height] of [[1280, 900], [840, 620]] as const) {
-      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setSize(size.width, size.height), { width, height });
+      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height), { width, height });
       await page.screenshot({ path: test.info().outputPath(`plan-loading-${width}.png`) });
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     }
@@ -130,7 +131,7 @@ test("clicking Terminal again respects hide confirmation and opt-out, preserves 
     const terminal = rail.getByRole("button", { name: "Terminal", exact: true }), pane = page.getByRole("complementary", { name: "Session sidebar", exact: true });
     const input = page.getByRole("textbox", { name: "Ghostty terminal", exact: true });
     await terminal.click(); await expect(input).toHaveAttribute("aria-disabled", "false");
-    const owner = await waitFor(() => sdk.getState().snapshot!.terminals.find((entry) => entry.sessionId === fixture.sessionId));
+    const owner = await waitFor(() => sdk.getState().snapshot!.terminals.find((entry) => entry.sessionId === fixture.sessionId && entry.status === "running"));
     await terminal.click();
     const confirm = page.getByRole("dialog", { name: "Close terminal pane", exact: true });
     await expect(confirm).toBeVisible();

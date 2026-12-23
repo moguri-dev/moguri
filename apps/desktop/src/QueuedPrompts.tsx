@@ -9,6 +9,7 @@ import { CopyButton } from "./CopyButton.tsx";
 import { Icon } from "./Icon.tsx";
 import { ReorderList } from "./ReorderList.tsx";
 import { Tooltip } from "./Tooltip.tsx";
+import { usePendingWork } from "./pending-work.ts";
 import { registerUnsavedWork } from "./unsaved-work.ts";
 
 type QueueItem = Session["queue"][number];
@@ -120,7 +121,7 @@ function QueuedPromptEditor({ sdk, session, snapshot, index, edit, update, captu
   sdk: MoguriSdk; session: Session; snapshot: Snapshot; index: number; edit: QueueEdit; update: Dispatch<SetStateAction<QueueEdit | null>>;
   capturing: RefObject<EditCaptures | null>; modal: (open: boolean) => void; expanded: boolean; close: () => void;
 }) {
-  const [menu, setMenu] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [menu, setMenu] = useState(false), [busy, setBusy] = useState(false), [sending, setSending] = useState(false), [error, setError] = useState("");
   const progress = useRef(new Set<() => void>()), failed = useRef(false), lookups = useRef(0), closed = useRef(false);
   const [captures] = useState(() => new AttachmentCaptures(sdk, { sessionId: session.id, queueItemId: edit.id }, () => { setPending(captures.pending); for (const check of progress.current) check(); }));
   const [pending, setPending] = useState(captures.pending), attachments = useRef(edit.attachments);
@@ -178,10 +179,13 @@ function QueuedPromptEditor({ sdk, session, snapshot, index, edit, update, captu
     setBusy(true); setError("");
     // An attachment that fails says so itself; the edit then stays open instead of being saved without it.
     if (!await settled(true)) { setBusy(false); return; }
+    setSending(true);
     try { await sdk.prompts.edit(session.id, edit.id, edit.text, attachments.current, session.queueRevision); close(); }
     catch (error) { setError(message(error, "The queued prompt couldn't be saved. Your edit is preserved.")); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setSending(false); }
   };
+  // Closing the window waits for this save's answer; otherwise it would save the still-open edit again and conflict with itself.
+  usePendingWork(sending);
   const number = index + 1;
   return <div className="message user queued-prompt queued-prompt-editor" aria-label={`Editing queued message ${number}`}
     onKeyDown={(event) => {

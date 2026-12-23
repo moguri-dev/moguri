@@ -1,8 +1,9 @@
+import { host } from "./host.ts";
 import { useEffect, useRef, useState } from "react";
 import type { MoguriSdk, Snapshot, WorkspaceFolderObservation, WorkspaceFolderPreview } from "@moguri-dev/sdk";
 import { SettingsAction, SettingsHelp, SettingsInput } from "./SettingsFields.tsx";
 import { Alert } from "./Alert.tsx";
-import { PathField, localPath } from "./PathField.tsx";
+import { joinHostPath, PathField, localPath } from "./PathField.tsx";
 import { usePendingWork } from "./pending-work.ts";
 import { Icon } from "./Icon.tsx";
 import { removeMissingProject, useMissingProjects } from "./missing-projects.ts";
@@ -60,12 +61,12 @@ export function WorkspaceFolderPanel({ sdk, snapshot, onDirty }: { sdk: MoguriSd
   return <section aria-label="Workspace folders" aria-busy={busy}>
     <SettingsHelp label="About workspace folders" target={<h3>Workspace folders</h3>}>Moguri reads the folder to find Git repositories and adds each one as a project. It never edits them: every session works in its own worktree in Moguri's storage.</SettingsHelp>
     <p className="fine-print">Add the folder that holds your repositories. Moguri only reads it.</p>
-    {!localAllowed && <Alert as="p" tone="warning">Your execution policy blocks Local, so Moguri can't read folders on this Mac.</Alert>}
+    {!localAllowed && <Alert as="p" tone="warning">Your execution policy blocks Local, so Moguri can't read folders on {host.thisComputer}.</Alert>}
     {error && <Alert as="p" role="alert">{error}</Alert>}
     {notice && <p role="status" className="fine-print">{notice}</p>}
     {!preview && <PathField label="Folder" ariaLabel="Workspace folder path" value={folderPath} onChange={setFolderPath} kind="folder"
       choose={() => window.moguri.chooseProject("workspace")} chooseAriaLabel="Choose workspace folder"
-      onChosen={(path) => void run((owned) => load(path, owned))} disabled={busy || !localAllowed} placeholder="~/workspace or /path/to/folder">
+      onChosen={(path) => void run((owned) => load(path, owned))} disabled={busy || !localAllowed} placeholder={`~/workspace or ${joinHostPath(host.exampleFolder, "folder")}`}>
       <button type="button" disabled={busy || !localAllowed || !folderPath.trim()} onClick={() => void run((owned) => load(localPath(folderPath), owned))}>Find repositories</button>
     </PathField>}
     {preview && <section aria-label="Workspace folder review" className="github-write-review workspace-folder-review">

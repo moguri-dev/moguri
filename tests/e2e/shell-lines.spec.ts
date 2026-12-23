@@ -3,13 +3,15 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { posixShell } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native user consoles are qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("a leading ! runs the line in the chat's terminal without a model call, steer or session attachment", async () => {
   const fixture = await setupFixture({ responseMode: "text",
-    platform: { terminal: { executable: "/bin/sh", args: ["-c", "printf 'GENERATED_TERMINAL_READY\\n'; exec /bin/sh"] } } });
+    platform: { terminal: { executable: posixShell, args: ["-c", "printf 'GENERATED_TERMINAL_READY\\n'; exec sh"] } } });
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
   await fixture.configure();
   const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],

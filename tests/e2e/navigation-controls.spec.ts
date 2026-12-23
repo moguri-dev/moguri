@@ -6,9 +6,10 @@ import { DraftEditor, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { initializeGeneratedRepository } from "../fixtures/git-project.ts";
 import { openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Desktop navigation uses generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 // macOS reads -AppleShowScrollBars from the launch arguments, so a test can pin overlay or classic scroll bars without changing system settings.
 const launch = (directory: string, scrollBars?: "WhenScrolling" | "Always") => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: [...process.env.MOGURI_TEST_APP ? [] : ["."], ...scrollBars ? ["-AppleShowScrollBars", scrollBars] : []], env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden", MOGURI_TEST_SKILL_HOME: directory } });
@@ -90,7 +91,7 @@ for (const scrollBars of ["WhenScrolling", "Always"] as const) test(`composer an
   try {
     const page = await app.firstWindow(), navigation = page.getByRole("navigation", { name: "Conversation turns", exact: true });
     for (const [width, height] of [[1280, 900], [840, 620]] as const) {
-      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setSize(size.width, size.height), { width, height });
+      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height), { width, height });
       for (const expanded of [false, true]) {
         await expect(navigation).toHaveClass(expanded ? /expanded/ : /^(?!.*expanded)/);
         const bounds = await page.evaluate(() => {

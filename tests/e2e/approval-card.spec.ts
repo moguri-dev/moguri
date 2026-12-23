@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { setupFixture, waitFor } from "../fixture.ts";
+import { words } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 
@@ -16,7 +17,7 @@ test("the approval card names the action, lists exact arguments and keeps its ac
     const page = await app.firstWindow(), approval = page.getByRole("region", { name: "Tool approval", exact: true });
     await expect(approval.locator(".approval-summary")).toContainText("Run command");
     await expect(approval.locator(".approval-subject")).toHaveText("printf GENERATED_APPROVAL_CARD");
-    await expect(approval).toContainText("on your Mac without sandbox isolation");
+    await expect(approval).toContainText(`on ${words.yourComputer} without sandbox isolation`);
     await expect(approval.locator(".approval-args dt")).toHaveText(["timeoutMs"]);
     await expect(approval.locator(".approval-raw pre")).toBeHidden();
     await approval.getByText("Raw JSON", { exact: true }).click();

@@ -1,3 +1,4 @@
+import { host, hostIs } from "./host.ts";
 import { useEffect, useState, type FormEvent } from "react";
 import { appearanceColors, themePalettes, DEFAULT_SESSION_LIFECYCLE, type ApplicationConfiguration, type ApplicationPreferences, type MoguriSdk, type Profile, type Snapshot, type ThemeMode, type UserSettings } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
@@ -12,7 +13,7 @@ const importSteps: { kind: ImportKind; line: (source: string) => string; label: 
   { kind: "repositories", line: (source) => `Repositories from ${source}: add any of them here at the same folders.`, label: "Repositories" },
   { kind: "skills", line: (source) => `Skills from ${source}: add any of its skill sources here.`, label: "Skills" },
 ];
-const themes = [{ id: "dark", label: "Dark" }, { id: "light", label: "Light" }, { id: "system", label: "Match macOS" }] as const;
+const themes = [{ id: "dark", label: "Dark" }, { id: "light", label: "Light" }, { id: "system", label: host.matchSystem }] as const;
 const palettes = themePalettes.filter((palette) => palette.id !== "custom");
 const message = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
 const completed = (current: UserSettings): UserSettings => ({ ...current, onboarding: { completedAt: new Date().toISOString() } });
@@ -83,8 +84,8 @@ export function Onboarding({ sdk, snapshot, onClose, openProviders }: {
       change: (current, on) => ({ ...current, notifications: { ...current.notifications, needsInputSound: { id: "default", ...current.notifications.needsInputSound, enabled: on } } }) },
   ];
   const appToggles: { id: ApplicationToggle; label: string; hint: string }[] = [
-    { id: "automaticUpdates", label: "Check for and download updates automatically", hint: "Installing always waits for you." },
-    { id: "menuBar", label: "Show Moguri in the menu bar", hint: "Applies to every profile." },
+    ...(hostIs === "windows" ? [] : [{ id: "automaticUpdates", label: "Check for and download updates automatically", hint: "Installing always waits for you." } as const]),
+    { id: "menuBar", label: `Show Moguri in the ${host.tray}`, hint: hostIs === "mac" || hostIs === "windows" ? "Applies to every profile." : "Applies to every profile. It shows only on desktops that have a system tray." },
   ];
   const paletteName = palettes.find((palette) => palette.id === (values.appearance.palette ?? "moguri"))?.name ?? "Custom";
   const themeName = themes.find((theme) => theme.id === values.appearance.theme)?.label ?? "Dark";

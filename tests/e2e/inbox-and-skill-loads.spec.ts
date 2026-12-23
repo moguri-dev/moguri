@@ -5,9 +5,10 @@ import { join } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { admitGeneratedSkill, setupFixture, waitFor, type GeneratedProviderOptions } from "../fixture.ts";
 import { waitForWorkspace } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Actual hidden desktop qualification is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 async function centered(hero: Locator, viewport: Locator) {
   const content = await hero.boundingBox(), area = await viewport.boundingBox();
   const observed = await viewport.evaluate((view) => ({
@@ -116,7 +117,7 @@ test("the new-chat mascot and invitation are centered in the real available chat
     const viewport = page.getByRole("log", { name: "Session transcript", exact: true }), hero = viewport.locator(".session-empty");
     await mkdir(".moguri/artifacts", { recursive: true });
     for (const [width, height] of [[1280, 900], [860, 680]]) {
-      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setSize(size[0]!, size[1]!), [width!, height!]);
+      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size[0]!, size[1]!), [width!, height!]);
       await expect(hero).toBeVisible(); await expect.poll(async () => Math.round((await viewport.boundingBox())!.width)).toBeGreaterThan(200);
       await page.screenshot({ path: ".moguri/artifacts/centered-new-chat-initial.png", animations: "disabled" });
       await centered(hero, viewport);

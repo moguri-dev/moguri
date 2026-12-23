@@ -335,6 +335,10 @@ svg { flex-shrink: 0; }
 .panel-rail { grid-column: 4; grid-row: 2; }
 .titlebar { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-5); padding: 0 var(--space-3) 0 var(--titlebar-inset); border-bottom: 1px solid var(--line); -webkit-app-region: drag; user-select: none; }
 .titlebar button { -webkit-app-region: no-drag; }
+/* Off macOS the window manager draws the frame and its buttons, so the in-app header starts at the edge and drags nothing. */
+:root:is([data-host="linux"], [data-host="windows"], [data-host="other"]) { --titlebar-inset: var(--space-3); }
+:root:is([data-host="linux"], [data-host="windows"], [data-host="other"]) :is(.titlebar, .opening-window-drag) { -webkit-app-region: no-drag; }
+:root:is([data-host="linux"], [data-host="windows"], [data-host="other"]) .opening-window-drag { height: 0; }
 .wordmark { display: flex; align-items: center; gap: var(--space-1-5); min-width: 144px; }
 .wordmark strong { font-size: var(--font-size-lg); letter-spacing: -.4px; }
 .brand-mascot { width: 34px; height: 29px; object-fit: contain; }
@@ -789,6 +793,18 @@ body:has(.opening-workspace), body:has(#root:empty) { background: var(--brand-ni
 .moguri-report > header, .moguri-report > footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .moguri-report .setting-field, .moguri-report .fine-print { margin: 0; max-width: none; }
 .moguri-report textarea { resize: vertical; }
+.setting-proposal { display: grid; gap: var(--space-3); margin: var(--space-3) 0; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--subtle); }
+.setting-proposal > header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
+.setting-proposal > footer { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+.setting-proposal p, .setting-proposal .fine-print { margin: 0; max-width: none; }
+.setting-proposal-values { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1-5) var(--space-4); margin: 0; }
+.setting-proposal-values dt { color: var(--muted); font-size: var(--font-size-sm); }
+.setting-proposal-values dd { margin: 0; font-weight: var(--font-weight-semibold); overflow-wrap: anywhere; }
+.setting-proposal-values dd > div + div { margin-top: var(--space-1-5); }
+.setting-proposal-place { color: var(--muted); font-size: var(--font-size-sm); font-weight: normal; }
+.setting-proposal-long { max-height: 220px; margin: var(--space-1) 0 0; overflow: auto; font-weight: normal; white-space: pre-wrap; overflow-wrap: anywhere; }
+.setting-proposal-confirm { display: grid; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--warning-line); border-radius: var(--radius-lg); }
+.setting-proposal-invalid { margin: var(--space-3) 0; color: var(--muted); }
 .past-prompts h3 { margin: var(--space-5) 0 var(--space-2); font-size: var(--font-size-base); }
 .past-prompts article { padding: var(--space-3) 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .past-prompts article p { margin: 0; }
@@ -848,6 +864,7 @@ body:has(.opening-workspace), body:has(#root:empty) { background: var(--brand-ni
 .session-activities > h2 { color: var(--muted); font-size: var(--font-size-xs); font-weight: 500; }
 .turn-actions { display: flex; align-items: center; gap: var(--space-0); margin-top: var(--space-1); opacity: 0; transition: opacity var(--duration-fast) var(--ease-standard); }
 .response-turn:hover > .turn-actions, .response-turn:focus-within > .turn-actions { opacity: 1; }
+.turn-decision { margin: var(--space-2) 0 0; }
 .turn-actions > button { width: 28px; height: 28px; color: var(--muted); }
 .turn-actions > button svg { width: 16px; height: 16px; }
 .turn-info { margin: var(--space-3) 0 var(--space-4); max-width: 560px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--subtle); color: var(--text); padding: var(--space-3) var(--space-3-5); }
@@ -1490,6 +1507,15 @@ summary:hover { color: var(--text); }
 .settings-group-title { font-size: var(--font-size-2xl); font-weight: var(--font-weight-semibold); letter-spacing: -.3px; margin: 0; }
 .settings-section { max-width: 850px; padding: var(--space-6) 0; scroll-margin-top: var(--space-2); }
 .settings-section + .settings-section { border-top: 1px solid var(--line); }
+/* A setting reached by a settings link (D94): an underline and outline that stay still, plus one fade only when motion is welcome. */
+[data-setting-highlight] { scroll-margin-block: var(--space-8); border-radius: var(--radius-sm); background: var(--selected); outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset);
+  text-decoration: underline; text-decoration-color: var(--focus-ring-color); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+@media (prefers-reduced-motion: no-preference) { [data-setting-highlight] { animation: setting-highlight-in 600ms ease-out 1; } }
+@keyframes setting-highlight-in { from { background: var(--accent); } to { background: var(--selected); } }
+.experiment-list { display: grid; gap: var(--space-4); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.experiment-row .check-setting, .experiment-row .fine-print { margin: 0; }
+.experiment-row .fine-print { padding-left: var(--space-6); color: var(--muted); }
+.experiment-empty { color: var(--muted); font-size: var(--font-size-sm); line-height: 1.85; }
 .settings-section > .settings-fields > :first-child, .settings-section > .settings-fields > :first-child > :first-child { margin-top: 0; }
 /* Section titles, including those rendered by nested panels, sit one step below the page title. */
 .settings-content .settings-section h2 { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); letter-spacing: 0; }
@@ -1592,6 +1618,9 @@ summary:hover { color: var(--text); }
 .kupo-class-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin: 0; padding: var(--space-1-5) 0; }
 .kupo-class-row > span { display: flex; flex-direction: column; min-width: 0; }
 .kupo-class-row select { max-width: 200px; }
+.kupo-decision-reasons { max-width: 850px; margin: var(--space-2) 0; padding: 0; list-style: none; }
+.kupo-decision-reasons li { display: flex; flex-direction: column; padding: var(--space-1-5) 0; }
+.kupo-decision-reasons small { color: var(--muted); font-size: var(--font-size-sm); }
 .kupo-lab-list { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
 .kupo-lab-list .check-setting { margin: 0; }
 /* Grouped model lists (D59): provider, then AI lab, collapsed by default. */
@@ -2357,6 +2386,8 @@ summary:hover { color: var(--text); }
 .update-ready { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin: var(--space-2) var(--space-3); padding: var(--space-2-5) var(--space-3-5); border: 1px solid var(--accent); border-radius: var(--radius-md); background: var(--selected); }
 .update-ready p { margin: 0; font-size: var(--font-size-sm); }
 .update-ready .button-row { margin: 0; }
+.update-manual { flex-direction: column; align-items: flex-start; }
+.update-command { max-width: 100%; margin: 0; overflow-x: auto; white-space: pre; user-select: all; }
 /* D104: the logo's About popover and the plan usage circle in the sidebar footer. */
 .wordmark-button { border: 0; background: transparent; color: inherit; padding: 0 var(--space-1); border-radius: var(--radius-md); text-align: start; cursor: pointer; }
 .wordmark-button:hover { background: var(--hover); }

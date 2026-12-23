@@ -1,5 +1,6 @@
 import type { ArtifactExport, BrowserState, Connection, Proposal, SkillSource } from "@moguri-dev/sdk";
 import type { CliInstallationRequest, CliInstallationStatus } from "./cli-installation.ts";
+import type { LinuxPackage } from "./host-platform.ts";
 import type { StartupContext } from "./startup-cache.ts";
 import type { RendererTrayAction } from "./tray-menu.ts";
 
@@ -31,6 +32,10 @@ export interface DesktopBridge {
   readonly homeDirectory: string;
   /** False in hidden generated test windows unless they opt in; Getting started then opens only from Settings. */
   readonly automaticOnboarding: boolean;
+  /** The operating system the app runs on, as Node names it: "darwin", "linux", "win32". */
+  readonly platform: string;
+  /** How a packaged Linux app was installed; null on macOS, Windows and in a source checkout. */
+  readonly linuxPackage: LinuxPackage | null;
   loadNotificationSound(profileId: string, path: string): Promise<{ name: string; audio: string }>;
   openExternal(url: string): Promise<void>;
   /** Build stamps of this app and its bundled TUI (version and full commit), and the runtime versions. */
@@ -38,7 +43,7 @@ export interface DesktopBridge {
     runtimes: { electron: string; chrome: string; node: string; platform: string } }>;
   projectLocation(profileId: string, projectId: string, expectedPath: string, action: "show-folder" | "open-remote"): Promise<{ opened: boolean; location: string }>;
   sessionLocation(profileId: string, sessionId: string, action: "show-folder" | "open-remote"): Promise<{ opened: boolean; location: string }>;
-  /** Shows one file the service currently lists in the project's artifact library in Finder. Never opens or runs it. */
+  /** Shows one file the service currently lists in the project's artifact library in the file manager. Never opens or runs it. */
   revealArtifact(profileId: string, projectId: string | null, path: string): Promise<{ revealed: boolean; path: string }>;
   /** Moves listed artifact files to the Trash. Each result reports its own outcome; a failure never stops the report. */
   trashArtifacts(profileId: string, projectId: string | null, paths: string[]): Promise<{ path: string; trashed: boolean; error?: string }[]>;

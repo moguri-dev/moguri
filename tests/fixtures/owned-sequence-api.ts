@@ -6,6 +6,7 @@ import { projectEvents, type CommandResult } from "@moguri-dev/sdk";
 import { waitFor, type GeneratedProviderOptions } from "../fixture.ts";
 import { candidateApiFixture } from "./candidate-api.ts";
 import { sdkPath } from "./sdk-paths.ts";
+import { ciTime } from "./time-scale.ts";
 
 export const ownedRoleMarker = "GENERATED_OWNED_ROLE_RESULT_NOT_ACCEPTANCE";
 export async function ownedSequenceFixture(options: Parameters<typeof candidateApiFixture>[0] = {}) {
@@ -20,7 +21,7 @@ export async function ownedSequenceFixture(options: Parameters<typeof candidateA
       roles: ["draft", "critic", "revision"].map((role) => ({
         role: role === "draft" ? "draft" : role === "critic" ? "critic" : "revision", modelId: f.modelId,
         instruction: `Return generated ${role} data. This fixture does not establish independent family or quality.`, outputBound: 64,
-      })), timeoutMs: 20_000 };
+      })), timeoutMs: ciTime(20_000) };
     const finish = (commandId: string, commandDigest: string): WorkspaceFinish => Object.assign((events: Parameters<WorkspaceFinish>[0], result: CommandResult = {}) => {
       control.store.commit(events, { id: commandId, digest: commandDigest, result }, undefined, (primary) => {
         const next = { ...control.snapshot(), ...projectEvents([...control.events(0), ...primary], control.profileId) };

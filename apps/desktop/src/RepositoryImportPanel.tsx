@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { useEffect, useRef, useState } from "react";
 import { successfulImportItem, type MoguriSdk, type RepositoryImportPreview, type Snapshot } from "@moguri-dev/sdk";
 import { SettingsInput, SettingsTextarea } from "./SettingsFields.tsx";
@@ -34,7 +35,7 @@ export function RepositoryImportPanel({ sdk, snapshot, onDirty, configureProject
   };
   return <section aria-label="Repository management" aria-busy={busy}>
     <h2>Repositories</h2>
-    <p className="fine-print">Add projects from a folder on this Mac, or clone them from their URLs.</p>
+    <p className="fine-print">Add projects from a folder on {host.thisComputer}, or clone them from their URLs.</p>
     <WorkspaceFolderPanel sdk={sdk} snapshot={snapshot} onDirty={setFolderDirty} />
     <h3>Clone from URLs</h3>
     <p className="fine-print">Clone a list of repositories into a folder you choose, after previewing each URL and destination.</p>

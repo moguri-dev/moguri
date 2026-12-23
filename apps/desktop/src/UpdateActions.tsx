@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import type { MoguriSdk, UpdateInstallReview, UpdateProgress, UpdateStatus } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
+import { hostIs } from "./host.ts";
+import { ManualUpdateDetails } from "./ManualUpdate.tsx";
 import { SettingsHelp } from "./SettingsFields.tsx";
 
+const RELEASES_URL = "https://github.com/moguri-dev/moguri/releases";
 const POLL_MS = 1500;
 const ACTIVE = ["checking", "downloading", "cancelling", "installing"];
 
@@ -19,7 +22,7 @@ export function updateSummary(status: UpdateStatus | null): string {
     case "ready": return `Moguri ${version} is downloaded and verified.`;
     case "installing": return `Installing Moguri ${version}…`;
     case "installed": return `Moguri ${version ?? status.currentVersion} is installed.`;
-    case "completed": return version && version !== status.currentVersion ? `Moguri ${version} is installed.` : `Moguri ${status.currentVersion} is up to date.`;
+    case "completed": return operation.available && status.manual ? `Moguri ${operation.available} is available.` : operation.installation && version && version !== status.currentVersion ? `Moguri ${version} is installed.` : `Moguri ${status.currentVersion} is up to date.`;
     case "cancelled": return "The update was cancelled.";
     default: return operation.diagnostic ?? "The update didn't finish. Check again.";
   }
@@ -60,8 +63,14 @@ export function UpdateActions({ sdk, disabled, prepareMaintenance, onBusy }: {
     finally { setBusy(false); }
   };
   const ready = operation?.status === "ready";
+  if (hostIs === "windows" && status && !status.enabled) return <div className="update-actions">
+    <p role="status">Moguri {status.currentVersion}.</p>
+    <p className="fine-print">Moguri can't check for or install updates on Windows yet. To update, download the newest installer from the releases page and run it. It replaces this version and keeps your data.</p>
+    <div className="button-row"><button type="button" onClick={() => void run(() => window.moguri.openExternal(RELEASES_URL))}>Open the releases page</button></div>
+    {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
+  </div>;
   return <div className="update-actions" data-update-status={operation?.status}>
-    <p role="status">{updateSummary(status)}{operation?.diagnostic && !["failed", "partial"].includes(operation.status) ? ` ${operation.diagnostic}` : ""}</p>
+    <p role="status">{updateSummary(status)}{operation?.diagnostic && !operation.available && !["failed", "partial"].includes(operation.status) ? ` ${operation.diagnostic}` : ""}</p>
     {status?.progress && owned && <div className="update-progress">
       <progress max={100} value={status.progress.totalBytes > 0 ? status.progress.percent : undefined} aria-label="Update progress" aria-valuetext={updateProgressText(status.progress)} />
       <span aria-hidden="true">{updateProgressText(status.progress)}</span></div>}
@@ -74,8 +83,8 @@ export function UpdateActions({ sdk, disabled, prepareMaintenance, onBusy }: {
         onClick={() => void run(async () => { setReview((await sdk.application.updates.installPreview(operation.id)).review); })}>Install update</button>}
     </div>
     {status && !status.enabled && <p className="fine-print">Update checks are off for this build.</p>}
-    {ready && status?.manager === "homebrew" && <p className="fine-print">Homebrew manages this installation. Run <code>brew upgrade --cask moguri</code> to install the update.</p>}
-    {ready && !status?.installable && !status?.manager && <SettingsHelp label="About source-runtime update limits" target={<p className="fine-print">Installing updates requires Moguri's packaged app.</p>}>This development build can check for and download updates, but it can't install them.</SettingsHelp>}
+    {status?.manual && !owned && <ManualUpdateDetails manual={status.manual} />}
+    {ready && !status?.installable && !status?.manual && <SettingsHelp label="About source-runtime update limits" target={<p className="fine-print">Installing updates requires Moguri's packaged app.</p>}>This development build can check for and download updates, but it can't install them.</SettingsHelp>}
     {review && <section aria-label="Update ready to install">
       <dl className="facts"><dt>New version</dt><dd>{review.version}</dd><dt>Install location</dt><dd className="path">{review.destination}</dd>
         <dt>Backup of current app</dt><dd className="path">{review.backup}</dd><dt>Current app SHA-512</dt><dd className="path">{review.oldBundleSha512}</dd><dt>New app SHA-512</dt><dd className="path">{review.bundleSha512}</dd></dl>

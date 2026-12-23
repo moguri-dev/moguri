@@ -113,7 +113,7 @@ export function ImageMarkup({ name, source, save, done, leave }: {
   }}>
     <div ref={stage} className="image-markup-stage">
       <img src={source} alt={name} draggable={false} onLoad={(event) => setImage({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} />
-      <canvas ref={overlay} tabIndex={0} role="application" aria-label={`Draw on ${name}`} aria-describedby={hint} onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onKeyDown={keys}
+      <canvas ref={overlay} tabIndex={0} role="application" aria-label={`Draw on ${name}`} aria-describedby={hint} aria-busy={!image || undefined} onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onKeyDown={keys}
         onBlur={() => { if (typing.current) finish(); cursor.current = null; repaint(); }} />
     </div>
     <p id={hint} className="sr-only">Drag to draw. With the keyboard, move with the arrow keys, press Space to start and Space again to finish the mark. Shift moves further.</p>

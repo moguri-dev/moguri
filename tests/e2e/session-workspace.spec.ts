@@ -7,10 +7,12 @@ import { DraftEditor, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { generatedRepository } from "../fixtures/git.ts";
 import { finishIdleSchedule, openModelChoices, openProjectMenu, openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { posixShell } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 const artifacts = resolve(".moguri/artifacts");
-test.skip(process.platform !== "darwin", "The desktop release is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const launch = (stateDir: string) => electron.launch({
   executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
   env: { ...process.env, MOGURI_STATE_DIR: stateDir, MOGURI_TEST_WINDOW: "hidden" },
@@ -135,7 +137,7 @@ test("main and side chats have independent queued prompt visibility in a compact
     await expect(side.getByRole("textbox", { name: "Edit queued message", exact: true })).toHaveValue("Generated preserved side queue edit");
     expect(fixture.session().queue[0]?.text).toBe("Generated main queue visibility prompt");
     expect(sdk.getState().snapshot?.sessions.find((session) => session.id === sideSession.id)?.queue[0]?.text).toBe("Generated side queue visibility prompt");
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1000, 760));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 760));
     for (const queue of [main, side]) {
       expect(await queue.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(false);
     }
@@ -178,7 +180,7 @@ test("a queued prompt's edit attaches project context, Cancel discards it and Sa
 });
 
 test("held prompts, shared slash actions, nested sessions, real Ghostty and project settings work end to end", async () => {
-  const fixture = await setupFixture({ platform: { terminal: { executable: "/bin/sh", args: ["-c", "printf '\\033[32mGENERATED_GHOSTTY_READY\\033[0m\\n'; exec cat"] } } });
+  const fixture = await setupFixture({ platform: { terminal: { executable: posixShell, args: ["-c", "printf '\\033[32mGENERATED_GHOSTTY_READY\\033[0m\\n'; exec cat"] } } });
   await generatedRepository(fixture.project);
   await writeFile(join(fixture.project, "fixture.txt"), "Generated local diff.\n");
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
@@ -284,7 +286,7 @@ test("held prompts, shared slash actions, nested sessions, real Ghostty and proj
     await page.keyboard.type("GENERATED_GHOSTTY_INPUT"); await page.keyboard.press("Enter");
     const terminal = fixture.service.controller.snapshot().terminals.find((terminal) => terminal.sessionId === child.id)!;
     await expect.poll(async () => (await sdk.terminal.read(terminal.id)).data).toContain("GENERATED_GHOSTTY_INPUT");
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1000, 760));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 760));
     await page.screenshot({ path: join(artifacts, "desktop-ghostty-compact.png") });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     await page.getByRole("button", { name: "Close terminal", exact: true }).click();

@@ -7,13 +7,15 @@ import { generatedSandboxDistribution } from "../fixtures/sandbox-distribution.t
 import { assertOperationLatency } from "../fixtures/latency-budgets.ts";
 import { setupFixture } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON, macOnly, MAC_ONLY_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (state: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: process.env.MOGURI_TEST_APP ? [] : ["."], env: { ...process.env, MOGURI_STATE_DIR: state, MOGURI_TEST_WINDOW: "hidden" } });
-test.skip(process.platform !== "darwin", "Env setup uses generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 for (const projectFree of [false, true]) test(`first Sandbox selection sets up ${projectFree ? "a project-free chat" : "a project"} without configuration or premature readiness`, async () => {
+  test.skip(macOnly, MAC_ONLY_REASON.sandbox);
   const generated = await generatedSandboxDistribution(), release = Promise.withResolvers<void>();
   let installed = false, installs = 0, imports = 0, probes = 0;
   const f = await setupFixture({ platform: { sandbox: { distribution: generated.directory, setup: { automatic: false,
@@ -77,6 +79,7 @@ for (const projectFree of [false, true]) test(`first Sandbox selection sets up $
 });
 
 test("first-use cancellation waits for its original import, preserves the draft and never replays setup", async () => {
+  test.skip(macOnly, MAC_ONLY_REASON.sandbox);
   const generated = await generatedSandboxDistribution(), release = Promise.withResolvers<void>();
   let imports = 0, probes = 0;
   const f = await setupFixture({ platform: { sandbox: { distribution: generated.directory, setup: { automatic: false,
@@ -118,6 +121,7 @@ test("first-use cancellation waits for its original import, preserves the draft 
 });
 
 test("completed setup cannot select Env through a stale original session revision", async () => {
+  test.skip(macOnly, MAC_ONLY_REASON.sandbox);
   const generated = await generatedSandboxDistribution(), release = Promise.withResolvers<void>();
   let imports = 0;
   const f = await setupFixture({ platform: { sandbox: { distribution: generated.directory, setup: { automatic: false,

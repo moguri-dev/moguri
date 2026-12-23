@@ -6,9 +6,10 @@ import { isRecord, MoguriError, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { profileFixture } from "../fixtures/profiles.ts";
 import { focusByKeyboard, openSettingsSection, waitForWorkspace } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Settings and Dashboard use generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const launch = (stateDir: string, profileId = "default") => electron.launch({
   executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
   env: { ...process.env, MOGURI_STATE_DIR: stateDir, MOGURI_PROFILE_ID: profileId, MOGURI_TEST_WINDOW: "hidden" },
@@ -293,6 +294,8 @@ test("Dashboard active sessions follow actual waiting/running/stopping events an
     await page.getByRole("navigation", { name: "Projects and sessions", exact: true }).getByRole("button", { name: fixture.session().title, exact: true }).click();
     await expect(page.getByLabel("Prompt", { exact: true })).toHaveValue("Generated preserved dashboard draft.");
     await page.getByRole("navigation", { name: "Profile resources", exact: true }).getByRole("button", { name: "Dashboard", exact: true }).click();
+    // Without loaded data the page has nothing from before the disconnect to keep showing.
+    await expect(page.getByRole("region", { name: "My work dashboard", exact: true })).toContainText("Updated ");
     await fixture.service.close();
     await expect(active).toContainText("Not connected. Showing the last known activity.");
     await expect(page.getByRole("region", { name: "My work dashboard", exact: true })).toContainText(/Not connected\. Showing data from/); await expect(inProgress).toHaveText("1");

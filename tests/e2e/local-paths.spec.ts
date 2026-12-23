@@ -8,9 +8,11 @@ import { setupFixture } from "../fixture.ts";
 import { generatedGguf, sha256, transcribeStreamingGguf, transcribeWhisperGguf } from "../fixtures/voice-models.ts";
 import { openSettingsSection } from "./navigation.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { generatedProgram } from "../fixtures/generated-program.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Local path fields use generated files in hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 async function write(path: string, bytes: Buffer) { await mkdir(dirname(path), { recursive: true }); await writeFile(path, bytes); return path; }
 
 test("speech models can be found on request, typed or chosen, and every local path field accepts a typed path or a picker", async () => {
@@ -24,8 +26,7 @@ test("speech models can be found on request, typed or chosen, and every local pa
     transcribeHost: [process.execPath, resolve("tests/fixtures/fake-transcribe-host.mjs")], home } } });
   const sdk = await new MoguriSdk(fixture.service.connection).ready(), sound = join(fixture.directory, "Generated typed alert.wav");
   await writeFile(sound, defaultNotificationWav("completed"), { mode: 0o600 });
-  const executable = join(fixture.directory, "generated-claude");
-  await writeFile(executable, "#!/bin/sh\nexit 0\n", { mode: 0o700 });
+  const executable = generatedProgram(join(fixture.directory, "generated-claude"), resolve("tests/fixtures/fake-speech.mjs"));
   const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
     env: { ...process.env, MOGURI_STATE_DIR: join(fixture.directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
   try {

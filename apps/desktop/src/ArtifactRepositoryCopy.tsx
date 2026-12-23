@@ -1,5 +1,6 @@
 import { SettingsHelp, SettingsInput } from "./SettingsFields.tsx";
 import { useEffect, useRef, useState } from "react";
+import { joinHostPath } from "./local-path.ts";
 import type { ArtifactMaterialization, ArtifactMaterializationPreview, MoguriSdk, Snapshot } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 
@@ -50,7 +51,7 @@ export function ArtifactRepositoryCopy({ sdk, snapshot, projectId, expectedSetDi
     <label className="check-setting"><SettingsInput type="checkbox" checked={commit} disabled={busy} onChange={(event) => setCommit(event.target.checked)} />Also commit to a new local branch</label>
     {commit && <label className="setting-field">New local branch<SettingsInput aria-label="Artifact commit branch" value={branch} maxLength={200} disabled={busy} onChange={(event) => setBranch(event.target.value)} placeholder="docs/moguri-artifacts" /></label>}
     <SettingsHelp label="More about this setting" target={<button type="button" disabled={busy || !project || commit && !branch.trim()} onClick={() => void run(review)} aria-label="Review repository copy">Review</button>} descriptionFirst>Writes every project document and revision, archived ones too, to a new JSON file under artifacts/. Check it for sensitive content before committing; nothing is overwritten or pushed.</SettingsHelp>
-    {preview && <><p className="fine-print">{preview.count} document{preview.count === 1 ? "" : "s"} / {preview.bytes.toLocaleString()} bytes, written to:</p><pre aria-label="Reviewed artifact destination">{`${preview.root}/${preview.path}`}</pre>
+    {preview && <><p className="fine-print">{preview.count} document{preview.count === 1 ? "" : "s"} / {preview.bytes.toLocaleString()} bytes, written to:</p><pre aria-label="Reviewed artifact destination">{joinHostPath(preview.root, preview.path)}</pre>
       {preview.commit && <p className="fine-print">Commits to new branch {preview.commit.branch} from {preview.commit.base}. Your current branch and index don't change.</p>}
       <button className="primary" type="button" disabled={busy || Boolean(saved)} onClick={() => void run(write)} aria-label={commit ? "Write and commit reviewed copy" : "Write reviewed repository copy"}>{commit ? "Write and commit" : "Write"}</button></>}
     {busy && jobId && <><p className="fine-print" role="status">{job?.progress ?? "Copying..."}</p><button type="button" onClick={() => void sdk.jobs.cancel(jobId).catch((error: unknown) => setError(error instanceof Error ? error.message : "Stop wasn't confirmed."))}>Stop repository copy</button></>}

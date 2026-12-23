@@ -4,9 +4,10 @@ import { join } from "node:path";
 import { mkdir } from "node:fs/promises";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { reviewNativeTools, setupFixture, waitFor } from "../fixture.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native attention-row layout qualification is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 async function compact(link: Locator, label: string) {
   const dot = await link.locator(".session-status-dot").boundingBox();

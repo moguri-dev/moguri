@@ -7,9 +7,10 @@ import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { initializeGeneratedRepository } from "../fixtures/git-project.ts";
 import { generatedRepositoryMetadata } from "../fixtures/repository-info.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native telemetry UI is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("desktop UTC windows, captured prices, stream observations and retained call/turn views share the authoritative ledger", async () => {
   const fixture = await setupFixture({ maxOutputTokens: 128, stream: { chunks: ["Generated ", "desktop ", "timing."], delayMs: 25 },

@@ -5,9 +5,10 @@ import { join, resolve } from "node:path";
 import { routedFixture } from "../fixtures/single-routing.ts";
 import { defaultSingleKupoSettings } from "@moguri-dev/sdk";
 import { expandModelGroups, openModelChoices } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "The native desktop worker is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("desktop explicitly approves Single policy, labels its real roles and blocks unqualified controls", async () => {
   const fixture = await routedFixture({ configured: false });
   await fixture.sdk.routing.configure(defaultSingleKupoSettings(), fixture.sdk.settings.get()!.revision);
@@ -67,7 +68,7 @@ test("desktop explicitly approves Single policy, labels its real roles and block
     await expect(page.locator(".call-record")).toHaveCount(2);
     await expect(page.locator(".call-record").first()).toContainText("router");
     await expect(page.locator(".call-record").last()).toContainText("solver");
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(840, 620));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(840, 620));
     await expect(page.locator(".message.notice.info")).toContainText("Kupo single plan: Generated routed solver.");
     const latest = page.getByRole("log", { name: "Session transcript", exact: true }).getByRole("article", { name: "Command /insights", exact: true });
     await expect.poll(() => latest.evaluate((element) => {

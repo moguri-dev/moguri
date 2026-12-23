@@ -7,8 +7,9 @@ import { DraftEditor, MoguriSdk, artifactFileKind, scriptEntries, detectToolSugg
 import { artifactLibrary } from "@moguri-dev/sdk/testing";
 import { ToolSuggestionAutomation } from "@moguri-dev/sdk/testing";
 import { setupFixture, waitFor } from "./fixture.ts";
+import { localSessions } from "./fixtures/desktop-host.ts";
 
-const mac = { skip: process.platform !== "darwin", timeout: 30_000 };
+const local = { ...localSessions, timeout: 30_000 };
 const prompt = (sessionId: string, text: string) => ({ sessionId, messageId: `${sessionId}-message`, text });
 
 test("repeated conversions need two chats and other repeated tasks need three; installed scripts are flagged", () => {
@@ -98,7 +99,7 @@ async function send(sdk: MoguriSdk, session: Session, text: string) {
   const editor = new DraftEditor(sdk, session.id, session.draft);
   try { editor.edit(text); await editor.send("queue"); } finally { editor.dispose(); }
 }
-test("repeated requests reach the shared preview and the Inbox once, and settings persist the automation", mac, async () => {
+test("repeated requests reach the shared preview and the Inbox once, and settings persist the automation", local, async () => {
   const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();
   try {
     for (let index = 0; index < 2; index++) {
@@ -123,7 +124,7 @@ test("repeated requests reach the shared preview and the Inbox once, and setting
   } finally { sdk.disconnect(); await fixture.close(); }
 });
 
-test("installing a source skill is digest-bound, disabled and scoped to a project or every project", mac, async () => {
+test("installing a source skill is digest-bound, disabled and scoped to a project or every project", local, async () => {
   const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();
   try {
     const root = join(fixture.directory, "generated-marketplace"), folder = join(root, "generated-install");
@@ -144,7 +145,7 @@ test("installing a source skill is digest-bound, disabled and scoped to a projec
   } finally { sdk.disconnect(); await fixture.close(); }
 });
 
-test("Tools scripts can apply to every chat; a project's own script of the same name shadows it, and hooks or memory still need a project", mac, async () => {
+test("Tools scripts can apply to every chat; a project's own script of the same name shadows it, and hooks or memory still need a project", local, async () => {
   const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();
   try {
     const projectId = fixture.session().projectId!;

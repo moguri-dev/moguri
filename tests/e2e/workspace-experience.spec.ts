@@ -5,9 +5,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { setupFixture } from "../fixture.ts";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { focusByKeyboard, waitForWorkspace, openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "The desktop experience is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("compact navigation and the four graphic dashboard pages", async () => {
   const fixture = await setupFixture();

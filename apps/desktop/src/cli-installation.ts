@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { constants, type Stats } from "node:fs";
 import { access, link, lstat, mkdir, open, readFile, realpath, stat, unlink } from "node:fs/promises";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
+import type { LinuxPackage } from "./host-platform.ts";
 
 export interface CliInstallationStatus {
   path: string;
@@ -9,7 +10,20 @@ export interface CliInstallationStatus {
   state: "absent" | "installed" | "stale" | "conflict";
   detail: string;
   digest: string | null;
+  /** Linux: whether the command's folder is on the PATH the app was started with. Windows: whether it is on the user's PATH. */
+  onPath?: boolean;
 }
+/** What Settings / General / Command line needs from a host. */
+export interface CliInstaller {
+  readonly path: string;
+  status(): Promise<CliInstallationStatus>;
+  install(): Promise<CliInstallationStatus>;
+  /** Changes nothing unless `expectedDigest` is the one the reviewed status carried. */
+  remove(expectedDigest: string): Promise<CliInstallationStatus>;
+}
+
+/** Where the app's files live and how the command reaches a shell. `path` and `systemCommand` are injectable for tests. */
+export type CliHost = { kind: "mac" } | { kind: "linux"; package: LinuxPackage; path?: string; systemCommand?: string };
 
 export type CliInstallationRequest = { action: "status" | "install" } | { action: "remove"; expectedDigest: string };
 
@@ -49,25 +63,38 @@ function installedCliLauncher(appRoot: string): string {
 
 interface InstalledCommand { metadata: Stats; appRoot: string | null; digest: string | null }
 
-export class CliInstallation {
+export class CliInstallation implements CliInstaller {
   readonly path: string;
   private readonly appRoot: string | null;
+  private readonly host: CliHost;
 
-  constructor(appRoot: string | null, home: string) {
+  constructor(appRoot: string | null, home: string, host: CliHost = { kind: "mac" }) {
     if (!isAbsolute(home) || appRoot !== null && !isAbsolute(appRoot)) throw new Error("Command installation requires explicit absolute application and home paths.");
-    this.appRoot = appRoot;
+    this.appRoot = appRoot; this.host = host;
     this.path = join(home, ".local", "bin", "moguri");
   }
 
-  private async bundle(): Promise<{ root: string | null; reason: string | null }> {
-    if (!this.appRoot) return { root: null, reason: "Install the command from a packaged macOS Moguri app, not an unpackaged development client." };
+  /** The path of a command the system package already put on PATH for this exact app, or null. */
+  private async packaged(root: string): Promise<string | null> {
+    if (this.host.kind !== "linux") return null;
+    const command = this.host.systemCommand ?? "/usr/bin/moguri";
+    try { return await realpath(command) === join(root, "dist", "moguri") ? command : null; }
+    catch (error) { if (["ENOENT", "ENOTDIR", "EACCES", "ELOOP"].some((code) => hasCode(error, code))) return null; throw error; }
+  }
+
+  private async bundle(): Promise<{ root: string | null; reason: string | null; packaged?: string }> {
+    const host = this.host;
+    if (!this.appRoot) return { root: null, reason: `Install the command from a packaged ${host.kind === "mac" ? "macOS " : ""}Moguri app, not an unpackaged development client.` };
+    if (host.kind === "linux" && host.package === "appimage") return { root: null, reason: "An AppImage runs from a temporary mount that goes away when Moguri closes, so a command pointing into it would stop working. Install the .deb package, which adds the moguri command by itself, or extract the AppImage with --appimage-extract and open the extracted copy." };
     try {
       const root = await realpath(this.appRoot);
-      if (!root.endsWith(".app/Contents/Resources/app")) return { root: null, reason: "The running app does not have the expected bundled resources layout." };
-      if (root.startsWith("/Volumes/") || root.includes("/AppTranslocation/")) return { root: null, reason: "Copy Moguri.app to Applications and open that copy before installing the command. Mounted installers and translocated apps are temporary." };
+      if (!root.endsWith(host.kind === "mac" ? ".app/Contents/Resources/app" : "/resources/app")) return { root: null, reason: "The running app does not have the expected bundled resources layout." };
+      if (host.kind === "mac" && (root.startsWith("/Volumes/") || root.includes("/AppTranslocation/"))) return { root: null, reason: "Copy Moguri.app to Applications and open that copy before installing the command. Mounted installers and translocated apps are temporary." };
       await access(join(root, "node_modules", "node", "bin", "node"), constants.X_OK);
       if (!(await stat(join(root, "dist", "cli.mjs"))).isFile() ||
         await readFile(join(root, "dist", "moguri"), "utf8") !== bundledCliLauncher()) return { root: null, reason: "The app's bundled CLI or launcher is incomplete. Reinstall Moguri before installing the command." };
+      const packaged = await this.packaged(root);
+      if (packaged) return { root: null, reason: `This package already installed the moguri command at ${packaged}, so there is nothing to add.`, packaged };
       return { root, reason: null };
     } catch (error) {
       if (!["ENOENT", "ENOTDIR", "EACCES"].some((code) => hasCode(error, code))) throw error;
@@ -113,7 +140,10 @@ export class CliInstallation {
       else if (installed.appRoot === bundle.root && installed.metadata.mode & 0o100) { state = "installed"; detail = "The moguri command is installed for this app."; }
       else { state = "stale"; detail = "The managed command points to a different or missing app, or is not executable. Remove it, then install again from the current app."; }
     }
-    return { path: this.path, available: bundle.root !== null, state, detail: bundle.reason ? `${bundle.reason} ${detail}` : detail, digest: installed?.digest ?? null };
+    const onPath = this.host.kind === "linux" ? (this.host.path ?? process.env.PATH ?? "").split(delimiter).includes(dirname(this.path)) : undefined;
+    return { path: this.path, available: bundle.root !== null, state, digest: installed?.digest ?? null,
+      detail: bundle.packaged && !installed ? bundle.reason! : bundle.reason ? `${bundle.reason} ${detail}` : detail,
+      ...(onPath === undefined ? {} : { onPath }) };
   }
 
   async install(): Promise<CliInstallationStatus> {

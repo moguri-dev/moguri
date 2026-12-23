@@ -7,6 +7,7 @@ import { cloneRepositoryFixture } from "../fixtures/clone-repository.ts";
 import { githubServiceFixture } from "../github-workflows-fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
@@ -16,7 +17,7 @@ async function close(app: ElectronApplication) {
     window.webContents.removeAllListeners("will-prevent-unload"); window.webContents.on("will-prevent-unload", (event) => event.preventDefault());
   } }); await app.close();
 }
-test.skip(process.platform !== "darwin", "Repository Settings use generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("Settings reviews and imports an actual generated 38-URL bullet list, retains results on reload and never starts a model", async () => {
   test.setTimeout(ciTime(60_000));

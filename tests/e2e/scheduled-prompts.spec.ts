@@ -4,9 +4,10 @@ import { join } from "node:path";
 import { setupFixture } from "../fixture.ts";
 import { GeneratedIntakeClock } from "../fixtures/intake-clock.ts";
 import { MoguriSdk } from "@moguri-dev/sdk";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Hidden desktop execution is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("idle Hold reviews scheduling, renders a real unsent ghost and Send now preserves the new draft", async () => {
   const fixture = await setupFixture({ responseMode: "text", maxOutputTokens: 128 }); await fixture.configure();
   const app = await electron.launch({ executablePath: require("electron"), args: ["."],

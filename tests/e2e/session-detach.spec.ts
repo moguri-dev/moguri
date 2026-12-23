@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { compareSessions, isRecord, MoguriError, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { posixShell } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
@@ -12,7 +14,7 @@ const navigation = (page: Page) => page.getByRole("navigation", { name: "Project
 const link = (page: Page, name: string) => navigation(page).getByRole("button", { name, exact: true });
 const row = (page: Page, name: string) => navigation(page).locator(".session-row").filter({ has: page.getByRole("button", { name, exact: true }) });
 const review = (page: Page) => page.getByRole("dialog", { name: "Detach session", exact: true });
-test.skip(process.platform !== "darwin", "Native session dragging uses generated hidden macOS fixtures.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 for (const scope of ["Chats", "project"] as const) {
   test(`whole rows reorder ${scope} children and drag-out detachment requires review`, async () => {
@@ -125,7 +127,7 @@ test("choosing no parent uses the same cancellable detach review as dragging", a
 });
 
 test("global terminal navigation and scope selection are removed without opening a hidden chat", async () => {
-  const fixture = await setupFixture({ platform: { terminal: { executable: "/bin/sh", args: ["-c", "printf 'GENERATED_PRIVATE_READY\\n'; exec cat"] } } });
+  const fixture = await setupFixture({ platform: { terminal: { executable: posixShell, args: ["-c", "printf 'GENERATED_PRIVATE_READY\\n'; exec cat"] } } });
   const sdk = await new MoguriSdk(fixture.service.connection).ready(), app = await launch(fixture.directory);
   try {
     const page = await app.firstWindow();

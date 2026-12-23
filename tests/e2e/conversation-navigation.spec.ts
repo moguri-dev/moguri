@@ -4,11 +4,12 @@ import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { MoguriSdk, type EventInput } from "@moguri-dev/sdk";
 import { reviewNativeTools, setupFixture } from "../fixture.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: process.env.MOGURI_TEST_APP ? [] : ["."], env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
-test.skip(process.platform !== "darwin", "Conversation navigation uses generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("the turn sidebar navigates actual prompts and chosen question answers, never permission decisions, without changing a saved draft", async () => {
   const fixture = await setupFixture({ replyText: Array.from({ length: 60 }, (_, index) => `Generated response paragraph ${index + 1}.\n\n`).join("") });
@@ -153,7 +154,7 @@ test("main and read-only side-chat turn indexes remain independent and compact p
     await expect(previews).toHaveAttribute("aria-expanded", "false");
     await mainNavigation.getByRole("button", { name: "Show turn previews", exact: true }).click();
     expect(await main.evaluate((element) => element.scrollTop)).toBe(original);
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(840, 620));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(840, 620));
     await expect(mainNavigation.getByRole("button", { name: "Show turn previews", exact: true })).toHaveAttribute("aria-expanded", "false");
     await expect.poll(async () => (await sideTranscript.boundingBox())!.height).toBeGreaterThanOrEqual(60);
     await expect(sideTranscript).toBeInViewport({ ratio: 1 });

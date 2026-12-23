@@ -1,7 +1,8 @@
+import { host } from "./host.ts";
 import { Alert } from "./Alert.tsx";
 import { useEffect, useState } from "react";
-import { DEFAULT_STALE_WORKTREE_DAYS, DEFAULT_VIDEO_FPS, DEFAULT_VIDEO_MAX_FRAMES, REPOSITORY_WORKTREES, type UserSettings } from "@moguri-dev/sdk";
-import { localPath, PathField } from "./PathField.tsx";
+import { DEFAULT_STALE_WORKTREE_DAYS, DEFAULT_VIDEO_FPS, DEFAULT_VIDEO_MAX_FRAMES, isHostPath, REPOSITORY_WORKTREES, type UserSettings } from "@moguri-dev/sdk";
+import { joinHostPath, localPath, PathField } from "./PathField.tsx";
 import { SettingsCommitInput, SettingsHelp, SettingsInput } from "./SettingsFields.tsx";
 
 type Workspace = NonNullable<UserSettings["workspace"]>;
@@ -26,13 +27,13 @@ const compact = <T extends object>(value: T): T | undefined => {
 
 /** Settings / Sessions / Worktrees (SDK D99): where session worktrees live, when unused ones are removed, and the per-session temporary folder. */
 export function WorktreeSettings({ value, disabled, commit }: { value: Workspace | undefined; disabled: boolean; commit: (value: Workspace | undefined) => void }) {
-  const mode = value?.mode ?? "home", home = window.moguri?.homeDirectory ?? "", fallback = home ? `${home.replace(/\/$/, "")}/.moguri/worktrees` : "~/.moguri/worktrees";
+  const mode = value?.mode ?? "home", home = window.moguri?.homeDirectory ?? "", fallback = home ? joinHostPath(home, ".moguri/worktrees") : "~/.moguri/worktrees";
   const [folder, setFolder] = useState(value?.worktreesFolder ?? ""), [error, setError] = useState("");
   useEffect(() => { setFolder(value?.worktreesFolder ?? ""); }, [value?.worktreesFolder]);
   const change = (patch: Partial<Workspace>) => { setError(""); commit(compact({ ...value, ...patch })); };
   const saveFolder = (text: string) => {
     const path = localPath(text.trim());
-    if (path && !path.startsWith("/")) { setError("Enter an absolute folder, or one starting with ~/."); return; }
+    if (path && !isHostPath(path)) { setError("Enter an absolute folder, or one starting with ~/."); return; }
     change({ worktreesFolder: path || undefined });
   };
   const days = value?.staleWorktreeDays ?? DEFAULT_STALE_WORKTREE_DAYS;
@@ -45,7 +46,7 @@ export function WorktreeSettings({ value, disabled, commit }: { value: Workspace
     {mode === "home" && <PathField label="Worktrees folder" ariaLabel="Worktrees folder" kind="folder" title="Choose the worktrees folder" value={folder} placeholder={fallback}
       disabled={disabled} onChange={setFolder} onChosen={saveFolder}>
       <button type="button" disabled={disabled || folder === (value?.worktreesFolder ?? "")} onClick={() => saveFolder(folder)}>Save folder</button></PathField>}
-    {mode === "home" && <p className="fine-print">Worktrees go to {value?.worktreesFolder ?? fallback}/&lt;repository&gt;/wt-&lt;topic&gt;. Leave empty for the default.</p>}
+    {mode === "home" && <p className="fine-print">Worktrees go to {joinHostPath(value?.worktreesFolder ?? fallback, "<repository>/wt-<topic>")}. Leave empty for the default.</p>}
     {mode !== "direct" && <label className="setting-field">Remove unused worktrees after (days)
       <SettingsCommitInput type="number" min={0} max={3650} step={1} aria-label="Remove unused worktrees after this many days" defaultValue={days} key={days} disabled={disabled}
         onCommit={(text) => { const parsed = bounded(text, 0, 3650); if (parsed === null) setError("Enter a whole number of days from 0 to 3650."); else change({ staleWorktreeDays: parsed === DEFAULT_STALE_WORKTREE_DAYS ? undefined : parsed }); }} /></label>}
@@ -65,7 +66,7 @@ export function VideoSettings({ value, disabled, commit }: { value: Video | unde
   const fps = value?.fps ?? DEFAULT_VIDEO_FPS, maxFrames = value?.maxFrames ?? DEFAULT_VIDEO_MAX_FRAMES;
   return <>
     <SettingsHelp label="More about this setting" target={<h2>Video attachments</h2>}>An attached video reaches every model as sampled frames, laid out on contact sheets,
-      plus a transcript of its audio. Needs ffmpeg on this Mac.</SettingsHelp>
+      plus a transcript of its audio. Needs ffmpeg on {host.thisComputer}.</SettingsHelp>
     <label className="setting-field">Frames sampled per second
       <SettingsCommitInput type="number" min={0.1} max={30} step={0.1} aria-label="Frames sampled per second of video" defaultValue={fps} key={`fps-${fps}`} disabled={disabled}
         onCommit={(text) => { const parsed = bounded(text, 0.1, 30, false); if (parsed === null) setError("Enter a rate from 0.1 to 30 frames per second."); else change({ fps: parsed === DEFAULT_VIDEO_FPS ? undefined : parsed }); }} /></label>
@@ -75,7 +76,7 @@ export function VideoSettings({ value, disabled, commit }: { value: Video | unde
     <p className="fine-print">A longer video is sampled more sparsely so it never exceeds this many frames.</p>
     <label className="check-setting"><SettingsInput type="checkbox" checked={value?.transcribeAudio !== false} disabled={disabled}
       onChange={(event) => change({ transcribeAudio: event.target.checked ? undefined : false })} />Transcribe the video's audio</label>
-    <p className="fine-print">Uses the voice dictation model on this Mac. The audio is never sent to the chat model.</p>
+    <p className="fine-print">Uses the voice dictation model on {host.thisComputer}. The audio is never sent to the chat model.</p>
     {error && <Alert as="p" role="alert" className="inline-error">{error}</Alert>}
   </>;
 }

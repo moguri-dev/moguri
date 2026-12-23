@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { envLabel, agentHarnessProduct, approvalProject, commandFamily, type MoguriSdk, type RememberApproval, type Session } from "@moguri-dev/sdk";
+import { envLabel, agentHarnessProduct, approvalProject, commandFamily, isRepositoryCreationCall, type MoguriSdk, type RememberApproval, type Session } from "@moguri-dev/sdk";
 
 export function ApprovalActions({ sdk, session, busy, run }: {
   sdk: MoguriSdk; session: Session; busy: boolean; run: (action: () => Promise<unknown>) => Promise<void>;
@@ -8,6 +8,12 @@ export function ApprovalActions({ sdk, session, busy, run }: {
   const [match, setMatch] = useState<RememberApproval["match"]>("exact");
   const approval = session.pendingApproval;
   if (!approval) return null;
+  if (isRepositoryCreationCall(approval.call)) return <div className="approval-footer">
+    <p className="fine-print">Moguri asks every time before it creates a repository. This approval can't be remembered, and no autonomy level skips it.</p>
+    <div className="approval-actions"><button disabled={busy} onClick={() => void run(() => sdk.approvals.respond(session.id, approval.id, false))}>Deny</button>
+      <button className="primary" disabled={busy} onClick={() => void run(() => sdk.approvals.respond(session.id, approval.id, true))}>
+        {approval.call.arguments.visibility === "public" ? "Create public repository" : "Create private repository"}</button></div>
+  </div>;
   if (approval.call.harness) return <div className="approval-footer">
     <p className="fine-print">{agentHarnessProduct(approval.call.harness)} runs this tool itself after you approve. Approval applies to this exact call only; Moguri's file safeguards and remembered grants do not cover {agentHarnessProduct(approval.call.harness)} tools.</p>
     <div className="approval-actions"><button disabled={busy} onClick={() => void run(() => sdk.approvals.respond(session.id, approval.id, false))}>Deny</button>

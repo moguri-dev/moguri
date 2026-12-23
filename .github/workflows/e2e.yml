@@ -1,0 +1,65 @@
+name: End-to-end tests
+# Called by ci.yml and auto-release.yml. The hidden Electron suite is split across two macOS runners with Playwright's
+# --shard, two workers each: together the shards run every spec file exactly once, and a failed shard is rerun on its own (Re-run failed jobs) instead of repeating the whole suite. See docs/development.md.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to test. Empty tests the caller's commit.
+        type: string
+        default: ""
+      evidence:
+        description: Name prefix of the artifact a failed shard uploads.
+        type: string
+        default: generated-test-evidence-e2e
+permissions: {}
+jobs:
+  shard:
+    name: Shard ${{ matrix.shard }}/2
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      # Every shard reports its own failures; one flaky spec must not hide another shard's result.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    env:
+      # Same harness-deadline scale and latency-budget reporting as ci.yml's unit tests. See docs/development.md.
+      MOGURI_TEST_TIME_SCALE: "4"
+      MOGURI_SKIP_LATENCY_BUDGETS: "1"
+      MOGURI_E2E_WORKERS: "2"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+          # @moguri-dev/sdk is public on GitHub Packages, which still needs a token; the workflow token can read public packages.
+          registry-url: https://npm.pkg.github.com
+          scope: "@moguri-dev"
+      - run: npm ci --no-fund --no-progress
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm run build
+      - run: npm exec -- playwright install chromium
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/2
+        env:
+          MOGURI_TEST_WINDOW: hidden
+          # Prints each hidden app's stderr (close refusals, browser-host reports) so runner-only failures can be diagnosed.
+          DEBUG: pw:browser
+      - name: Tests left tracked files unchanged
+        run: test -z "$(git status --porcelain)" || { git status --short; echo "::error::The end-to-end tests changed tracked files."; exit 1; }
+      - if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ${{ inputs.evidence }}-shard-${{ matrix.shard }}
+          path: |
+            test-results/
+            .moguri/artifacts/
+          if-no-files-found: ignore

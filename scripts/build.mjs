@@ -4,6 +4,7 @@ import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { buildIcons } from "./build-icons.mjs";
 import { bundledCliLauncher } from "../apps/desktop/src/cli-installation.ts";
+import { gitBashLauncher, windowsCommandLauncher } from "../apps/desktop/src/windows-cli-installation.ts";
 import { writeThirdPartyNotices } from "./third-party-notices.mjs";
 import { writeMoguriReference } from "./moguri-reference.mjs";
 
@@ -11,6 +12,13 @@ await rm("dist", { recursive: true, force: true });
 await mkdir("dist/desktop", { recursive: true });
 await writeFile("dist/moguri", bundledCliLauncher(), { mode: 0o755 });
 await chmod("dist/moguri", 0o755);
+const windows = process.platform === "win32";
+if (windows) {
+  // The installer puts these two in their own folder beside the app, which is the one that can go on PATH.
+  await mkdir("dist/windows-bin");
+  await writeFile("dist/windows-bin/moguri.cmd", windowsCommandLauncher());
+  await writeFile("dist/windows-bin/moguri", gitBashLauncher());
+}
 // The CLI and TUI ship in @moguri-dev/tui. The app's launcher and already installed moguri commands keep running dist/cli.mjs.
 await writeFile("dist/cli.mjs", 'import { run } from "@moguri-dev/tui/cli";\nawait run(process.argv.slice(2));\n');
 // About shows the exact desktop version and commit. Release builds set MOGURI_BUILD_COMMIT; a local build reads Git.
@@ -31,6 +39,7 @@ const bundled = await Promise.all([
   bundle({ ...nodeBuild, entryPoints: ["apps/desktop/src/main.ts"], outfile: "dist/desktop/main.mjs" }),
   bundle({ entryPoints: ["apps/desktop/src/preload.ts"], outfile: "dist/desktop/preload.cjs", bundle: true, platform: "node", format: "cjs", target: "node26", external: ["electron"] }),
   bundle({ entryPoints: ["apps/desktop/src/html-preload.ts"], outfile: "dist/desktop/html-preload.cjs", bundle: true, platform: "browser", format: "cjs", target: "es2024" }),
+  ...(windows ? [bundle({ ...nodeBuild, entryPoints: ["apps/desktop/src/remove-from-path.ts"], outfile: "dist/remove-from-path.mjs" })] : []),
   viteBuild({ configFile: "apps/desktop/vite.config.ts" }),
   buildIcons(),
 ]);

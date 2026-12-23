@@ -6,9 +6,10 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PROTOCOL_VERSION } from "@moguri-dev/sdk";
+import { desktopHost, DESKTOP_HOST_REASON, electronSpawnArguments } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native upgrade confirmation qualification is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("native startup recognizes a healthy older service and a generated cancellation neither stops it nor opens a personal dialog", async () => {
   const directory = await mkdtemp(join(tmpdir(), "moguri-generated-native-upgrade-")), token = "generated-native-upgrade-token";
   let healthReads = 0, lifecycleRequests = 0;
@@ -21,7 +22,7 @@ test("native startup recognizes a healthy older service and a generated cancella
   const address = server.address(); if (!address || typeof address === "string") throw new Error("Generated upgrade endpoint failed.");
   const original = JSON.stringify({ protocolVersion: PROTOCOL_VERSION - 1, pid: process.pid, token, baseUrl: `http://127.0.0.1:${address.port}`, wsUrl: `ws://127.0.0.1:${address.port}/v1/events` });
   const metadata = join(directory, "connection.json"); await writeFile(metadata, original, { mode: 0o600 });
-  const child = spawn(process.env.MOGURI_TEST_APP ?? require("electron"), process.env.MOGURI_TEST_APP ? [] : ["."], {
+  const child = spawn(process.env.MOGURI_TEST_APP ?? require("electron"), [...electronSpawnArguments, ...(process.env.MOGURI_TEST_APP ? [] : ["."])], {
     env: { ...process.env, MOGURI_STATE_DIR: directory, MOGURI_TEST_WINDOW: "hidden", MOGURI_TEST_SERVICE_UPGRADE: "cancel" }, stdio: ["ignore", "ignore", "pipe"],
   });
   let errors = ""; child.stderr!.on("data", (value: Buffer) => { errors = (errors + value.toString("utf8")).slice(-4096); });

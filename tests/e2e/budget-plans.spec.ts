@@ -4,9 +4,10 @@ import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { budgetPlanFixture } from "../fixtures/budget-plan-api.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native planned-budget inspection is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("desktop distinguishes planned capacity from real calls and observes automatic undispatched release without fabricating zero usage", async () => {
   const f = await budgetPlanFixture(); f.create();

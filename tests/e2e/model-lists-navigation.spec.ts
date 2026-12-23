@@ -5,9 +5,10 @@ import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { openSettingsSection, waitForWorkspace } from "./navigation.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Desktop navigation uses generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("model lists group by provider and AI lab, order by price and filter; Settings links sections; Capabilities installs MCP servers", async () => {
   test.setTimeout(ciTime(90_000));

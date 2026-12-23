@@ -6,9 +6,10 @@ import { join, resolve } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { initializeGeneratedRepository } from "../fixtures/git-project.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native desktop artifacts are qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("desktop retains real model provenance, persists exports and keeps artifacts through session/project deletion", async () => {
   const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready(), exports = join(fixture.directory, "generated-exports");
   await mkdir(exports, { mode: 0o700 });
@@ -123,7 +124,7 @@ test("desktop organizes actual documents and verifies a reviewed local repositor
     await copy.getByText("Also commit to a new local branch", { exact: true }).click();
     await copy.getByLabel("Artifact commit branch", { exact: true }).fill("generated/ui-artifact-copy");
     await copy.getByRole("button", { name: "Review repository copy", exact: true }).click();
-    await expect(copy.getByLabel("Reviewed artifact destination", { exact: true })).toContainText("/artifacts/moguri-");
+    await expect(copy.getByLabel("Reviewed artifact destination", { exact: true })).toContainText(/[/\\]artifacts[/\\]moguri-/);
     await copy.getByRole("button", { name: "Write and commit reviewed copy", exact: true }).click();
     await expect(copy).toContainText("Repository copy verified");
     expect(git(["rev-parse", "HEAD"])).toBe(head);

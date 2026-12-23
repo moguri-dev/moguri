@@ -5,9 +5,10 @@ import { join, resolve } from "node:path";
 import sharp from "sharp";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url), artifacts = resolve(".moguri/artifacts");
-test.skip(process.platform !== "darwin", "Desktop image previews are qualified in hidden macOS Electron.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 async function imageFixture() {
   const fixture = await setupFixture({ imageInput: true, responseMode: "text", replyText: "Generated reply.\n\n![Generated chart](generated-chart.png)" });
@@ -39,7 +40,7 @@ async function imageFixture() {
     env: { ...process.env, MOGURI_STATE_DIR: join(fixture.directory, "state"), MOGURI_TEST_WINDOW: "hidden" },
   });
   const page = await app.firstWindow();
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1280, 900));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 900));
   await mkdir(artifacts, { recursive: true });
   return { fixture, sdk, app, page, close: async () => {
     await page.keyboard.press("Escape");
@@ -82,7 +83,7 @@ test("attached images stay compact and expand only after explicit activation", a
     await owned.page.keyboard.press("Escape");
     await expect(dialog).not.toBeVisible();
     await expect(owned.page.getByLabel("Prompt", { exact: true })).toHaveValue("Generated image preview draft.");
-    await owned.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(840, 620));
+    await owned.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(840, 620));
     const portrait = composer.getByRole("button", { name: "Preview attachment generated-portrait.png", exact: true });
     await portrait.scrollIntoViewIfNeeded(); await portrait.click();
     const small = owned.page.getByRole("dialog", { name: "Attachment preview generated-portrait.png", exact: true });
@@ -166,7 +167,7 @@ test("an unsent image can be marked up, undone, kept through Escape and saved in
     };
     await open.click(); await dialog.getByRole("button", { name: "Mark up", exact: true }).click();
     const canvas = dialog.getByRole("application", { name: `Draw on ${name}` }), save = dialog.getByRole("button", { name: "Save", exact: true });
-    await expect(canvas).toBeFocused(); await expect(save).toBeDisabled();
+    await expect(canvas).toBeFocused(); await expect(canvas).not.toHaveAttribute("aria-busy", "true"); await expect(save).toBeDisabled();
     const box = (await canvas.boundingBox())!, scale = Math.min(box.width / 1440, box.height / 960);
     const at = (x: number, y: number) => ({ x: box.x + (box.width - 1440 * scale) / 2 + x * scale, y: box.y + (box.height - 960 * scale) / 2 + y * scale });
     const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => { await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 8 }); await page.mouse.up(); };

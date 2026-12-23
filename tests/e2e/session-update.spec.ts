@@ -5,11 +5,12 @@ import { join } from "node:path";
 import { isRecord, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { openSessionSearch, openGroupMenu } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: process.env.MOGURI_TEST_APP ? [] : ["."], env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
-test.skip(process.platform !== "darwin", "Session navigation runs hidden on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("session search finds chats and projects, explains empty results and clears by keyboard without changing the draft", async () => {
   const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();
@@ -57,7 +58,7 @@ test("Insights keeps the execution boundary visible before optional session iden
   try {
     const page = await app.firstWindow(), sidebar = page.getByRole("complementary", { name: "Session sidebar", exact: true });
     await expect(page.getByLabel("Prompt", { exact: true })).toBeVisible();
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(840, 620));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(840, 620));
     await expect(sidebar.getByRole("heading", { name: "Execution", exact: true })).toBeVisible();
     await expect(sidebar.getByText("Host execution, not isolated", { exact: true })).toBeInViewport();
     await expect(sidebar.getByText("Not selected", { exact: true })).toBeVisible();
@@ -205,6 +206,8 @@ test("dropping a project on another names a folder, starts a captured multi-repo
     await expect(page.getByRole("combobox", { name: "Terminal repository", exact: true })).toHaveValue(fixture.session().projectId!);
     await expect.poll(() => fixture.service.controller.snapshot().terminals.filter((terminal) => terminal.sessionId === created.id).map((terminal) => terminal.binding?.root))
       .toEqual([created.repositories!.find((repository) => repository.projectId === fixture.session().projectId)!.root.root]);
+    // The window asks before hiding a terminal only once it knows about it, which is a moment after the service does.
+    await expect(page.getByRole("textbox", { name: "Ghostty terminal", exact: true })).toHaveAttribute("aria-disabled", "false");
     await page.getByRole("navigation", { name: "Sidebar panels", exact: true }).getByRole("button", { name: "Code change", exact: true }).click();
     await page.getByRole("dialog", { name: "Close terminal pane", exact: true }).getByRole("button", { name: "Hide terminal", exact: true }).click();
     const change = page.getByRole("region", { name: "Session code change", exact: true });

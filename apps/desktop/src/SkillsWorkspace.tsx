@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { useEffect, useRef, useState } from "react";
 import { SCRIPT_TOOL_CONTRACT, TOOL_SCRIPT_NAME, toolScriptPrompt, type CapabilityEntry, type GatewaySkill, type MoguriSdk, type Proposal, type Snapshot, type ToolsetCatalog, type ToolSuggestion, type UserSettings } from "@moguri-dev/sdk";
 import { McpInstallPanel } from "./McpInstallPanel.tsx";
@@ -180,7 +181,7 @@ function Tools({ sdk, snapshot, openSession, openAutomations }: { sdk: MoguriSdk
       <ul>{catalog.scripts.map((script) => <li key={script.name}><code>{script.name}</code><span>{script.summary}</span></li>)}</ul></details>}
 
     <h3>Your scripts</h3>
-    <p className="fine-print">Custom scripts run as code on this Mac, outside any sandbox. Scripts written here work in every chat; a project's own script with the same name takes precedence there. Review the source, turn on only scripts you trust and approve each call.</p>
+    <p className="fine-print">Custom scripts run as code on {host.thisComputer}, outside any sandbox. Scripts written here work in every chat; a project's own script with the same name takes precedence there. Review the source, turn on only scripts you trust and approve each call.</p>
     <PendingProposals sdk={sdk} snapshot={snapshot} tab="Tools" />
     <CapabilityGroups sdk={sdk} snapshot={snapshot} entries={scripts} label="Enable script" empty="No custom scripts yet. Write one below or ask the agent to write one." />
 

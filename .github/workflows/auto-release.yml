@@ -1,7 +1,8 @@
 name: Auto release
 # Every merge to main ships a desktop release on GitHub-hosted runners (moguri-dev/moguri#154, D91).
 # plan bumps and merges "release: X.Y.Z" when needed; image builds the Sandbox worker image with docker buildx on
-# linux/arm64 (moguri-sdk D93); package validates, packages and attests the app on macOS; publish uploads the draft,
+# linux/arm64 (moguri-sdk D93); e2e runs the hidden Electron suite in two shards; package validates, packages and
+# attests the app on macOS; publish waits for both, uploads the draft,
 # pushes the annotated tag and runs the same verify-and-publish step as release.yml.
 # scripts/release.sh stays the local fallback. See docs/releasing.md.
 on:
@@ -92,6 +93,19 @@ jobs:
           compression-level: 0
           retention-days: 3
 
+  # The same sharded hidden Electron suite as CI, on the release commit, beside the worker image and the package job.
+  e2e:
+    name: End-to-end
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    uses: ./.github/workflows/e2e.yml
+    permissions:
+      contents: read
+      packages: read
+    with:
+      ref: ${{ needs.plan.outputs.commit }}
+      evidence: release-test-evidence-e2e
+
   package:
     name: Validate, package and attest (macOS arm64)
     needs: [plan, image]
@@ -131,9 +145,6 @@ jobs:
       - run: npm test
         env:
           NODE_OPTIONS: --test-reporter=tap
-      - run: npm run test:e2e
-        env:
-          MOGURI_TEST_WINDOW: hidden
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: worker-image
@@ -171,7 +182,8 @@ jobs:
 
   publish:
     name: Draft, tag and publish
-    needs: [plan, package]
+    # Nothing is drafted, tagged or published unless every end-to-end shard passed on this commit.
+    needs: [plan, package, e2e]
     runs-on: macos-15
     timeout-minutes: 60
     permissions:
@@ -206,3 +218,113 @@ jobs:
       # A tag pushed with the workflow token does not start release.yml, so the same verify-and-publish step runs here.
       - name: Verify and publish the draft release
         run: node scripts/release/publish.mjs --tag "$TAG" --dir "$RUNNER_TEMP/release-assets"
+
+  # Linux packages (part of moguri-dev/moguri#161). Every release builds and starts them, and that is all it does until the
+  # pinned SDK runs Local sessions on Linux: linux-assets is skipped while linux reports local-runtime=false. To turn
+  # publishing on, set LOCAL_PORTS_SDK in scripts/local-ports.mjs in the change that bumps the @moguri-dev/sdk pin; no
+  # workflow edit is needed. Neither job is needed by publish, so the macOS release never waits for or depends on them.
+  linux:
+    name: Linux packages
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    uses: ./.github/workflows/linux-package.yml
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+      attestations: write
+    with:
+      ref: ${{ needs.plan.outputs.commit }}
+      attest: true
+
+  linux-assets:
+    name: Attach Linux packages
+    needs: [plan, linux, publish]
+    if: needs.linux.outputs.local-runtime == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Both attach jobs add a section to the same release notes, so they take turns.
+    concurrency:
+      group: release-notes-${{ needs.plan.outputs.tag }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      packages: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          registry-url: https://npm.pkg.github.com
+          scope: "@moguri-dev"
+      # Only the release helpers' own dependencies; package scripts never run here.
+      - run: npm ci --ignore-scripts --no-fund --no-progress
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: linux-packages-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/linux-assets
+      - name: Verify the packages and attach them to the published release
+        run: node scripts/release/linux-assets.mjs attach --tag "$TAG" --dir "$RUNNER_TEMP/linux-assets"
+
+  # The Windows installer, built and published the same way behind the same switch.
+  windows:
+    name: Windows installer
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    uses: ./.github/workflows/windows-package.yml
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+      attestations: write
+    with:
+      ref: ${{ needs.plan.outputs.commit }}
+      attest: true
+
+  windows-assets:
+    name: Attach the Windows installer
+    needs: [plan, windows, publish]
+    if: needs.windows.outputs.local-runtime == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Both attach jobs add a section to the same release notes, so they take turns.
+    concurrency:
+      group: release-notes-${{ needs.plan.outputs.tag }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      packages: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          registry-url: https://npm.pkg.github.com
+          scope: "@moguri-dev"
+      # Only the release helpers' own dependencies; package scripts never run here.
+      - run: npm ci --ignore-scripts --no-fund --no-progress
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-package
+          path: ${{ runner.temp }}/windows-assets
+      - name: Verify the installer and attach it to the published release
+        run: node scripts/release/windows-assets.mjs attach --tag "$TAG" --dir "$RUNNER_TEMP/windows-assets"

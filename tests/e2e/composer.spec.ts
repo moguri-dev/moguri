@@ -5,9 +5,10 @@ import { join, resolve } from "node:path";
 import { setupFixture } from "../fixture.ts";
 import { isRecord, MoguriError, MoguriSdk } from "@moguri-dev/sdk";
 import { chooseContextWindow, chooseThinkingEffort, finishIdleSchedule, openModelChoices } from "./navigation.ts";
+import { desktopHost, DESKTOP_HOST_REASON, macOnly } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Composer execution is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("one Enter captures the native text even when its content-change notification has not reached the editor", async () => {
   const fixture = await setupFixture({ responseMode: "text" });
   await fixture.configure();
@@ -260,7 +261,9 @@ test("compact icon composer preserves queue semantics, model tuning, usage and s
 
     await composer.getByRole("button", { name: "Execution environment", exact: true }).click();
     const env = page.getByRole("dialog", { name: "Execution environment", exact: true });
-    await expect(env.getByRole("button", { name: "Sandbox Set up SendBox", exact: true })).toBeEnabled();
+    // Off macOS there is no SendBox to set up, so the row is disabled and says why (tests/e2e/linux-host.spec.ts).
+    if (macOnly) await expect(env.getByRole("button", { name: /^Sandbox Unsupported on / })).toBeDisabled();
+    else await expect(env.getByRole("button", { name: "Sandbox Set up SendBox", exact: true })).toBeEnabled();
     await expect(env.getByRole("button", { name: "Remote host Not ready", exact: true })).toBeDisabled();
     await expect(env.locator('[data-icon="Box"]')).toHaveCount(1);
     await expect(env.locator('[data-icon="Globe"]')).toHaveCount(1);
@@ -301,7 +304,7 @@ test("compact icon composer preserves queue semantics, model tuning, usage and s
     const longModelName = "Generated Copilot model with a deliberately long capability name";
     fixture.provider.state.models[0]!.name = longModelName; fixture.provider.onChange();
     await expect(composer.getByRole("button", { name: /^Model:/ })).toHaveAttribute("title", `Model: ${longModelName}`);
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(840, 620));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(840, 620));
     await page.screenshot({ path: resolve(".moguri/artifacts/composer-usage-compact.png") });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     const overlapping = await composer.locator(".composer-toolbar button").evaluateAll((buttons) => {

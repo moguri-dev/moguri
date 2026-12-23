@@ -3,9 +3,10 @@ import { createRequire } from "node:module";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setupFixture } from "../fixture.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "The desktop slice is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("an existing workspace checklist never becomes an automatic model task plan or composer completion bar", async () => {
   const fixture = await setupFixture();
   await mkdir(join(fixture.project, "docs"));

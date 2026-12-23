@@ -4,9 +4,10 @@ import { createRequire } from "node:module";
 import { mkdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { candidateGenerationFixture, generatedCandidatePatch } from "../fixtures/candidate-generation-api.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native model-proposal clients are qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("desktop explicitly meters one generated proposal and separately reviews staging and actual-user source application", async () => {
   const f = await candidateGenerationFixture(), index = await readFile(join(f.project, ".git/index"));

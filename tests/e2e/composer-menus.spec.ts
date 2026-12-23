@@ -5,9 +5,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { MoguriSdk, slashCommands } from "@moguri-dev/sdk";
 import { admitGeneratedSkill, setupFixture } from "../fixture.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Composer menus use generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test("Guardrails and decision settings sit beside their autonomy choices and settings never select a mode", async () => {
   const fixture = await setupFixture(), app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
     env: { ...process.env, MOGURI_STATE_DIR: join(fixture.directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
@@ -80,7 +81,7 @@ test("the model control opens cascading model, effort and context popups with ex
     await expect.poll(() => fixture.session().controls.modelOptions?.contextWindow).toBe(16384);
     await expect(root.getByRole("button", { name: "Thinking effort", exact: true })).toContainText("Low");
     await expect(root.getByRole("button", { name: "Working context window", exact: true })).toContainText("16.4K");
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(840, 620));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(840, 620));
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(840);
     const effortControl = root.getByRole("button", { name: "Thinking effort", exact: true });
     await expect(effortControl).toBeEnabled();

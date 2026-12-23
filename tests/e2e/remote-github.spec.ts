@@ -4,9 +4,12 @@ import { createRequire } from "node:module";
 import { access, mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { remoteGithubFixture } from "../fixtures/remote-github-service.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { remoteHost, skipping } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Native Remote metadata UI is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
+test.skip(...skipping(remoteHost));
 
 test("desktop reviews the exact SSH account before a no-model private lookup and retains its original host provenance", async () => {
   const f = await remoteGithubFixture();
@@ -28,10 +31,10 @@ test("desktop reviews the exact SSH account before a no-model private lookup and
     await expect(repository).toContainText("Stored observation"); await expect(repository).toContainText("private");
     await expect(repository).toContainText("Observation SSH host"); await expect(repository).toContainText(f.workspace);
     await mkdir(resolve(".moguri/artifacts"), { recursive: true });
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1440, 900));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
     await repository.getByRole("heading", { name: "Stored observation", exact: true }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: resolve(".moguri/artifacts/remote-github-desktop.png") });
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1000, 760));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 760));
     await repository.getByRole("heading", { name: "Stored observation", exact: true }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: resolve(".moguri/artifacts/remote-github-compact.png") });
     expect(await repository.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(false);

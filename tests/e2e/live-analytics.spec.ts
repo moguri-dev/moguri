@@ -3,9 +3,10 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { setupFixture } from "../fixture.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Analytics uses generated hidden macOS windows.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("Analytics shows a recent generated turn on lanes, filters lanes, finds events and selects them by keyboard", async () => {
   test.setTimeout(ciTime(60_000));
@@ -20,7 +21,7 @@ test("Analytics shows a recent generated turn on lanes, filters lanes, finds eve
   });
   try {
     const page = await app.firstWindow();
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(2000, 1000));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(2000, 1000));
     await page.getByRole("navigation", { name: "Profile resources", exact: true }).getByRole("button", { name: "Dashboard", exact: true }).click();
     const tabs = page.getByRole("navigation", { name: "Dashboard pages", exact: true }), dashboard = page.getByRole("region", { name: "Profile dashboard", exact: true });
     await expect(tabs.getByRole("button", { name: "My work", exact: true })).toHaveAttribute("aria-current", "page");

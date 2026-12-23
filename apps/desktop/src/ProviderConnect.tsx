@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import type { MoguriSdk, ProviderState } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { ProviderCard, providerStatus } from "./ProviderLogo.tsx";
@@ -12,7 +13,7 @@ export function ProviderConnect({ provider, run, client }: {
   const models = provider.models.filter((model) => !model.synthetic && model.providerId === "github-copilot").length;
   const status = provider.login && !connected ? "connecting" : providerStatus(copilot.status, enabled);
   return <ProviderCard label="GitHub Copilot connection" logo="github-copilot" name="GitHub Copilot" status={status}
-    help={connected ? undefined : { label: "About GitHub Copilot sign-in", content: "Uses pi-ai's third-party device flow, not an official Moguri partnership. GitHub subscription and organization policies apply. Sign-in may enable account model policies. Credentials stay in your OS keychain." }}
+    help={connected ? undefined : { label: "About GitHub Copilot sign-in", content: "Uses pi-ai's third-party device flow, not an official Moguri partnership. GitHub subscription and organization policies apply. Sign-in may enable account model policies. Credentials stay in your OS " + host.keychain + "." }}
     subtitle={connected ? "Connected through your Copilot account." : "Use your existing Copilot subscription. No other provider key is needed."}
     meta={connected ? `${models} enabled Copilot model${models === 1 ? "" : "s"} selectable. Choose one in the composer.` : undefined}
     actions={connected ? <>

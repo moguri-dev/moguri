@@ -9,6 +9,9 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { assetNames, fileDigest, REPOSITORY } from "./assets.mjs";
+import { linuxAssetNames } from "../linux-package-files.mjs";
+import { windowsAssetNames } from "../windows-package-files.mjs";
+import { localPortsRuntime } from "../local-ports.mjs";
 import { normalizeVersion } from "./version-policy.mjs";
 
 const run = promisify(execFile);
@@ -67,10 +70,12 @@ export function downloadAsset(asset, path) {
 }
 
 // Compares a release's assets with the expected names and local SHA-256 values. Missing assets may be uploaded; anything else blocks.
-export function compareAssets(release, version, local) {
+// optional: names a published release may also carry (the Linux and Windows packages, attached after publication by linux-assets.mjs and windows-assets.mjs).
+export function compareAssets(release, version, local, optional = []) {
   const expected = Object.values(assetNames(version)), problems = [], missing = [];
   for (const asset of release.assets) {
-    if (!expected.includes(asset.name)) problems.push(`unexpected asset ${asset.name}`);
+    if (optional.includes(asset.name)) { if (asset.state !== "uploaded") problems.push(`${asset.name} is not a complete upload`); }
+    else if (!expected.includes(asset.name)) problems.push(`unexpected asset ${asset.name}`);
     else if (asset.state !== "uploaded") problems.push(`${asset.name} is not a complete upload`);
     else if (local && asset.digest !== `sha256:${local[asset.name]}`) problems.push(`${asset.name} differs from the local release asset`);
   }
@@ -86,7 +91,7 @@ export async function verifyPublished(tag, commit, local) {
   if (release.draft) throw new Error(`${tag} is still a draft.`);
   if (release.prerelease !== prerelease) throw new Error(`${tag} has prerelease=${release.prerelease}; expected ${prerelease}.`);
   const localDigests = local ? await localAssetDigests(version, local) : undefined;
-  const { problems, missing } = compareAssets(release, version, localDigests);
+  const { problems, missing } = compareAssets(release, version, localDigests, localPortsRuntime() ? [...linuxAssetNames(version), ...windowsAssetNames(version)] : []);
   if (problems.length || missing.length) throw new Error(`Published assets are wrong: ${[...problems, ...missing.map((name) => `missing ${name}`)].join("; ")}.`);
   const digests = Object.fromEntries(release.assets.map((asset) => [asset.name, asset.digest]));
   const directory = await mkdtemp(join(tmpdir(), "moguri-release-check-"));

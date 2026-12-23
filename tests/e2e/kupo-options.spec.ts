@@ -4,9 +4,10 @@ import { join } from "node:path";
 import { KUPO_MODEL_ID, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { compoundApiFixture } from "../fixtures/compound-api.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Pooled-control UI uses a generated hidden macOS app.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("Kupo offers routing preferences and a working window but leaves thinking automatic and preserves fixed-model tuning", async () => {
   const fixture = await setupFixture({ reasoning: true, contextWindow: 32768, maxOutputTokens: 512, responseMode: "text" });

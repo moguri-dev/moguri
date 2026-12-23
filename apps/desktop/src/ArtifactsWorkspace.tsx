@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { useEffect, useMemo, useState } from "react";
 import { messageLinks, sessionTitle, type ArtifactFile, type ArtifactLibrary, type Attachment, type MoguriSdk, type RetainedArtifact, type Snapshot } from "@moguri-dev/sdk";
 import { Icon } from "./Icon.tsx";
@@ -139,7 +140,7 @@ export function ArtifactsWorkspace({ sdk, snapshot, initialProjectId, openSessio
     } catch (failure) { failures.push(failure instanceof Error ? failure.message : "The delete couldn't finish."); }
     finally {
       setDeleting(false); setConfirming(null); setSelected(new Set()); setRevision((value) => value + 1);
-      const done = [trashed ? `Moved ${trashed} ${trashed === 1 ? "file" : "files"} to the Trash.` : "", deleted ? `Deleted ${deleted} saved ${deleted === 1 ? "note" : "notes"}.` : ""].filter(Boolean).join(" ");
+      const done = [trashed ? `Moved ${trashed} ${trashed === 1 ? "file" : "files"} to the ${host.trash}.` : "", deleted ? `Deleted ${deleted} saved ${deleted === 1 ? "note" : "notes"}.` : ""].filter(Boolean).join(" ");
       if (done) setNotice(done);
       if (failures.length) setError(`${trashed + deleted === 0 ? "Nothing was deleted." : "Some artifacts weren't deleted."} ${failures.join(" ")}`);
     }
@@ -150,7 +151,7 @@ export function ArtifactsWorkspace({ sdk, snapshot, initialProjectId, openSessio
     try {
       const result = await window.moguri.revealArtifact(sdk.profileId, item.projectId, item.file.path);
       if (!result.revealed) setNotice(`Located ${result.path}.`);
-    } catch (failure) { setError(failure instanceof Error ? failure.message : "The file couldn't be shown in Finder."); }
+    } catch (failure) { setError(failure instanceof Error ? failure.message : `The file couldn't be shown in ${host.fileManager}.`); }
   };
   const libraries = library?.key === ownersKey ? library.values : [];
   return <section className="artifacts-workspace" aria-label="Artifacts library" data-scope={all ? "all" : projectId ?? "project-free"}>
@@ -163,7 +164,7 @@ export function ArtifactsWorkspace({ sdk, snapshot, initialProjectId, openSessio
     </header>
     <div className="artifact-filters" role="group" aria-label="Artifact types">{filters.map(({ id, label }) => <button key={id} type="button" aria-pressed={filter === id}
       onClick={() => setFilter(id)}>{label}<span aria-hidden="true">{counts[id]}</span><span className="sr-only">, {counts[id]} items</span></button>)}</div>
-    <p className="fine-print">Build outputs come from dist, out, build, release and similar folders in {all ? "each project" : "the project"} and its sessions' worktrees. Moguri reads only file names, sizes and dates; revealing a file in Finder never opens or runs it.</p>
+    <p className="fine-print">Build outputs come from dist, out, build, release and similar folders in {all ? "each project" : "the project"} and its sessions' worktrees. Moguri reads only file names, sizes and dates; revealing a file in {host.fileManager} never opens or runs it.</p>
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}{notice && <p className="fine-print" role="status">{notice}</p>}
     {loading && <p className="fine-print" role="status">Looking for output files...</p>}
     {libraries.some((value) => value.truncated) && <p className="fine-print">Some folders were too large to list completely. The newest files found are shown.</p>}
@@ -174,9 +175,9 @@ export function ArtifactsWorkspace({ sdk, snapshot, initialProjectId, openSessio
       <button type="button" className="danger" disabled={!chosen.length || deleting || Boolean(confirming)} onClick={() => setConfirming(chosen)}>Delete selected ({chosen.length})</button>
     </div>}
     {confirming && <section className="artifact-confirm" role="alertdialog" aria-label="Confirm artifact deletion">
-      <p>{[confirmFiles ? `Move ${confirmFiles} ${confirmFiles === 1 ? "file" : "files"} to the Trash` : "", confirmNotes ? `delete ${confirmNotes} saved ${confirmNotes === 1 ? "note" : "notes"}` : ""].filter(Boolean).join(" and ").replace(/^./, (first) => first.toUpperCase())}?</p>
+      <p>{[confirmFiles ? `Move ${confirmFiles} ${confirmFiles === 1 ? "file" : "files"} to the ${host.trash}` : "", confirmNotes ? `delete ${confirmNotes} saved ${confirmNotes === 1 ? "note" : "notes"}` : ""].filter(Boolean).join(" and ").replace(/^./, (first) => first.toUpperCase())}?</p>
       <ul>{confirming.map((item) => <li key={item.key} className="path">{item.type === "file" ? item.file.relativePath : item.name}{all && ` (${ownerLabel(snapshot, item.projectId)})`}</li>)}</ul>
-      <p className="fine-print">{confirmFiles ? "Files can be restored from the Trash. " : ""}{confirmNotes ? "Saved notes and their revisions can't be restored. Chats and other copies aren't changed." : "Chats aren't changed."}</p>
+      <p className="fine-print">{confirmFiles ? `Files can be restored from the ${host.trash}. ` : ""}{confirmNotes ? "Saved notes and their revisions can't be restored. Chats and other copies aren't changed." : "Chats aren't changed."}</p>
       <div className="button-row"><button type="button" className="danger" disabled={deleting} onClick={() => void remove(confirming)}>{deleting ? "Deleting..." : "Delete"}</button>
         <button type="button" disabled={deleting} onClick={() => setConfirming(null)}>Cancel</button></div>
     </section>}
@@ -193,12 +194,12 @@ export function ArtifactsWorkspace({ sdk, snapshot, initialProjectId, openSessio
             <button type="button" className="inline-media-open" aria-label={`Open image ${item.name}`} onClick={() => setOpened(item.key)}><ContextImage sdk={sdk} sessionId={item.sessionId} attachment={item.attachment} /></button>
             {opened === item.key && <AttachmentPreview sdk={sdk} sessionId={item.sessionId} attachment={item.attachment} close={() => setOpened(null)} />}</div>}</div>
         <div className="artifact-item-actions">
-          {item.type === "file" && <button type="button" onClick={() => void reveal(item)}>Show in Finder</button>}
+          {item.type === "file" && <button type="button" onClick={() => void reveal(item)}>{host.showInFileManager}</button>}
           {item.type === "image" && <button type="button" aria-expanded={preview === item.key} onClick={() => setPreview((value) => value === item.key ? null : item.key)}>{preview === item.key ? "Hide" : "Preview"}</button>}
           {item.type === "link" && <button type="button" onClick={() => void window.moguri.openExternal(item.url).catch((failure: unknown) => setError(failure instanceof Error ? failure.message : "The link couldn't be opened."))}>Open link</button>}
           {item.type === "note" && <button type="button" onClick={() => openSettings("artifacts")}>Open in Settings</button>}
-          {deletable(item) && <button type="button" className="danger" aria-label={item.type === "file" ? `Move ${item.name} to the Trash` : `Delete ${item.name}`}
-            disabled={deleting || Boolean(confirming)} onClick={() => setConfirming([item])}>{item.type === "file" ? "Move to Trash" : "Delete"}</button>}
+          {deletable(item) && <button type="button" className="danger" aria-label={item.type === "file" ? `Move ${item.name} to the ${host.trash}` : `Delete ${item.name}`}
+            disabled={deleting || Boolean(confirming)} onClick={() => setConfirming([item])}>{item.type === "file" ? `Move to ${host.trash}` : "Delete"}</button>}
         </div>
       </li>;
     })}</ul>

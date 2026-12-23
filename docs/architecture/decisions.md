@@ -29,7 +29,7 @@ These decisions define the implementation stack and constraints for the [impleme
 | D05 | Moguri owns a thin agent loop and uses `pi-ai` for providers and authentication. | `pi-ai` stops supporting a required provider, or its API churn costs more than an own adapter. |
 | D06 | Rust helpers handle process control, PTYs, file search and Git reads. | A spike shows Node equivalents meet the budgets with less complexity. |
 | D07 | The local client API is HTTP on loopback plus WebSocket events, protected by a token; Remote workers use a separate scoped SSH channel. | Non-SSH network clients require a different authenticated transport. |
-| D08 | macOS ships first, Linux next, Windows later. | Windows users become a priority. |
+| D08 | macOS ships first, then Linux and Windows x64. | Users ask for Windows on Arm. |
 | D09 | The VS Code and `vslocal` extension follows a stable TUI and desktop protocol. | The protocol stays unstable after the first release. |
 | D10 | Env defaults to Local; Sandbox uses native SendBox. User-only allowed-env policy may permit only Sandbox or Remote for new turns. | Phase 0 cannot prove the worker boundary, transport, or required containment on a supported host. |
 | D11 | Users choose a fixed model or `kupo`, a synthetic router/orchestrator spanning approved local and hosted models with single, cascade, and critique/revision workflows. | Evaluation cannot meet the chosen quality, cost, latency, or isolation budgets. |
@@ -343,6 +343,29 @@ qualification gates; old passing package/image receipts cannot qualify it.
 **Decision.** macOS ships first, signed and notarized. Linux follows. Windows is deferred.
 
 **Consequences.** Avoid Unix-only assumptions where they are cheap to avoid, because the D06 Rust libraries already support Windows. The first release has no Windows acceptance checks.
+
+**Revision, 2026-12-22: Linux desktop, phase 1 of moguri-dev/moguri#161.** Linux is the next platform and Windows is phase 2.
+
+- **Formats.** A `.deb` (Debian, Ubuntu) and an AppImage (everything else), for x64 and arm64, built on GitHub-hosted `ubuntu-latest` and `ubuntu-24.04-arm`. Every bundled binary is a prebuilt that needs glibc 2.28 or older, so the build host's glibc does not matter. No RPM, Flatpak or Snap yet: a Flatpak or Snap sandbox would sit between the service and the user's repositories, tools and keyring.
+- **Gate.** No release attaches Linux packages until the pinned SDK runs Local sessions on Linux. `LOCAL_PORTS_SDK` in `scripts/local-ports.mjs` is the single switch for that, for the tests that need a Local session and for the package check that waits for the service.
+- **One code base.** Host differences live in `apps/desktop/src/host-platform.ts`: words, shortcut labels and window chrome. The macOS strings and behavior are unchanged.
+- **Window.** The desktop's own frame and title bar, with the menu bar hidden until Alt. Electron's default display choice is kept: native Wayland in a Wayland session, X11 otherwise, `--ozone-platform=x11` for XWayland.
+- **Unsupported, with the reason.** Sandbox, virtual disks and Stainless show the service's sentence. A Sandbox chat never runs as Local.
+- **Updates.** Superseded on 2026-12-23 by [D95](#d95-linux-updates-and-the-update-command-banner): an AppImage replaces itself, and everything else shows the command to run.
+- **Sandbox.** The Chromium sandbox is never turned off. The `.deb` ships the setuid helper; the AppImage needs unprivileged user namespaces and says so when they are restricted.
+- **Command line.** The `.deb` installs `/usr/bin/moguri`. The AppImage runs it as `Moguri.AppImage moguri`. A folder install gets the same managed `~/.local/bin/moguri` launcher as macOS.
+- **Windows would need (as seen then; replaced by the revision below):** a Windows Local runtime in the SDK (process trees with job objects, ConPTY terminals, Credential Manager or DPAPI for the data key, `%LOCALAPPDATA%` state), a TUI port, an installer (NSIS or MSIX) with code signing, a `moguri.cmd` launcher and a PATH entry, Squirrel or MSIX updates, Windows title bar and shortcut labels in `host-platform.ts`, path and line-ending handling in worktrees, and a Windows CI runner for the end-to-end suite.
+
+**Revision, 2026-12-23: Windows desktop, phase 2 of moguri-dev/moguri#161.** Windows 11 and Windows Server 2025, x64, native. The runtime half is in the SDK's `docs/platform-support.md`.
+
+- **No WSL.** Local needs Git for Windows for Bash. The composer shows the service's reason when it is missing.
+- **Installer.** One `.exe` made by Inno Setup 6, which GitHub's Windows runners have. Per user, in `%LOCALAPPDATA%\Programs\Moguri`, without administrator rights. The folder is fixed because the terminal UI starts `Moguri.exe` from it. MSIX was not chosen: it must be signed, and it virtualizes the folders and registry that the command and the state use.
+- **Unsigned.** There is no certificate, so SmartScreen warns. A GitHub build attestation says who built the file.
+- **Closing before files change.** The installer and uninstaller run `Moguri.exe --quit`, which saves drafts and stops the service, and then check that no Moguri program is left running. They never kill one.
+- **Updates.** Unsupported: an unsigned program that replaces itself has no publisher for Windows to check. The app links the releases page and does not claim to look for updates.
+- **Command line.** The installer never touches PATH. Settings edits the user's PATH value in the registry, keeps its type and every other entry, refuses a result that is too long, and broadcasts the change. `setx` is not used, because it cuts the value at 1024 characters.
+- **Opening folders.** Windows runs what it opens, and a folder `app` can have a program `app.bat` beside it. Folders are opened with a trailing separator, and files are only ever selected in File Explorer.
+- **Gate.** The same `LOCAL_PORTS_SDK` switch as Linux, for CI and for release assets.
 
 ## D09. VS Code and `vslocal` extension
 
@@ -2973,6 +2996,13 @@ release watcher as the default.
   the trust boundary becomes "built from this tagged commit by this workflow".
 - **Not covered.** Hosted runners cannot boot the Sandbox VM, so real Sandbox
   tests stay local; the first hosted release's DMG is checked by hand.
+- **End-to-end shards, 2026-12-21.** The hidden Electron suite runs as two
+  Playwright shards with two workers each on `macos-15` runners
+  (`.github/workflows/e2e.yml`, shared with CI), beside packaging. Four
+  one-worker shards were a little faster but GitHub often cancelled one for
+  lack of a macOS runner. Publishing needs every shard and the
+  package job. Failed tests are still never retried; a failed shard is rerun
+  on its own.
 
 ## D92. Group chats across repositories
 
@@ -3024,3 +3054,97 @@ orchestrating. Finishes the pull request and changes items D92 left open.
 - **Not yet.** Merging the linked pull requests together, pull request
   follow-ups in group chats, and phones.
 
+## D94. Ask Moguri settings links, confirmed changes and experimental features
+
+**Decision, 2026-12-21.** Owner request. Desktop only: no SDK or protocol
+change. Extends [D90](#d90-ask-moguri-chat-play-button-and-sessions-in-other-projects).
+
+- **Every setting has an address.** `#settings/<section>` and
+  `#settings/<section>/<setting>`, where the setting is its accessible name in
+  lowercase words joined by hyphens. The names live in `settings-map.ts`, next
+  to the catalog that drives the rail and search, and a test fails when a
+  Settings control has no address. A link opens the section, scrolls to the
+  setting, focuses it and marks it; a stale address opens the closest section
+  and says so.
+- **A fragment, not a URL scheme.** Only a link the app rendered in a chat
+  transcript can be followed. Nothing is registered with macOS and web content
+  cannot navigate the app with it.
+- **Confirmation rule.** A model never changes a setting. It proposes a typed
+  change (address, value now, value after); the desktop validates it, shows a
+  card with the saved value before and the proposed value after, and only the
+  user's click applies it through the revision-checked `settings.update` the
+  Settings page uses. The card offers Undo. Proposals are read only from an Ask
+  Moguri answer, never from a prompt, file, web page or tool result.
+- **Allowlist principle (replaced by the amendment below).** The settings Ask Moguri may propose are explicit
+  data, default deny. A setting is listed only if no value of it can widen what
+  agents may do, read, send or spend, weaken a confirmation or a policy, or
+  touch a credential. Today: Theme, Color palette, Clock, in-app attention
+  dots, sounds while focused and Default response verbosity. Everything else,
+  and every setting added later, is link-only until it is added to the list.
+  Autonomy and approval defaults, allowed Envs, permissions, hard policy,
+  budgets, credentials, tokens, provider logins, script, skill, plugin and hook
+  trust, confirmations and experimental features are never listed.
+- **Integrations and MCP.** Ask Moguri explains and links. It can prepare one
+  MCP server (name and transport, no secret, id or enabled flag) that only
+  fills the existing **Add a server** form. The user adds it, signs in and
+  approves its tools.
+- **Experimental features.** Settings gets an **Experimental** page. Its
+  switches come from a typed registry (`experiments.ts`), start off, save on
+  change per profile as desktop preferences and are read through
+  `isExperimentOn`. The registry is empty: nothing in the app was labeled
+  experimental, and no shipped setting moves there.
+- **Not yet.** Experiments the local service reads (needs an SDK settings
+  section), and proposals from the TUI or phones.
+
+**Amendment, 2026-12-22.** Owner request: "Every setting should be changeable in
+Ask Moguri." This replaces the allowlist principle. The confirmation rule stays:
+a model never changes a setting, and what it writes is untrusted.
+
+- **One registry.** `ask-moguri-registry.ts` lists every setting with its
+  address, how to read the live value, how to check a new one and the
+  revision-checked command Settings itself uses to save it. The card, the map
+  the model reads and the docs come from it. A test fails when a new setting is
+  neither in the registry nor on the explicit list of entries that are not
+  saved settings (`ask-moguri-link-only.ts`), each with its reason.
+- **What the card shows.** Now is the saved value and After is the checked new
+  one, never the model's claim. Lists show the entry that changes. A value with
+  hidden or direction-changing characters is refused. Before saving, the card
+  reads the setting again and stops if it is not what Now showed. Undo puts back
+  only the fields the card changed and stops if they changed since.
+- **Protected settings ask twice.** A change that weakens protection, sends data
+  out, runs a program, can cost money or adds instructions agents follow in every
+  chat says what it allows and needs a second,
+  separate confirmation, for Undo too. Where a setting has a safe direction, that
+  direction needs one click. One card changes one setting; there is no batch.
+- **Secrets never pass through the chat.** Tokens, keys, passwords and header
+  values have no value in a proposal. The card opens the field in Settings. A
+  proposed value that looks like a credential is dropped without being shown.
+- **Actions and reviews stay in Settings.** Deleting, revoking, signing in,
+  importing and reviews of exact content keep their own confirmation there.
+- **Phones are unchanged.** The phone gateway still refuses settings changes.
+
+## D95. Linux updates and the update command banner
+
+**Decision, 2026-12-23.** Owner request: Linux updates itself, and where it
+cannot, Moguri shows the command to run. The updater is in the SDK (its D116);
+this entry covers the desktop and the release. Revises
+[D08](#d08-platforms).
+
+- **One interface.** Settings, About and the bar at the top of the window are
+  the same on macOS and Linux. The service says whether Moguri can install the
+  update (`installable`) or what the user must run (`manual`), and the renderer
+  does not decide by host.
+- **A command, never sudo.** A `.deb`, an AppImage in a folder the user cannot
+  write and a Homebrew install on either host show a banner with the reason,
+  the command, Copy, Release notes and Dismiss. Dismiss is kept per version in
+  the window's local storage; Settings keeps the command.
+- **Keyless signature.** The release publishes the GitHub artifact attestation
+  that the workflow already made, as an asset beside the packages, and the app
+  requires it. No APT repository, update feed or signing key is needed, which
+  was the reason D08 gave for not updating on Linux.
+- **New assets only add names.** The macOS assets and `SHA256SUMS` do not
+  change, because installed macOS versions and the Homebrew tap read them.
+  Linux files have their own names, and the manifest is uploaded last so that a
+  half-uploaded release is not offered.
+- **Not yet.** An attestation check on macOS, delta updates for Linux, and the
+  Linux cask in the tap.

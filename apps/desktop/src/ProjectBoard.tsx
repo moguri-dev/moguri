@@ -1,3 +1,4 @@
+import { host } from "./host.ts";
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { activeProjectWork, claimedProjectWork, compareIssues, defaultBoard, githubManagedIssue, githubSyncSettings, issuePosition, kanbanPreferences, type IssueInput, type IssueKind, type IssuePosition, type LocalIssue, type MoguriSdk, type Project, type Snapshot } from "@moguri-dev/sdk";
 import { Icon } from "./Icon.tsx";
@@ -144,7 +145,7 @@ export function ProjectBoard({ sdk, project, snapshot, onBack, onUnsavedChange, 
       <button aria-pressed={githubKind === "pull"} disabled={dirty || busy} onClick={() => { setGithubKind((kind) => kind === "pull" ? null : "pull"); setGithub(null); }}>GitHub PRs</button>
       {board.linear.enabled && <button disabled={dirty || busy} onClick={() => void importLinear()}>{linearCursor ? "Import next Linear page" : "Import Linear team issues"}</button>}</div>
     {githubKind && <section className="kanban-github" aria-label="GitHub work alongside Kanban"><GitHubItemPicker key={`${project.id}-${githubKind}`} sdk={sdk} scope={{ env: "Local", projectId: project.id }} kind={githubKind} select={setGithub} disabled={busy} />
-      {github && <><p className="fine-print">This Mac's GitHub account / {github.source.account}. Item text is source data, not permission.</p><p className="kanban-source-body">{github.item.body || "No description."}</p>
+      {github && <><p className="fine-print">{host.ThisComputer}'s GitHub account / {github.source.account}. Item text is source data, not permission.</p><p className="kanban-source-body">{github.item.body || "No description."}</p>
         <button disabled={busy || dirty} onClick={() => void run(async () => { const result = await sdk.github.startSession({ env: "Local", projectId: project.id }, github.source, github.digest); setCreatedSession(result.id!); setNotice("Created an idle source session with its complete unsent draft. No model was run."); })}>Start session from {githubKind === "issue" ? "issue" : "PR"}</button></>}
     </section>}
     {editing && <form className="issue-editor" aria-label="Issue editor" onSubmit={(event) => { event.preventDefault(); void save(); }}>

@@ -6,7 +6,10 @@ import type { StartupView } from "./startup-cache.ts";
 import type { AppProps } from "./App.tsx";
 import type { MoguriSdk } from "@moguri-dev/sdk";
 import type { DesktopStartupPhase } from "./bridge.d.ts";
+import { hostIs } from "./host.ts";
 import "./styles.css";
+
+document.documentElement.dataset.host = hostIs;
 
 const root = createRoot(document.getElementById("root")!);
 // Classic (always shown) scroll bars take layout width and overlay ones take none; columns that line up across a scroller add it (#101).
@@ -18,7 +21,7 @@ const measureScrollbar = () => {
   probe.remove();
 };
 measureScrollbar();
-// The macOS scroll bar setting can change while Moguri runs; it is read again when the window returns to focus.
+// The system scroll bar setting can change while Moguri runs; it is read again when the window returns to focus.
 window.addEventListener("focus", measureScrollbar);
 function DesktopStartup() {
   const [phase, setPhase] = useState<DesktopStartupPhase>("window");

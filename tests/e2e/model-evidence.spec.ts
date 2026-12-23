@@ -3,9 +3,10 @@ import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { modelEvidenceFixture } from "../fixtures/model-evidence-api.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Model evidence UI is qualified on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("desktop explicitly inspects provider claims without inference or changing its prompt/model and shows unknown family honestly", async () => {
   const f = await modelEvidenceFixture();

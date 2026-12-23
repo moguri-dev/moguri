@@ -4,13 +4,14 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { compareSessions, isRecord, MoguriError, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: process.env.MOGURI_TEST_APP ? [] : ["."], env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
 const link = (page: Page, name: string) => page.getByRole("navigation", { name: "Projects and sessions" }).getByRole("button", { name, exact: true });
 const row = (page: Page, name: string) => page.getByRole("navigation", { name: "Projects and sessions" }).locator(".session-row").filter({ has: page.getByRole("button", { name, exact: true }) });
-test.skip(process.platform !== "darwin", "Native session ordering is qualified with generated hidden macOS fixtures.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("native session reordering survives unrelated live changes during the drag", async () => {
   const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();

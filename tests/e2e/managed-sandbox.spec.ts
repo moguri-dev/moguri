@@ -10,13 +10,15 @@ import { nativeApiFixture } from "../fixtures/native-api.ts";
 import { frameDigest } from "@moguri-dev/sdk/testing";
 import { openSettingsSection } from "./navigation.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON, macOnly, MAC_ONLY_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (state: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
   args: process.env.MOGURI_TEST_APP ? [] : ["."], env: { ...process.env, MOGURI_STATE_DIR: state, MOGURI_TEST_WINDOW: "hidden" } });
-test.skip(process.platform !== "darwin", "Managed native desktop is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("bundled setup replaces blank JSON, requires exact approval and autosaves management controls", async () => {
+  test.skip(macOnly, MAC_ONLY_REASON.sandbox);
   const generated = await generatedSandboxDistribution(); let imports = 0, probes = 0;
   const fixture = await setupFixture({ platform: { sandbox: { distribution: generated.directory, setup: { automatic: false,
     installed: async () => true, importImage: async () => { imports++; },
@@ -72,6 +74,7 @@ test("bundled setup replaces blank JSON, requires exact approval and autosaves m
 });
 
 test("an unsupported saved SendBox release opens the bundled review without changing the saved selection", async () => {
+  test.skip(macOnly, MAC_ONLY_REASON.sandbox);
   const generated = await generatedSandboxDistribution();
   const fixture = await setupFixture({ platform: { sandbox: { distribution: generated.directory, setup: { automatic: false, installed: async () => true } } } });
   const sdk = await new MoguriSdk(fixture.service.connection).ready(), settings = sdk.settings.get()!;

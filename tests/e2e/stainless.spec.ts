@@ -7,11 +7,13 @@ import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { generatedStainless } from "../fixtures/stainless.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { desktopHost, DESKTOP_HOST_REASON, macOnly, MAC_ONLY_REASON, words } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
-test.skip(process.platform !== "darwin", "Stainless runs on macOS.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("Stainless stays off until enabled, checks a generated bundle and opens Local previews through the shared service", async () => {
+  test.skip(macOnly, MAC_ONLY_REASON.stainless);
   const folder = await realpath(await mkdtemp(join(tmpdir(), "moguri-stainless-e2e-"))), opened: string[] = [];
   const fixture = await setupFixture({ platform: { stainless: { applications: [join(folder, "none")], open: async (_app, url) => { opened.push(url); } } } });
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
@@ -54,4 +56,31 @@ test("Stainless stays off until enabled, checks a generated bundle and opens Loc
     expect(fixture.requests.length).toBe(0);
     await expect(page.getByRole("status").filter({ hasText: "Draft saved" })).toBeVisible();
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); await rm(folder, { recursive: true, force: true }); }
+});
+
+test("off macOS, Stainless shows the service's reason and offers nothing to turn on", async () => {
+  test.skip(!macOnly, "macOS runs Stainless; the test above covers it.");
+  const fixture = await setupFixture();
+  const sdk = await new MoguriSdk(fixture.service.connection).ready();
+  const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
+    env: { ...process.env, MOGURI_STATE_DIR: join(fixture.directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
+  try {
+    const status = await sdk.stainless.status();
+    expect(status.supported).toBe(false); expect(status.diagnostic).toBeTruthy();
+    const page = await app.firstWindow();
+    const prompt = page.getByLabel("Prompt", { exact: true });
+    await expect(prompt).toBeEnabled();
+    await prompt.fill("/browser http://127.0.0.1:4173/");
+    await prompt.press("Enter");
+    const strip = page.getByLabel("Stainless", { exact: true });
+    await expect(strip.getByRole("status")).toHaveText(status.diagnostic!);
+    await expect(strip.getByRole("button", { name: "Open in Stainless", exact: true })).toHaveCount(0);
+    await strip.getByRole("button", { name: "Stainless settings", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Stainless", exact: true })).toBeVisible();
+    await expect(page.getByText(`Stainless is unsupported on ${words.thisComputer}. ${status.diagnostic}`, { exact: false })).toBeVisible();
+    await expect(page.getByLabel("Use Stainless", { exact: true })).toBeDisabled();
+    await expect(page.getByLabel("Stainless app location", { exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Check compatibility", exact: true })).toBeDisabled();
+    expect(fixture.requests.length).toBe(0);
+  } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });

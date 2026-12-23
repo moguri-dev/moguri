@@ -4,11 +4,12 @@ import { join } from "node:path";
 import { createServer } from "node:http";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
+import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({ executablePath: require("electron"), args: ["."],
   env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
-test.skip(process.platform !== "darwin", "Hidden native desktop qualification is macOS-only.");
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("the session header shows a copyable short ID and a typed :short mention opens the reviewed attachment", async () => {
   const f = await setupFixture(), sdk = await new MoguriSdk(f.service.connection).ready();
@@ -188,7 +189,7 @@ test("a late original HTML read cannot replace or close the user's newer isolate
   const app = await launch(f.directory);
   try {
     const page = await app.firstWindow();
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1200, 1400));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1200, 1400));
     await page.getByRole("region", { name: "Interactive page Generated first page", exact: true }).getByRole("button", { name: "Open interactive page", exact: true }).click();
     await expect.poll(() => delayed).toBe(true);
     await admitted;
