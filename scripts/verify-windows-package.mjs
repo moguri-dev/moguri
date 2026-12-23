@@ -129,10 +129,11 @@ try {
   assert.equal(added.state, "installed"); assert.equal(store.read().text, pathWith(before?.text ?? "", bin)); assert.equal(store.read().kind, before?.kind ?? "expandable");
   const freshPath = (await powershell("[Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')")).stdout.trim();
   const shell = { env: { ...process.env, PATH: freshPath, Path: freshPath }, windowsHide: true, timeout: 60_000 };
-  for (const [name, program, args] of [["cmd", "cmd.exe", ["/d", "/c", "moguri --version"]], ["PowerShell", "powershell.exe", ["-NoProfile", "-Command", "moguri --version"]], ["Git Bash", join(git, "bin", "bash.exe"), ["-c", "moguri --version"]]]) {
+  for (const [name, program, args] of [["cmd", "cmd.exe", ["/d", "/c", "moguri about"]], ["PowerShell", "powershell.exe", ["-NoProfile", "-Command", "moguri about"]], ["Git Bash", join(git, "bin", "bash.exe"), ["-c", "moguri about"]]]) {
     const { stdout } = await run(program, args, shell);
-    assert.ok(stdout.startsWith(`moguri ${tui}`), `moguri --version in ${name} printed ${JSON.stringify(stdout)}`);
-    await assert.rejects(run(program, args.with(-1, args.at(-1).replace("--version", "generated-unknown-command")), shell), (error) => typeof error.code === "number" && error.code !== 0, `${name} passes the exit code on`);
+    const about = stdout.split(/\s+/).join(" ");
+    for (const build of [`Moguri desktop ${version}`, `@moguri-dev/tui ${tui}`]) assert.ok(about.includes(` ${build} `), `moguri about in ${name} printed ${JSON.stringify(stdout)}, without ${build}`);
+    await assert.rejects(run(program, args.with(-1, args.at(-1).replace("about", "generated-unknown-command")), shell), (error) => typeof error.code === "number" && error.code !== 0, `${name} passes the exit code on`);
   }
   const removed = await read(`window.moguri.cliInstallation({ action: "remove", expectedDigest: ${JSON.stringify(added.digest)} })`);
   assert.equal(removed.state, "absent"); assert.equal(entries(store.read()), entries(before)); assert.equal(store.read().kind, before?.kind ?? "expandable");

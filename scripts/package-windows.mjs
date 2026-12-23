@@ -47,9 +47,9 @@ await access(join(resources, "moguri-phone", "index.html"));
 await cp("dist/moguri-reference", join(resources, "moguri-reference"), { recursive: true, dereference: true });
 await access(join(resources, "moguri-reference", "VERSION"));
 await cp("dist/windows-bin", join(app, "bin"), { recursive: true });
-const cli = execFileSync(process.env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", `"${join(app, "bin", "moguri.cmd")}" --version`], { encoding: "utf8", windowsVerbatimArguments: true }).trim();
+const cli = execFileSync(process.env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", `"${join(app, "bin", "moguri.cmd")}" about`], { encoding: "utf8", windowsVerbatimArguments: true }).trim();
 const tui = require("@moguri-dev/tui/package.json").version;
-if (!cli.startsWith(`moguri ${tui}`)) throw new Error(`The packaged moguri command reported "${cli}", not the pinned @moguri-dev/tui ${tui}.`);
+if (!cli.split(/\s+/).join(" ").includes(` @moguri-dev/tui ${tui} `)) throw new Error(`The packaged moguri command reported "${cli}", not the pinned @moguri-dev/tui ${tui}.`);
 
 const files = (await readdir(app, { recursive: true, withFileTypes: true })).filter((entry) => !entry.isDirectory()).map((entry) => relative(app, join(entry.parentPath, entry.name)));
 const npmPrograms = files.filter((path) => /(?:^|[\\/])node_modules[\\/]\.bin[\\/]/.test(path));

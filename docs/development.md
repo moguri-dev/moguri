@@ -250,7 +250,7 @@ already have, or `--formats deb` to skip the AppImage. The packages are not
 signed. `node scripts/verify-linux-package.mjs --format deb` (or `appimage`)
 installs the package in a clean container with Docker, starts it under Xvfb
 with a D-Bus session and a new keyring, and checks the window, that the
-Chromium sandbox is on and that the bundled `moguri --version` answers.
+Chromium sandbox is on and that the bundled `moguri about` answers.
 `scripts/package.mjs` and the macOS packages are unchanged.
 
 ## Documentation

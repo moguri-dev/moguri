@@ -72,9 +72,9 @@ async function evaluate(target, expression) {
 
 async function inside() {
   for (const option of ["app", "cli", "version", "package"]) if (!values[option]) throw new Error(`--inside needs --${option}.`);
-  const cliVersion = execFileSync(values.cli, ["--version"], { encoding: "utf8", env: { ...process.env, PATH: "/usr/bin:/bin" } }).trim();
-  assert.ok(cliVersion.startsWith(`moguri ${values.version}`), `The bundled moguri command reported "${cliVersion}", not @moguri-dev/tui ${values.version}.`);
-  console.log(`moguri --version: ${cliVersion}`);
+  const about = execFileSync(values.cli, ["about"], { encoding: "utf8", env: { ...process.env, PATH: "/usr/bin:/bin" } }).trim();
+  assert.ok(about.split(/\s+/).join(" ").includes(` @moguri-dev/tui ${values.version} `), `The bundled moguri command reported "${about}", not @moguri-dev/tui ${values.version}.`);
+  console.log(about);
 
   // xvfb-run starts its command after a few seconds even when the display server is not up yet.
   await until("The display server", 60, () => { execFileSync("xdpyinfo", { stdio: ["ignore", "ignore", "pipe"] }); return true; });
