@@ -178,6 +178,9 @@ group headings or tabs.
   one-line description, under a warning that returns each time the page opens. With no entries it
   shows a one-line empty state. A feature is listed there only while it is
   experimental; no shipped setting moves there.
+- Single chat (experimental) drops the sidebar and panels: one centered column of
+  messages and bordered task cards, and a pane of open pull requests that moves
+  below the chat on a narrow window.
 - Tab strips elsewhere (Capabilities, the PR pane) are text tabs with an accent
   underline on a shared baseline, never boxed buttons. Secondary buttons use a
   hairline border and a subtle fill; the stronger control line appears on hover.

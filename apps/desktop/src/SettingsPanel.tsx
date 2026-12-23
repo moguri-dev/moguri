@@ -75,7 +75,7 @@ const GROUP_SLUGS = Object.fromEntries(SETTINGS_GROUPS.map((group) => [group.lab
 /** Sections whose choices save as soon as they change. Written values (text, numbers, JSON) keep an explicit Save. */
 const harnessDefaults = (key: "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent") =>
   key === "claudeAgent" ? defaultClaudeAgentSettings() : key === "codexAgent" ? defaultCodexAgentSettings() : defaultAcpAgentSettings();
-type AutomaticSection = "git" | "scriptReview" | "compaction" | "appearance" | "memory" | "subagents" | "evolution" | "voice" | "retention" | "artifacts" | "notifications" | "kupo" | "permissions" | "lifecycle" | "shortcuts" | "sandboxManagement" | "budgets" | "toolPreferences" | "interactions" | "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent" | "chatTitles" | "wrapUp" | "prAutomation";
+type AutomaticSection = "experiments" | "git" | "scriptReview" | "compaction" | "appearance" | "memory" | "subagents" | "evolution" | "voice" | "retention" | "artifacts" | "notifications" | "kupo" | "permissions" | "lifecycle" | "shortcuts" | "sandboxManagement" | "budgets" | "toolPreferences" | "interactions" | "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent" | "chatTitles" | "wrapUp" | "prAutomation";
 export function SettingsPanel({ sdk, snapshot, session, project, configurationProjectId, selectConfigurationProject, restartOnboarding, initialTab = "general", policyFocus = null, settingFocus = null, mcpProposal = null, onMcpProposalHandled, artifactRequest = null, onArtifactRequestHandled = () => {}, onBack, onUnsavedChange, openTerminal, openSession, onSwitchProfile, prepareMaintenance }: {
   sdk: MoguriSdk; snapshot: Snapshot; session?: Session; project?: Project; initialTab?: SettingsTab; onBack: () => void; restartOnboarding: () => void; onUnsavedChange: (unsaved: boolean) => void; openTerminal: () => void; openSession: (id: string) => void;
   configurationProjectId: string | null; selectConfigurationProject: (id: string) => void;
@@ -528,7 +528,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
   /** Every item of the open group renders as one section of a single page (#84 follow-up); item ids stay deep-link targets. */
   const renderSection = (id: SettingsTab): ReactNode => {
     switch (id) {
-      case "experimental": return <ExperimentalSettings profileId={sdk.profileId} />;
+      case "experimental": return <ExperimentalSettings profileId={sdk.profileId} values={draft.experiments} disabled={saving} onService={(patch) => void automatic("experiments", patch)} />;
       case "artifacts": return <>{resourceHeader("artifacts")}
         <ArtifactPanel key={sdk.profileId} sdk={sdk} snapshot={snapshot} session={resourceSession} projectId={resourceSession?.projectId ?? project?.id ?? null} request={artifactRequest} onDirty={setArtifactsDirty} onRequestHandled={onArtifactRequestHandled} /></>;
       case "candidates": return <>{resourceHeader("candidates")}

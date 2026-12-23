@@ -857,8 +857,9 @@ period and GitHub's rate limit; see [GitHub updates](settings/general.md#github-
 
 Settings has one rail entry per page: General, Models, Integrations, Execution
 & permissions, Sessions, Instructions, Interface, Experimental and About.
-**Experimental** lists early features as switches that start off; none ships
-in this version, so it shows an empty state. Each page shows all of its
+**Experimental** lists early features as switches that start off. The first is
+[Single chat](settings/experimental.md#single-chat): one chat where Moguri picks
+the project, with a pane of open pull requests. Each page shows all of its
 sections on one scrolling page instead of separate entries or tabs; search
 narrows the rail to the pages with a match. See
 [Settings rail structure](design.md#settings-rail-structure).

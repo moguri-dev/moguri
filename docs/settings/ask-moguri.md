@@ -45,6 +45,7 @@ warn in one direction only: turning a safeguard back on, or clearing the value, 
 | Skills | All skills; Skill gateway |
 | Voice dictation | Enable voice dictation; Prepare microphone while composer is focused |
 | Notifications | Include session title and message preview in OS banners and phone notifications |
+| Experimental features | Single chat |
 
 ## Secrets
 

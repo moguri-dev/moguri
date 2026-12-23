@@ -536,5 +536,7 @@ export const ASK_MOGURI_SETTINGS: readonly AskSetting[] = [
   toggle("notifications", "Play a sound: needs attention", S, sound("needsInputSound", "enabled")), choice("notifications", "Needs attention sound", S, soundChoices, sound("needsInputSound", "id")),
   toggle("notifications", "Play a sound: session completed", S, sound("completedSound", "enabled")), choice("notifications", "Session completed sound", S, soundChoices, sound("completedSound", "id")),
   toggle("notifications", "Play application sounds while Moguri is focused", S, profile("notifications", "soundWhileFocused", true)),
-  ...(EXPERIMENTS as readonly Experiment[]).map((experiment) => toggle("experimental", experiment.title, experimentScope(experiment.id), direct<{ on: boolean }>()("on"))),
+  ...(EXPERIMENTS as readonly Experiment[]).map((experiment) => experiment.serviceSetting ?
+    toggle("experimental", experiment.title, S, profile("experiments", experiment.serviceSetting, false), { protect: on(experiment.description) }) :
+    toggle("experimental", experiment.title, experimentScope(experiment.id), direct<{ on: boolean }>()("on"))),
 ];

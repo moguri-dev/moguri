@@ -3148,3 +3148,29 @@ this entry covers the desktop and the release. Revises
   half-uploaded release is not offered.
 - **Not yet.** An attestation check on macOS, delta updates for Linux, and the
   Linux cask in the tap.
+
+## D96. Single chat: one conversation instead of the workspace
+
+**Decision, 2026-12-23.** Owner request, experimental and off by default. The
+routing, limits and coordination are in the SDK (its D117); this entry covers
+the desktop. [How it works for the user](../settings/experimental.md#single-chat).
+
+- **It replaces the shell, not a page in it.** With the mode on, the sidebar,
+  the chat header and the panels are not rendered at all. A single chat next to
+  a session list would still ask the user to think about sessions. Settings
+  stays reachable, because that is where the mode is turned off.
+- **One view model.** The chat, the cards and the pull request pane render the
+  SDK's `singleChatFeed`. The desktop adds no state of its own, so turning the
+  mode off needs no conversion.
+- **A service setting, not a window preference.** D94 keeps experiment switches
+  in local storage. The service has to know about this one, so an experiment
+  may name a `serviceSetting`. The page, search and address stay the same.
+- **Turning it on through Ask Moguri asks twice**, because it allows starting
+  work without asking.
+- **Existing parts.** The composer, queue, approval and question cards are the
+  ones ordinary chats use.
+- **Notifications are read only while the window has focus**, so a finished
+  task still raises its banner behind another window.
+
+**Not done.** The phone app and terminal UI, slash commands in this chat, and
+choosing the agents' model from its composer.

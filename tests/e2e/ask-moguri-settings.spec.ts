@@ -285,7 +285,7 @@ test("Ask Moguri cards change a toggle, a number, text, a list and a project set
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });
 
-test("Settings has an Experimental page with its own rail entry, search, warning and empty state", async () => {
+test("Settings has an Experimental page with its own rail entry, search, warning and switches that start off", async () => {
   test.setTimeout(ciTime(60_000));
   const fixture = await setupFixture();
   const app = await launch(join(fixture.directory, "state"));
@@ -303,8 +303,7 @@ test("Settings has an Experimental page with its own rail entry, search, warning
     const section = page.getByRole("region", { name: "Experimental features", exact: true });
     await expect(section.getByRole("heading", { name: "Experimental features", exact: true, level: 2 })).toBeVisible();
     await expect(section).toContainText("Experimental features may change, stop working or be removed in any update.");
-    await expect(section).toContainText("No experimental features are available in this version. New ones appear here, switched off.");
-    await expect(section.getByRole("checkbox")).toHaveCount(0);
+    await expect(section.getByRole("switch", { name: "Single chat", exact: true })).not.toBeChecked();
     await page.screenshot({ path: join(artifacts, "settings-experimental.png") });
     // Search finds the page from another one.
     await rail.getByRole("button", { name: "About", exact: true }).click();

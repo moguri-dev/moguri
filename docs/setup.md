@@ -4820,8 +4820,9 @@ and cannot add, enable or sign in to a server or integration.
 **Settings / Experimental** lists features you can try before they are
 finished, each as a switch with a one-line description. Switches save when you
 change them, apply to the current profile on this Mac and start off.
-Experimental features may change, stop working or be removed in any update. No
-experiment ships in this version, so the page shows an empty state. Details:
+Experimental features may change, stop working or be removed in any update. The
+first one is Single chat: you write in one chat and Moguri picks the project.
+Details:
 [Experimental features](settings/experimental.md).
 
 ## How agents push

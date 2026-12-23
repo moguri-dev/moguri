@@ -1183,7 +1183,7 @@ summary:hover { color: var(--text); }
 .background-agents strong { display: block; font-size: var(--font-size-xs); font-weight: 500; overflow-wrap: anywhere; }
 .background-agents small { display: block; color: var(--muted); font-size: var(--font-size-2xs); }
 .background-agents .quiet { flex-shrink: 0; font-size: var(--font-size-xs); }
-:is(.main-pane, .side-chat-panel) > :is(.composer, .queue, .approval, .user-question) { margin-inline-start: var(--conversation-gutter); margin-inline-end: calc(var(--conversation-gutter) + var(--conversation-rail) + max(0px, var(--scrollbar-width) - var(--conversation-gutter))); }
+:is(.main-pane, .side-chat-panel, .single-chat-conversation) > :is(.composer, .queue, .approval, .user-question) { margin-inline-start: var(--conversation-gutter); margin-inline-end: calc(var(--conversation-gutter) + var(--conversation-rail) + max(0px, var(--scrollbar-width) - var(--conversation-gutter))); }
 .context-pane { position: relative; background: var(--subtle); border-left: 1px solid var(--line); min-width: 0; overflow: hidden; display: none; flex-direction: column; }
 .context-open .context-pane { display: flex; }
 .context-heading { height: 58px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); font-size: var(--font-size-sm); }
@@ -1824,8 +1824,8 @@ summary:hover { color: var(--text); }
 .group-overview-members th, .group-overview-members td { padding: var(--space-1-5); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .group-overview-members caption { color: var(--muted); text-align: left; margin-block: var(--space-2); }
 .group-overview-members tfoot th, .group-overview-members tfoot td { font-weight: 600; border-bottom: 0; }
-.group-overview .link-button { border: 0; background: transparent; padding: 0; color: var(--accent); text-align: left; font: inherit; cursor: pointer; }
-.group-overview .link-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:is(.group-overview, .single-chat) .link-button { border: 0; background: transparent; padding: 0; color: var(--accent); text-align: left; font: inherit; cursor: pointer; }
+:is(.group-overview, .single-chat) .link-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .group-overview-review pre { white-space: pre-wrap; font-size: var(--font-size-xs); }
 .project-folder > summary { display: flex; align-items: center; gap: var(--space-1-5); padding: var(--space-2); }
 .project-folder > summary svg { width: 14px; }
@@ -2432,3 +2432,35 @@ summary:hover { color: var(--text); }
 .composer-offer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); }
 .composer-offer button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .terminal-pending-run code { overflow-wrap: anywhere; }
+
+/* D96: the experimental single chat. One conversation and the open pull requests, without the sidebar and panels. */
+.app-shell.single-chat-shell { grid-template-columns: minmax(0, 1fr); }
+.single-chat-shell > .main-pane { grid-column: 1; }
+.single-chat { display: grid; grid-template-columns: minmax(0, 1fr) clamp(220px, 26vw, 320px); flex: 1; min-height: 0; }
+.single-chat-conversation { --conversation-gutter: max(var(--chat-gutter), calc((100% - 820px) / 2)); display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.single-chat-conversation :is(.approval, .user-question) { margin-inline: 0; }
+.single-chat-note { margin: 0 0 var(--space-4); color: var(--muted); font-size: var(--font-size-sm); line-height: 1.5; overflow-wrap: anywhere; }
+.single-chat-hint { margin: 0; padding: 0 var(--conversation-gutter) var(--space-2); font-size: var(--font-size-xs); }
+.single-chat-task { display: grid; gap: var(--space-3); margin: 0 0 var(--space-6); padding: var(--space-3-5) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); min-width: 0; }
+.single-chat-task[data-task-state="needs-you"] { border-color: var(--warning-line); }
+.single-chat-task > header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.single-chat-task > header > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.single-chat-task > header > div > span { color: var(--muted); font-size: var(--font-size-sm); }
+.single-chat-task > header > .status-badge { flex-shrink: 0; }
+.single-chat-task > :is(p, .markdown) { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.single-chat-task > footer { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.single-chat-reply { display: grid; gap: var(--space-2); flex: 1 1 100%; }
+.single-chat-reply textarea { width: 100%; resize: vertical; }
+.single-chat-links, .single-chat-links li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5) var(--space-2-5); margin: 0; padding: 0; list-style: none; min-width: 0; font-size: var(--font-size-sm); }
+.single-chat-links button { overflow-wrap: anywhere; text-align: start; }
+.single-chat-links [data-ci="failed"] { color: var(--danger); }
+.single-chat-pulls { min-height: 0; overflow: auto; padding: var(--space-4); border-left: 1px solid var(--line); background: var(--sidebar); }
+.single-chat-pulls h2 { margin: 0 0 var(--space-3); font-size: var(--font-size-sm); }
+.single-chat-pulls ul { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.single-chat-pulls li { display: grid; gap: var(--space-1); min-width: 0; }
+.single-chat-pull-task { min-height: 24px; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: var(--font-size-xs); text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.single-chat-pull-task:hover { color: var(--text); text-decoration: underline; }
+@media (max-width: 760px) {
+  .single-chat { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .single-chat-pulls { max-height: 30vh; border-left: 0; border-top: 1px solid var(--line); }
+}
