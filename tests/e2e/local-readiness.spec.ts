@@ -18,7 +18,7 @@ test("a Local that is not ready says why in the composer and the environment men
     const page = await app.firstWindow(), composer = page.locator("form.composer");
     await expect(composer.getByText(reason, { exact: true })).toBeVisible();
     await composer.locator("textarea").first().fill("Generated unsent draft");
-    await expect(composer.getByRole("button", { name: "Send message", exact: true })).toBeDisabled();
+    await expect(composer.locator(".composer-send")).toBeDisabled();
     await composer.getByRole("button", { name: "Execution environment", exact: true }).click();
     const row = page.getByRole("dialog", { name: "Execution environment", exact: true }).getByRole("button", { name: /^Local/ });
     await expect(row).toBeDisabled(); await expect(row).toContainText("Not ready"); await expect(row).not.toContainText("Host execution");
