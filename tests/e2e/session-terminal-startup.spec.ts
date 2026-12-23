@@ -122,8 +122,8 @@ test("hidden Chats selection cannot arm a restored pane, but visible Chats navig
     await expect.poll(() => sdk.getState().snapshot!.terminals.filter((entry) => entry.status === "closed").length).toBe(2);
     await navigation.getByRole("button", { name: "Chats", exact: true }).click();
     await expect.poll(() => sdk.getState().snapshot!.terminals.length).toBe(3);
-    const opened = sdk.getState().snapshot!.terminals.find((entry) => entry.status === "running")!;
-    expect(opened.sessionId).toBe(chat.id); expect(opened.binding?.root).toBe(await realpath(fixture.home));
+    const running = () => sdk.getState().snapshot!.terminals.find((entry) => entry.status === "running");
+    await expect.poll(() => running()?.sessionId).toBe(chat.id); expect(running()?.binding?.root).toBe(await realpath(fixture.home));
     expect(fixture.requests).toHaveLength(0);
   } finally { await app?.close(); sdk.disconnect(); await fixture.close(); }
 });
