@@ -47,9 +47,10 @@ async function silently(program, args, what) {
   try { await run(program, [...args, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", `/LOG=${log}`], { timeout: 600_000 }); }
   catch (error) {
     const lines = existsSync(log) ? (await readFile(log, "utf8")).split(/\r?\n/).filter(Boolean) : ["It wrote no log."];
-    const telling = lines.filter((line) => /fail|error|denied|in use|retry|abort|cancel|exception|--quit|still running/i.test(line));
     const running = (await processesWith(app)).map(({ command }) => command);
-    throw new Error([`${what} failed with ${error.code}.`, ...telling.slice(0, 60), "Last lines:", ...lines.slice(-10), "Still running from the app folder:", ...running].join("\n"), { cause: error });
+    // Setup undoes a failed installation, which ends its log with thousands of deletions. The reason stands before them.
+    const undoing = lines.findIndex((line) => /rolling back|Got EAbort/i.test(line)), until = undoing < 0 ? lines.length : undoing + 1;
+    throw new Error([`${what} failed with ${error.code}.`, ...lines.filter((line) => line.includes("--quit")), ...lines.slice(Math.max(0, until - 30), until), "Still running from the app folder:", ...running].join("\n"), { cause: error });
   }
 }
 

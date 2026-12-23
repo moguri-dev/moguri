@@ -49,7 +49,7 @@ test("application, command-line and wrapped toggle explanations stay aligned wit
       await aligned(update, updateHelp);
       const checked = await update.isChecked();
       await updateHelp.click();
-      await expect(page.getByRole("tooltip")).toContainText("Installing and restarting always waits for your confirmation");
+      await expect(page.getByRole("tooltip")).toContainText(onWindows ? "Not available on Windows yet." : "Installing and restarting always waits for your confirmation");
       await expect(update).toBeChecked({ checked });
       await updateHelp.focus(); await page.keyboard.press("Escape");
       await expect(page.getByRole("tooltip")).toHaveCount(0);
