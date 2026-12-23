@@ -9,9 +9,11 @@ import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "nod
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { tsImport } from "tsx/esm/api";
+// This checkout's SDK, not the installed copy: a native module this process loaded from the app folder would block the second installation.
+import { MoguriSdk } from "@moguri-dev/sdk";
+import { readConnection } from "@moguri-dev/sdk/node";
 import { pathHas, pathWith, registryUserPath } from "../apps/desktop/src/user-path.ts";
 import { APP_USER_MODEL_ID } from "../apps/desktop/src/windows-app.ts";
 import { windowsPackageNames } from "./windows-package-files.mjs";
@@ -21,7 +23,7 @@ const run = promisify(execFile), sleep = (ms) => new Promise((done) => setTimeou
 const { version } = JSON.parse(await readFile("package.json", "utf8")), require = createRequire(import.meta.url), tui = require("@moguri-dev/tui/package.json").version;
 if (process.platform !== "win32") throw new Error("This check runs on Windows only.");
 const local = process.env.LOCALAPPDATA, installer = resolve("release", windowsPackageNames(version).installer);
-const app = join(local, "Programs", "Moguri"), exe = join(app, "Moguri.exe"), bin = join(app, "bin"), root = join(app, "resources", "app"), state = join(local, "Moguri"), profile = join(process.env.APPDATA, "Moguri");
+const app = join(local, "Programs", "Moguri"), exe = join(app, "Moguri.exe"), bin = join(app, "bin"), state = join(local, "Moguri"), profile = join(process.env.APPDATA, "Moguri");
 const uninstallKey = `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${APP_USER_MODEL_ID}_is1`;
 if (!existsSync(installer)) throw new Error(`${installer} is missing. Run npm run package:windows first.`);
 for (const path of [app, state, profile]) if (existsSync(path)) throw new Error(`${path} exists. This check only runs for a user who never used Moguri, so it cannot touch real data.`);
@@ -137,8 +139,6 @@ try {
   await read(`window.moguri.cliInstallation({ action: "install" })`);
   say("moguri runs from cmd, PowerShell and Git Bash after Settings added it to PATH, and removing it restored PATH exactly.");
 
-  const { MoguriSdk } = await import(pathToFileURL(join(root, "node_modules", "@moguri-dev", "sdk", "dist", "sdk", "index.mjs")).href);
-  const { readConnection } = await import(pathToFileURL(join(root, "node_modules", "@moguri-dev", "sdk", "dist", "sdk", "node.mjs")).href);
   const connect = async () => { sdk = await new MoguriSdk(await readConnection(state)).ready(); };
   const current = (id) => sdk.sessions.get(id), approved = new Set();
   const approve = async (id) => {
