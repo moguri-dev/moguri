@@ -22,8 +22,9 @@ import { localSessions } from "./fixtures/desktop-host.ts";
 import { remoteHost } from "./fixtures/windows.ts";
 
 const remoteMatrix = process.platform !== "darwin" && (remoteHost.skip || "The Remote cells of the workflow matrix run on macOS only: that many SSH workers at once are not qualified on Linux.");
+const sandboxCells = !native && "Sandbox cells need the exact reviewed native installation and payload receipts of a Mac.";
 /** Why this host does not run a cell of an environment, or false. */
-const unavailable = (env: MilestoneCell["env"]) => env === "Sandbox" ? !native : localSessions.skip || env === "Remote" && remoteMatrix;
+const unavailable = (env: MilestoneCell["env"]) => env === "Sandbox" ? sandboxCells : localSessions.skip || env === "Remote" && remoteMatrix;
 const caseFile = "tests/milestone-combinations.test.ts";
 const cells = coveringMilestoneCells();
 const sourceCells = cells.filter((cell) => cell.env !== "Sandbox");
@@ -87,7 +88,7 @@ test("missing qualification artifacts retain every covering not-run/native-unqua
 });
 
 test("native qualification reads an oversized original signed witness without relaxing user output limits", {
-  skip: !native, timeout: 90000,
+  skip: sandboxCells, timeout: 90000,
 }, async () => {
   assert.ok(native);
   const fixture = await nativeMilestoneFixture(native);
@@ -109,7 +110,7 @@ test("native qualification reads an oversized original signed witness without re
 });
 
 test("native finite critique document and text turns settle inside the existing cell deadline", {
-  skip: !native, timeout: 90000,
+  skip: sandboxCells, timeout: 90000,
 }, async () => {
   assert.ok(native);
   const fixture = await nativeMilestoneFixture(native);
@@ -203,7 +204,7 @@ test("every Local/SSH selection and cap preserves actual Manual/Guided/Autopilot
 });
 
 test("every native selection and cap preserves actual Manual/Guided/Autopilot answers or one bounded-model Max decision", {
-  skip: !native, concurrency: 2, timeout: setupTimeout + actorGroupTimeout * Math.ceil(milestoneAxes.selection.length / 2),
+  skip: sandboxCells, concurrency: 2, timeout: setupTimeout + actorGroupTimeout * Math.ceil(milestoneAxes.selection.length / 2),
 }, async (t) => {
   await Promise.all(milestoneAxes.selection.map((selection) =>
     t.test(`Sandbox/${selection}`, { timeout: actorGroupTimeout }, (group) => actorGroup(group, "Sandbox", selection))));
@@ -247,5 +248,5 @@ test("covering Local/SSH source cells execute every required pair and tuple thro
 }, (t) => runSourceMatrix(t, { method: "covering-array", caseFile, cells, groupId: coveringGroup }));
 
 test("covering native Sandbox cells execute every required pair and tuple on the exact owned guest", {
-  skip: !native, concurrency: 2, timeout: 1_800_000,
+  skip: sandboxCells, concurrency: 2, timeout: 1_800_000,
 }, (t) => runNativeMatrix(t, { method: "covering-array", caseFile, cells, groupId: (cell) => cell.selection }));
