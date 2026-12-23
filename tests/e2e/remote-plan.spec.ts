@@ -7,11 +7,13 @@ import { isRecord } from "@moguri-dev/sdk";
 import { remotePlanFixture } from "../fixtures/remote-plan-service.ts";
 import { createRemoteFrameGate } from "../fixtures/remote-frame-gate.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { remoteHost, skipping } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 const openApp = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
   env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
+test.skip(...skipping(remoteHost));
 
 test("desktop saves a reviewed SSH plan without a selected model, preserves the prompt and exposes retained boundary provenance", async () => {
   const f = await remotePlanFixture();

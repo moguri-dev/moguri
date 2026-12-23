@@ -47,7 +47,7 @@ test("Local website settings manage real session, project and profile grants wit
     await expect(panel).toContainText("session.example.invalid");
     await expect(panel).toContainText("global.example.invalid");
     await expect(panel).not.toContainText("project.example.invalid");
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(860, 680));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(860, 680));
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(860);
     expect(await panel.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(false);
     await mkdir(".moguri/artifacts", { recursive: true });

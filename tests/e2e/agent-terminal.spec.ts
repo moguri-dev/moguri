@@ -59,7 +59,7 @@ test("the session Agent tab renders actual approved command output in read-only 
     expect(JSON.stringify(fixture.requests).includes("GENERATED_NOT_STDIN")).toBe(false);
     await mkdir(resolve(".moguri/artifacts"), { recursive: true });
     await page.screenshot({ path: resolve(".moguri/artifacts/agent-terminal-desktop.png") });
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(840, 620));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(840, 620));
     await page.screenshot({ path: resolve(".moguri/artifacts/agent-terminal-compact.png") });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     await tabs.getByRole("tab", { name: "Agent", exact: true }).focus();

@@ -189,7 +189,7 @@ test("a late original HTML read cannot replace or close the user's newer isolate
   const app = await launch(f.directory);
   try {
     const page = await app.firstWindow();
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1200, 1400));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1200, 1400));
     await page.getByRole("region", { name: "Interactive page Generated first page", exact: true }).getByRole("button", { name: "Open interactive page", exact: true }).click();
     await expect.poll(() => delayed).toBe(true);
     await admitted;

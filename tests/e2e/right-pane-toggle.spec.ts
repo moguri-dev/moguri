@@ -33,7 +33,7 @@ test("Code change reports its pending read and recovers from failure without cla
     await expect.poll(() => entered).toBe(true);
     const refresh = pane.getByRole("button", { name: "Refresh diff", exact: true });
     for (const [width, height] of [[1280, 900], [840, 620]] as const) {
-      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setSize(size.width, size.height), { width, height });
+      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height), { width, height });
       await page.screenshot({ path: test.info().outputPath(`changes-loading-${width}.png`) });
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     }
@@ -74,7 +74,7 @@ test("pending plan reload locks the original edit and preserves it when the read
     await editor.fill("Generated original unsaved plan edit.");
     paused = true; await reload.click(); await expect.poll(() => entered).toBe(true);
     for (const [width, height] of [[1280, 900], [840, 620]] as const) {
-      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setSize(size.width, size.height), { width, height });
+      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height), { width, height });
       await page.screenshot({ path: test.info().outputPath(`plan-loading-${width}.png`) });
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     }

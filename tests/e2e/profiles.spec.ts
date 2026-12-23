@@ -2,7 +2,7 @@ import { _electron as electron, expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { mkdir, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { profileFixture } from "../fixtures/profiles.ts";
 import { waitFor } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
@@ -144,7 +144,7 @@ test("switching profiles waits for an attachment that is still being captured, g
   const a = await fixture.sdk.sessions.create(null, "Generated capturing chat"), b = await beta.sessions.create(null, "Generated other profile chat");
   const path = join(fixture.stateDir, "..", "generated-profile-notes.txt"); await writeFile(path, "Generated profile notes.");
   const app = await launch(fixture.stateDir);
-  const attachments = () => fixture.sdk.getState().snapshot!.sessions.find((session) => session.id === a.id)!.draft.attachments.map((attachment) => attachment.path.split("/").at(-1));
+  const attachments = () => fixture.sdk.getState().snapshot!.sessions.find((session) => session.id === a.id)!.draft.attachments.map((attachment) => basename(attachment.path));
   try {
     const page = await app.firstWindow(), current = page.getByRole("button", { name: /^Current profile: / });
     await page.getByRole("button", { name: "Generated capturing chat", exact: true }).click();

@@ -64,7 +64,7 @@ test("long provider settings keep scrolling inside the viewport without moving a
       expect(value.content.scrollHeight).toBeGreaterThan(value.content.height);
     };
     for (const [width, height] of [[2000, 1100], [1280, 800], [860, 620]] as const) {
-      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setSize(size.width, size.height), { width, height });
+      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height), { width, height });
       await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
       await contained();
       await last.scrollIntoViewIfNeeded(); await last.focus();
@@ -158,7 +158,7 @@ test("the provider list can reduce twenty-one models to three and disabled model
     await panel.getByRole("searchbox", { name: "Search model availability", exact: true }).fill("GUIml20");
     await expect(panel.getByRole("group", { name: "Model generated-ui-model-20", exact: true })).toBeVisible();
     await panel.getByRole("searchbox", { name: "Search model availability", exact: true }).fill("");
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(860, 680));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(860, 680));
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(860);
     expect(await panel.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(false);
     await mkdir(".moguri/artifacts", { recursive: true }); await page.screenshot({ path: ".moguri/artifacts/provider-model-availability.png" });

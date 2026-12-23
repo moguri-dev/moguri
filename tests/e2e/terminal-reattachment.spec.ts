@@ -51,9 +51,9 @@ test("Ghostty detachment discards queued input, reconnects one existing PTY and 
     expect(actual.data).not.toContain("QUEUED_NEVER_SUBMIT");
     expect(JSON.stringify(fixture.service.controller.events(0))).not.toContain("QUEUED_NEVER_SUBMIT");
     await mkdir(artifacts, { recursive: true });
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1440, 900));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
     await page.screenshot({ path: join(artifacts, "terminal-reattached-desktop.png") });
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1000, 760));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 760));
     await page.screenshot({ path: join(artifacts, "terminal-reattached-compact.png") });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     await page.getByRole("button", { name: "Close terminal", exact: true }).click();

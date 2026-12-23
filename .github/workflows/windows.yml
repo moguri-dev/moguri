@@ -53,6 +53,10 @@ jobs:
           MSYS_NO_PATHCONV=1 icacls "$temporary" /inheritance:r /grant:r "$USERNAME:(OI)(CI)F" "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F"
           printf 'TEMP=%s\nTMP=%s\n' "$temporary" "$temporary" >> "$GITHUB_ENV"
           git config --system core.autocrlf false
+      # A window cannot open larger than the screen, and the runner's is 1024 x 768. Linux CI gives its display this width too.
+      - name: Set the screen size
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false

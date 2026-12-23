@@ -7,6 +7,7 @@ import { setupFixture, waitFor } from "../fixture.ts";
 import { remoteFixture } from "../fixtures/remote-service.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { remoteHost, skipping } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 const launch = (directory: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"),
@@ -146,6 +147,7 @@ test("allowed-env policy still blocks startup and plus without substituting anot
 });
 
 test("a Remote console probe settles its own gate before the pending explicit open is consumed", async () => {
+  test.skip(...skipping(remoteHost));
   const fixture = await remoteFixture({ exposeModels: false }), sdk = await new MoguriSdk(fixture.service.connection).ready();
   await fixture.probe(); await sdk.sessions.env(fixture.sessionId, "Remote");
   const query = fixture.controller.platform.query.bind(fixture.controller.platform), dispatch = fixture.controller.dispatch.bind(fixture.controller);

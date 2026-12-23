@@ -304,7 +304,7 @@ test("compact icon composer preserves queue semantics, model tuning, usage and s
     const longModelName = "Generated Copilot model with a deliberately long capability name";
     fixture.provider.state.models[0]!.name = longModelName; fixture.provider.onChange();
     await expect(composer.getByRole("button", { name: /^Model:/ })).toHaveAttribute("title", `Model: ${longModelName}`);
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(840, 620));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(840, 620));
     await page.screenshot({ path: resolve(".moguri/artifacts/composer-usage-compact.png") });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     const overlapping = await composer.locator(".composer-toolbar button").evaluateAll((buttons) => {

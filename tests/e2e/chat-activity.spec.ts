@@ -86,7 +86,7 @@ test("desktop expands original operations and public reasoning, copies only the 
     await expect(budget).toContainText("20 cached");
     await expect(budget.getByRole("meter", { name: "Estimated context window", exact: true })).toHaveAttribute("max", "16384");
     await expect(budget.getByRole("button", { name: "View usage and limits...", exact: true })).toBeVisible();
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(840, 620));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(840, 620));
     await expect.poll(async () => (await budget.boundingBox())!.height).toBeLessThan(400);
     expect(await budget.evaluate((element) => element.matches(":popover-open") && !element.closest("#session-sidebar"))).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);

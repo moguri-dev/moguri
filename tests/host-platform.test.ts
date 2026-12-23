@@ -52,7 +52,8 @@ test("a Linux build knows its package, and another app's APPIMAGE does not count
 
 test("only macOS hides the title bar behind inset traffic lights", () => {
   assert.deepEqual(windowChrome("darwin"), { titleBarStyle: "hiddenInset" });
-  for (const platform of ["linux", "win32"]) assert.deepEqual(windowChrome(platform), { autoHideMenuBar: true });
+  assert.deepEqual(windowChrome("linux"), { autoHideMenuBar: true });
+  assert.deepEqual(windowChrome("win32"), { autoHideMenuBar: true, useContentSize: true });
 });
 
 test("a hidden test window stays unmapped only where it still paints", () => {

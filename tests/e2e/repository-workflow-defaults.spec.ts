@@ -112,7 +112,7 @@ test("Inbox search, type and read filters select original script/error notificat
     await inbox.getByRole("button", { name: "Clear filters", exact: true }).press("Enter");
     await expect(search).toHaveValue("");
     await expect(inbox.getByRole("region", { name: "Repository script reviews", exact: true })).toBeVisible();
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(900, 740));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(900, 740));
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     expect(f.review()?.approval).toBeUndefined();
     expect(f.requests).toHaveLength(calls);

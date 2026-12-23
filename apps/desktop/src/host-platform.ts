@@ -81,8 +81,11 @@ export function linuxPackage(appPath: string, env: NodeJS.ProcessEnv): LinuxPack
 }
 
 /** Electron window chrome. macOS keeps its inset traffic lights; other systems use the window manager's own frame. */
-export function windowChrome(platform: string): { titleBarStyle?: "hiddenInset"; autoHideMenuBar?: true } {
-  return hostKind(platform) === "mac" ? { titleBarStyle: "hiddenInset" } : { autoHideMenuBar: true };
+export function windowChrome(platform: string): { titleBarStyle?: "hiddenInset"; autoHideMenuBar?: true; useContentSize?: true } {
+  const kind = hostKind(platform);
+  if (kind === "mac") return { titleBarStyle: "hiddenInset" };
+  // Window sizes are the page's sizes, as on macOS, where no frame takes part of them.
+  return kind === "windows" ? { autoHideMenuBar: true, useContentSize: true } : { autoHideMenuBar: true };
 }
 
 /**

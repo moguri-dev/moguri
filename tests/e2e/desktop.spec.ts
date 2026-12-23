@@ -85,7 +85,7 @@ test("local Kanban, read-only merge/Linear integration and the managed dependenc
     await expect(page.getByRole("region", { name: "Validation issues" })).toContainText("Generated cache feature");
     await mkdir(artifacts, { recursive: true });
     await page.screenshot({ path: join(artifacts, "desktop-project-issues.png") });
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1000, 760));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 760));
     await page.screenshot({ path: join(artifacts, "desktop-project-issues-compact.png") });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
     await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -157,7 +157,7 @@ test("Copilot onboarding, streamed tool work, cross-client drafts, cancellation 
     await page.getByRole("button", { name: "Show recent event trace" }).click();
     await expect(page.getByText("Active-generation throughput is not measured", { exact: false })).toBeVisible();
     await page.screenshot({ path: join(artifacts, "desktop-session.png") });
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(900, 760));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(900, 760));
     await page.getByRole("button", { name: "Hide session sidebar", exact: true }).click();
     await page.screenshot({ path: join(artifacts, "desktop-compact.png") });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);

@@ -154,7 +154,7 @@ test("main and read-only side-chat turn indexes remain independent and compact p
     await expect(previews).toHaveAttribute("aria-expanded", "false");
     await mainNavigation.getByRole("button", { name: "Show turn previews", exact: true }).click();
     expect(await main.evaluate((element) => element.scrollTop)).toBe(original);
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(840, 620));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(840, 620));
     await expect(mainNavigation.getByRole("button", { name: "Show turn previews", exact: true })).toHaveAttribute("aria-expanded", "false");
     await expect.poll(async () => (await sideTranscript.boundingBox())!.height).toBeGreaterThanOrEqual(60);
     await expect(sideTranscript).toBeInViewport({ ratio: 1 });

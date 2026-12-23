@@ -185,9 +185,12 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
   useEffect(() => {
     if (!policyFocus || !shows(policyLocations[policyFocus.target].tab)) return;
     setSearch("");
-    const frame = requestAnimationFrame(() => {
-      const target = document.getElementById(policyLocations[policyFocus.target].heading);
-      target?.scrollIntoView({ block: "start" }); target?.focus({ preventScroll: true });
+    // The page's own scroll to its section runs in the next frame, so this one waits for the frame after it.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const target = document.getElementById(policyLocations[policyFocus.target].heading);
+        target?.scrollIntoView({ block: "start" }); target?.focus({ preventScroll: true });
+      });
     });
     return () => cancelAnimationFrame(frame);
   }, [policyFocus?.id, groupKey]);

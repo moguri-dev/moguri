@@ -91,7 +91,7 @@ for (const scrollBars of ["WhenScrolling", "Always"] as const) test(`composer an
   try {
     const page = await app.firstWindow(), navigation = page.getByRole("navigation", { name: "Conversation turns", exact: true });
     for (const [width, height] of [[1280, 900], [840, 620]] as const) {
-      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setSize(size.width, size.height), { width, height });
+      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height), { width, height });
       for (const expanded of [false, true]) {
         await expect(navigation).toHaveClass(expanded ? /expanded/ : /^(?!.*expanded)/);
         const bounds = await page.evaluate(() => {

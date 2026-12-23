@@ -39,7 +39,7 @@ test("the window uses the system frame, an unbroken header and Windows words for
     await expect(updates).toContainText("Moguri can't check for or install updates on Windows yet.");
     await expect(updates.getByRole("button", { name: "Open the releases page", exact: true })).toBeEnabled();
     await expect(page.getByRole("button", { name: /Restart to (install|update)|Check for updates now/ })).toHaveCount(0);
-    await expect(page.evaluate(() => window.moguri.installUpdate("generated-update", "a".repeat(64)))).rejects.toThrow(/hidden or unpackaged window cannot replace/);
+    await expect(page.evaluate(() => window.moguri.installUpdate("generated-update", "a".repeat(64)))).rejects.toThrow(/can't install updates on this system/);
     await expect(page.locator(".settings-content")).not.toContainText(/macOS|Linux|Finder|\.zshrc/);
 
     await openSettingsSection(page, "Keyboard shortcuts");
@@ -94,8 +94,9 @@ test("Settings adds the command's folder to the user PATH, runs it, and takes ex
     await add.click();
     await expect(section.getByRole("status")).toHaveText("The moguri command is on your PATH.");
     expect(store.read()).toEqual({ text: `${before.text}${join(install, "bin")}`, kind: "expandable" });
-    const args = ["generated argument", "a&b", "100%"];
-    const ran = await execute("powershell.exe", ["-NoProfile", "-Command", "& $env:GENERATED_COMMAND 'generated argument' 'a&b' '100%'; exit $LASTEXITCODE"], { env: { ...process.env, GENERATED_COMMAND: join(install, "bin", "moguri.cmd") } })
+    const args = ["generated argument", "a&b in quotes", "100%"];
+    // PowerShell quotes only an argument with spaces, and cmd.exe, which runs the .cmd, splits at an unquoted &.
+    const ran = await execute("powershell.exe", ["-NoProfile", "-Command", "& $env:GENERATED_COMMAND 'generated argument' 'a&b in quotes' '100%'; exit $LASTEXITCODE"], { env: { ...process.env, GENERATED_COMMAND: join(install, "bin", "moguri.cmd") } })
       .then(() => null, (error: { code: number; stdout: string }) => error);
     expect(ran?.code).toBe(7); expect(JSON.parse(ran!.stdout)).toEqual(args);
 

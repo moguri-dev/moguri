@@ -212,7 +212,7 @@ test("approved browser tools navigate, inspect, fill, click and press keys in th
     await expect.poll(readPage).toEqual({ text: "Generated agent input", count: "2", bridge: "undefined", node: "undefined" });
     expect((await callBrowser(owned, sdk, "browser_navigate", { controlId, url: `${owned.url}next` })).job.status).toBe("completed");
     await expect(owned.page.getByLabel("Preview URL", { exact: true })).toHaveValue(`${owned.url}next`);
-    await owned.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1080, 780));
+    await owned.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1080, 780));
     await expect(owned.page.getByLabel("Preview URL", { exact: true })).toHaveValue(`${owned.url}next`);
     await owned.page.getByLabel("Preview URL", { exact: true }).fill(owned.url);
     await owned.page.getByRole("button", { name: "Load preview", exact: true }).click();

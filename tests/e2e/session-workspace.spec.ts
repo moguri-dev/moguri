@@ -137,7 +137,7 @@ test("main and side chats have independent queued prompt visibility in a compact
     await expect(side.getByRole("textbox", { name: "Edit queued message", exact: true })).toHaveValue("Generated preserved side queue edit");
     expect(fixture.session().queue[0]?.text).toBe("Generated main queue visibility prompt");
     expect(sdk.getState().snapshot?.sessions.find((session) => session.id === sideSession.id)?.queue[0]?.text).toBe("Generated side queue visibility prompt");
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1000, 760));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 760));
     for (const queue of [main, side]) {
       expect(await queue.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(false);
     }
@@ -286,7 +286,7 @@ test("held prompts, shared slash actions, nested sessions, real Ghostty and proj
     await page.keyboard.type("GENERATED_GHOSTTY_INPUT"); await page.keyboard.press("Enter");
     const terminal = fixture.service.controller.snapshot().terminals.find((terminal) => terminal.sessionId === child.id)!;
     await expect.poll(async () => (await sdk.terminal.read(terminal.id)).data).toContain("GENERATED_GHOSTTY_INPUT");
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1000, 760));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 760));
     await page.screenshot({ path: join(artifacts, "desktop-ghostty-compact.png") });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     await page.getByRole("button", { name: "Close terminal", exact: true }).click();

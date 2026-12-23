@@ -58,7 +58,7 @@ test("Insights keeps the execution boundary visible before optional session iden
   try {
     const page = await app.firstWindow(), sidebar = page.getByRole("complementary", { name: "Session sidebar", exact: true });
     await expect(page.getByLabel("Prompt", { exact: true })).toBeVisible();
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(840, 620));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(840, 620));
     await expect(sidebar.getByRole("heading", { name: "Execution", exact: true })).toBeVisible();
     await expect(sidebar.getByText("Host execution, not isolated", { exact: true })).toBeInViewport();
     await expect(sidebar.getByText("Not selected", { exact: true })).toBeVisible();
