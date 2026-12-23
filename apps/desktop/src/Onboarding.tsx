@@ -84,8 +84,7 @@ export function Onboarding({ sdk, snapshot, onClose, openProviders }: {
       change: (current, on) => ({ ...current, notifications: { ...current.notifications, needsInputSound: { id: "default", ...current.notifications.needsInputSound, enabled: on } } }) },
   ];
   const appToggles: { id: ApplicationToggle; label: string; hint: string }[] = [
-    // Only the macOS app updates itself; Settings / General says how a Linux package is updated.
-    ...(hostIs === "mac" ? [{ id: "automaticUpdates" as const, label: "Check for and download updates automatically", hint: "Installing always waits for you." }] : []),
+    { id: "automaticUpdates", label: "Check for and download updates automatically", hint: "Installing always waits for you." },
     { id: "menuBar", label: `Show Moguri in the ${host.tray}`, hint: hostIs === "mac" ? "Applies to every profile." : "Applies to every profile. It shows only on desktops that have a system tray." },
   ];
   const paletteName = palettes.find((palette) => palette.id === (values.appearance.palette ?? "moguri"))?.name ?? "Custom";

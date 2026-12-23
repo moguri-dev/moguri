@@ -7,7 +7,7 @@ import { homedir } from "node:os";
 import { lstat, mkdir, readFile, realpath, rename } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createGlobalSkillFolder, ensureConnection, sdkServicePath, globalSkillSources, loadNotificationSoundFile, readConnection, restartMoguriService, reviewServiceStartup, saveArtifactExport, ServiceUpgradeCancelled, stateDirectory, stopMoguriService, waitForStartupService, waitForStorageRelocation, waitForUpdateInstallArm, LoopDelay } from "@moguri-dev/sdk/node";
+import { createGlobalSkillFolder, desktopSession, ensureConnection, sdkServicePath, globalSkillSources, loadNotificationSoundFile, readConnection, restartMoguriService, reviewServiceStartup, saveArtifactExport, ServiceUpgradeCancelled, stateDirectory, stopMoguriService, waitForStartupService, waitForStorageRelocation, waitForUpdateInstallArm, LoopDelay } from "@moguri-dev/sdk/node";
 import {
   audioBase64, browserUrl, ClientError, defaultNotificationWav, GLOBAL_PROFILE_ID, HtmlPreviewInputSchema, isRecord, MoguriSdk, parse, PROFILE_ID,
   COMMAND_TIMEOUT_MS, queryTimeoutMs, QUERY_REPLY_GRACE_MS, sessionLocalFolder, type Connection, type NotificationToneKind, type Snapshot,
@@ -428,8 +428,8 @@ else {
       if (profileId === activeProfileId) mainWindow?.webContents.send("moguri:native-error", profileId, message.slice(0, 2048));
     };
     const inspectUpdate = async (scoped: MoguriSdk, epoch: number) => {
-      const value = (await scoped.application.updates.status()).update.operation;
-      if (scoped !== attentionClient || epoch !== profileEpoch || !value?.release || value.status !== "ready" || value.id === updateNoticed) return;
+      const { operation: value, installable } = (await scoped.application.updates.status()).update;
+      if (!installable || scoped !== attentionClient || epoch !== profileEpoch || !value?.release || value.status !== "ready" || value.id === updateNoticed) return;
       updateNoticed = value.id;
       mainWindow?.webContents.send("moguri:update-available", value.id, value.release.manifest.version);
     };
@@ -552,16 +552,17 @@ else {
     });
     ipcMain.handle("moguri:install-update", async (event, id: unknown, expectedDigest: unknown) => {
       trusted(event);
-      if (host !== "mac") throw new Error("Moguri installs updates in place on macOS only. Install the newer package from the releases page instead; nothing was changed.");
+      if (host === "other") throw new Error("Moguri installs updates on macOS and Linux only. Nothing was changed.");
       if (process.env.MOGURI_TEST_WINDOW === "hidden" || !app.isPackaged) throw new Error("A generated hidden or unpackaged window cannot replace the running application. Verify the helper using generated bundles instead.");
       if (typeof id !== "string" || !/^[a-f0-9-]{36}$/.test(id) || typeof expectedDigest !== "string" || !/^[a-f0-9]{64}$/.test(expectedDigest) || maintenancePending) throw new Error("Review one exact staged update before its native restart.");
       const scoped = attentionClient;
       if (!scoped) throw new Error("The actual store is not connected.");
       maintenancePending = true;
       let accepted;
-      try { accepted = await scoped.application.updates.install(id, expectedDigest, process.pid, true); }
+      try { accepted = await scoped.application.updates.install(id, expectedDigest, process.pid, true, desktopSession()); }
       catch (error) {
-        if (error instanceof ClientError && ["update_install_review_changed", "update_install_state", "update_install_unqualified", "update_install_root"].includes(error.code)) maintenancePending = false;
+        if (error instanceof ClientError && ["update_install_review_changed", "update_install_state", "update_install_unqualified", "update_install_root", "update_install_manual", "update_install_session", "update_install_partial", "update_homebrew_managed",
+          "update_bundle_changed", "update_downgrade"].includes(error.code)) maintenancePending = false;
         throw error;
       }
       scoped.disconnect(); await waitForUpdateInstallArm(accepted.journal, accepted.id, accepted.intentDigest);
@@ -1028,12 +1029,11 @@ else {
       const scoped = attentionClient;
       if (!scoped || maintenancePending || process.env.MOGURI_TEST_WINDOW === "hidden") return;
       const configuration = (await scoped.application.status()).configuration;
-      if (!configuration.values.automaticUpdates) return;
+      if (!configuration.values.automaticUpdates || !(await scoped.application.updates.status()).update.enabled) return;
       try { await scoped.application.updates.check(true); }
       catch (error) { if (!(error instanceof ClientError && error.code === "update_automatic_blocked")) soundError(scoped.profileId, error); }
     };
-    // Only the packaged macOS app updates itself; elsewhere Settings says how to get a newer package.
-    if (process.env.MOGURI_TEST_WINDOW !== "hidden" && host === "mac") {
+    if (process.env.MOGURI_TEST_WINDOW !== "hidden") {
       void checkUpdates().catch((error: unknown) => soundError(activeProfileId, error));
       updateTimer = setInterval(() => { void checkUpdates().catch((error: unknown) => soundError(activeProfileId, error)); }, 4 * 60 * 60_000);
     }

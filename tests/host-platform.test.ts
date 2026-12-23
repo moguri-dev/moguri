@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hostKind, hostShortcutLabel, hostWords, linuxPackage, linuxUpdateAdvice, paintsWhileHidden, windowChrome, listedSettingName, shownSettingName } from "../apps/desktop/src/host-platform.ts";
+import { hostKind, hostShortcutLabel, hostWords, linuxPackage, paintsWhileHidden, windowChrome, listedSettingName, shownSettingName } from "../apps/desktop/src/host-platform.ts";
 
 test("macOS keeps its original words and other hosts never name a Mac, Finder, the menu bar or a keychain", () => {
   const mac = hostWords("darwin");
@@ -21,13 +21,12 @@ test("shortcut labels show Ctrl and Super on Linux and stay unchanged on macOS",
   assert.equal(hostShortcutLabel("none", "linux"), "Not assigned");
 });
 
-test("a Linux build knows its package and says how that package is updated", () => {
+test("a Linux build knows its package, and another app's APPIMAGE does not count", () => {
+  const env = { APPIMAGE: "/home/generated/Moguri.AppImage", APPDIR: "/tmp/.mount_MoguriAbC" };
   assert.equal(linuxPackage("/opt/Moguri/resources/app", {}), "deb");
-  assert.equal(linuxPackage("/tmp/.mount_MoguriAbC/resources/app", { APPIMAGE: "/home/generated/Moguri.AppImage" }), "appimage");
+  assert.equal(linuxPackage("/tmp/.mount_MoguriAbC/opt/Moguri/resources/app", env), "appimage");
+  assert.equal(linuxPackage("/opt/Moguri/resources/app", env), "deb", "a .deb started from a terminal inside an AppImage");
   assert.equal(linuxPackage("/home/generated/Moguri-linux-x64/resources/app", {}), "directory");
-  assert.match(linuxUpdateAdvice("deb"), /\.deb.*apt install/);
-  assert.match(linuxUpdateAdvice("appimage"), /newer AppImage/);
-  for (const kind of ["deb", "appimage", "directory"] as const) assert.match(linuxUpdateAdvice(kind), /does not update itself/);
 });
 
 test("only macOS hides the title bar behind inset traffic lights", () => {

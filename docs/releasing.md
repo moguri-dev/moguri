@@ -284,8 +284,8 @@ disposable `HOME`. Lint the entrypoint and workflow with
 Part of [moguri-dev/moguri#161](https://github.com/moguri-dev/moguri/issues/161).
 Both release workflows have a `linux` job that calls
 [`linux-package.yml`](../.github/workflows/linux-package.yml): it builds
-`Moguri-<version>-linux-<arch>.deb`, `.AppImage` and `.SHA256SUMS` for `x64`
-(`ubuntu-latest`) and `arm64` (`ubuntu-24.04-arm`) from the release commit,
+`Moguri-<version>-linux-<arch>.deb`, `.AppImage`, `.SHA256SUMS` and
+`.manifest.json` for `x64` (`ubuntu-latest`) and `arm64` (`ubuntu-24.04-arm`) from the release commit,
 installs each in a clean container and starts it.
 
 **No release publishes them yet.** A release must not ship a Linux build whose
@@ -296,19 +296,46 @@ first `@moguri-dev/sdk` version with the Linux Local runtime, in the change
 that bumps the SDK pin. No workflow edit is needed. From then on:
 
 - the package check also waits for the app's service to connect;
-- the `.deb` and AppImage get GitHub artifact attestations;
-- `linux-assets` runs **after** the macOS release is published, verifies the
-  six files against their checksum files
-  (`scripts/release/linux-assets.mjs`), uploads the ones the release does not
-  have yet, never replaces an asset, and appends a "Linux" section to the
-  release notes;
-- `publish.mjs`'s final check accepts those six names as optional assets.
+- the `.deb` and AppImage get GitHub artifact attestations, and the signed
+  bundle is kept as `Moguri-<version>-linux-<arch>.sigstore.json`;
+- `linux-assets` runs **after** the macOS release is published and verifies the
+  ten files (`scripts/release/linux-assets.mjs`): checksum files, manifests and
+  attestations must match the packages, and `gh attestation verify` must accept
+  the signer. It uploads the files the release does not have yet, the manifests
+  last, never replaces an asset, and appends a "Linux" section to the release
+  notes;
+- `publish.mjs`'s final check accepts those ten names as optional assets.
+
+### What the Linux updater reads
+
+The updater in `@moguri-dev/sdk` looks for these files of its own architecture.
+A release without the manifest is not offered on Linux, so a release that is
+still uploading, or has no Linux packages, changes nothing for Linux users.
+
+| Asset | Use |
+| --- | --- |
+| `.manifest.json` | Version, architecture, and the size and SHA-512 of both packages (`LinuxUpdateManifestSchema` in the SDK) |
+| `.sigstore.json` | The attestation of both packages |
+| `.AppImage` or `.deb` | The package that this install uses |
+
+**No key to create or keep.** The attestation is a keyless Sigstore signature:
+GitHub's runner gets a certificate that lives for minutes and names the workflow.
+The app accepts only a certificate for
+`.github/workflows/linux-package.yml` of `moguri-dev/moguri` (repository ID
+1306091501), on a GitHub-hosted runner, from `main` or from the tag of that
+version. **Renaming or moving that workflow file, building releases from another
+branch, or recreating the repository stops updates for every installed Linux
+app**: ship an SDK that accepts the new identity first. A release built by hand cannot
+update Linux installs, because it has no attestation.
+
+macOS updates are not attested yet: they still trust the release repository, the
+manifest and the SHA-512.
 
 The macOS release never waits for the Linux jobs and does not change: the
 same five assets, the same draft, checks and publication. A failed Linux job
 fails the workflow run but leaves the published macOS release as it is;
-rerun the failed job to attach the packages. Linux packages are not signed.
-The Linux checksums are in their own per-architecture files, not in
+rerun the failed job to attach the packages. Linux packages have no publisher
+signature besides the attestation. The Linux checksums are in their own per-architecture files, not in
 `SHA256SUMS`, which the macOS updater and the Homebrew tap read.
 
 Attaching after publication relies on releases being mutable, which they are
@@ -317,8 +344,8 @@ to join the draft before publication instead, and `linux-assets` must become a
 dependency of `publish`.
 
 `tests/linux-package.test.ts` and `tests/release-linux-assets.test.ts` cover
-the names, the control file, the menu entry, the AppImage launcher, the gate
-and the attach plan.
+the names, the control file, the menu entry, the AppImage launcher, the gate,
+the manifest and the attach plan.
 
 ## Repository move
 
@@ -383,4 +410,6 @@ The Moguri-side prerequisites are on `main` (protocol 121):
 - The in-app updater detects a Homebrew-managed app (a `Caskroom/moguri`
   directory under `HOMEBREW_PREFIX`, `/opt/homebrew` or `/usr/local`). It still
   reports newer releases but downloads nothing, never replaces the app and
-  points to `brew upgrade --cask moguri`.
+  shows `brew update && brew upgrade --cask moguri` in a banner. On Linux it
+  detects an AppImage that a `Caskroom/moguri` directory links to, also under
+  `/home/linuxbrew/.linuxbrew`. The tap has no Linux cask yet.

@@ -5,7 +5,8 @@ import { LINUX_LOCAL_SDK, linuxLocalRuntime } from "../scripts/linux-support.mjs
 import { APPIMAGE_RUNTIME, appImageRuntimeUrl, appRun, DEB_DEPENDS, debControl, debVersion, desktopEntry, INSTALL_ROOT, linuxPackageNames } from "../scripts/linux-package-files.mjs";
 
 test("Linux package names carry the version and Node's architecture name, and other architectures are refused", () => {
-  assert.deepEqual(linuxPackageNames("1.2.3", "x64"), { deb: "Moguri-1.2.3-linux-x64.deb", appImage: "Moguri-1.2.3-linux-x64.AppImage", sums: "Moguri-1.2.3-linux-x64.SHA256SUMS" });
+  assert.deepEqual(linuxPackageNames("1.2.3", "x64"), { deb: "Moguri-1.2.3-linux-x64.deb", appImage: "Moguri-1.2.3-linux-x64.AppImage", sums: "Moguri-1.2.3-linux-x64.SHA256SUMS",
+    manifest: "Moguri-1.2.3-linux-x64.manifest.json", attestation: "Moguri-1.2.3-linux-x64.sigstore.json" });
   assert.equal(linuxPackageNames("1.2.3-beta.1", "arm64").deb, "Moguri-1.2.3-beta.1-linux-arm64.deb");
   assert.throws(() => linuxPackageNames("1.2.3", "ia32"), /x64 and arm64/);
 });

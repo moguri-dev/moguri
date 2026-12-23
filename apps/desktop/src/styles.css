@@ -2386,6 +2386,8 @@ summary:hover { color: var(--text); }
 .update-ready { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin: var(--space-2) var(--space-3); padding: var(--space-2-5) var(--space-3-5); border: 1px solid var(--accent); border-radius: var(--radius-md); background: var(--selected); }
 .update-ready p { margin: 0; font-size: var(--font-size-sm); }
 .update-ready .button-row { margin: 0; }
+.update-manual { flex-direction: column; align-items: flex-start; }
+.update-command { max-width: 100%; margin: 0; overflow-x: auto; white-space: pre; user-select: all; }
 /* D104: the logo's About popover and the plan usage circle in the sidebar footer. */
 .wordmark-button { border: 0; background: transparent; color: inherit; padding: 0 var(--space-1); border-radius: var(--radius-md); text-align: start; cursor: pointer; }
 .wordmark-button:hover { background: var(--hover); }

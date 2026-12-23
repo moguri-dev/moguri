@@ -361,6 +361,8 @@ not manual sleep, lid closure or the remote host's power policy.
 Automatic update discovery runs on desktop startup and every four hours.
 Checks read public releases anonymously; the desktop has no token setting (D89).
 Restart/install requires actual user confirmation of the exact staged release.
+When something else has to install it, the app shows the command and never runs
+it ([D95](decisions.md#d95-linux-updates-and-the-update-command-banner)).
 
 The user explicitly selected updates without Apple signing. Ad-hoc builds are
 not notarized releases. Verified release identity, bounded authenticated

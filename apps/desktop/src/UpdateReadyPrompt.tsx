@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import type { MoguriSdk } from "@moguri-dev/sdk";
+import type { ManualUpdate, MoguriSdk } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
+import { dismissUpdate, ManualUpdateBanner, updateDismissed } from "./ManualUpdate.tsx";
 
 const SNOOZE_KEY = "moguri.update.snooze";
 const POLL_MS = 2 * 60_000;
@@ -18,16 +19,18 @@ export const tomorrowMorning = (now = new Date()): Date => new Date(now.getFullY
 /**
  * When an automatic (or manual) check has downloaded and verified an update, offer to install it and restart
  * (D85). Installing still stops running work and restarts Moguri, so it waits for the user; snoozing hides the prompt
- * for that version until a time. A newer download replaces a snoozed one and is offered again.
+ * for that version until a time. A newer download replaces a snoozed one and is offered again. When something else has to
+ * install the new version (apt, Homebrew, an administrator), the same place shows the command instead.
  */
 export function UpdateReadyPrompt({ sdk, prepareMaintenance }: { sdk: MoguriSdk; prepareMaintenance: () => Promise<void> }) {
-  const [ready, setReady] = useState<{ id: string; version: string } | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [ready, setReady] = useState<{ id: string; version: string } | null>(null), [manual, setManual] = useState<ManualUpdate | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const notified = useRef<string | null>(null);
   useEffect(() => {
     let current = true;
     const read = async () => {
       const update = (await sdk.application.updates.status()).update, operation = update.operation, version = operation?.release?.manifest.version;
       if (!current) return;
+      setManual(update.manual && !updateDismissed(update.manual.version) ? update.manual : null);
       if (operation?.status === "ready" && version && update.installable && !snoozedFor(version)) {
         setReady({ id: operation.id, version });
         if (notified.current !== version && document.hidden) {
@@ -42,6 +45,7 @@ export function UpdateReadyPrompt({ sdk, prepareMaintenance }: { sdk: MoguriSdk;
     window.addEventListener("focus", focus);
     return () => { current = false; clearInterval(timer); window.removeEventListener("focus", focus); };
   }, [sdk]);
+  if (manual) return <ManualUpdateBanner manual={manual} onDismiss={() => { dismissUpdate(manual.version); setManual(null); }} />;
   if (!ready) return null;
   const snooze = (until: Date) => {
     localStorage.setItem(SNOOZE_KEY, JSON.stringify({ version: ready.version, until: until.getTime() }));

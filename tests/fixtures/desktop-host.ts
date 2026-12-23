@@ -16,7 +16,7 @@ export const LOCAL_RUNTIME_REASON = "Local sessions run on macOS, and on Linux f
 export const macOnly = process.platform !== "darwin";
 export const MAC_ONLY_REASON = {
   sandbox: "Sandbox Env needs the macOS virtualization the SDK uses; other hosts report it as unsupported.",
-  updates: "Only the macOS app updates itself in place; other hosts show how to install a newer package.",
+  updates: "This stages a generated macOS app; the SDK covers Linux packages, and tests/e2e/manual-updates.spec.ts covers what each host shows.",
   stainless: "Stainless is a macOS browser; other hosts show the service's reason instead.",
 } as const;
 
