@@ -17,15 +17,22 @@ function SettingsLinkButton({ href, children, target }: { href: string; children
   return <button type="button" disabled={!open} title={open ? undefined : "Settings can't be opened from here."} onClick={() => open?.(href, target)}>{children}</button>;
 }
 
+/** Waits before a failed read is tried again, for a repository that is mid-commit or a service that is restarting. After that the card offers Try again. */
+const READ_RETRY_MS = [500, 2000, 5000];
 /** The saved document of a card's setting. A setting in the snapshot is always live; others are read when the card shows, after a save and when the window gets focus. */
 function useSavedSetting(setting: AskSetting, context: AskContext | null): { loaded: Loaded | null; problem: string; refresh: () => Promise<void> } {
   const { live } = setting.scope, [answer, setAnswer] = useState<{ loaded: Loaded | null; problem: string }>({ loaded: null, problem: "" }), latest = useRef(context); latest.current = context;
-  const refresh = async () => {
+  const reading = useRef(0), retry = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const refresh = async (attempt = 0) => {
     if (live || !latest.current) return;
-    try { const loaded = await setting.scope.read(latest.current); setAnswer({ loaded, problem: "" }); }
+    clearTimeout(retry.current);
+    const turn = ++reading.current;
+    try { const loaded = await setting.scope.read(latest.current); if (turn === reading.current) setAnswer({ loaded, problem: "" }); }
     catch (failure) {
+      if (turn !== reading.current) return;
       if (!(failure instanceof SettingProblem)) console.error(`Reading ${setting.section} / ${setting.name} failed:`, messageOf(failure, "unknown error"));
       setAnswer({ loaded: null, problem: messageOf(failure, "The saved value could not be read.") });
+      if (attempt < READ_RETRY_MS.length) retry.current = setTimeout(() => void refresh(attempt + 1), READ_RETRY_MS[attempt]);
     }
   };
   const revision = context?.snapshot.settings.revision, project = context?.projectId;
@@ -33,7 +40,7 @@ function useSavedSetting(setting: AskSetting, context: AskContext | null): { loa
     void refresh();
     const onFocus = () => void refresh();
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    return () => { window.removeEventListener("focus", onFocus); clearTimeout(retry.current); reading.current++; };
   }, [context?.sdk, setting, revision, project]);
   if (!live) return { ...answer, refresh };
   if (!context) return { loaded: null, problem: "", refresh };
@@ -102,7 +109,7 @@ function ChangeCard({ id, sdk, snapshot, proposal }: { id: string; sdk: MoguriSd
   const plan = busy ?? planned, before = live ? applied.before : plan?.before, after = live ? applied.after : plan?.after;
 
   if (reason && !live && !busy) return <section className="setting-proposal" aria-label={`Proposed change to ${name}`}>
-    {header}<p>{reason}</p>{error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}<p className="fine-print">Nothing was changed.</p><footer>{link}</footer></section>;
+    {header}<p>{reason}</p>{error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}<p className="fine-print">Nothing was changed.</p><footer>{saved.problem && <button type="button" onClick={() => void saved.refresh()}>Try again</button>}{link}</footer></section>;
   if (!state || !live && !plan) return <section className="setting-proposal" aria-label={`Proposed change to ${name}`} aria-busy={true}>{header}<p role="status">{reason || "Reading the saved value..."}</p><footer>{link}</footer></section>;
 
   const undoWarning = () => {

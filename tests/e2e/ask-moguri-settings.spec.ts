@@ -1,7 +1,7 @@
 import { _electron as electron, expect, test, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
 import { execFile } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { MoguriSdk } from "@moguri-dev/sdk";
@@ -236,6 +236,13 @@ test("Ask Moguri cards change a toggle, a number, text, a list and a project set
 
     // Script trust covers exactly the scripts the card lists. A script added after that is not trusted unseen.
     const trust = "Repository script trust", trusting = card(trust).getByRole("group", { name: `Confirm change to ${trust}`, exact: true }).getByRole("button", { name: "Yes, change it", exact: true });
+    await expect(card(trust).locator("dl")).toContainText("generated-check.sh  sha256=");
+    // A read that fails for a moment, here because Git's folder is away, says why and recovers by itself.
+    const settled = sdk.settings.get()!;
+    await rename(join(folder, ".git"), join(folder, "..", "generated-git"));
+    await sdk.settings.update({ ...settled.values, lifecycle: { ...settled.values.lifecycle!, tailMinutes: 26 } }, settled.revision);
+    await expect(button(trust, "Try again")).toBeVisible(); await expect(button(trust, "Apply change")).toHaveCount(0);
+    await rename(join(folder, "..", "generated-git"), join(folder, ".git"));
     await expect(card(trust).locator("dl")).toContainText("generated-check.sh  sha256=");
     await commitScript("generated-late.sh");
     await button(trust, "Apply change").click(); await trusting.click();

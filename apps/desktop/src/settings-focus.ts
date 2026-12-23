@@ -50,19 +50,26 @@ export function findSettingTarget(section: ParentNode, slug: string): SettingTar
 
 /**
  * Brings a setting into view, moves keyboard focus to it and marks its row for a few seconds. Closed disclosures around it are
- * opened. Scrolling is instant, so nothing animates under reduced motion. Returns the function that removes the mark early.
+ * opened. Scrolling is instant, so nothing animates under reduced motion. A control that is still disabled while its value loads gets
+ * the focus once it is usable, unless the user has moved on. Returns the function that removes the mark early.
  */
 export function revealSetting(target: SettingTarget): () => void {
   for (let parent = target.row.parentElement; parent; parent = parent.parentElement) if (parent instanceof HTMLDetailsElement) parent.open = true;
   target.row.scrollIntoView({ block: "center" });
-  const focusable = target.focus.matches(`${CONTROLS}, summary`) && !target.focus.matches(":disabled");
+  const control = target.focus.matches(`${CONTROLS}, summary`), focusable = control && !target.focus.matches(":disabled");
   const receiver = focusable ? target.focus : target.row;
   const addedTabIndex = !focusable && !receiver.hasAttribute("tabindex");
   if (addedTabIndex) receiver.setAttribute("tabindex", "-1");
   receiver.focus({ preventScroll: true });
   target.row.setAttribute("data-setting-highlight", "");
+  const usable = new MutationObserver(() => {
+    if (target.focus.matches(":disabled")) return;
+    usable.disconnect();
+    if (document.activeElement === receiver) target.focus.focus({ preventScroll: true });
+  });
+  if (control && !focusable) usable.observe(target.focus, { attributes: true, attributeFilter: ["disabled"] });
   const clear = () => {
-    clearTimeout(timer); target.row.removeAttribute("data-setting-highlight");
+    clearTimeout(timer); usable.disconnect(); target.row.removeAttribute("data-setting-highlight");
     if (addedTabIndex) receiver.removeAttribute("tabindex");
   };
   const timer = setTimeout(clear, HIGHLIGHT_MS);
