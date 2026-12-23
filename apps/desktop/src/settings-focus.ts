@@ -67,7 +67,9 @@ export function revealSetting(target: SettingTarget): () => void {
     usable.disconnect();
     if (document.activeElement === receiver) target.focus.focus({ preventScroll: true });
   });
-  if (control && !focusable) usable.observe(target.focus, { attributes: true, attributeFilter: ["disabled"] });
+  // A panel that loads disables the fieldset around its controls instead of each one.
+  if (control && !focusable) for (let element: HTMLElement | null = target.focus; element; element = element.parentElement)
+    if (element === target.focus || element instanceof HTMLFieldSetElement) usable.observe(element, { attributes: true, attributeFilter: ["disabled"] });
   const clear = () => {
     clearTimeout(timer); usable.disconnect(); target.row.removeAttribute("data-setting-highlight");
     if (addedTabIndex) receiver.removeAttribute("tabindex");
