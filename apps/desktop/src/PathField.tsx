@@ -1,13 +1,15 @@
 import { useId, useState, type ReactNode } from "react";
 import { SettingsInput } from "./SettingsFields.tsx";
 import { Alert } from "./Alert.tsx";
-import { localPath } from "./local-path.ts";
+import { isHostPath } from "@moguri-dev/sdk";
+import { host } from "./host.ts";
+import { joinHostPath, localPath } from "./local-path.ts";
 
-export { localPath };
+export { joinHostPath, localPath };
 
 /**
  * A local path that can be typed (absolute, or starting with `~/`) or chosen with the native picker.
- * Every setting that needs a file or folder on this Mac uses it, so both ways always work.
+ * Every setting that needs a file or folder on this computer uses it, so both ways always work.
  */
 export function PathField({ label, ariaLabel, value, onChange, kind, title, extensions, choose, chooseLabel, chooseAriaLabel, onChosen,
   placeholder, disabled, children }: {
@@ -22,12 +24,12 @@ export function PathField({ label, ariaLabel, value, onChange, kind, title, exte
 }) {
   const [error, setError] = useState(""), hint = useId();
   const picker = choose ?? (() => window.moguri.choosePath({ kind: kind === "folder" ? "folder" : "file", title: title ?? (kind === "folder" ? "Choose a folder" : "Choose a file"),
-    ...(extensions ? { extensions } : {}), ...(value.startsWith("/") ? { defaultPath: value } : {}) }));
+    ...(extensions ? { extensions } : {}), ...(isHostPath(value) ? { defaultPath: value } : {}) }));
   // The short visible caption stays inside every specific accessible name ("Choose Porto executable"), as Label in Name requires.
   const caption = chooseLabel ?? "Choose…";
   return <div className="path-field">
     <label className="setting-field">{label}<SettingsInput aria-label={ariaLabel} aria-describedby={hint} value={value} disabled={disabled} spellCheck={false} autoCapitalize="off" autoCorrect="off"
-      placeholder={placeholder ?? (kind === "folder" ? "/path/to/folder or ~/folder" : "/path/to/file or ~/file")}
+      placeholder={placeholder ?? (kind === "folder" ? `${joinHostPath(host.exampleFolder, "folder")} or ~/folder` : `${joinHostPath(host.exampleFolder, "file")} or ~/file`)}
       onChange={(event) => { setError(""); onChange(event.target.value); }}
       onBlur={(event) => { const next = localPath(event.target.value); if (next !== event.target.value) onChange(next); }} /></label>
     <div className="button-row path-field-actions">

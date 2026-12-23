@@ -140,7 +140,7 @@ export function ArtifactsWorkspace({ sdk, snapshot, initialProjectId, openSessio
     } catch (failure) { failures.push(failure instanceof Error ? failure.message : "The delete couldn't finish."); }
     finally {
       setDeleting(false); setConfirming(null); setSelected(new Set()); setRevision((value) => value + 1);
-      const done = [trashed ? `Moved ${trashed} ${trashed === 1 ? "file" : "files"} to the Trash.` : "", deleted ? `Deleted ${deleted} saved ${deleted === 1 ? "note" : "notes"}.` : ""].filter(Boolean).join(" ");
+      const done = [trashed ? `Moved ${trashed} ${trashed === 1 ? "file" : "files"} to the ${host.trash}.` : "", deleted ? `Deleted ${deleted} saved ${deleted === 1 ? "note" : "notes"}.` : ""].filter(Boolean).join(" ");
       if (done) setNotice(done);
       if (failures.length) setError(`${trashed + deleted === 0 ? "Nothing was deleted." : "Some artifacts weren't deleted."} ${failures.join(" ")}`);
     }
@@ -175,9 +175,9 @@ export function ArtifactsWorkspace({ sdk, snapshot, initialProjectId, openSessio
       <button type="button" className="danger" disabled={!chosen.length || deleting || Boolean(confirming)} onClick={() => setConfirming(chosen)}>Delete selected ({chosen.length})</button>
     </div>}
     {confirming && <section className="artifact-confirm" role="alertdialog" aria-label="Confirm artifact deletion">
-      <p>{[confirmFiles ? `Move ${confirmFiles} ${confirmFiles === 1 ? "file" : "files"} to the Trash` : "", confirmNotes ? `delete ${confirmNotes} saved ${confirmNotes === 1 ? "note" : "notes"}` : ""].filter(Boolean).join(" and ").replace(/^./, (first) => first.toUpperCase())}?</p>
+      <p>{[confirmFiles ? `Move ${confirmFiles} ${confirmFiles === 1 ? "file" : "files"} to the ${host.trash}` : "", confirmNotes ? `delete ${confirmNotes} saved ${confirmNotes === 1 ? "note" : "notes"}` : ""].filter(Boolean).join(" and ").replace(/^./, (first) => first.toUpperCase())}?</p>
       <ul>{confirming.map((item) => <li key={item.key} className="path">{item.type === "file" ? item.file.relativePath : item.name}{all && ` (${ownerLabel(snapshot, item.projectId)})`}</li>)}</ul>
-      <p className="fine-print">{confirmFiles ? "Files can be restored from the Trash. " : ""}{confirmNotes ? "Saved notes and their revisions can't be restored. Chats and other copies aren't changed." : "Chats aren't changed."}</p>
+      <p className="fine-print">{confirmFiles ? `Files can be restored from the ${host.trash}. ` : ""}{confirmNotes ? "Saved notes and their revisions can't be restored. Chats and other copies aren't changed." : "Chats aren't changed."}</p>
       <div className="button-row"><button type="button" className="danger" disabled={deleting} onClick={() => void remove(confirming)}>{deleting ? "Deleting..." : "Delete"}</button>
         <button type="button" disabled={deleting} onClick={() => setConfirming(null)}>Cancel</button></div>
     </section>}
@@ -198,8 +198,8 @@ export function ArtifactsWorkspace({ sdk, snapshot, initialProjectId, openSessio
           {item.type === "image" && <button type="button" aria-expanded={preview === item.key} onClick={() => setPreview((value) => value === item.key ? null : item.key)}>{preview === item.key ? "Hide" : "Preview"}</button>}
           {item.type === "link" && <button type="button" onClick={() => void window.moguri.openExternal(item.url).catch((failure: unknown) => setError(failure instanceof Error ? failure.message : "The link couldn't be opened."))}>Open link</button>}
           {item.type === "note" && <button type="button" onClick={() => openSettings("artifacts")}>Open in Settings</button>}
-          {deletable(item) && <button type="button" className="danger" aria-label={item.type === "file" ? `Move ${item.name} to the Trash` : `Delete ${item.name}`}
-            disabled={deleting || Boolean(confirming)} onClick={() => setConfirming([item])}>{item.type === "file" ? "Move to Trash" : "Delete"}</button>}
+          {deletable(item) && <button type="button" className="danger" aria-label={item.type === "file" ? `Move ${item.name} to the ${host.trash}` : `Delete ${item.name}`}
+            disabled={deleting || Boolean(confirming)} onClick={() => setConfirming([item])}>{item.type === "file" ? `Move to ${host.trash}` : "Delete"}</button>}
         </div>
       </li>;
     })}</ul>

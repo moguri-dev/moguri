@@ -29,16 +29,19 @@ export function ApplicationSettings({ sdk, revision, onBusy }: { sdk: MoguriSdk;
     } catch (error) { setError(error instanceof Error ? error.message : "The application setting was not applied."); }
     finally { setBusy(false); }
   };
+  const manualUpdates = hostIs === "windows";
   return <><section aria-label="Application preferences">
     <SettingsHelp label="More about this setting" target={<h3>Application</h3>}>These apply to every profile. Appearance and voice are set per profile.</SettingsHelp>
     <label className="check-setting"><SettingsInput type="checkbox" checked={pending.menuBar ?? configuration?.values.menuBar ?? false} disabled={!configuration || busy} onChange={(event) => void preference("menuBar", event.target.checked)} />Show Moguri in the {host.tray}</label>
-    {hostIs !== "mac" && <p className="fine-print">The icon shows only on desktops with a system tray. GNOME needs the AppIndicator extension. Moguri works the same without it.</p>}
+    {hostIs === "windows" && <p className="fine-print">Windows may keep the icon in the hidden icons menu beside the clock. Drag it to the taskbar to keep it visible.</p>}
+    {hostIs !== "mac" && hostIs !== "windows" && <p className="fine-print">The icon shows only on desktops with a system tray. GNOME needs the AppIndicator extension. Moguri works the same without it.</p>}
     <SettingsHelp label="More about this setting" target={<label className="check-setting"><SettingsInput type="checkbox"
       checked={pending.keepServiceOnWindowClose ?? configuration?.values.keepServiceOnWindowClose ?? true} disabled={!configuration || busy}
       onChange={(event) => void preference("keepServiceOnWindowClose", event.target.checked)} />Keep agents running when the last window closes</label>}>
       Agents and terminals keep running in the background, and reopening Moguri reconnects to them. Quit always stops them.
     </SettingsHelp>
-    <SettingsHelp label="More about this setting" target={<label className="check-setting"><SettingsInput type="checkbox" checked={pending.automaticUpdates ?? configuration?.values.automaticUpdates ?? false} disabled={!configuration || busy} onChange={(event) => void preference("automaticUpdates", event.target.checked)} />Check for and download updates automatically</label>}>Checks run at startup and every four hours against public releases. Installing and restarting always waits for your confirmation. When apt or Homebrew has to install the update, Moguri shows you the command.</SettingsHelp>
+    <SettingsHelp label="More about this setting" target={<label className="check-setting"><SettingsInput type="checkbox" checked={!manualUpdates && (pending.automaticUpdates ?? configuration?.values.automaticUpdates ?? false)} disabled={manualUpdates || !configuration || busy} onChange={(event) => void preference("automaticUpdates", event.target.checked)} />Check for and download updates automatically</label>}>{manualUpdates ? "Not available on Windows yet." : "Checks run at startup and every four hours against public releases. Installing and restarting always waits for your confirmation. When apt or Homebrew has to install the update, Moguri shows you the command."}</SettingsHelp>
+    {manualUpdates && <p className="fine-print">Moguri can't check for or install updates on Windows. Get new versions from the releases page under GitHub updates.</p>}
     {error && <><Alert as="p" className="inline-error" role="alert">{error}</Alert><button type="button" disabled={busy} onClick={() => {
       setBusy(true); void sdk.application.status().then(async (value) => { setConfiguration(value.configuration); await window.moguri.applyApplicationPreferences(); setPending({}); setError(""); })
         .catch((error: unknown) => setError(error instanceof Error ? error.message : "The saved preference could not be applied.")).finally(() => setBusy(false));

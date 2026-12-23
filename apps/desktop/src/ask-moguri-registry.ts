@@ -5,7 +5,7 @@ import {
   PhoneGatewaySettingsSchema, ProjectSettingsSchema, RemoteTargetSchema, SYSTEM_PROMPT_WARNING, SettingsSchema, ToolPreferencesSchema, VIRTUAL_DISK_SIZES_GIB, WORKFLOW_GUIDANCE_FIELDS,
   WebScopeSchema, appearanceErrors, autonomyLabel, autonomyValues, canonicalOtlpInput, canonicalWebSite, defaultClaudeAgentSettings, defaultCodexAgentSettings, defaultAcpAgentSettings,
   defaultCompactionSettings, defaultKupoCompaction, defaultKupoSettings, defaultKupoWorkflows, defaultSandboxManagement, defaultStainlessSettings, effectiveToolPreferences,
-  effectivePrTourPrompt, isAgentHarnessModel, kupoModes, parseShortcut, sqlEndpoint, themePalettes, toolMethods, validateShortcutSet,
+  effectivePrTourPrompt, isAgentHarnessModel, isHostPath, kupoModes, parseShortcut, sqlEndpoint, themePalettes, toolMethods, validateShortcutSet,
   type AutomaticKupoSettings, type BudgetLimit, type ControlDefaults, type DependencyRegistryConfig, type OtlpInput, type ProjectSettings, type ThinkingEffort, type UserSettings,
 } from "@moguri-dev/sdk";
 import {
@@ -58,7 +58,7 @@ const named = (warning: string) => (_before: unknown, after: unknown) => after =
 const problem = (condition: unknown, reason: string): void => { if (condition) throw new SettingProblem(reason); };
 /** Runs a check Settings itself uses and passes its message on. */
 function reasoned<T>(run: () => T): T { try { return run(); } catch (error) { throw new SettingProblem(error instanceof Error ? error.message : "Settings does not accept that value."); } }
-const absolute = (value: string): string => { const path = localPath(value); problem(!path.startsWith("/"), "Use an absolute path, or one starting with ~/."); return path; };
+const absolute = (value: string): string => { const path = localPath(value); problem(!isHostPath(path), "Use an absolute path, or one starting with ~/."); return path; };
 const words = { absolute: "an absolute path, or one starting with `~/`" };
 
 // Kupo: each workflow has its own fields, so a setting of another workflow explains itself instead of being changed.

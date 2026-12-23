@@ -59,7 +59,7 @@ import { ReorderList } from "./ReorderList.tsx";
 import { Alert } from "./Alert.tsx";
 import { GitPushMethodField } from "./GitPushMethod.tsx";
 import { StainlessSettingsPanel } from "./StainlessPanel.tsx";
-import { PathField, localPath } from "./PathField.tsx";
+import { joinHostPath, PathField, localPath } from "./PathField.tsx";
 import { usePendingWork } from "./pending-work.ts";
 import { clockTime } from "./times.tsx";
 import { ExperimentalSettings } from "./ExperimentalSettings.tsx";
@@ -1164,7 +1164,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
           <PathField label="Model file or folder" ariaLabel="Speech model path" value={modelPath} onChange={(value) => { setModelPath(value); setModelSearch(null); }}
             kind="file-or-folder" choose={() => window.moguri.chooseVoiceModel()} chooseLabel="Choose…" chooseAriaLabel="Choose model file or folder"
             onChosen={(path) => findModels(path)} disabled={saving || searchingModels || reviewJob?.status === "running"}
-            placeholder="~/.cache/huggingface/… or /path/to/model.gguf">
+            placeholder={`~/.cache/huggingface/… or ${joinHostPath(host.exampleFolder, "model.gguf")}`}>
             <button type="button" disabled={saving || searchingModels || !modelPath.trim() || reviewJob?.status === "running"} onClick={() => findModels(modelPath)} aria-label="Review model at this path">Review</button>
             <button type="button" disabled={saving || searchingModels || reviewJob?.status === "running"} onClick={() => findModels()}>Find installed models</button>
           </PathField>
