@@ -131,7 +131,7 @@ test("clicking Terminal again respects hide confirmation and opt-out, preserves 
     const terminal = rail.getByRole("button", { name: "Terminal", exact: true }), pane = page.getByRole("complementary", { name: "Session sidebar", exact: true });
     const input = page.getByRole("textbox", { name: "Ghostty terminal", exact: true });
     await terminal.click(); await expect(input).toHaveAttribute("aria-disabled", "false");
-    const owner = await waitFor(() => sdk.getState().snapshot!.terminals.find((entry) => entry.sessionId === fixture.sessionId));
+    const owner = await waitFor(() => sdk.getState().snapshot!.terminals.find((entry) => entry.sessionId === fixture.sessionId && entry.status === "running"));
     await terminal.click();
     const confirm = page.getByRole("dialog", { name: "Close terminal pane", exact: true });
     await expect(confirm).toBeVisible();

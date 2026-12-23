@@ -25,7 +25,7 @@ test("explicit session navigation opens the newly selected console, preserves ex
     const terminal = page.getByRole("navigation", { name: "Sidebar panels" }).getByRole("button", { name: "Terminal", exact: true });
     const input = page.getByRole("textbox", { name: "Ghostty terminal", exact: true });
     await terminal.click(); await expect(input).toHaveAttribute("aria-disabled", "false");
-    const first = await waitFor(() => sdk.getState().snapshot!.terminals.find((entry) => entry.sessionId === fixture.sessionId));
+    const first = await waitFor(() => sdk.getState().snapshot!.terminals.find((entry) => entry.sessionId === fixture.sessionId && entry.status === "running"));
     // The shell starts at the pane's real width, so zsh never draws a first prompt for 80 columns and then a second one.
     const opened = fixture.service.controller.events(0).find((event) => event.event_type === "terminal.changed" && event.payload.terminal.id === first.id);
     if (opened?.event_type !== "terminal.changed") throw new Error("Missing generated terminal open record.");
