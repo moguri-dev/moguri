@@ -63,7 +63,7 @@ jobs:
     timeout-minutes: 30
     # Both attach jobs add a section to the same release notes, so they take turns.
     concurrency:
-      group: release-notes-${{ github.repository }}
+      group: release-notes-${{ github.ref_name }}
       cancel-in-progress: false
     permissions:
       contents: write
@@ -113,7 +113,7 @@ jobs:
     timeout-minutes: 30
     # Both attach jobs add a section to the same release notes, so they take turns.
     concurrency:
-      group: release-notes-${{ github.repository }}
+      group: release-notes-${{ github.ref_name }}
       cancel-in-progress: false
     permissions:
       contents: write
