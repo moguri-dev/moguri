@@ -73,8 +73,8 @@ Linux the test window is shown, which is why the suite runs under Xvfb.
 
 **One switch gates everything that needs the SDK's Linux Local runtime:**
 `LOCAL_PORTS_SDK` in [`scripts/local-ports.mjs`](../scripts/local-ports.mjs).
-It is `null` while no released `@moguri-dev/sdk` runs Local sessions on Linux.
-While it is `null`, on Linux:
+It names the first `@moguri-dev/sdk` that runs Local sessions on Linux and
+Windows. With an older SDK pinned, on Linux:
 
 - end-to-end tests that start a Local session are skipped with that reason
   (`localRuntime` in `tests/fixtures/desktop-host.ts`);
@@ -86,9 +86,7 @@ While it is `null`, on Linux:
   bundled `moguri` command, but not that the service connects;
 - releases build the Linux packages and do not attach them.
 
-To turn all of it on, set `LOCAL_PORTS_SDK` to the first SDK version with the
-Linux runtime in the same change that bumps the `@moguri-dev/sdk` pin. Nothing
-else changes: no workflow edit and no test edit. `node scripts/local-ports.mjs`
+`node scripts/local-ports.mjs`
 prints the current answer. To try an unreleased SDK, install its tarball
 without saving it (`npm install --no-save /path/to/moguri-dev-sdk-<version>.tgz`),
 rebuild, and set `MOGURI_LOCAL_PORTS_RUNTIME=1` for that shell. Never commit a
@@ -119,8 +117,8 @@ npm run package:windows        # release\Moguri-<version>-windows-x64.exe
 ```
 
 - **The same switch** as on Linux, `LOCAL_PORTS_SDK`, decides whether
-  [`windows.yml`](../.github/workflows/windows.yml) runs. Until the pinned
-  packages support Windows, `npm ci` fails there with `EBADPLATFORM`.
+  [`windows.yml`](../.github/workflows/windows.yml) runs. With
+  older SDK or TUI pins, `npm ci` fails there with `EBADPLATFORM`.
 - Test windows are shown, as on Linux.
 - `node scripts/verify-windows-package.mjs` installs the package for your own
   Windows user, uses it and uninstalls it. It refuses to start when Moguri is

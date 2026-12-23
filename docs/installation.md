@@ -1,17 +1,16 @@
 # Installing, upgrading and removing Moguri
 
-Moguri is a macOS beta for Apple silicon (arm64). Release builds are ad-hoc
-signed and **not notarized**: they are not Developer ID signed production
-releases. To build from source instead, see [development](development.md).
-Linux packages are built and started on every push but are not published yet;
-see [Linux](#linux). The Windows installer waits for the same SDK release; see
-[Windows](#windows).
+Moguri is a beta for Macs with Apple silicon, for [Linux](#linux) and for
+[Windows](#windows); Linux and Windows builds start with 0.36.0. The Mac builds
+are ad-hoc signed and **not notarized**: they are not Developer ID signed
+production releases. The Windows installer is not signed either. To build from
+source instead, see [development](development.md).
 
 ## Requirements
 
-- A Mac with Apple silicon. There are no Intel Mac builds. Linux is in
-  progress and has its own [requirements](#linux-requirements), and so has
-  [Windows](#windows-requirements).
+- A Mac with Apple silicon. There are no Intel Mac builds.
+  [Linux](#linux-requirements) and [Windows](#windows-requirements) have their
+  own requirements.
 - An account with a supported model provider, or a configured local model.
   See [providers](settings/providers.md).
 - Optional: the **Sandbox** environment installs the pinned SendBox runtime
@@ -80,17 +79,11 @@ not disable Gatekeeper globally.
 
 ## Linux
 
-Linux support is in progress
+Each [release](https://github.com/moguri-dev/moguri/releases) from 0.36.0 on has
+a `.deb` and an AppImage, for x64 and arm64. They are added some minutes after
+the Mac files. Every push builds them, installs them in a clean container and
+starts them; not every desktop and distribution was tried
 ([moguri-dev/moguri#161](https://github.com/moguri-dev/moguri/issues/161)).
-The desktop app has a Linux build: a `.deb` and an AppImage, for x64 and
-arm64, built, installed in a clean container and started on every push.
-
-**Releases do not carry Linux packages yet.** The released SDK that this app
-pins cannot run Local sessions on Linux, so a package built today opens its
-window and then stops with "Moguri could not start". Linux packages are
-attached to releases from the first version whose pinned SDK has the Linux
-Local runtime ([releasing](releasing.md#linux-packages)). Until then, build
-them yourself: see [development](development.md#linux).
 
 ### Linux requirements
 
@@ -169,7 +162,7 @@ and title bar, and the menu bar stays hidden until you press **Alt**.
 
 | Feature | On Linux |
 | --- | --- |
-| Local and Remote sessions | Need the SDK's Linux Local runtime, which no released SDK has yet. |
+| Local and Remote sessions | Run natively. |
 | Sandbox environment | Unsupported. The Env picker shows the service's reason, and a Sandbox chat never runs as Local. |
 | Virtual disks | Unsupported; **Settings > Retention** says why. |
 | Stainless browser | Unsupported; **Settings > Stainless** shows the service's reason. |
@@ -188,10 +181,8 @@ distributions other than Debian 12 and Ubuntu 24.04.
 Moguri runs natively on Windows 11 and Windows Server 2025, on x64. It does
 not use WSL.
 
-**Releases do not carry the Windows installer yet.** It is attached to releases
-from the first version whose pinned SDK runs Local sessions on Windows
-([releasing](releasing.md#windows-installer)). Until then, build it yourself:
-see [development](development.md#windows).
+Each [release](https://github.com/moguri-dev/moguri/releases) from 0.36.0 on has
+an installer, added some minutes after the Mac files.
 
 ### Windows requirements
 

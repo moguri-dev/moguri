@@ -52,13 +52,13 @@ Follow the [installation guide](docs/installation.md) for the exact steps.
 **With Homebrew.** `brew install --cask mbianchidev/tap/moguri` installs the
 same DMG and the `moguri` command; the first launch still needs **Open Anyway**.
 
-**On Linux.** A `.deb` and an AppImage for x64 and arm64 are built and checked
-on every push, but releases do not carry them until the SDK's Linux runtime
-is released. See [installation](docs/installation.md#linux).
+**On Linux.** [Releases](https://github.com/moguri-dev/moguri/releases) have a
+`.deb` and an AppImage, for x64 and arm64. See
+[installation](docs/installation.md#linux).
 
-**On Windows.** An installer for Windows 11 on x64 waits for the same SDK
-release. Local sessions need Git for Windows. See
-[installation](docs/installation.md#windows).
+**On Windows.** [Releases](https://github.com/moguri-dev/moguri/releases) have an
+installer for Windows 11 on x64. It is not signed, so Windows warns. Local
+sessions need Git for Windows. See [installation](docs/installation.md#windows).
 
 **From source** (macOS on Apple silicon, Node.js 26, and a classic GitHub
 token with `read:packages` in `~/.npmrc`, which GitHub Packages needs even for the public `@moguri-dev/sdk` and `@moguri-dev/tui`;

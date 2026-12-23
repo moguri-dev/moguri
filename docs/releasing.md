@@ -288,12 +288,10 @@ Both release workflows have a `linux` job that calls
 `.manifest.json` for `x64` (`ubuntu-latest`) and `arm64` (`ubuntu-24.04-arm`) from the release commit,
 installs each in a clean container and starts it.
 
-**No release publishes them yet.** A release must not ship a Linux build whose
-Local sessions cannot run, so the `linux-assets` job is skipped while
-`node scripts/local-ports.mjs` prints `local-runtime=false`. To turn
-publishing on, set `LOCAL_PORTS_SDK` in `scripts/local-ports.mjs` to the
-first `@moguri-dev/sdk` version with the Linux and Windows Local runtime, in the change
-that bumps the SDK pin. No workflow edit is needed. From then on:
+A release must not ship a Linux build whose Local sessions cannot run, so the
+`linux-assets` job runs only while `node scripts/local-ports.mjs` prints
+`local-runtime=true`: the pinned `@moguri-dev/sdk` is at least `LOCAL_PORTS_SDK`
+in `scripts/local-ports.mjs`. Then:
 
 - the package check also waits for the app's service to connect;
 - the `.deb` and AppImage get GitHub artifact attestations, and the signed
@@ -310,10 +308,7 @@ that bumps the SDK pin. No workflow edit is needed. From then on:
 
 Both release workflows have a `windows` job that calls
 [`windows-package.yml`](../.github/workflows/windows-package.yml), behind the
-same `LOCAL_PORTS_SDK` switch as the Linux packages. While the switch is off
-the job builds nothing, because npm refuses to install the pinned
-`@moguri-dev/sdk` and `@moguri-dev/tui` on Windows until they name it as a
-supported system. Once it is on, the job builds
+same `LOCAL_PORTS_SDK` switch as the Linux packages. It builds
 `Moguri-<version>-windows-x64.exe` on `windows-2025` with Inno Setup 6, installs
 it silently, runs a Local session in the installed app, installs over it,
 uninstalls it, and attests the installer.
@@ -439,4 +434,4 @@ The Moguri-side prerequisites are on `main` (protocol 121):
   reports newer releases but downloads nothing, never replaces the app and
   shows `brew update && brew upgrade --cask moguri` in a banner. On Linux it
   detects an AppImage that a `Caskroom/moguri` directory links to, also under
-  `/home/linuxbrew/.linuxbrew`. The tap has no Linux cask yet.
+  `/home/linuxbrew/.linuxbrew`.

@@ -7,12 +7,12 @@ import { fileURLToPath } from "node:url";
 import semver from "semver";
 
 /**
- * First @moguri-dev/sdk version whose Local runtime is qualified on Linux and Windows. null until that SDK is released.
+ * First @moguri-dev/sdk version whose Local runtime is qualified on Linux and Windows.
  * Set it in the same change that bumps the @moguri-dev/sdk pin in package.json to that version or a later one.
  * That version must also measure document and data workers by their own memory: on Linux, ru_maxrss includes memory of
  * the service that spawned them, so a busy service refuses every document (tests/fixtures/document-process.ts).
  */
-export const LOCAL_PORTS_SDK = null;
+export const LOCAL_PORTS_SDK = "0.36.0";
 
 export function installedSdkVersion() {
   return createRequire(import.meta.url)("@moguri-dev/sdk/package.json").version;
