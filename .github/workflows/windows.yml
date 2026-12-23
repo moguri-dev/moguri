@@ -54,9 +54,13 @@ jobs:
           printf 'TEMP=%s\nTMP=%s\n' "$temporary" "$temporary" >> "$GITHUB_ENV"
           git config --system core.autocrlf false
       # A window cannot open larger than the screen, and the runner's is 1024 x 768. Linux CI gives its display this width too.
-      - name: Set the screen size
+      # The tests drag with generated input, which a real pointer resting over the window would interrupt.
+      - name: Set the screen size and move the pointer to its edge
         shell: pwsh
-        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Cursor]::Position = [System.Drawing.Point]::new(1919, 0)
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false

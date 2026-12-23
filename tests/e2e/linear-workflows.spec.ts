@@ -6,6 +6,7 @@ import {
 } from "../fixtures/linear-workflows.ts";
 import { openSettingsSection } from "./navigation.ts";
 import { desktopHost, DESKTOP_HOST_REASON, hiddenWindowsAreMapped } from "../fixtures/desktop-host.ts";
+import { jsonPath } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
@@ -40,7 +41,7 @@ test("Settings Linear workflows explicitly reviews an issue write and ticket pul
     const review = panel.getByRole("region", { name: "Exact Linear review", exact: true });
     await expect(review).toContainText("Generated author");
     await expect(review).toContainText("Generated workspace");
-    await expect(review).toContainText(f.root);
+    await expect(review).toContainText(jsonPath(f.root));
     await expect(review).toContainText("Generated Electron Linear issue");
     const send = review.getByRole("button", { name: "Send reviewed operation to Linear", exact: true });
     await expect(send).toBeDisabled();

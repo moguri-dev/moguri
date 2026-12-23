@@ -8,7 +8,7 @@ import { initializeGeneratedRepository } from "../fixtures/git-project.ts";
 import { scriptReviewFixture } from "../fixtures/script-review.ts";
 import { openSettingsSection, waitForWorkspace, openProjectMenu } from "./navigation.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
-import { posixShell } from "../fixtures/windows.ts";
+import { posixShell, printedFolder, printFolder } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
@@ -57,7 +57,7 @@ test("repository trust is an explicit keyboard-usable baseline decision, indepen
 });
 
 test("New chat creates a real default worktree and its desktop console never falls back to the original checkout", async () => {
-  const f = await setupFixture({ platform: { terminal: { executable: posixShell, args: ["-c", "printf 'GENERATED_DEFAULT_ROOT\\n'; pwd; exec cat"] } } });
+  const f = await setupFixture({ platform: { terminal: { executable: posixShell, args: ["-c", `printf 'GENERATED_DEFAULT_ROOT\\n'; ${printFolder}; exec cat`] } } });
   const git = initializeGeneratedRepository(f.project), index = git(["write-tree"]), sdk = await new MoguriSdk(f.service.connection).ready();
   await writeFile(join(f.project, "generated-user-edit.txt"), "Generated user edit remains on the original root.\n");
   const app = await launch(f.directory);
@@ -72,7 +72,7 @@ test("New chat creates a real default worktree and its desktop console never fal
     await page.getByRole("menuitem", { name: "Open project terminal", exact: true }).click();
     await expect.poll(() => sdk.getState().snapshot?.terminals.find((terminal) => terminal.sessionId === session.id)?.workspaceId).toBe(workspace.id);
     const terminal = sdk.getState().snapshot!.terminals.find((terminal) => terminal.sessionId === session.id)!;
-    await expect.poll(async () => (await sdk.terminal.read(terminal.id)).data).toContain(workspace.path);
+    await expect.poll(async () => (await sdk.terminal.read(terminal.id)).data).toContain(printedFolder(workspace.path));
     await sdk.terminal.close(terminal.id);
     expect(git(["branch", "--show-current"])).toBe("main"); expect(git(["write-tree"])).toBe(index);
     expect(await readFile(join(f.project, "generated-user-edit.txt"), "utf8")).toBe("Generated user edit remains on the original root.\n");

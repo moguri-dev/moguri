@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { runProgram, type ProviderAdapter } from "@moguri-dev/sdk/testing";
 import { githubServiceFixture } from "../github-workflows-fixture.ts";
+import { generatedProgram } from "./generated-program.ts";
 
 const environment = { PATH: process.env.PATH, HOME: process.env.HOME, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
 export const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=Generated", "-c", "user.email=generated@example.invalid", "-c", "commit.gpgsign=false", ...args],
@@ -59,14 +60,14 @@ export async function groupGithubFixture(names = ["generated-api", "generated-we
     return data === null ? "HTTP/2.0 404 Not Found\r\n\r\n{}" : `HTTP/2.0 200 OK\r\n\r\n${JSON.stringify(data)}`;
   } }, provider, retentionKey);
   remotes = join(fixture.directory, "remotes"); await mkdir(remotes);
-  const ssh = join(fixture.directory, "generated-git-ssh.mjs");
-  await writeFile(ssh, `#!/usr/bin/env node
-import { spawnSync } from "node:child_process";
+  const source = join(fixture.directory, "generated-git-ssh.mjs");
+  await writeFile(source, `import { spawnSync } from "node:child_process";
 const match = /^(git-upload-pack|git-receive-pack) 'generated-owner\\/([a-z-]+)\\.git'$/.exec(process.argv.at(-1));
 if (!match || !${JSON.stringify(names)}.includes(match[2])) process.exit(65);
 const result = spawnSync(match[1], [${JSON.stringify(remotes)} + "/" + match[2] + ".git"], { stdio: "inherit", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
 process.exit(result.status ?? 67);
-`, { mode: 0o700 });
+`);
+  const ssh = generatedProgram(join(fixture.directory, "generated-git-ssh"), source).replaceAll("\\", "/");
   const projects: { id: string; name: string; path: string }[] = [];
   for (const name of names) {
     const path = join(fixture.directory, name); await mkdir(path);

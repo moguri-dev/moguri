@@ -6,12 +6,13 @@ import { MoguriSdk } from "@moguri-dev/sdk";
 import { automaticHome, homeCommand, setupFixture, waitFor } from "../fixture.ts";
 import { existsSync } from "node:fs";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { printedFolder, printFolder } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
 
 test("an ordinary project-free desktop chat shows only chat panels and runs an approved command in its separate Agent terminal", async () => {
-  const fixture = await setupFixture({ toolCall: { name: "run_command", args: { command: "pwd", timeoutMs: 2000 } } });
+  const fixture = await setupFixture({ toolCall: { name: "run_command", args: { command: printFolder, timeoutMs: 2000 } } });
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
   const created = await sdk.sessions.create(null, "Generated Home-backed chat", { modelId: fixture.modelId });
   const home = sdk.getState().snapshot!.sessions.find((session) => session.id === created.id)!.homeRoot!.root;
@@ -35,7 +36,7 @@ test("an ordinary project-free desktop chat shows only chat panels and runs an a
     await panels.getByRole("button", { name: "Terminal", exact: true }).click();
     await page.getByRole("tab", { name: "Agent", exact: true }).click();
     const agent = page.getByRole("region", { name: "Agent terminal", exact: true });
-    await expect(agent.getByLabel("Agent command transcript", { exact: true })).toContainText(home);
+    await expect(agent.getByLabel("Agent command transcript", { exact: true })).toContainText(printedFolder(home));
     await expect(agent).toContainText("completed");
     await expect(agent.getByRole("textbox", { name: "Agent terminal output", exact: true })).toHaveAttribute("aria-readonly", "true");
     await panels.getByRole("button", { name: "Insights", exact: true }).click();

@@ -11,7 +11,7 @@ import { nativeApiFixture } from "../fixtures/native-api.ts";
 import { profileFixture } from "../fixtures/profiles.ts";
 import { focusByKeyboard, openSettingsSection } from "./navigation.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
-import { remoteHost, skipping } from "../fixtures/windows.ts";
+import { jsonPath, remoteHost, skipping } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 async function openRewind(page: Page) {
@@ -154,7 +154,7 @@ test("the desktop reviews an exact checkpoint and confirms a conversation branch
     const dialog = page.getByRole("dialog", { name: "Checkpoints and rewind", exact: true });
     const panel = dialog.getByRole("region", { name: "Checkpoints and rewind", exact: true });
     await panel.getByRole("button", { name: "Inspect checkpoint scope", exact: true }).first().click();
-    await expect(panel.getByLabel("Checkpoint scope", { exact: true })).toContainText(JSON.stringify(fixture.project));
+    await expect(panel.getByLabel("Checkpoint scope", { exact: true })).toContainText(jsonPath(fixture.project));
     await page.keyboard.press("Escape"); await expect(trigger).toBeFocused();
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(840, 620));
     await trigger.click();
@@ -282,7 +282,7 @@ test("sidebar checkpoint inspection clears pruned evidence and a different empty
     await page.locator(`.session-link[data-session-id="${original}"]`).click();
     const panel = await openRewind(page);
     await panel.getByRole("button", { name: "Inspect checkpoint scope", exact: true }).click();
-    await expect(panel.getByLabel("Checkpoint scope", { exact: true })).toContainText(JSON.stringify(f.project));
+    await expect(panel.getByLabel("Checkpoint scope", { exact: true })).toContainText(jsonPath(f.project));
     const checkpoint = f.service.controller.snapshot().checkpoints[0]!;
     await sdk.checkpoints.prune(original, checkpoint.id, checkpoint.revision);
     await expect(panel.getByLabel("Checkpoint scope", { exact: true })).toHaveCount(0);

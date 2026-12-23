@@ -12,7 +12,7 @@ export async function dependencyArchive(directory: string, name = "generated-sha
     scripts: { postinstall: "node -e \"require('node:fs').writeFileSync('UNSAFE_SCRIPT_RAN','generated')\"" } }));
   await writeFile(join(packageRoot, "index.js"), "module.exports = 'generated shared dependency';\n");
   const file = join(directory, "generated-package.tgz");
-  await promisify(execFile)("tar", ["-czf", file, "-C", join(directory, "generated-package"), "package"]);
+  await promisify(execFile)("tar", ["-czf", "generated-package.tgz", "-C", "generated-package", "package"], { cwd: directory }); // Git's tar reads "C:" as a remote host.
   const bytes = await readFile(file);
   return { name, version, bytes, integrity: `sha512-${createHash("sha512").update(bytes).digest("base64")}`,
     url: `https://registry.npmjs.org/${name}/-/${name.split("/").at(-1)}-${version}.tgz` };

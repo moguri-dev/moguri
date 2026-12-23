@@ -53,7 +53,7 @@ test("the checked-in covering array covers every supported axis pair and require
 });
 
 test("missing qualification artifacts retain every covering not-run/native-unqualified cell instead of dropping the report", {
-  ...localSessions, timeout: 15000,
+  skip: unavailable("Remote"), timeout: 15000,
 }, async () => {
   const directory = await mkdtemp(join(tmpdir(), "moguri-generated-matrix-preflight-"));
   try {
@@ -194,10 +194,10 @@ async function actorGroup(group: TestContext, env: MilestoneCell["env"], selecti
 }
 
 test("every Local/SSH selection and cap preserves actual Manual/Guided/Autopilot answers or one bounded-model Max decision", {
-  skip: unavailable("Remote"), concurrency,
+  skip: unavailable("Local"), concurrency,
   timeout: setupTimeout + actorGroupTimeout * Math.ceil(2 * milestoneAxes.selection.length / concurrency),
 }, async (t) => {
-  await Promise.all((["Local", "Remote"] as const).flatMap((env) => milestoneAxes.selection.map((selection) =>
+  await Promise.all((["Local", "Remote"] as const).filter((env) => !unavailable(env)).flatMap((env) => milestoneAxes.selection.map((selection) =>
     t.test(`${env}/${selection}`, { timeout: actorGroupTimeout }, (group) => actorGroup(group, env, selection)))));
 });
 

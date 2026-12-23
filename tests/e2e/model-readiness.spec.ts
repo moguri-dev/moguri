@@ -5,6 +5,7 @@ import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { configureGeneratedReadiness, generatedReadinessCollector, generatedReviewedReadinessCollector } from "../fixtures/model-readiness.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
+import { hostPath } from "../fixtures/windows.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
@@ -39,7 +40,7 @@ async function desktopReadiness(options: {
 
 test("the real composer shows scoped observations only after an explicit refresh and clears them for required preflight", async () => {
   const { fixture, model, app, close } = await desktopReadiness({
-    configuration: { runtime: { kind: "llama-cpp", executablePath: "/generated/readiness/llama-cli" } },
+    configuration: { runtime: { kind: "llama-cpp", executablePath: hostPath("/generated/readiness/llama-cli") } },
   });
   try {
     const page = await app.firstWindow(), prompt = page.getByLabel("Prompt", { exact: true });
@@ -71,7 +72,7 @@ test("the real composer shows scoped observations only after an explicit refresh
 test("runtime version execution needs exact visible user review and never repeats on an ordinary readiness refresh", async () => {
   const { fixture, app, close } = await desktopReadiness({
     collect: generatedReviewedReadinessCollector, configuration: {
-      runtime: { kind: "llama-cpp", executablePath: "/generated/readiness/llama-cli", modelPath: "/generated/readiness/model.gguf" },
+      runtime: { kind: "llama-cpp", executablePath: hostPath("/generated/readiness/llama-cli"), modelPath: hostPath("/generated/readiness/model.gguf") },
       requirements: {
         provenance: { kind: "user-supplied-model-requirements", actor: "user", sourceDigest: "c".repeat(64), recordedAt: "2026-01-01T00:00:00.000Z" },
         runtimeKinds: ["llama-cpp"], minimumRuntimeBuild: 9911, operatingSystems: ["linux"], architectures: ["x64"],
@@ -92,7 +93,7 @@ test("runtime version execution needs exact visible user review and never repeat
     await expect(previewButton).toBeVisible();
     await previewButton.click();
     const review = readiness.getByRole("group", { name: "Exact runtime version review", exact: true });
-    await expect(review).toContainText("/generated/readiness/llama-cli");
+    await expect(review).toContainText(hostPath("/generated/readiness/llama-cli"));
     await expect(review).toContainText("--version");
     await expect(review).toContainText("a".repeat(64));
     expect(fixture.service.controller.events(0).filter((event) => event.event_type === "model.runtime_executable_reviewed")).toHaveLength(0);
