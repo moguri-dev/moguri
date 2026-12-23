@@ -21,8 +21,9 @@ import { cellTimeout, concurrency, native, runCell, runNativeMatrix, runSourceMa
 import { localSessions } from "./fixtures/desktop-host.ts";
 import { remoteHost } from "./fixtures/windows.ts";
 
-/** Why this host cannot run a cell of an environment, or false. A Remote cell also needs the Local runtime of this computer. */
-const unavailable = (env: MilestoneCell["env"]) => env === "Sandbox" ? !native : localSessions.skip || env === "Remote" && remoteHost.skip;
+const remoteMatrix = process.platform !== "darwin" && (remoteHost.skip || "The Remote cells of the workflow matrix run on macOS only: that many SSH workers at once are not qualified on Linux.");
+/** Why this host does not run a cell of an environment, or false. */
+const unavailable = (env: MilestoneCell["env"]) => env === "Sandbox" ? !native : localSessions.skip || env === "Remote" && remoteMatrix;
 const caseFile = "tests/milestone-combinations.test.ts";
 const cells = coveringMilestoneCells();
 const sourceCells = cells.filter((cell) => cell.env !== "Sandbox");
