@@ -45,7 +45,12 @@ const powershell = (command, env = {}) => run("powershell.exe", ["-NoProfile", "
 async function silently(program, args, what) {
   const log = join(temporary, `${what.replace(/\W+/g, "-")}.log`);
   try { await run(program, [...args, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", `/LOG=${log}`], { timeout: 600_000 }); }
-  catch (error) { throw new Error(`${what} failed with ${error.code}.\n${existsSync(log) ? (await readFile(log, "utf8")).split("\n").slice(-60).join("\n") : "It wrote no log."}`, { cause: error }); }
+  catch (error) {
+    const lines = existsSync(log) ? (await readFile(log, "utf8")).split(/\r?\n/).filter(Boolean) : ["It wrote no log."];
+    const telling = lines.filter((line) => /fail|error|denied|in use|retry|abort|cancel|exception|--quit|still running/i.test(line));
+    const running = (await processesWith(app)).map(({ command }) => command);
+    throw new Error([`${what} failed with ${error.code}.`, ...telling.slice(0, 60), "Last lines:", ...lines.slice(-10), "Still running from the app folder:", ...running].join("\n"), { cause: error });
+  }
 }
 
 let child, output = "";
