@@ -1189,7 +1189,7 @@ To check a development build from a source checkout, start the service with
 2. **Moguri:** in **Settings > Integrations > Phone** (or with
    `/phone allow you@example.com` and `/phone on`), add your login and turn the
    gateway on.
-3. **Serve:** run `tailscale serve --bg --https=443 http://127.0.0.1:47821`.
+3. **Serve:** run `tailscale serve --bg --https=443 http://127.0.0.1:47831`.
    `tailscale serve status` then shows the `https://<mac>.<tailnet>.ts.net`
    address. Do not use Funnel: it would make the gateway public.
 4. **Phone:** install the Tailscale app, log in with the same account and

@@ -43,8 +43,8 @@ On Windows, run the command in PowerShell; the Tailscale installer puts `tailsca
 
 ## Port
 
-A written value (**Local port**, 1024 to 65535) with an explicit **Save**. Default `47821`. Changing it
-restarts the listener; update the `tailscale serve` target to match.
+A written value (**Local port**, 1024 to 65535) with an explicit **Save**. Default `47831`; a port
+you saved earlier stays. Changing it restarts the listener; update the `tailscale serve` target to match.
 
 ## Pair a phone
 
