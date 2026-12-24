@@ -430,9 +430,7 @@ The Moguri-side prerequisites are on `main` (protocol 121):
 - The bundled launcher (`Moguri.app/Contents/Resources/app/dist/moguri`)
   follows its own symlink chain before locating the app, so a cask `binary`
   symlink works.
-- The in-app updater detects a Homebrew-managed app (a `Caskroom/moguri`
-  directory under `HOMEBREW_PREFIX`, `/opt/homebrew` or `/usr/local`). It still
-  reports newer releases but downloads nothing, never replaces the app and
-  shows `brew update && brew upgrade --cask moguri` in a banner. On Linux it
-  detects an AppImage that a `Caskroom/moguri` directory links to, also under
-  `/home/linuxbrew/.linuxbrew`.
+- The in-app updater treats an app from the cask like one from the DMG, and an
+  AppImage from the cask like any AppImage
+  ([D96](architecture/decisions.md#d96-homebrew-installs-update-themselves)).
+  The cask therefore declares `auto_updates true`.

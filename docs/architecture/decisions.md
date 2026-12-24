@@ -2521,8 +2521,9 @@ must be reinstalled by hand.
 [mbianchidev/homebrew-tap#64](https://github.com/mbianchidev/homebrew-tap/pull/64)
 (merged 2026-11-29) adds the `moguri` cask and the `moguri-tui` formula, following the tap's own
 updater and review rules. The cask installs the release DMG and links the
-bundled launcher; it declares no `auto_updates`, because the Homebrew-managed
-app only reports releases. GitHub Packages needs a token even for public
+bundled launcher; it declared no `auto_updates`, because the Homebrew-managed
+app only reported releases ([D96](#d96-homebrew-installs-update-themselves)
+changed both). GitHub Packages needs a token even for public
 packages, so the formula installs the TUI release tarball plus the exact
 `@moguri-dev/sdk` tarball it pins, both from GitHub Releases. The tap's
 updater reads that pin from the verified tarball and checks both against
@@ -3134,8 +3135,8 @@ this entry covers the desktop and the release. Revises
   the same on macOS and Linux. The service says whether Moguri can install the
   update (`installable`) or what the user must run (`manual`), and the renderer
   does not decide by host.
-- **A command, never sudo.** A `.deb`, an AppImage in a folder the user cannot
-  write and a Homebrew install on either host show a banner with the reason,
+- **A command, never sudo.** A `.deb` and an AppImage in a folder the user cannot
+  write show a banner with the reason,
   the command, Copy, Release notes and Dismiss. Dismiss is kept per version in
   the window's local storage; Settings keeps the command.
 - **Keyless signature.** The release publishes the GitHub artifact attestation
@@ -3148,3 +3149,17 @@ this entry covers the desktop and the release. Revises
   half-uploaded release is not offered.
 - **Not yet.** An attestation check on macOS, delta updates for Linux, and the
   Linux cask in the tap.
+
+## D96. Homebrew installs update themselves
+
+**Decision, 2026-12-24.** Owner request. The updater is in the SDK (its D117).
+
+- **Before.** An app from the Homebrew cask announced a release and showed
+  `brew update && brew upgrade --cask moguri`. The tap gets a release up to an
+  hour later, so the command could find nothing to upgrade.
+- **Now.** The app downloads, verifies and installs its updates after the same
+  confirmation as a DMG install, on macOS and for the AppImage on Linux. The
+  `moguri` command keeps working, because Homebrew's links point to the app that
+  the update replaces.
+- **Cask.** It declares `auto_updates true`, after the first release with this
+  change. Older versions need `brew upgrade` once more.

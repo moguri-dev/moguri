@@ -2015,8 +2015,7 @@ corrected environment. Opening an updated app restarts a service left by an olde
 (`moguri-dev/moguri`, formerly `mbianchidev/moguri`)
 anonymously. No account or token is needed, and the app has no token setting.
 The update source stays the Moguri release repository, not the project currently
-being viewed. A Homebrew-managed app reports new releases but updates only through
-`brew update && brew upgrade --cask moguri`. If an earlier version saved an update token, remove
+being viewed. An app installed with Homebrew updates itself in the same way. If an earlier version saved an update token, remove
 it with `moguri updates clear-token`. See the
 [workflow contract](architecture/session-github-workflows.md).
 
@@ -5023,7 +5022,7 @@ until tomorrow** (9:00 local time) hide the bar for that version; a newer
 download is offered again. Turn off **Check for and download updates
 automatically** in **Settings / General** to stop background downloads.
 
-When Moguri cannot install the update itself (Homebrew, a `.deb`, or an AppImage
+When Moguri cannot install the update itself (a `.deb`, or an AppImage
 in a folder you cannot write), the bar shows the exact command instead, with
 **Copy**, **Release notes** and **Dismiss** for that version. See
 [updates on Linux](installation.md#updates-on-linux).

@@ -20,7 +20,7 @@ export const tomorrowMorning = (now = new Date()): Date => new Date(now.getFullY
  * When an automatic (or manual) check has downloaded and verified an update, offer to install it and restart
  * (D85). Installing still stops running work and restarts Moguri, so it waits for the user; snoozing hides the prompt
  * for that version until a time. A newer download replaces a snoozed one and is offered again. When something else has to
- * install the new version (apt, Homebrew, an administrator), the same place shows the command instead.
+ * install the new version (apt, an administrator), the same place shows the command instead.
  */
 export function UpdateReadyPrompt({ sdk, prepareMaintenance }: { sdk: MoguriSdk; prepareMaintenance: () => Promise<void> }) {
   const [ready, setReady] = useState<{ id: string; version: string } | null>(null), [manual, setManual] = useState<ManualUpdate | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
