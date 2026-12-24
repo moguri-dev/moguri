@@ -27,7 +27,7 @@
     "package:windows": "npm run build && node scripts/package-windows.mjs"
   },
   "dependencies": {
-    "@moguri-dev/sdk": "0.36.1",
+    "@moguri-dev/sdk": "0.36.2",
     "@moguri-dev/tui": "0.36.1",
     "@pierre/diffs": "1.6.4",
     "@types/node": "26.6.5",
@@ -75,7 +75,10 @@
     "encoding-sniffer": "1.0.2",
     "node-fetch": "npm:node-fetch-native@1.6.7",
     "plist": "5.0.1",
-    "semver": "$semver"
+    "semver": "$semver",
+    "@moguri-dev/tui": {
+      "@moguri-dev/sdk": "$@moguri-dev/sdk"
+    }
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
