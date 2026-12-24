@@ -10,7 +10,8 @@ rules.
 - macOS on Apple silicon runs the full suite, the desktop app and packaging.
   Linux (x64 or arm64) runs typecheck, build, the Node suite, the desktop
   end-to-end suite under Xvfb and its own packaging; see [Linux](#linux).
-  Windows is not supported.
+  Windows 11 and Windows Server 2025 (x64) run the same suites and build the
+  installer; see [Windows](#windows).
 - Node.js 26, pinned in [`.node-version`](../.node-version). `package.json`
   enforces it with `engine-strict`.
 - npm (bundled with Node). Dependencies are pinned exactly (`save-exact`).
@@ -47,8 +48,6 @@ diagnostics to `service.log` in that directory; see
 
 ### Linux
 
-Linux desktop support is in progress
-([moguri-dev/moguri#161](https://github.com/moguri-dev/moguri/issues/161)).
 On Debian or Ubuntu, a development machine needs, besides the toolchain above:
 
 ```sh
