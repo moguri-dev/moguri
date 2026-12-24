@@ -204,6 +204,8 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
   // A lost control channel (sleep, a slow broker reply) marks a still-running shell unconfirmed. Reconcile the same owner,
   // exactly like the Reconnect button, a few times before leaving it for manual inspection.
   const autoReconciles = useRef(new Map<string, number>());
+  // Outlives a new attachment: reconnecting can replace it before a read succeeds, and that read still has to clear the message.
+  const recovering = useRef(false);
   const ownerOpen = Boolean(owner && !["stopped", "acknowledged"].includes(owner.status));
   useEffect(() => {
     if (!terminal) return;
@@ -226,7 +228,7 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
     let cursor = 0;
     let input = Promise.resolve();
     let inputAbort = new AbortController();
-    let failures = 0, recovering = false, round = 0;
+    let failures = 0, round = 0;
     const stdinDisabled = (disabled: boolean) => { if (!disposed && current) { current.options.disableStdin = disabled; host.current?.setAttribute("aria-disabled", String(disabled)); setInputReady(!disabled); } };
     const stopInput = () => { inputAbort.abort(); stdinDisabled(true); };
     // A failed read or input drops queued keystrokes (never replayed) and keeps polling the same owner, so a transient
@@ -235,7 +237,7 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
       stopInput();
       inputAbort = new AbortController(); input = Promise.resolve();
       if (disposed) return;
-      recovering = true; round++;
+      recovering.current = true; round++;
       setError(`${error instanceof Error ? error.message : fallback} Reconnecting automatically; input typed meanwhile was discarded, never replayed.`);
       const attempt = failures++;
       if (attempt === 1 && terminal.ownerId) void sdk.terminal.reconcile(terminal.id).catch((reason: unknown) => console.warn("Terminal owner reconnect failed; retrying reads.", reason));
@@ -250,7 +252,7 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
         // A read from before the last failure gives way to the recovery read, which starts at the same cursor.
         if (disposed || started !== round) return;
         failures = 0;
-        if (recovering) { recovering = false; setError(""); }
+        if (recovering.current) { recovering.current = false; setError(""); }
         if (cursor < result.baseOffset) { resetEmulator(current); setError("Older output exceeded the bounded in-memory buffer. The view starts at its retained tail."); }
         if (result.data.length) current.write(result.data);
         cursor = result.nextOffset;
@@ -272,7 +274,7 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
         current.textarea?.setAttribute("aria-label", "Terminal input");
         const type = (data: string) => {
           const { signal } = inputAbort;
-          if (signal.aborted || disposed || recovering || current?.options.disableStdin) return false;
+          if (signal.aborted || disposed || recovering.current || current?.options.disableStdin) return false;
           input = input.then(() => { signal.throwIfAborted(); return sdk.terminal.input(terminal.id, data, signal); }).catch((error: unknown) => {
             if (!signal.aborted && !disposed) recover(error, "Terminal input was not acknowledged.");
           });

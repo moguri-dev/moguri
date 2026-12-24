@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { startService } from "@moguri-dev/sdk/testing";
-import { setupFixture } from "../fixture.ts";
+import { setupFixture, waitFor } from "../fixture.ts";
 import { sdkPath } from "../fixtures/sdk-paths.ts";
 import { desktopHost, DESKTOP_HOST_REASON, localRuntime, LOCAL_RUNTIME_REASON } from "../fixtures/desktop-host.ts";
 
@@ -127,7 +127,12 @@ test("Ghostty recovers the same console by itself after transient read and input
   try {
     const page = await app.firstWindow(), failures: string[] = []; page.on("pageerror", (error) => failures.push(error.message));
     manager.read = async (...args) => { if (failReads > 0) { failReads--; throw new Error("Generated console disconnection."); } if (held) await new Promise<void>((resume) => held!.push(resume)); return read(...args); };
-    manager.reconcile = async (...args) => { reconciled++; return reconcile(...args); };
+    manager.reconcile = async (...args) => {
+      reconciled++;
+      // The owner answers only after the last failed read is shown, so its new attachment must also clear that message.
+      if (failReads > 0) { await waitFor(() => failReads === 0); await new Promise((resume) => setTimeout(resume, 100)); }
+      return reconcile(...args);
+    };
     manager.input = async (request) => {
       if (request.action === "input" && failInputs > 0) { failInputs--; throw new Error("Generated input disconnection."); }
       await original(request); if (request.action === "input") received.push(request.data);
