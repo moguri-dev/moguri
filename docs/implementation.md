@@ -1108,5 +1108,5 @@ Promotion between tiers must preserve provenance, confidence, scope, expiry, and
 - [vslocal](https://github.com/mbianchidev/vslocal) — optional IDE integration through a VSX extension
 - [sendbox](https://github.com/sendbox-dev/sendbox) — native local VM-sandboxed session execution
 - [porto](https://github.com/mbianchidev/porto) — optional local service and container orchestration
-- [sql-not-so-lite](https://github.com/mbianchidev/sql-not-so-lite) — optional local database management
+- [sql-not-so-lite](https://github.com/synctune-open/sql-not-so-lite) — optional local database management
 - [stainless](https://github.com/mbianchidev/stainless) — optional browser, preview, and Playwright integration
