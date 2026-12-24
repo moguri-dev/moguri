@@ -9,6 +9,7 @@ import { parseArgs } from "node:util";
 import { LOCAL_PORTS_SDK, localPortsRuntime } from "../local-ports.mjs";
 import { fileDigest, REPOSITORY } from "./assets.mjs";
 import { gh, releaseFor } from "./github.mjs";
+import { addPlatformNotes } from "./notes.mjs";
 import { normalizeVersion } from "./version-policy.mjs";
 
 export async function readJson(path) {
@@ -68,7 +69,7 @@ export function planUpload(release, names, local) {
 
 /**
  * One platform's command line: `names`, `verify` and `attach`. `target` holds its name, its asset names, the checks of a folder with
- * them, the check of who signed them and its section of the release notes, which starts with `## <platform>`.
+ * them, the check of who signed them and its parts of the release notes (`addPlatformNotes`).
  */
 async function attach({ tag, dir }, target) {
   const { version } = normalizeVersion(tag), { platform } = target;
@@ -91,9 +92,8 @@ async function attach({ tag, dir }, target) {
     catch (error) { process.stderr.write(`Uploading to ${tag} failed (pass ${pass}): ${error.message}. Checking what GitHub recorded.\n`); }
     release = await releaseFor(tag);
   }
-  if (!String(release.body ?? "").includes(`## ${platform}\n`)) {
-    await gh("api", "--method", "PATCH", `repos/${REPOSITORY}/releases/${release.id}`, "-f", `body=${String(release.body ?? "").trimEnd()}\n\n${target.notes(version)}\n`);
-  }
+  const body = String(release.body ?? ""), notes = addPlatformNotes(body, target.notes(version));
+  if (notes.trimEnd() !== body.replaceAll("\r\n", "\n").trimEnd()) await gh("api", "--method", "PATCH", `repos/${REPOSITORY}/releases/${release.id}`, "-f", `body=${notes}`);
   process.stdout.write(`${tag} carries every ${platform} package.\n`);
 }
 

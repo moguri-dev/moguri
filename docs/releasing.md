@@ -300,8 +300,9 @@ in `scripts/local-ports.mjs`. Then:
   ten files (`scripts/release/linux-assets.mjs`): checksum files, manifests and
   attestations must match the packages, and `gh attestation verify` must accept
   the signer. It uploads the files the release does not have yet, the manifests
-  last, never replaces an asset, and appends a "Linux" section to the release
-  notes;
+  last, never replaces an asset, and adds Linux to every part of the release
+  notes: downloads, install, upgrade, limitations and files (`addPlatformNotes`
+  in `scripts/release/notes.mjs`);
 - `publish.mjs`'s final check accepts those ten names as optional assets.
 
 ## Windows installer
@@ -316,7 +317,7 @@ uninstalls it, and attests the installer.
 `windows-assets` then attaches the installer, its `.SHA256SUMS` and its
 `.sigstore.json` after the macOS release is published
 (`scripts/release/windows-assets.mjs`), with the same checks as on Linux, and
-adds a "Windows" section to the release notes. The two attach jobs share a
+adds Windows to the same parts of the release notes. The two attach jobs share a
 concurrency group, because both edit the notes.
 
 - The installer is **unsigned**, so SmartScreen warns. No signing certificate

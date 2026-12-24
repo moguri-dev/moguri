@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from "node:util";
 import { LINUX_ARCHES, linuxAssetNames, linuxPackageNames, linuxUpdateManifest } from "../linux-package-files.mjs";
 import { fileDigest, REPOSITORY } from "./assets.mjs";
 import { exactFiles, planUpload, readJson, runAssetCommand, uploadBatch, verifyPackages, verifySigner } from "./attached-assets.mjs";
-import { normalizeVersion } from "./version-policy.mjs";
+import { downloadLink, guideLink } from "./notes.mjs";
 
 export { uploadBatch };
 
@@ -38,25 +38,42 @@ export const attachPlan = (release, version, local) => planUpload(release, linux
 
 export function linuxNotes(version) {
   const x64 = linuxPackageNames(version, "x64"), arm64 = linuxPackageNames(version, "arm64");
-  const { tag } = normalizeVersion(version);
-  return [
-    "## Linux",
-    "",
-    `Moguri ${version} for Linux on x86-64 and arm64, as a \`.deb\` for Debian 12 and Ubuntu 22.04 or newer and as an AppImage.`,
-    "",
-    "| Asset | Purpose |",
-    "| --- | --- |",
-    `| \`${x64.deb}\`, \`${arm64.deb}\` | Debian and Ubuntu package: the app, a menu entry and the \`moguri\` command |`,
-    `| \`${x64.appImage}\`, \`${arm64.appImage}\` | AppImage for other distributions |`,
-    `| \`${x64.sums}\`, \`${arm64.sums}\` | SHA-256 of that architecture's two packages |`,
-    `| \`${x64.manifest}\`, \`${arm64.manifest}\` | Updater integrity manifest (SHA-512 of the two packages) |`,
-    `| \`${x64.attestation}\`, \`${arm64.attestation}\` | Signed build attestation the updater checks |`,
-    "",
-    `Verify with \`sha256sum --check ${x64.sums}\`, then \`sudo apt install ./${x64.deb}\` or \`chmod +x ${x64.appImage}\`.`,
-    "An AppImage in a folder you can write updates itself. For a `.deb` or any other AppImage, Moguri downloads and verifies the update, then shows the command that installs it.",
-    `The [installation guide](https://github.com/${REPOSITORY}/blob/${tag}/docs/installation.md#linux) lists what Linux needs and what is unsupported there.`,
-    `The packages have no publisher signature. A build attestation proves this repository's release workflow made them: \`gh attestation verify ${x64.deb} --repo ${REPOSITORY}\`.`,
-  ].join("\n");
+  return {
+    platform: "Linux",
+    downloads: [
+      `| Debian 12, Ubuntu 22.04 or newer | ${downloadLink(version, x64.deb)}, ${downloadLink(version, arm64.deb, "arm64")} |`,
+      `| Other Linux distributions | ${downloadLink(version, x64.appImage)}, ${downloadLink(version, arm64.appImage, "arm64")} |`,
+    ].join("\n"),
+    install: [
+      `1. Download the \`.deb\` (Debian, Ubuntu) or the AppImage (other distributions) and \`${x64.sums}\` from this release. On an arm64 computer, use the \`arm64\` files.`,
+      "2. Verify and install the `.deb` in the folder that contains both files:",
+      "",
+      "   ```sh",
+      `   sha256sum --check --ignore-missing ${x64.sums}`,
+      `   sudo apt install ./${x64.deb}`,
+      "   ```",
+      "",
+      "   Or verify and start the AppImage:",
+      "",
+      "   ```sh",
+      `   sha256sum --check --ignore-missing ${x64.sums}`,
+      `   chmod +x ${x64.appImage}`,
+      `   ./${x64.appImage}`,
+      "   ```",
+      "",
+      "Moguri keeps its credentials in your desktop's keyring (GNOME Keyring, KWallet or KeePassXC), which must be unlocked. Ubuntu 23.10 and newer block the AppImage's sandbox, so use the `.deb` there.",
+      `The ${guideLink(version, "#linux")} lists everything Linux needs. The packages have no publisher signature; \`gh attestation verify ${x64.deb} --repo ${REPOSITORY}\` proves that this repository's release workflow built them.`,
+    ].join("\n"),
+    upgrade: "- **Linux:** an AppImage in a folder you can write updates itself. For a `.deb` or any other AppImage, Moguri downloads and verifies the update, then shows the command that installs it.",
+    limitations: "- **Linux:** no Sandbox environment, virtual disks or Stainless browser, and local speech is not qualified. Only Debian 12 and Ubuntu are tested.",
+    files: [
+      `| \`${x64.deb}\`, \`${arm64.deb}\` | Linux: Debian and Ubuntu package with the app, a menu entry and the \`moguri\` command |`,
+      `| \`${x64.appImage}\`, \`${arm64.appImage}\` | Linux: AppImage for other distributions |`,
+      `| \`${x64.sums}\`, \`${arm64.sums}\` | Linux: SHA-256 of that architecture's two packages |`,
+      `| \`${x64.manifest}\`, \`${arm64.manifest}\` | Linux: updater integrity manifest (SHA-512 of the two packages) |`,
+      `| \`${x64.attestation}\`, \`${arm64.attestation}\` | Linux: signed build attestation the updater checks |`,
+    ].join("\n"),
+  };
 }
 
 runAssetCommand(import.meta.url, { platform: "Linux", script: "linux-assets.mjs", names: linuxAssetNames, verify: verifyLinuxAssets, verifySigners, notes: linuxNotes });
