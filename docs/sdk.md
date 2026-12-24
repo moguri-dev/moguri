@@ -13,7 +13,7 @@ Clients reach it only through its supported entrypoints: the browser-safe root
 `@moguri-dev/sdk/mcp` and `@moguri-dev/sdk/remote-bridge`
 (`tests/client-sdk-boundary.test.ts`). This page documents the SDK from the
 clients' side together with the `moguri` CLI. Protocol **121** accepts update manifests from either release
-repository and reports a Homebrew update manager in `UpdateStatus.manager`.
+repository.
 
 Current source uses protocol **103** for
 [owned reviewed-script Sandbox execution](architecture/content-review.md#reviewed-sandbox-script-change-contract),

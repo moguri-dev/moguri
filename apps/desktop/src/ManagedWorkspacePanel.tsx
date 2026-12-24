@@ -1,8 +1,9 @@
 import { SettingsAction, SettingsHelp, SettingsInput } from "./SettingsFields.tsx";
 import { useState } from "react";
-import { generatedBranchName, type MoguriSdk, type Project, type ProjectSettings, type Snapshot } from "@moguri-dev/sdk";
+import { cleanupWorktrees, generatedBranchName, type MoguriSdk, type Project, type ProjectSettings, type Snapshot } from "@moguri-dev/sdk";
 import { Icon } from "./Icon.tsx";
 import { Alert } from "./Alert.tsx";
+import { WorktreeCleanupDialog } from "./WorktreeCleanupDialog.tsx";
 
 export function ManagedWorkspacePanel({ sdk, project, settings, snapshot, disabled, openSession }: {
   sdk: MoguriSdk; project: Project; settings: ProjectSettings; snapshot: Snapshot; disabled: boolean; openSession: (id: string) => void;
@@ -13,6 +14,7 @@ export function ManagedWorkspacePanel({ sdk, project, settings, snapshot, disabl
   const [removal, setRemoval] = useState<{ id: string; revision: number } | null>(null);
   const workspaces = snapshot.managedWorkspaces.filter((workspace) => workspace.projectId === project.id);
   const removable = workspaces.filter((workspace) => workspace.status === "ready" && !snapshot.sessions.some((session) => session.workspaceId === workspace.id));
+  const [cleaning, setCleaning] = useState(false);
   const run = async (operation: () => Promise<unknown>) => {
     setError(""); setBusy(true);
     try { const result = await operation(); if (result !== undefined) setOutput(JSON.stringify(result, null, 2)); }
@@ -31,6 +33,8 @@ export function ManagedWorkspacePanel({ sdk, project, settings, snapshot, disabl
     })}>{busy ? "Working..." : "Create worktree"}</button>
     <SettingsHelp label="More about this setting" target={<button disabled={disabled || busy} onClick={() => void run(() => sdk.workspaces.discover(project.id))} aria-label="Discover Git worktrees">Discover</button>}>Discovery reads Git registration only. Unmanaged roots are not adopted, removed or granted to an agent; attach their folder explicitly as a project if needed.</SettingsHelp>
 
+    {cleanupWorktrees(snapshot, project.id).length > 0 && <button disabled={disabled || busy} onClick={() => setCleaning(true)}>Clean up worktrees</button>}
+    {cleaning && <WorktreeCleanupDialog sdk={sdk} title={`Clean up worktrees in ${project.name}`} projectId={project.id} close={() => setCleaning(false)} />}
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
     {!workspaces.length && <p className="fine-print">No managed checkouts yet. Ordinary project chats keep using the attached base folder.</p>}
     {removable.length > 0 && <label className="setting-field">Workspace reviewed for removal

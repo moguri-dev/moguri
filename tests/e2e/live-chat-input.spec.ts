@@ -2,7 +2,7 @@ import { _electron as electron, expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { CHAT_TITLE_PROMPT, CHAT_TITLE_REFRESH_PROMPT, MoguriSdk } from "@moguri-dev/sdk";
-import { setupFixture } from "../fixture.ts";
+import { setupFixture, waitFor } from "../fixture.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
@@ -14,6 +14,7 @@ const launch = (directory: string) => electron.launch({ executablePath: process.
 test("ordinary active input has a Send now action and an acknowledged live row without stopping or future-turn queueing", async () => {
   const f = await setupFixture();
   await f.configure(); await f.send("generated slow original desktop owner");
+  await waitFor(() => f.requests.length === 1);
   const app = await launch(f.directory);
   try {
     const page = await app.firstWindow(), prompt = page.getByLabel("Prompt", { exact: true });

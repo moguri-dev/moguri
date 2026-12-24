@@ -1,6 +1,7 @@
 import { _electron as electron, expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
-import { mkdir } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { GLOBAL_PROFILE_ID, type ApplicationUpdate } from "@moguri-dev/sdk";
 import { startService } from "@moguri-dev/sdk/testing";
@@ -52,17 +53,22 @@ test("a .deb shows a banner with the exact command, copies it, and a dismissed v
   } finally { await host.close(); }
 });
 
-test("a Homebrew-managed app shows the same banner with the brew command", async () => {
+test("an app Homebrew installed offers to restart into the update, with no brew command", async () => {
+  const inherited = process.env.HOMEBREW_PREFIX;
   const host = await open(async (directory) => {
-    const caskroom = join(directory, "homebrew/Caskroom/moguri/1.0.0"), appImage = join(caskroom, "Moguri.AppImage"); await mkdir(caskroom, { recursive: true });
-    return process.platform === "darwin" ? { version: "1.0.0", arch: "arm64", vault, installationRoot: join(directory, "Moguri.app"), homebrewPrefixes: [join(directory, "homebrew")] }
-      : { version: "1.0.0", arch: "x64", vault, linux: { kind: "appimage", root: join(directory, "opt/Moguri"), version: "1.0.0", appImage }, homebrewPrefixes: [join(directory, "homebrew")] };
-  }, record("10000000-0000-4000-8000-000000000003", "1.1.0", null));
+    const prefix = join(directory, "homebrew"), caskroom = join(prefix, "Caskroom/moguri/1.0.0"), name = process.platform === "darwin" ? "Moguri.app" : "Moguri.AppImage", installed = join(directory, "Applications", name);
+    await mkdir(caskroom, { recursive: true }); await mkdir(join(directory, "Applications"), { recursive: true }); await writeFile(installed, "generated");
+    if (!existsSync(join(caskroom, name))) await symlink(installed, join(caskroom, name));
+    process.env.HOMEBREW_PREFIX = prefix;
+    return process.platform === "darwin" ? { version: "1.0.0", arch: "arm64", vault, installationRoot: installed }
+      : { version: "1.0.0", arch: "x64", vault, linux: { kind: "appimage", root: join(directory, "opt/Moguri"), version: "1.0.0", appImage: installed } };
+  }, record("10000000-0000-4000-8000-000000000003", "1.1.0", "/generated/Moguri-1.1.0"));
   try {
-    const banner = host.page.getByRole("region", { name: "Moguri 1.1.0 is available.", exact: true });
-    await expect(banner.getByLabel("Update command", { exact: true })).toHaveText("brew update && brew upgrade --cask moguri");
-    await expect(banner).toContainText("Homebrew updates it");
-    await host.page.getByRole("button", { name: "About Moguri", exact: true }).click();
-    await expect(host.page.getByRole("dialog", { name: "About Moguri", exact: true }).getByRole("status").first()).toContainText("Moguri 1.1.0 is available.");
-  } finally { await host.close(); }
+    const ready = host.page.getByRole("region", { name: "Moguri 1.1.0 is ready.", exact: false });
+    await expect(ready.getByRole("button", { name: "Restart now", exact: true })).toBeEnabled();
+    await expect(host.page.getByText("brew upgrade")).toHaveCount(0);
+  } finally {
+    await host.close();
+    if (inherited === undefined) delete process.env.HOMEBREW_PREFIX; else process.env.HOMEBREW_PREFIX = inherited;
+  }
 });

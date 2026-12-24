@@ -1836,6 +1836,13 @@ summary:hover { color: var(--text); }
 .workspace-dialog h2 { margin: 0; font-size: var(--font-size-xl); font-weight: 600; }
 .workspace-dialog p { font-size: var(--font-size-md); line-height: 1.8; color: var(--muted); }
 .workspace-dialog footer { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-6); }
+.workspace-dialog.worktree-cleanup { width: min(640px, calc(100vw - 36px)); }
+.worktree-cleanup-list { max-height: min(420px, 45dvh); overflow: auto; }
+.worktree-cleanup-list h3 { margin: var(--space-3) 0 var(--space-1); font-size: var(--font-size-sm); font-weight: 500; color: var(--muted); }
+.worktree-cleanup-list .check-setting { align-items: start; margin: 0; padding: var(--space-1-5) 0; }
+.worktree-cleanup-list .check-setting > span { min-width: 0; overflow-wrap: anywhere; }
+.worktree-cleanup-list small { display: block; color: var(--muted); font-size: var(--font-size-sm); }
+.worktree-cleanup-list [data-cleanup-state="review"] small { color: var(--warning-text); }
 .checkpoint-dialog { width: min(760px, calc(100vw - 36px)); }
 .checkpoint-dialog .script-reviews { margin: var(--space-3-5) 0 0; overflow-wrap: anywhere; }
 .checkpoint-dialog table { width: 100%; table-layout: fixed; font-size: var(--font-size-xs); }

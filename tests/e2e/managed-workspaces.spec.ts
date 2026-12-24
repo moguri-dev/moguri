@@ -1,5 +1,6 @@
 import { _electron as electron, expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
+import { existsSync } from "node:fs";
 import { mkdir, readFile, realpath, rename, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { MoguriSdk, type ManagedWorkspace } from "@moguri-dev/sdk";
@@ -111,6 +112,37 @@ test("worktree removal uses one explicit dropdown target and a bin action while 
     expect(sdk.getState().snapshot?.managedWorkspaces.find((workspace) => workspace.id === workspaces[0]!.id)?.status).toBe("ready");
     expect(git(["branch", "--list", workspaces[1]!.branch])).toContain(workspaces[1]!.branch);
     await expect(page.locator(".settings-toolbar").getByRole("status")).toHaveText("Saved");
+    expect(fixture.requests).toHaveLength(0);
+  } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
+});
+
+test("the worktree cleanup removes every safe worktree at once and keeps chats, uncommitted changes and branches", async () => {
+  const fixture = await setupFixture(), git = initializeGeneratedRepository(fixture.project), projectId = fixture.session().projectId!;
+  const sdk = await new MoguriSdk(fixture.service.connection).ready(), workspaces: ManagedWorkspace[] = [];
+  for (const name of ["one", "two", "changed", "chat"]) workspaces.push(await sdk.workspaces.wait((await sdk.workspaces.create(projectId, `moguri/generated-${name}`, { baseRef: "main" })).id!));
+  const [one, two, changed, chat] = workspaces as [ManagedWorkspace, ManagedWorkspace, ManagedWorkspace, ManagedWorkspace];
+  await writeFile(join(changed.path, "generated.txt"), "Generated uncommitted work.\n");
+  await sdk.sessions.create(projectId, "Generated chat", undefined, chat.id);
+  const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
+    env: { ...process.env, MOGURI_STATE_DIR: join(fixture.directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
+  try {
+    const page = await app.firstWindow();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await openSettingsSection(page, "Project");
+    await page.getByRole("region", { name: "Managed worktrees", exact: true }).getByRole("button", { name: "Clean up worktrees", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: /^Clean up worktrees in / }), row = (workspace: ManagedWorkspace) => dialog.getByRole("checkbox", { name: `Remove worktree ${workspace.branch}`, exact: true });
+    await expect(dialog.getByRole("status")).toHaveText("4 worktrees, 2 safe to remove.");
+    for (const workspace of [one, two]) await expect(row(workspace)).toBeChecked();
+    for (const workspace of [changed, chat]) { await expect(row(workspace)).toBeDisabled(); await expect(row(workspace)).not.toBeChecked(); }
+    await expect(dialog).toContainText("1 uncommitted file."); await expect(dialog).toContainText('Used by the chat "Generated chat"');
+    if (process.env.MOGURI_SCREENSHOT) await dialog.screenshot({ path: process.env.MOGURI_SCREENSHOT });
+    await dialog.getByRole("button", { name: "Remove 2 worktrees", exact: true }).click();
+    await expect(dialog.getByRole("status")).toHaveText("Removed 2 worktrees. Their branches are still there.");
+    await expect(dialog.getByRole("checkbox")).toHaveCount(2);
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(workspaces.map((workspace) => existsSync(workspace.path))).toEqual([false, false, true, true]);
+    for (const workspace of workspaces) expect(git(["branch", "--list", workspace.branch])).toContain(workspace.branch);
     expect(fixture.requests).toHaveLength(0);
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });

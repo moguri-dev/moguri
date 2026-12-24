@@ -926,7 +926,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
         <Tooltip content="Ask Moguri"><button className="icon-button" aria-label="ask Moguri" onClick={() => void run(async () => { if (!canNavigate()) return; const result = await client.sessions.askMoguri(); await chooseSession(result.id!); })}><img className="ask-mascot" src={mascot} alt="" /></button></Tooltip>
         <Tooltip content="Settings"><button className="icon-button" aria-label="Settings" aria-pressed={settingsTab !== null} onClick={() => { if (settingsTab) leaveSettings(); else openSettings("general"); }}><Icon name="Settings" /></button></Tooltip>
         </div>
-        <SidebarDisk sdk={client} open={() => openSettings("retention")} />
+        <SidebarDisk sdk={client} openSettings={() => openSettings("retention")} modal={setNativeModal} />
         {status !== "connected" && <div className="connection-line" role="status"><span className={`status-dot ${status === "connecting" ? "running" : "failed"}`} />Local service {status}</div>}
       </div>
     </nav>

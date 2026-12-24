@@ -2015,8 +2015,7 @@ corrected environment. Opening an updated app restarts a service left by an olde
 (`moguri-dev/moguri`, formerly `mbianchidev/moguri`)
 anonymously. No account or token is needed, and the app has no token setting.
 The update source stays the Moguri release repository, not the project currently
-being viewed. A Homebrew-managed app reports new releases but updates only through
-`brew update && brew upgrade --cask moguri`. If an earlier version saved an update token, remove
+being viewed. An app installed with Homebrew updates itself in the same way. If an earlier version saved an update token, remove
 it with `moguri updates clear-token`. See the
 [workflow contract](architecture/session-github-workflows.md).
 
@@ -5023,7 +5022,7 @@ until tomorrow** (9:00 local time) hide the bar for that version; a newer
 download is offered again. Turn off **Check for and download updates
 automatically** in **Settings / General** to stop background downloads.
 
-When Moguri cannot install the update itself (Homebrew, a `.deb`, or an AppImage
+When Moguri cannot install the update itself (a `.deb`, or an AppImage
 in a folder you cannot write), the bar shows the exact command instead, with
 **Copy**, **Release notes** and **Dismiss** for that version. See
 [updates on Linux](installation.md#updates-on-linux).
@@ -5110,13 +5109,28 @@ its resource folder with `hdiutil`; no root is needed. When it fills, Moguri
 removes the oldest archived worktrees that are clean and fully pushed, then
 pauses work on the disk until there's room. While it's on, Settings and a thin
 line below the sidebar's profile button show its live usage, and the TUI status
-line shows it too. Click the line to open these settings. CLI `storage disk status`,
+line shows it too. Click the line to [clean up worktrees](#clean-up-worktrees)
+or open these settings. CLI `storage disk status`,
 `storage disk size GB` and `storage disk off`, and TUI `/runtime disk`,
 `/runtime disk-size GB` and `/runtime disk-off`, use the same SDK calls. The
 disk stays mounted while the service is stopped; eject it from Finder only
 after quitting Moguri and closing terminals in its worktrees. `npm run
 spike:virtual-disk` re-runs the generated qualification. See
 [virtual disk](architecture/virtual-disk.md).
+
+### Clean up worktrees
+
+Deleting a chat keeps its worktree. To remove the ones left over, click the disk
+line in the sidebar (all projects), or choose **Clean up worktrees** under
+**Settings / Project / Isolated worktrees** (that project).
+
+Moguri checks each worktree and ticks the ones that lose nothing. It leaves a
+worktree unticked if that would delete files Git ignores, such as `.env`, and
+names them. Worktrees with a chat or uncommitted changes are listed with the
+reason and can't be removed here. Branches always stay. Kanban chats have no
+worktree.
+
+### Archive cleanup
 
 Archiving a session also removes its clean, fully pushed worktree and deletes
 the local branch (Retention setting, on by default); restoring recreates the

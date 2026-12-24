@@ -15,9 +15,9 @@ test("the selected PR restores an existing watch after reopening and another PR 
     const selected = await f.sdk.github.source(f.scope, { ...source, number });
     await f.sdk.sessions.associatePr(f.sessionId, { ...selected.source, expectedDigest: selected.digest });
   }
-  const review = await f.sdk.github.previewCi(f.scope, source, { timeoutMs: 1000, pollMs: 50 });
+  const review = await f.sdk.github.previewCi(f.scope, source, { timeoutMs: 30_000, pollMs: 50 });
   const started = await f.sdk.github.execute(review, review.document.confirmations, true);
-  await f.sdk.github.wait(started.id!, { timeoutMs: 5000 });
+  expect((await f.sdk.github.wait(started.id!, { timeoutMs: 40_000 })).operation.status).toBe("completed");
   const app = await electron.launch({ executablePath: require("electron"), args: ["."],
     env: { ...process.env, MOGURI_STATE_DIR: f.stateDir, MOGURI_TEST_WINDOW: "hidden" } });
   try {
@@ -52,9 +52,9 @@ test("CI attention names the original PR and stays unread when opening the conve
   const project = await f.sdk.github.project(f.scope), head = f.git(["rev-parse", "HEAD"]);
   const source = { kind: "pull" as const, repository: project.repository, account: project.account, accountId: project.accountId, number: 11 };
   f.setCi({ checks: [{ id: 82, name: "Generated failed check", status: "completed", conclusion: "failure", head_sha: head }], runs: [], statuses: [] });
-  const review = await f.sdk.github.previewCi(f.scope, source, { timeoutMs: 1000, pollMs: 50 });
+  const review = await f.sdk.github.previewCi(f.scope, source, { timeoutMs: 30_000, pollMs: 50 });
   const started = await f.sdk.github.execute(review, review.document.confirmations, true);
-  await f.sdk.github.wait(started.id!, { timeoutMs: 5000 });
+  expect((await f.sdk.github.wait(started.id!, { timeoutMs: 40_000 })).operation.status).toBe("completed");
   const attention = f.sdk.getState().snapshot!.attention.find((entry) => entry.reason === "ci")!;
   const app = await electron.launch({ executablePath: require("electron"), args: ["."],
     env: { ...process.env, MOGURI_STATE_DIR: f.stateDir, MOGURI_TEST_WINDOW: "hidden" } });

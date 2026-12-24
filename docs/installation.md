@@ -26,8 +26,8 @@ brew install --cask mbianchidev/tap/moguri
 
 The cask installs the same release DMG after checking its checksum, links the
 `moguri` command, and keeps macOS quarantine, so the first launch still needs
-**Open Anyway** as in step 4 below. Homebrew then owns upgrades: the app
-reports new releases but never replaces itself. For the terminal UI and CLI
+**Open Anyway** as in step 4 below. After that Moguri updates itself, as after
+a DMG install; see [Upgrade](#upgrade). For the terminal UI and CLI
 without the app, use `brew install mbianchidev/tap/moguri-tui` instead; both
 install the `moguri` command, so choose one. See the tap's
 [Moguri guide](https://github.com/mbianchidev/homebrew-tap/blob/main/docs/moguri.md).
@@ -277,10 +277,10 @@ On Linux the `.deb` already provides `moguri`; see
   only on demand.
 - **Manually:** quit Moguri, verify and open the new DMG, and drag Moguri onto
   Applications to replace the old app.
-- **With Homebrew:** quit Moguri and run
-  `brew update && brew upgrade --cask moguri`. The app shows a banner with
-  this command when a new version exists, but does not download or install it
-  itself.
+- **With Homebrew:** Moguri updates itself in the app, as above. Versions
+  before 0.36.2 could not: for them, quit Moguri and run
+  `brew update && brew upgrade --cask moguri` once. `brew upgrade` leaves an
+  app alone that already updated itself.
 - **On Linux:** see [updates on Linux](#updates-on-linux).
 - **On Windows:** download the newest installer from the releases page and run
   it. It replaces the old version and keeps your data.
@@ -303,7 +303,7 @@ older version, and it installs nothing when it cannot reach
 | AppImage, in a file and folder you can write | Moguri updates itself: **Restart now** replaces the file and starts the new version. The old file stays beside it until the new version has started, and goes back if it does not start. |
 | AppImage in another place, for example `/opt` | Moguri downloads and verifies the update, then shows the command that replaces the file. |
 | `.deb` | Moguri downloads and verifies the new `.deb`, then shows the `sudo apt install` command for that file. |
-| Homebrew | Moguri says that a new version exists and shows `brew update && brew upgrade --cask moguri`. It downloads nothing. |
+| Homebrew | The same as any AppImage in a folder you can write: Moguri updates itself. |
 | Unpacked folder | Moguri links the release page. |
 
 The command appears in a banner at the top of the window, with **Copy**,

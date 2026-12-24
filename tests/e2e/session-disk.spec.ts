@@ -29,7 +29,7 @@ test("the session disk shows a live usage bar in the sidebar and Settings, warns
 
     await sdk.application.disk.configure(50, 0);
     await expect.poll(async () => (await status()).disk?.status, { timeout: ciTime(10_000) }).toBe("ready");
-    await expect(sidebar).toHaveAccessibleName("Session disk: 10.0 GB used of 50.0 GB, 40.0 GB free. Open Retention settings");
+    await expect(sidebar).toHaveAccessibleName("Session disk: 10.0 GB used of 50.0 GB, 40.0 GB free. Clean up worktrees");
     await expect(sidebar.locator(".disk-usage-bar")).toHaveAttribute("data-disk-tone", "ready");
     const row = await page.locator(".profile-actions").boundingBox(), bar = await sidebar.locator(".disk-usage-bar").boundingBox();
     expect(bar!.y, "the bar is below the profile button").toBeGreaterThanOrEqual(row!.y + row!.height);
@@ -42,6 +42,11 @@ test("the session disk shows a live usage bar in the sidebar and Settings, warns
     await expect(sidebar.locator(".disk-usage-bar")).toHaveAttribute("data-disk-tone", "paused", { timeout: ciTime(5000) });
     await expect(sidebar).toHaveAccessibleName(/Full: work on the disk is paused/);
     await sidebar.click();
+    const cleanup = page.getByRole("dialog", { name: "Clean up worktrees", exact: true });
+    await expect(cleanup).toContainText("Full: work on the disk is paused");
+    await expect(cleanup.getByRole("status")).toHaveText("No worktrees to clean up.");
+    await cleanup.getByRole("button", { name: "Disk settings", exact: true }).click();
+    await expect(cleanup).toHaveCount(0);
     const settings = page.getByRole("region", { name: "Session disk", exact: true });
     const meter = settings.getByRole("meter", { name: "Session disk usage", exact: true });
     await expect(meter).toHaveAttribute("aria-valuetext", /^Session disk: 49\.0 GB used of 50\.0 GB, 1\.0 GB free\. Full/);
