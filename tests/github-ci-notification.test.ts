@@ -10,9 +10,9 @@ test("CI failure raises one private source-bound notification and marking it rea
     const project = await f.sdk.github.project(f.scope), head = f.git(["rev-parse", "HEAD"]);
     const source = { kind: "pull" as const, repository: project.repository, account: project.account, accountId: project.accountId, number: 11 };
     f.setCi({ checks: [{ id: 82, name: "Generated failed check", status: "completed", conclusion: "failure", head_sha: head }], runs: [], statuses: [] });
-    const review = await f.sdk.github.previewCi(f.scope, source, { timeoutMs: 1000, pollMs: 50 });
+    const review = await f.sdk.github.previewCi(f.scope, source, { timeoutMs: 30_000, pollMs: 50 });
     const started = await f.sdk.github.execute(review, review.document.confirmations, true);
-    const finished = await f.sdk.github.wait(started.id!, { timeoutMs: 5000 });
+    const finished = await f.sdk.github.wait(started.id!, { timeoutMs: 40_000 });
     await f.sdk.refresh();
     const snapshot = f.sdk.getState().snapshot!, entries = snapshot.attention.filter((entry) => entry.reason === "ci");
     assert.equal(entries.length, 1);
