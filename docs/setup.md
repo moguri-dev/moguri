@@ -5109,13 +5109,28 @@ its resource folder with `hdiutil`; no root is needed. When it fills, Moguri
 removes the oldest archived worktrees that are clean and fully pushed, then
 pauses work on the disk until there's room. While it's on, Settings and a thin
 line below the sidebar's profile button show its live usage, and the TUI status
-line shows it too. Click the line to open these settings. CLI `storage disk status`,
+line shows it too. Click the line to [clean up worktrees](#clean-up-worktrees)
+or open these settings. CLI `storage disk status`,
 `storage disk size GB` and `storage disk off`, and TUI `/runtime disk`,
 `/runtime disk-size GB` and `/runtime disk-off`, use the same SDK calls. The
 disk stays mounted while the service is stopped; eject it from Finder only
 after quitting Moguri and closing terminals in its worktrees. `npm run
 spike:virtual-disk` re-runs the generated qualification. See
 [virtual disk](architecture/virtual-disk.md).
+
+### Clean up worktrees
+
+Deleting a chat keeps its worktree. To remove the ones left over, click the disk
+line in the sidebar (all projects), or choose **Clean up worktrees** under
+**Settings / Project / Isolated worktrees** (that project).
+
+Moguri checks each worktree and ticks the ones that lose nothing. It leaves a
+worktree unticked if that would delete files Git ignores, such as `.env`, and
+names them. Worktrees with a chat or uncommitted changes are listed with the
+reason and can't be removed here. Branches always stay. Kanban chats have no
+worktree.
+
+### Archive cleanup
 
 Archiving a session also removes its clean, fully pushed worktree and deletes
 the local branch (Retention setting, on by default); restoring recreates the

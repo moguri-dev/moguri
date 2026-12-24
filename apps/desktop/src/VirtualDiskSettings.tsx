@@ -5,6 +5,7 @@ import { formatDiskBytes, VIRTUAL_DISK_SIZES_GIB, type MoguriSdk, type VirtualDi
 import { Alert } from "./Alert.tsx";
 import { DiskUsageBar, diskUsage } from "./DiskUsageBar.tsx";
 import { Tooltip } from "./Tooltip.tsx";
+import { WorktreeCleanupDialog } from "./WorktreeCleanupDialog.tsx";
 
 const DEFAULT_SIZE_GIB = 50;
 const transitional = (status: string | undefined) => status === "creating" || status === "resizing" || status === "removing";
@@ -22,12 +23,15 @@ export function useVirtualDisk(sdk: MoguriSdk, enabled = true): VirtualDiskStatu
   return enabled ? live ?? read : null;
 }
 
-/** D76. The sidebar's text-free disk bar below the profile button, shown only while the disk is on; a click opens Settings / Retention. */
-export function SidebarDisk({ sdk, open }: { sdk: MoguriSdk; open: () => void }) {
-  const status = useVirtualDisk(sdk), usage = diskUsage(status);
+/** D76. The sidebar's text-free disk bar below the profile button, shown only while the disk is on; a click opens the worktree cleanup. */
+export function SidebarDisk({ sdk, openSettings, modal }: { sdk: MoguriSdk; openSettings: () => void; modal: (open: boolean) => void }) {
+  const status = useVirtualDisk(sdk), usage = diskUsage(status), [open, setOpen] = useState(false);
   if (!usage) return null;
-  return <Tooltip content={usage.label}><button type="button" className="disk-usage-button" aria-label={`${usage.label}. Open Retention settings`} onClick={open}>
-    <DiskUsageBar status={status} compact /></button></Tooltip>;
+  return <><Tooltip content={usage.label}><button type="button" className="disk-usage-button" aria-label={`${usage.label}. Clean up worktrees`} onClick={() => setOpen(true)}>
+    <DiskUsageBar status={status} compact /></button></Tooltip>
+    {open && <WorktreeCleanupDialog sdk={sdk} title="Clean up worktrees" modal={modal} close={() => setOpen(false)}
+      actions={<button onClick={() => { setOpen(false); openSettings(); }}>Disk settings</button>}>
+      <DiskUsageBar status={status} /><p className="fine-print">{usage.label}</p></WorktreeCleanupDialog>}</>;
 }
 
 /** Settings / Retention: the optional fixed-size disk for new session worktrees (D47). Switch and size save immediately. */

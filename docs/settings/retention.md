@@ -28,7 +28,8 @@ this page keeps the full detail.
   size select (5 to 500 GB) saves immediately.
 - While the disk is on, a usage bar sits above its summary, with a mark at the
   reserve. The sidebar shows the same bar, without text, above the service
-  status; hover it for the numbers or click it to open this section. Both
+  status; hover it for the numbers. Click it to
+  [clean up worktrees](../setup.md#clean-up-worktrees) or open this section. Both
   update live as worktrees grow or are removed. A full disk turns the bar to
   the warning color; creating, resizing and turning off show a muted bar, and
   an unmounted or failed disk shows an empty bar with an error outline.
