@@ -71,8 +71,8 @@ test("Windows release assets verify only as the complete set that names the inst
 });
 
 test("the Windows release notes name every asset, warn about SmartScreen and never promise an update", () => {
-  const notes = windowsNotes(version);
+  const notes = Object.values(windowsNotes(version)).join("\n");
   for (const name of windowsAssetNames(version)) assert.ok(notes.includes(name), name);
-  assert.match(notes, /^## Windows\n/); assert.match(notes, /SmartScreen/); assert.match(notes, /does not update itself on Windows/); assert.match(notes, /Git for Windows/);
+  assert.match(notes, /SmartScreen/); assert.match(notes, /does not update itself on Windows/); assert.match(notes, /Git for Windows/);
   assert.match(notes, /gh attestation verify/); assert.match(notes, /blob\/v1\.2\.3-beta\.1\/docs\/installation\.md#windows/);
 });

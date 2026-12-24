@@ -82,7 +82,7 @@ test("a release may carry Linux packages only where they are named as optional",
 });
 
 test("the Linux release notes name every package and say how each one updates", () => {
-  const notes = linuxNotes(version);
+  const notes = Object.values(linuxNotes(version)).join("\n");
   for (const name of linuxAssetNames(version)) assert.ok(notes.includes(name), name);
-  assert.match(notes, /^## Linux\n/); assert.match(notes, /AppImage in a folder you can write updates itself/); assert.match(notes, /gh attestation verify/); assert.match(notes, /blob\/v0\.36\.0\/docs\/installation\.md#linux/);
+  assert.match(notes, /AppImage in a folder you can write updates itself/); assert.match(notes, /gh attestation verify/); assert.match(notes, /blob\/v0\.36\.0\/docs\/installation\.md#linux/);
 });

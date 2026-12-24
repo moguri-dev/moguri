@@ -1,4 +1,4 @@
-import { _electron as electron, expect, test } from "@playwright/test";
+import { _electron as electron, expect, test, type ElectronApplication } from "@playwright/test";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
@@ -11,6 +11,10 @@ import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
+
+/** A page takes its address before its content arrives, so on a slow computer the address alone can still mean an empty page. */
+const pageLoaded = (app: ElectronApplication, url: string) => expect.poll(() => app.evaluate(({ webContents }, url) =>
+  webContents.getAllWebContents().some((contents) => contents.getURL() === url && !contents.isLoading()), url)).toBe(true);
 
 async function browserFixture(options: GeneratedProviderOptions = {}, openUrl = true) {
   const requests: string[] = [];
@@ -46,7 +50,7 @@ async function browserFixture(options: GeneratedProviderOptions = {}, openUrl = 
     await expect(page.getByRole("button", { name: "Run command", exact: true })).toBeEnabled();
     await prompt.press("Enter");
     await expect(page.getByLabel("Preview URL", { exact: true })).toHaveValue(url);
-    await expect.poll(() => app.evaluate(({ webContents }, url) => webContents.getAllWebContents().some((contents) => contents.getURL() === url), url)).toBe(true);
+    await pageLoaded(app, url);
   } else await page.getByRole("button", { name: "Browser", exact: true }).click();
   return { fixture, app, page, url, requests, redirect: (url: string) => { redirectTo = url; }, resource: (url: string) => { resourceTo = url; }, close: async () => {
     await expect(page.getByRole("status").filter({ hasText: "Draft saved" })).toBeVisible();
@@ -216,7 +220,7 @@ test("approved browser tools navigate, inspect, fill, click and press keys in th
     await expect(owned.page.getByLabel("Preview URL", { exact: true })).toHaveValue(`${owned.url}next`);
     await owned.page.getByLabel("Preview URL", { exact: true }).fill(owned.url);
     await owned.page.getByRole("button", { name: "Load preview", exact: true }).click();
-    await expect.poll(() => owned.app.evaluate(({ webContents }, url) => webContents.getAllWebContents().some((contents) => contents.getURL() === url), owned.url)).toBe(true);
+    await pageLoaded(owned.app, owned.url);
     expect(owned.fixture.requests.length).toBe(0);
     await captureBrowserPane(owned, ".moguri/artifacts/agent-browser-control.png");
   } finally { sdk.disconnect(); await owned.close(); }
@@ -370,7 +374,7 @@ test("hiding and reopening a browser whose agent control was turned off clears i
       await button.click(); await expect(toggle).not.toBeVisible();
       await expect.poll(async () => (await sdk.browser.state(owned.fixture.sessionId)).browser.available).toBe(false);
       await button.click(); await expect(toggle).toBeEnabled(); await expect(toggle).not.toBeChecked();
-      await expect.poll(() => owned.app.evaluate(({ webContents }, url) => webContents.getAllWebContents().some((contents) => contents.getURL() === url), owned.url)).toBe(true);
+      await pageLoaded(owned.app, owned.url);
     }
     const stored = await owned.app.evaluate(async ({ webContents }, url) => {
       const contents = webContents.getAllWebContents().find((contents) => contents.getURL() === url)!;

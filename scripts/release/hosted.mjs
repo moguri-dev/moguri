@@ -107,7 +107,7 @@ async function draft({ version, commit, dir }) {
     const previous = (await publishedVersions()).filter((value) => semver.lt(value, version)).sort(semver.rcompare)[0] ?? null;
     const changes = JSON.parse(await gh("api", `repos/${REPOSITORY}/releases/generate-notes`, "-f", `tag_name=${tag}`, "-f", `target_commitish=${commit}`,
       ...(previous ? ["-f", `previous_tag_name=v${previous}`] : []))).body ?? "";
-    const notes = releaseNotes({ version, previous: previous ? `v${previous}` : null, commit, changes });
+    const notes = releaseNotes({ version, previous: previous ? `v${previous}` : null, commit, changes, hosted: true });
     // Not retried: a dropped answer after GitHub created the draft would make a second one, so the state is read back instead.
     try {
       execFileSync("gh", ["api", `repos/${REPOSITORY}/releases`, "-f", `tag_name=${tag}`, "-f", `target_commitish=${commit}`, "-f", `name=Moguri ${version}`,

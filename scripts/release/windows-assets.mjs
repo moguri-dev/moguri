@@ -3,7 +3,7 @@
 import { windowsAssetNames, windowsPackageNames } from "../windows-package-files.mjs";
 import { REPOSITORY } from "./assets.mjs";
 import { exactFiles, runAssetCommand, verifyPackages, verifySigner } from "./attached-assets.mjs";
-import { normalizeVersion } from "./version-policy.mjs";
+import { downloadLink, guideLink } from "./notes.mjs";
 
 /** The folder must hold exactly the installer, its checksum file and a build attestation, which must both name its exact bytes. */
 export async function verifyWindowsAssets({ dir, version }) {
@@ -18,28 +18,32 @@ function verifySigners(dir, version) {
 }
 
 export function windowsNotes(version) {
-  const names = windowsPackageNames(version), { tag } = normalizeVersion(version);
-  return [
-    "## Windows",
-    "",
-    `Moguri ${version} for Windows 11 and Windows Server 2025 on x64. Local sessions need [Git for Windows](https://gitforwindows.org).`,
-    "",
-    "| Asset | Purpose |",
-    "| --- | --- |",
-    `| \`${names.installer}\` | Installer for your Windows user, with no administrator rights: the app, a Start menu entry, an uninstaller and the \`moguri\` command |`,
-    `| \`${names.sums}\` | SHA-256 of the installer |`,
-    `| \`${names.attestation}\` | Signed build attestation |`,
-    "",
-    "The installer has no publisher signature, so Windows SmartScreen warns before it runs. Check it first in PowerShell:",
-    "",
-    "```powershell",
-    `(Get-FileHash .\\${names.installer}).Hash -eq (Get-Content .\\${names.sums}).Split(' ')[0]`,
-    `gh attestation verify .\\${names.installer} --repo ${REPOSITORY}`,
-    "```",
-    "",
-    "Moguri does not update itself on Windows. Run a newer installer over this version; your data stays.",
-    `The [installation guide](https://github.com/${REPOSITORY}/blob/${tag}/docs/installation.md#windows) lists what Windows needs and what is unsupported there.`,
-  ].join("\n");
+  const names = windowsPackageNames(version);
+  return {
+    platform: "Windows",
+    downloads: `| Windows 11, Windows Server 2025 (x64) | ${downloadLink(version, names.installer)} |`,
+    install: [
+      "1. Install [Git for Windows](https://gitforwindows.org) if you don't have it. Local sessions run their commands in its Bash.",
+      `2. Download \`${names.installer}\` and \`${names.sums}\` from this release.`,
+      "3. Verify the download in PowerShell, in the folder that contains both files. It must print `True`:",
+      "",
+      "   ```powershell",
+      `   (Get-FileHash .\\${names.installer}).Hash -eq (Get-Content .\\${names.sums}).Split(' ')[0]`,
+      "   ```",
+      "",
+      "4. Run the installer. It needs no administrator rights. It has no publisher signature, so SmartScreen says **Windows protected your PC**.",
+      "   Only for a download whose checksum you verified: choose **More info**, then **Run anyway**.",
+      "",
+      `The ${guideLink(version, "#windows")} lists everything Windows needs. \`gh attestation verify .\\${names.installer} --repo ${REPOSITORY}\` proves that this repository's release workflow built the installer.`,
+    ].join("\n"),
+    upgrade: "- **Windows:** Moguri does not update itself on Windows. Run the newer installer over the old version; your data stays.",
+    limitations: "- **Windows:** x64 only. No Sandbox environment, virtual disks or Stainless browser, and local speech is not qualified. The installer is not signed.",
+    files: [
+      `| \`${names.installer}\` | Windows: installer for your Windows user, with a Start menu entry and an uninstaller |`,
+      `| \`${names.sums}\` | Windows: SHA-256 of the installer |`,
+      `| \`${names.attestation}\` | Windows: signed build attestation |`,
+    ].join("\n"),
+  };
 }
 
 runAssetCommand(import.meta.url, { platform: "Windows", script: "windows-assets.mjs", names: windowsAssetNames, verify: verifyWindowsAssets, verifySigners, notes: windowsNotes });
