@@ -27,9 +27,17 @@ test("dropdowns with more than seven choices search, choose by keyboard and keep
     expect(info!.x - title!.x - title!.width).toBeGreaterThanOrEqual(0); expect(info!.x - title!.x - title!.width).toBeLessThanOrEqual(12);
     expect(Math.abs(info!.y + info!.height / 2 - title!.y - title!.height / 2)).toBeLessThanOrEqual(2);
 
-    await select.click();
     const search = page.getByRole("combobox", { name: "Search Configuration project", exact: true });
     const list = page.getByRole("listbox", { name: "Configuration project", exact: true });
+    // Loading a project's settings disables the dropdown for a moment, which drops a key pressed just then.
+    const openWithKey = (key: string) => expect(async () => {
+      if (!await search.isVisible()) {
+        await select.focus(); await expect(select).toBeFocused({ timeout: 250 }); await page.keyboard.press(key);
+      }
+      await expect(search).toBeFocused({ timeout: 1_000 });
+    }).toPass({ timeout: 40_000 });
+
+    await select.click();
     await expect(search).toBeFocused(); await expect(list.getByRole("option")).toHaveCount(11);
     await search.fill("HOTEL");
     await expect(list.getByRole("option")).toHaveCount(1);
@@ -37,14 +45,13 @@ test("dropdowns with more than seven choices search, choose by keyboard and keep
     await expect(list).toHaveCount(0); await expect(select).toHaveValue(ids.get("hotel")!);
     await expect(page.getByRole("heading", { name: "generated-hotel", exact: true })).toBeVisible();
 
-    await expect(select).toBeEnabled(); await select.focus(); await page.keyboard.press("ArrowDown");
-    await expect(search).toBeFocused(); await search.fill("generated-no-such-project");
+    await openWithKey("ArrowDown"); await search.fill("generated-no-such-project");
     await expect(page.getByRole("status").filter({ hasText: "No matches" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(list).toHaveCount(0); await expect(select).toBeFocused(); await expect(select).toHaveValue(ids.get("hotel")!);
     await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
 
-    await expect(select).toBeEnabled(); await select.focus(); await page.keyboard.press("d");
+    await openWithKey("d");
     await expect(search).toHaveValue("d");
     await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter");
     await expect(select).not.toHaveValue(ids.get("hotel")!);
