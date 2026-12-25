@@ -39,6 +39,25 @@ partial removal or optimistic success. UI failures remain visible. Notification
 replay, sound and OS banner delivery remain governed by their original
 settings and source checks, not by opening Inbox.
 
+## Triage (protocol 139, D97)
+
+Reading, snoozing and their undo are service state, so every client agrees:
+`attention.acknowledge`/`unacknowledge` and `attention.snooze`/`unsnooze`. A snooze
+stores its end time (`null` for none) and marks the entry unread. Clients compare
+that time with the clock; no event marks the moment. `nextAttentionWake` tells a
+client when to redraw. Order, labels and snooze times come from the SDK
+(`compareAttentionTriage`, `attentionTriageLabels`, `attentionSnoozeChoices`).
+
+Reading an entry in the desktop Inbox acknowledges it. A chat acknowledges its
+entries only while it is on screen, never `ci`, `my-work`, `pr-ready` or snoozed
+ones. Replies go through the chat's one draft editor, with its revision checks and
+recovery. The next entry opens after the service accepted the reply, answer,
+approval, snooze or deletion; a failed one stays open with its error.
+
+`pr-ready` is raised by the service from a session's own pull request observation,
+once per head commit, and settles when the pull request is merged, closed, detached
+or no longer mergeable. It grants nothing: merging keeps its own review.
+
 ## Explicit skill-load evidence
 
 Discovery, source inspection and mentioning a skill are not loads.

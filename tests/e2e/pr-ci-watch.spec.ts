@@ -64,7 +64,8 @@ test("CI attention names the original PR and stays unread when opening the conve
     const panel = page.getByRole("region", { name: "Inbox notifications", exact: true });
     await expect(panel).toContainText("PR #11");
     await expect(panel).toContainText("CI failure");
-    await panel.getByRole("button", { name: f.session().title, exact: true }).click();
+    await page.getByRole("navigation", { name: "Projects and sessions", exact: true }).getByRole("button", { name: f.session().title, exact: true }).click();
+    await expect(panel).toHaveCount(0);
     await trigger.click();
     await expect(panel.getByRole("button", { name: `Mark attention read ${attention.id}`, exact: true })).toBeVisible();
     await panel.getByRole("button", { name: `Mark attention read ${attention.id}`, exact: true }).click();

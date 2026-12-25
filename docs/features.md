@@ -125,6 +125,8 @@ Sandbox reviewed-script execution remains unqualified; the wider skills-safety
 work is not complete.
 
 Protocol99 adds a [session Inbox and explicit skill-load indicators](architecture/session-inbox.md).
+Protocol139 makes Inbox the place to skim: unread first, reply or answer in place and
+move to the next entry, snooze, mark unread, and pull requests ready to merge.
 Inbox follows Dashboard, opens the owning conversation and supports independent
 notification deletion without answering or approving. Successful source loads
 show their actual skill name and book icon; discovery is not loading.

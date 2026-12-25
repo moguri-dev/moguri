@@ -130,22 +130,44 @@ without calling `GET /models`. Store the key under **Endpoint credentials** or w
 
 **Inbox** is immediately after **Dashboard** in the left navigation. It
 replaces the titlebar bell and lists current questions, approvals, failures,
-completed work and [automation runs](#automations-recurring-schedules-and-workflows).
-Open a notification to return to its actual session, give
-the answer or approval there, then return to Inbox. Structured questions show
-their actual current text; heuristic question hints remain labelled possible.
+completed work, pull requests that became ready to merge and
+[automation runs](#automations-recurring-schedules-and-workflows).
+
+Inbox is for skimming. **Unread** is on top: questions, approvals, possible
+questions, failures, pull requests ready to merge, reviews, then updates. Open an
+entry to read the agent's last message beside the list; it then moves to **Read**.
+Opening Inbox itself reads nothing. An explicit question shows its choices and is
+labelled **Question**. When only the wording suggests that the agent waits for an
+answer, the label is **Possible question**.
+
+Answer, approve or reply in the right pane, and the next unread entry opens.
+**Enter** sends the reply. The reply is the chat's own draft, so unsent text stays
+in both places; slash commands and attachments are added in the chat. Keys:
+`J` next, `K` previous, `R` reply, `S` snooze, `U` read or unread.
+
+The clock snoozes an entry for 1, 6 or 20 hours, until next Monday at 9:00,
+indefinitely, or until a time you pick, at most a year ahead. It waits under
+**Snoozed**, without a dot in the sidebar, and returns to **Unread** at that time.
+The arrow brings it back now. A new question or result in the same chat is a new
+entry and is not snoozed. Snoozing answers and stops nothing.
+
+**Ready to merge** appears when the pull request linked to a chat is reported
+mergeable, with its checks passed. **Review and merge** opens it in the chat's
+**Code change** panel; Inbox itself never merges. The entry goes away when the
+pull request is merged, closed or no longer mergeable.
 
 Use the trash action to delete just that notification. It never answers,
 approves, stops work or refunds a budget. A deleted session's notifications
 also disappear. Read acknowledgement stays separate from resolution. The CLI
 uses `moguri inbox list`, `moguri inbox read ID`, and `moguri inbox delete ID`;
-the TUI uses `/inbox`, `/inbox read ID`, and `/inbox delete ID`.
+the TUI uses `/inbox` with `read`, `unread`, `unsnooze` or `delete` and an ID, and
+`/inbox snooze ID 1h|6h|20h|next-week|indefinitely|ISO_TIME`.
 Existing `attention` commands remain compatible aliases.
 
 Search Inbox by original notification text, session title, question, script path
 or findings. **Type** selects model questions, tool approvals, errors, script
 reviews, completed work or the other recorded notification types. **Read state**
-selects read/unread items; **Clear filters** restores the complete list.
+selects unread, read or snoozed items; **Clear filters** restores the complete list.
 Filtering never marks an item read or answers/approves it.
 CLI: `moguri inbox list --filters '{"query":"startup","type":"failed","state":"unread"}'`.
 TUI: `/inbox list {"query":"startup","type":"failed","state":"unread"}`.
@@ -5142,7 +5164,7 @@ worktree from the remote branch. Set `retention.archiveBranchCleanup` to
 
 Session indicators distinguish a possible question (`?`), pending approval/
 failed work (bell), and agent done/waiting. `/inbox` or desktop's **Inbox** after
-Dashboard opens the shared list. `/inbox read ID` marks it read, not resolved: it never
+Dashboard opens the [shared list](#inbox-and-explicit-skill-loading). `/inbox read ID` marks it read, not resolved: it never
 answers a question, approves a tool or restarts work. Question detection is a
 nonblocking final-text heuristic, not a model decision or structured user answer.
 Runnable follow-up work suppresses a premature done/waiting indicator.
