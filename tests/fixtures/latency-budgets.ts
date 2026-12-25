@@ -5,6 +5,7 @@ export const OPERATION_LATENCY_MS = {
   "session.create": 700,
   "draft.save": 700,
   "message.send": 700,
+  "message.visible": 1000,
   "session.organize": 700,
   "session.archive": 700,
   "session.delete": 1000,

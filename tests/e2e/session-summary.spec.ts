@@ -28,6 +28,8 @@ test("sidebar rail counts open their owned views, preserve edits and expose back
     await sdk.settings.update({ ...settings.values, subagents: { ...settings.values.subagents, enabled: true } }, settings.revision);
     const created = await sdk.subagents.run(fixture.sessionId, "generated slow background subagent");
     const child = await waitFor(() => fixture.service.controller.snapshot().sessions.find((session) => session.id === created.id && session.status === "running"));
+    // The agent counts as running before its first model request, which would otherwise land after the count below.
+    await waitFor(() => fixture.requests.some((request) => JSON.stringify(request.messages).includes("generated slow background subagent")));
     app = await launch(fixture.directory);
     const page = await app.firstWindow(), rail = page.getByRole("navigation", { name: "Sidebar panels", exact: true });
     const pane = page.getByRole("complementary", { name: "Session sidebar", exact: true }), prompt = page.getByRole("textbox", { name: "Prompt", exact: true });
