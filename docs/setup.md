@@ -151,6 +151,20 @@ indefinitely, or until a time you pick, at most a year ahead. It waits under
 The arrow brings it back now. A new question or result in the same chat is a new
 entry and is not snoozed. Snoozing answers and stops nothing.
 
+Like an email client, Inbox has two more tabs. **Drafts** lists every chat with
+text or attachments you did not send, side chats excepted. Open one to check it
+under the agent's last message, edit it, then **Send**, **Send later** or
+**Discard**, which offers **Undo**. It is the chat's own draft, not a copy. A chat
+that waits for an answer takes no **Send** there; slash commands run in the chat.
+
+**Send later** is also beside **Reply and next**. It offers 1 hour, 6 hours,
+tomorrow or next Monday at 9:00, or a time you pick within a year. **Scheduled** lists what waits,
+soonest first: send it now, change its time or take it **Back to drafts**. A
+prompt that could not be sent stays there as **Paused** with the reason. These are
+the same [scheduled prompts](#model-recovery-and-scheduled-prompts) as in the
+chat and **Automations**, so Moguri's service has to run at that time; an overdue
+one is sent once after it restarts. Neither tab adds a dot to the sidebar.
+
 **Ready to merge** appears when the pull request linked to a chat is reported
 mergeable, with its checks passed. **Review and merge** opens it in the chat's
 **Code change** panel; Inbox itself never merges. The entry goes away when the

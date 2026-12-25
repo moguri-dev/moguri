@@ -1,19 +1,17 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { activeDecision, attentionDescription, attentionSnoozed, attentionTriage, attentionTriageLabels, attentionTypeLabels, AttentionFiltersSchema, compareAttentionTriage, filterInboxAttention, inboxAttention, nextAttentionWake, parse,
-  sentPromptText, snoozedAttention, type Attention, type AttentionFilters, type DraftEditor, type MoguriSdk, type Session, type Snapshot } from "@moguri-dev/sdk";
+  snoozedAttention, type Attention, type AttentionFilters, type DraftEditor, type MoguriSdk, type Session, type Snapshot } from "@moguri-dev/sdk";
 import { Icon } from "./Icon.tsx";
 import { Alert } from "./Alert.tsx";
 import { ApprovalCard } from "./ApprovalCard.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
 import { ScriptReviewsPanel } from "./ScriptReviewsPanel.tsx";
-import { SnoozeMenu } from "./SnoozeMenu.tsx";
-import { attentionGroup, attentionRows, nextUnread, triageIcons } from "./inbox.ts";
-import { sessionRepository } from "./reference-links.ts";
+import { InboxReply, LatestResponse } from "./InboxReply.tsx";
+import { SnoozeMenu } from "./TimeMenu.tsx";
+import { attentionGroup, attentionRows, failure, nextUnread, triageIcons, useInboxKeys } from "./inbox.ts";
 import { dayTime, upcomingTime } from "./times.tsx";
 
-const RichMessage = lazy(() => import("./RichMessage.tsx"));
 const MAX_TIMEOUT = 24 * 3_600_000;
-const failure = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
 
 /** Redraws when the next snoozed entry is due. No event marks that moment. */
 export function useAttentionWake(entries: readonly Attention[] | undefined): void {
@@ -28,12 +26,12 @@ export function useAttentionWake(entries: readonly Attention[] | undefined): voi
   }, [wake]);
 }
 
-type Actions = {
+export type InboxActions = {
   chooseSession: (id: string) => Promise<void>; openPullRequest: (sessionId: string) => void; chooseWork?: (id: string) => void; openTools?: () => void; openAutomations?: () => void;
 };
 export function AttentionPanel({ sdk, snapshot, editorFor, busy, onDirty, ...actions }: {
   sdk: MoguriSdk; snapshot: Snapshot; editorFor: (session: Session) => DraftEditor; busy: boolean; onDirty: (dirty: boolean) => void;
-} & Actions) {
+} & InboxActions) {
   const [error, setError] = useState(""), [filters, setFilters] = useState<AttentionFilters>({}), [deleting, setDeleting] = useState<string | null>(null);
   // The entry as it was when it was opened: it stays readable after it was settled, until the user moves on.
   const [selected, setSelected] = useState<Attention | null>(null), [snoozing, setSnoozing] = useState<string | null>(null), [done, setDone] = useState(false);
@@ -88,21 +86,14 @@ export function AttentionPanel({ sdk, snapshot, editorFor, busy, onDirty, ...act
     if (owner.current === sdk) setDeleting(null);
   };
   const step = (direction: 1 | -1) => { const entry = shown ? nextUnread(unread, shown, snapshot, direction) : unread.at(direction === 1 ? 0 : -1); if (entry) select(entry); };
-  useEffect(() => {
-    const press = (event: KeyboardEvent) => {
-      const target = event.target instanceof Element ? event.target : null;
-      if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || snoozing || !target ||
-        !(target === document.body || container.current?.contains(target)) || target.closest("input, textarea, select, [contenteditable='true'], dialog, [popover]")) return;
-      const key = event.key.toLowerCase();
-      if (key === "j" || key === "k") step(key === "j" ? 1 : -1);
-      else if (!shown || !pending) return;
-      else if (key === "r") container.current?.querySelector<HTMLElement>(".inbox-reply textarea")?.focus();
-      else if (key === "s") setSnoozing("detail");
-      else if (key === "u") void (shown.acknowledged ? markUnread(shown) : markRead(shown));
-      else return;
-      event.preventDefault();
-    };
-    window.addEventListener("keydown", press); return () => window.removeEventListener("keydown", press);
+  useInboxKeys(container, snoozing !== null, (key) => {
+    if (key === "j" || key === "k") step(key === "j" ? 1 : -1);
+    else if (!shown || !pending) return false;
+    else if (key === "r") container.current?.querySelector<HTMLElement>(".inbox-reply textarea")?.focus();
+    else if (key === "s") setSnoozing("detail");
+    else if (key === "u") void (shown.acknowledged ? markUnread(shown) : markRead(shown));
+    else return false;
+    return true;
   });
   const row = (entry: Attention) => {
     const session = snapshot.sessions.find((session) => session.id === entry.sessionId), entries = group(entry), ids = entries.map((other) => other.id);
@@ -184,14 +175,10 @@ export function AttentionPanel({ sdk, snapshot, editorFor, busy, onDirty, ...act
 
 function InboxDetail({ sdk, snapshot, entry, session, editor, busy, setError, onDirty, onReplying, onReplied, actions }: {
   sdk: MoguriSdk; snapshot: Snapshot; entry: Attention; session?: Session; editor?: DraftEditor; busy: boolean; setError: (message: string) => void;
-  onDirty: (dirty: boolean) => void; onReplying: (sending: boolean) => void; onReplied: () => void; actions: Actions;
+  onDirty: (dirty: boolean) => void; onReplying: (sending: boolean) => void; onReplied: () => void; actions: InboxActions;
 }) {
   const question = session ? snapshot.questions.find((question) => question.id === session.pendingQuestionId && question.status === "open") : undefined;
   const reviewing = snapshot.decisions.find((record) => record.sessionId === session?.id && record.turnId === session?.turnId && activeDecision(record))?.source;
-  const reply = session?.messages.findLast((message) => message.role === "assistant" && message.text.trim() && (entry.source !== "heuristic" || message.id === entry.messageId)) ??
-    session?.messages.findLast((message) => message.role === "assistant" && message.text.trim());
-  const prompt = session?.messages.findLast((message) => message.role === "user"), asked = prompt ? sentPromptText(prompt) : "";
-  const repository = useMemo(() => session ? sessionRepository(session, snapshot) : null, [session, snapshot]);
   const open = (url: string) => void window.moguri.openExternal(url).catch((error: unknown) => setError(failure(error, "The link could not be opened.")));
   const run = async (action: () => Promise<unknown>) => { setError(""); try { await action(); } catch (error) { setError(failure(error, "The decision was not confirmed. Review the current request.")); } };
   const watch = entry.reason === "ci" ? snapshot.githubOperations.find((operation) => operation.id === entry.messageId)?.ci?.target : undefined;
@@ -209,38 +196,10 @@ function InboxDetail({ sdk, snapshot, entry, session, editor, busy, setError, on
         {entry.reason === "tool-suggestion" && <button type="button" disabled={!actions.openTools} onClick={actions.openTools}>Review the tool</button>}
         {entry.automation && !session && <button type="button" disabled={!actions.openAutomations} onClick={actions.openAutomations}>Open Automations</button>}
       </div>
-      {asked && <details className="inbox-prompt"><summary>{asked}</summary><p>{asked}</p></details>}
-      {reply && <div className="markdown" role="article" aria-label="Latest response"><Suspense fallback={<p>{reply.text}</p>}><RichMessage text={reply.text} repository={repository} openLink={open} /></Suspense></div>}
+      {session && <LatestResponse session={session} snapshot={snapshot} messageId={entry.source === "heuristic" ? entry.messageId : null} open={open} />}
     </div>
     {session && question && <QuestionCard key={question.batch?.id ?? question.id} sdk={sdk} question={question} questions={snapshot.questions} onDirty={onDirty} decisionPending={reviewing?.kind === "question" && reviewing.questionId === question.id} />}
     {session?.pendingApproval && <ApprovalCard sdk={sdk} session={session} snapshot={snapshot} busy={busy} run={run} reviewing={reviewing?.kind === "tool" && reviewing.approvalId === session.pendingApproval.id} />}
-    {session && editor && !question && !session.pendingApproval && session.status !== "archived" && <InboxReply editor={editor} title={session.title} onReplying={onReplying} onReplied={onReplied} setError={setError} />}
+    {session && editor && !question && !session.pendingApproval && session.status !== "archived" && <InboxReply sdk={sdk} session={session} editor={editor} onReplying={onReplying} onReplied={onReplied} setError={setError} />}
   </>;
-}
-
-/** A plain reply that shares the chat's own draft, so text typed in either place is never lost. */
-function InboxReply({ editor, title, onReplying, onReplied, setError }: { editor: DraftEditor; title: string; onReplying: (sending: boolean) => void; onReplied: () => void; setError: (message: string) => void }) {
-  const draft = useSyncExternalStore(editor.subscribe, editor.getState, editor.getState), [sending, setSending] = useState(false);
-  const mounted = useRef(true);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  const command = /^[/!]/.test(draft.text), ready = Boolean(draft.text.trim()) && !command && !draft.conflict && !sending;
-  const send = async () => {
-    if (!ready) return;
-    setSending(true); setError(""); onReplying(true);
-    // The next entry may already be open: sending settles this one, and the user can move on while it is sent.
-    try { await editor.send("auto"); if (mounted.current) onReplied(); }
-    catch (error) { if (mounted.current) onReplying(false); setError(`${title}: ${failure(error, "the reply was not sent.")}`); }
-    finally { setSending(false); }
-  };
-  return <form className="inbox-reply" onSubmit={(event) => { event.preventDefault(); void send(); }}>
-    <textarea rows={2} aria-label={`Reply to ${title}`} placeholder="Reply to the agent..." value={draft.text} readOnly={sending} aria-describedby="inbox-reply-hint"
-      onChange={(event) => editor.edit(event.target.value)} onKeyDown={(event) => {
-        if (event.key === "Escape") { event.preventDefault(); event.currentTarget.closest<HTMLElement>(".inbox-detail")?.focus(); return; }
-        if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229 || event.shiftKey || event.altKey) return;
-        event.preventDefault(); void send();
-      }} />
-    <div className="inbox-reply-actions"><span id="inbox-reply-hint" className="fine-print">{command ? "Open the chat to run commands." : draft.conflict ? "This draft changed elsewhere. Open the chat to choose a version." :
-      draft.attachments.length ? `${draft.attachments.length} attached in the chat will be sent too.` : "Enter sends and opens the next one."}</span>
-      <button type="submit" className="primary" disabled={!ready} aria-busy={sending || undefined}><Icon name="Send" />Reply and next</button></div>
-  </form>;
 }

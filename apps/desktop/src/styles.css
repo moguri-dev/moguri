@@ -2015,10 +2015,15 @@ summary:hover { color: var(--text); }
 .configuration-review .settings-warning { color: var(--warning-text); border: 1px solid var(--warning-line); background: var(--warning-bg); padding: var(--space-3); }
 .global-content.panel-attention { padding: 0; overflow: hidden; scrollbar-gutter: auto; }
 .global-content.panel-attention > section { max-width: none; }
-.inbox-panel { display: grid; grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr); height: 100%; }
+.inbox-panel { display: grid; grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr); flex: 1; min-height: 0; }
+.inbox-workspace { display: flex; flex-direction: column; height: 100%; }
+.inbox-workspace > .pr-pane-tabs { flex-shrink: 0; padding-inline: var(--space-6); }
+.inbox-workspace > .pr-pane-tabs span { white-space: pre; color: var(--muted); font-weight: normal; }
+.inbox-workspace > .inline-error { margin: var(--space-2) var(--space-6) 0; }
 .inbox-list, .inbox-detail { min-width: 0; min-height: 0; overflow: auto; padding: var(--space-5) var(--space-6); }
 .inbox-list { border-right: 1px solid var(--line); }
 .inbox-list h2 { font-size: var(--font-size-lg); margin: 0; }
+.inbox-list > h2 + .attention-item { margin-top: var(--space-3); }
 .inbox-list h3, .inbox-snoozed > summary { margin: var(--space-5) 0 var(--space-1); color: var(--muted); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); }
 .inbox-list h3 > span, .inbox-snoozed > summary > span { margin-left: var(--space-1); font-weight: normal; }
 .inbox-list .inbox-filter-controls { gap: var(--space-2); margin-block: var(--space-3); }
@@ -2058,17 +2063,20 @@ summary:hover { color: var(--text); }
 .inbox-reply textarea { display: block; width: 100%; padding: var(--space-2-5) var(--space-3); field-sizing: content; min-height: 56px; max-height: 30dvh; resize: none; }
 .inbox-reply-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-2); }
 .inbox-reply-actions .fine-print { margin: 0; }
+.inbox-reply-actions > div { display: flex; flex-shrink: 0; gap: var(--space-2); }
+.inbox-scheduled-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
+.inbox-undo { display: flex; align-items: center; gap: var(--space-2); }
 .inbox-idle { margin: auto; max-width: 40ch; text-align: center; color: var(--muted); }
 .inbox-idle > svg { width: 28px; height: 28px; }
 .inbox-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-3); }
 .inbox-keys > span { white-space: nowrap; }
 .inbox-keys kbd { margin-left: 0; }
-.snooze-choices { display: flex; flex-direction: column; }
-.snooze-choices button { display: flex; justify-content: space-between; gap: var(--space-4); padding: var(--space-2); color: var(--text); font-size: var(--font-size-sm); text-align: left; }
-.snooze-choices time { color: var(--muted); font-variant-numeric: tabular-nums; }
-.snooze-choices .snooze-custom { border-top: 1px solid var(--line); border-radius: 0; }
-.snooze-time { display: flex; gap: var(--space-2); padding: var(--space-2); }
-.snooze-time input { flex: 1; min-width: 0; }
+.time-choices { display: flex; flex-direction: column; }
+.time-choices button { display: flex; justify-content: space-between; gap: var(--space-4); padding: var(--space-2); color: var(--text); font-size: var(--font-size-sm); text-align: left; }
+.time-choices time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.time-choices .time-custom { border-top: 1px solid var(--line); border-radius: 0; }
+.time-picker { display: flex; gap: var(--space-2); padding: var(--space-2); }
+.time-picker input { flex: 1; min-width: 0; }
 @media (max-width: 1000px) {
   .inbox-panel { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .inbox-panel.reading { grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); }

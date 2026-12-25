@@ -3179,4 +3179,7 @@ this entry covers the desktop and the release. Revises
   there is no second place where unsent text can be lost.
 - **No merge button.** A ready pull request opens in **Code change**, where the
   merge review already is.
+- **Drafts and Scheduled.** Two tabs beside the entries, like folders in an email
+  client, show each chat's own draft and the existing scheduled prompts. Neither
+  is unread work, so neither sets the sidebar dot.
 - **Not yet.** Snoozing in the phone client.

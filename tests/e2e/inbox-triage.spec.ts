@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { MoguriSdk, sessionPrScope, type EventInput, type PullRequestLink } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
+import { GeneratedIntakeClock } from "../fixtures/intake-clock.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 import { waitForWorkspace } from "./navigation.ts";
 
@@ -143,5 +144,83 @@ test("a pull request that became mergeable waits in Inbox until it is merged", a
     await expect(inbox.locator(".attention-item")).toHaveCount(1);
     observe({ state: "merged" });
     await expect(inbox.locator(".attention-item")).toHaveCount(0);
+  } finally { await app.close(); sdk.disconnect(); await f.close(); }
+});
+
+async function draft(sdk: MoguriSdk, title: string, text: string, modelId: string | null): Promise<string> {
+  const id = (await sdk.sessions.create(null, title, modelId ? { modelId } : undefined)).id!;
+  await sdk.command({ type: "draft.save", sessionId: id, expectedRevision: 0, text, attachments: [] });
+  return id;
+}
+test("Drafts lists unsent text from every chat to check, edit, send or discard with undo", async () => {
+  const f = await setupFixture(), sdk = await new MoguriSdk(f.service.connection).ready();
+  await f.configure();
+  const modelId = f.session().controls.modelId!;
+  const first = await draft(sdk, "Generated first draft chat", "Generated first draft.", modelId), second = await draft(sdk, "Generated second draft chat", "Generated second draft.", modelId);
+  const saved = (id: string) => f.service.controller.snapshot().sessions.find((session) => session.id === id)!;
+  const app = await launch(f.directory);
+  try {
+    const page = await app.firstWindow(); await openInbox(page);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 860));
+    await page.getByRole("tab", { name: "Drafts 2", exact: true }).click();
+    const drafts = page.getByRole("region", { name: "Unsent drafts", exact: true }), detail = drafts.getByRole("group", { name: "Selected draft", exact: true });
+    await expect(drafts.locator(".attention-title")).toHaveCount(2);
+    await drafts.getByRole("button", { name: "Generated first draft chat", exact: true }).click();
+    const text = detail.getByRole("textbox", { name: "Draft for Generated first draft chat", exact: true });
+    await expect(text).toHaveValue("Generated first draft."); expect(f.requests).toHaveLength(0);
+    await page.screenshot({ path: ".moguri/artifacts/inbox-drafts.png", animations: "disabled" });
+    await text.fill("Generated first draft, checked."); await detail.getByRole("button", { name: "Send", exact: true }).click();
+    await expect.poll(() => saved(first).messages.some((message) => message.role === "user" && message.text === "Generated first draft, checked.")).toBe(true);
+    await expect(detail.getByRole("heading", { name: "Generated second draft chat", exact: true })).toBeVisible();
+    await expect(drafts.locator(".attention-title")).toHaveCount(1);
+    await detail.getByRole("button", { name: "Discard", exact: true }).click();
+    await expect(drafts.locator(".attention-title")).toHaveCount(0); expect(saved(second).draft.text).toBe("");
+    await drafts.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(detail.getByRole("textbox", { name: "Draft for Generated second draft chat", exact: true })).toHaveValue("Generated second draft.");
+    await expect.poll(() => saved(second).draft.text).toBe("Generated second draft.");
+    await waitFor(() => saved(first).status === "completed"); expect(f.requests).toHaveLength(1);
+  } finally { await app.close(); sdk.disconnect(); await f.close(); }
+});
+
+test("a draft or reply can be sent later, moved to another time, taken back and sent now", async () => {
+  const clock = new GeneratedIntakeClock(new Date().toISOString()), f = await setupFixture({ platform: { intakeClock: clock } }), sdk = await new MoguriSdk(f.service.connection).ready();
+  await f.configure();
+  const id = await draft(sdk, "Generated later chat", "Generated later prompt.", f.session().controls.modelId!);
+  const waiting = () => f.service.controller.snapshot().scheduledPrompts.filter((prompt) => prompt.status === "scheduled");
+  const saved = () => f.service.controller.snapshot().sessions.find((session) => session.id === id)!;
+  const app = await launch(f.directory);
+  try {
+    const page = await app.firstWindow(); await openInbox(page);
+    const tab = (name: string | RegExp) => page.getByRole("tab", { name }), menu = page.getByRole("dialog", { name: "Send at", exact: true });
+    await tab("Drafts").click();
+    await page.getByRole("button", { name: "Generated later chat", exact: true }).last().click();
+    await page.getByRole("button", { name: "Send later", exact: true }).click();
+    await expect(menu.getByRole("button").first()).toHaveText(/^In 1 hour/);
+    await page.screenshot({ path: ".moguri/artifacts/inbox-send-later.png", animations: "disabled" });
+    await menu.getByRole("button", { name: /^In 1 hour/ }).click();
+    await expect.poll(() => waiting().length).toBe(1);
+    expect(saved().draft.text).toBe(""); expect(f.requests).toHaveLength(0); expect(waiting()[0]!.text).toBe("Generated later prompt.");
+    const firstDue = waiting()[0]!.dueAt;
+    await tab("Scheduled 1").click();
+    const scheduled = page.getByRole("region", { name: "Scheduled prompts to send", exact: true });
+    const openIt = () => scheduled.getByRole("button", { name: "Generated later chat", exact: true }).click();
+    await openIt(); await expect(scheduled.getByRole("group", { name: "Selected scheduled prompt", exact: true })).toContainText("Generated later prompt.");
+    await page.screenshot({ path: ".moguri/artifacts/inbox-scheduled.png", animations: "disabled" });
+    await scheduled.getByRole("button", { name: "Change time", exact: true }).click(); await menu.getByRole("button", { name: /^In 6 hours/ }).click();
+    await expect.poll(() => waiting()[0]?.dueAt ?? firstDue).not.toBe(firstDue); expect(waiting()).toHaveLength(1);
+    await openIt(); await scheduled.getByRole("button", { name: "Back to drafts", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Unsent drafts", exact: true })).toContainText("Generated later prompt.");
+    expect(waiting()).toHaveLength(0); expect(saved().draft.text).toBe("Generated later prompt."); expect(f.requests).toHaveLength(0);
+    await page.getByRole("region", { name: "Unsent drafts", exact: true }).getByRole("button", { name: "Generated later chat", exact: true }).click();
+    await page.getByRole("button", { name: "Send later", exact: true }).click(); await menu.getByRole("button", { name: /^In 1 hour/ }).click();
+    await expect.poll(() => waiting().length).toBe(1);
+    // Another draft in the same chat is never overwritten.
+    await sdk.command({ type: "draft.save", sessionId: id, expectedRevision: saved().draft.revision, text: "Generated newer draft.", attachments: [] });
+    await tab("Scheduled 1").click(); await openIt(); await scheduled.getByRole("button", { name: "Back to drafts", exact: true }).click();
+    await expect(scheduled.getByRole("alert")).toContainText("another draft"); expect(waiting()).toHaveLength(1); expect(saved().draft.text).toBe("Generated newer draft.");
+    await scheduled.getByRole("button", { name: "Send now", exact: true }).click();
+    await waitFor(() => saved().status === "completed");
+    expect(saved().messages.filter((message) => message.role === "user").map((message) => message.text)).toEqual(["Generated later prompt."]); expect(f.requests).toHaveLength(1);
+    await expect(scheduled).toContainText("Nothing scheduled");
   } finally { await app.close(); sdk.disconnect(); await f.close(); }
 });

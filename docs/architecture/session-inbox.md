@@ -58,6 +58,15 @@ approval, snooze or deletion; a failed one stays open with its error.
 once per head commit, and settles when the pull request is merged, closed, detached
 or no longer mergeable. It grants nothing: merging keeps its own review.
 
+**Drafts** and **Scheduled** are views, not new records. Drafts reads
+`session.draft` of active agent and Kupo chats and edits it through the chat's one
+draft editor. Send later is `prompt.schedule` with the exact saved draft
+revision, so the service owns the timer
+([contract](recovery-scheduling-kupo.md#scheduled-prompts)). Back to drafts saves
+the text in an empty draft first and cancels the schedule second; if the cancel is
+refused because the prompt was just sent, the copy is removed. A chat with another
+draft refuses it. Changing the time is the same cancel followed by a new schedule.
+
 ## Explicit skill-load evidence
 
 Discovery, source inspection and mentioning a skill are not loads.

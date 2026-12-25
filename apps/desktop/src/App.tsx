@@ -20,7 +20,8 @@ import { InteractiveHtml } from "./InteractiveHtml.tsx";
 import { CodeChangePane } from "./CodeChangePane.tsx";
 import { ChatComposer } from "./ChatComposer.tsx";
 import { ConfigurationProposals } from "./EngagementPanels.tsx";
-import { AttentionPanel, useAttentionWake } from "./InboxPanel.tsx";
+import { InboxWorkspace } from "./InboxWorkspace.tsx";
+import { useAttentionWake } from "./InboxPanel.tsx";
 import { readByOpeningChat, unreadAttention } from "./inbox.ts";
 import { AttachmentChip } from "./ContextAttachments.tsx";
 import { SandboxPanel } from "./SandboxPanel.tsx";
@@ -1213,7 +1214,7 @@ function ContextPanel({ panel, session, project, events, client, run, snapshot, 
   const [trace, setTrace] = useState(false);
   if (panel === "Dashboard" && snapshot) return <Suspense fallback={<p role="status">Loading dashboard...</p>}><Dashboard key={client.profileId} sdk={client} snapshot={snapshot} openSession={chooseSession} initialItemId={initialWorkItemId} initialFilters={initialWorkFilters} initialRoundupFilters={initialRoundupFilters} onDirty={onDirty} /></Suspense>;
   if (panel === "Terminal" && snapshot && session) return <Suspense fallback={<p role="status">Loading Ghostty...</p>}><SessionTerminal sdk={client} session={session} snapshot={snapshot} active={nativeAllowed} visible={visible} autoStart={terminalAutoStart} showAgent={terminalShowAgent} onAutoStartHandled={onTerminalOpeningHandled} command={terminalCommand} onCommandHandled={onTerminalCommandHandled} openAgent={(id) => chooseSession(id, "agent")} /></Suspense>;
-  if (panel === "Attention" && snapshot) return <AttentionPanel sdk={client} snapshot={snapshot} editorFor={editorFor} busy={busy} onDirty={onDirty} openPullRequest={openPullRequest ?? (() => {})} chooseSession={chooseSession} chooseWork={chooseWork} openTools={openSkills && (() => openSkills("Tools"))} openAutomations={openAutomations} />;
+  if (panel === "Attention" && snapshot) return <InboxWorkspace sdk={client} snapshot={snapshot} editorFor={editorFor} busy={busy} onDirty={onDirty} openPullRequest={openPullRequest ?? (() => {})} chooseSession={chooseSession} chooseWork={chooseWork} openTools={openSkills && (() => openSkills("Tools"))} openAutomations={openAutomations} />;
   if (!session) return <div className="panel-empty"><Icon name={panel} /><h2>Your session context</h2><p>Open a session to see its {panel.toLowerCase()}. This panel follows the conversation in the main pane.</p></div>;
   const workspaceScope = JSON.stringify([client.profileId, session.id, session.controls.env, session.workspaceId, project?.path, session.homeRoot,
     session.repositories?.map((binding) => [binding, snapshot?.projectConfigurations.find((configuration) => configuration.projectId === binding.projectId)]),
