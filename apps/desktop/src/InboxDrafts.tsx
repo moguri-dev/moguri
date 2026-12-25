@@ -4,7 +4,7 @@ import { Alert } from "./Alert.tsx";
 import { Icon } from "./Icon.tsx";
 import { InboxReply, LatestResponse } from "./InboxReply.tsx";
 import { SendLaterMenu } from "./TimeMenu.tsx";
-import { failure, returnToDraft, sendDraftLater, unsentDrafts, useInboxKeys, waitingPrompts } from "./inbox.ts";
+import { failure, returnToDraft, sendDraftLater, unsentDrafts, useAfterRender, useInboxKeys, waitingPrompts } from "./inbox.ts";
 import { dayTime, upcomingTime } from "./times.tsx";
 
 type Props = { sdk: MoguriSdk; snapshot: Snapshot; editorFor: (session: Session) => DraftEditor; chooseSession: (id: string) => Promise<void> };
@@ -14,11 +14,11 @@ const preview = (value: { text: string; attachments: readonly Attachment[] }) =>
 /** A folder's list beside the opened item. The item stays open while its text changes; `advance` opens the one that took its place. */
 function useFolder<Item extends { id: string }>(items: Item[], find: (id: string) => Item | undefined, paused: boolean) {
   const container = useRef<HTMLElement>(null), heading = useRef<HTMLHeadingElement>(null), place = useRef(0), [selectedId, setSelectedId] = useState<string | null>(null);
-  const position = items.findIndex((item) => item.id === selectedId);
+  const position = items.findIndex((item) => item.id === selectedId), afterRender = useAfterRender();
   if (position >= 0) place.current = position;
   const select = (item: Item | null, focus: "text" | "detail" = "detail") => {
     setSelectedId(item?.id ?? null);
-    requestAnimationFrame(() => {
+    afterRender(() => {
       const root = container.current;
       (item ? focus === "text" && root?.querySelector<HTMLElement>(".inbox-reply textarea") || root?.querySelector<HTMLElement>(".inbox-detail") : heading.current)?.focus({ preventScroll: true });
       root?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" });

@@ -8,7 +8,7 @@ import { QuestionCard } from "./QuestionCard.tsx";
 import { ScriptReviewsPanel } from "./ScriptReviewsPanel.tsx";
 import { InboxReply, LatestResponse } from "./InboxReply.tsx";
 import { SnoozeMenu } from "./TimeMenu.tsx";
-import { attentionGroup, attentionRows, failure, nextUnread, triageIcons, useInboxKeys } from "./inbox.ts";
+import { attentionGroup, attentionRows, failure, nextUnread, triageIcons, useAfterRender, useInboxKeys } from "./inbox.ts";
 import { dayTime, upcomingTime } from "./times.tsx";
 
 const MAX_TIMEOUT = 24 * 3_600_000;
@@ -36,6 +36,7 @@ export function AttentionPanel({ sdk, snapshot, editorFor, busy, onDirty, ...act
   // The entry as it was when it was opened: it stays readable after it was settled, until the user moves on.
   const [selected, setSelected] = useState<Attention | null>(null), [snoozing, setSnoozing] = useState<string | null>(null), [done, setDone] = useState(false);
   const container = useRef<HTMLElement>(null), heading = useRef<HTMLHeadingElement>(null), owner = useRef(sdk), questionDirty = useRef(false), replying = useRef(false); owner.current = sdk;
+  const afterRender = useAfterRender();
   useAttentionWake(snapshot.attention);
   const compare = compareAttentionTriage(snapshot), active = inboxAttention(snapshot.attention), snoozedCount = snoozedAttention(snapshot.attention).length;
   const matching = filterInboxAttention(snapshot, filters), all = !filters.state || filters.state === "all";
@@ -58,7 +59,7 @@ export function AttentionPanel({ sdk, snapshot, editorFor, busy, onDirty, ...act
     replying.current = false; setSelected(entry); setDone(entry === null); setSnoozing(null);
     // Reading is what opening an entry means here; it never answers, approves or resumes anything.
     if (entry && !attentionSnoozed(entry) && group(entry).some((other) => !other.acknowledged)) void markRead(entry);
-    if (focus) requestAnimationFrame(() => {
+    if (focus) afterRender(() => {
       const root = container.current, target = !entry ? heading.current : focus === "reply" && root?.querySelector<HTMLElement>(".inbox-reply textarea") || root?.querySelector<HTMLElement>(".inbox-detail");
       target?.focus({ preventScroll: true });
       if (entry) root?.querySelector(`[data-attention-id="${CSS.escape(entry.id)}"]`)?.scrollIntoView({ block: "nearest" });
@@ -164,7 +165,7 @@ export function AttentionPanel({ sdk, snapshot, editorFor, busy, onDirty, ...act
         </header>
         {!pending && <p className="fine-print" role="status">{attentionSnoozed(shown) ? "This is snoozed." : "This was settled. Your unsent reply is kept in the chat."}</p>}
         <InboxDetail key={shown.id} sdk={sdk} snapshot={snapshot} entry={shown} session={session} editor={session && editorFor(session)} busy={busy} setError={setError} actions={actions}
-          onDirty={(dirty) => { questionDirty.current = dirty; onDirty(dirty); }} onReplying={(sending) => { replying.current = sending; }} onReplied={advance} />
+          onDirty={(dirty) => { questionDirty.current = dirty; onDirty(dirty); }} onReplying={(sending) => { replying.current = sending; }} onReplied={() => select(upNext, "reply")} />
       </> : <div className="inbox-idle"><Icon name={done && !unread.length ? "CheckPassed" : "Inbox"} />
         <p>{done && !unread.length ? "That was the last one. You're all caught up." : unread.length ? `${unreadRows.length} unread. Open one to read and answer it here.` : "Nothing unread."}</p>
         {unread.length > 0 && <button type="button" className="primary" onClick={() => select(unread[0]!)}>Start with the first</button>}

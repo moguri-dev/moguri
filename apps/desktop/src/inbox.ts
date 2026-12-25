@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import { attentionSnoozed, compareAttentionTriage, scheduleLocalTime, type Attention, type AttentionTriage, type DraftEditor, type MoguriSdk, type ScheduledPrompt, type Session, type Snapshot } from "@moguri-dev/sdk";
 
 type Sources = Pick<Snapshot, "githubOperations" | "myWorkRefreshes">;
@@ -72,4 +72,15 @@ export function useInboxKeys(container: RefObject<HTMLElement | null>, paused: b
     };
     window.addEventListener("keydown", press); return () => window.removeEventListener("keydown", press);
   });
+}
+
+/** Runs an action, such as moving focus, once what was selected with it is on the page. A bare animation frame can come before React has drawn it. */
+export function useAfterRender(): (run: () => void) => void {
+  const [request, setRequest] = useState<{ run: () => void } | null>(null);
+  useEffect(() => {
+    if (!request) return;
+    const frame = requestAnimationFrame(request.run);
+    return () => cancelAnimationFrame(frame);
+  }, [request]);
+  return (run) => setRequest({ run });
 }
