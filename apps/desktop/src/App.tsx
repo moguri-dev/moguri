@@ -1063,8 +1063,9 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
   for (const entry of navigation) if (entry.kind === "answer") {
     const values = answers.get(entry.messageId) ?? []; values.push(entry); answers.set(entry.messageId, values);
   }
-  const follow = useRef(true), lastTop = useRef(0);
-  const toBottom = (view: HTMLDivElement) => { view.scrollTop = view.scrollHeight; lastTop.current = view.scrollTop; };
+  const follow = useRef(true), last = useRef({ top: 0, content: 0, view: 0 });
+  const remember = (view: HTMLDivElement) => { last.current = { top: view.scrollTop, content: view.scrollHeight, view: view.clientHeight }; };
+  const toBottom = (view: HTMLDivElement) => { view.scrollTop = view.scrollHeight; remember(view); };
   useEffect(() => { follow.current = true; }, [session.id]);
   useEffect(() => {
     const view = scroll.current;
@@ -1077,9 +1078,11 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
   const scrolled = () => {
     const view = scroll.current!;
     // Content can grow between a scroll to the bottom and its scroll event, so only moving up stops following.
+    // Shorter content or a resized view also moves the position up, without the reader scrolling.
+    const resized = view.clientHeight !== last.current.view || view.scrollHeight < last.current.content;
     if (view.scrollHeight - view.scrollTop - view.clientHeight < 100) follow.current = true;
-    else if (view.scrollTop < lastTop.current) follow.current = false;
-    lastTop.current = view.scrollTop;
+    else if (view.scrollTop < last.current.top && !resized) follow.current = false;
+    remember(view);
   };
   const entries = activity.activity?.entries ?? [], positions = new Map(activity.activity?.messageOrder.map((entry) => [entry.id, entry.sequence]) ?? []);
   const empty = session.messages.length === 0 && !pendingInput && !sentInput && entries.length === 0 && commands.length === 0;
