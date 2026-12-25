@@ -1,6 +1,8 @@
+import { execFile } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import type { RemoteTarget } from "@moguri-dev/sdk/testing";
 import { generatedRepositoryMetadata } from "./repository-info.ts";
 import { sdkPath } from "./sdk-paths.ts";
@@ -27,7 +29,9 @@ else process.stdout.write(JSON.stringify(config.reply));
 `);
   const node = process.execPath;
   await writeFile(join(bin, "gh"), `#!/bin/sh\nexec '${node.replaceAll("'", "'\\''")}' '${program.replaceAll("'", "'\\''")}' "$@"\n`, { mode: 0o700 });
-  await writeFile(join(bin, "git"), '#!/bin/sh\nexec /usr/bin/git "$@"\n', { mode: 0o700 });
+  // On macOS /usr/bin/git first looks up Xcode's own Git, which can take seconds. Do that here, not inside the service's SSH deadline.
+  const git = join((await promisify(execFile)("/usr/bin/git", ["--exec-path"])).stdout.trim(), "git");
+  await writeFile(join(bin, "git"), `#!/bin/sh\nexec '${git.replaceAll("'", "'\\''")}' "$@"\n`, { mode: 0o700 });
   await writeFile(front, `
 process.env.HOME = ${JSON.stringify(home)};
 process.env.PATH = ${JSON.stringify(bin)};
