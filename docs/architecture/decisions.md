@@ -3163,3 +3163,23 @@ this entry covers the desktop and the release. Revises
   the update replaces.
 - **Cask.** It declares `auto_updates true`, after the first release with this
   change. Older versions need `brew upgrade` once more.
+
+## D97. Inbox is a place to skim and reply
+
+**Decision, 2026-12-25.** Owner request. The service part is the SDK's D122.
+
+- **Before.** Inbox was a list of links. Answering meant opening the chat and
+  coming back, and an entry could only be read or deleted.
+- **Now.** Unread entries are on top, ordered by what blocks an agent first. An
+  entry opens beside the list with the agent's last message and the question,
+  approval or reply box. Dealing with it opens the next unread one.
+- **Opening reads.** Opening an entry marks it read; opening Inbox does not. Mark
+  unread and snooze undo that. A chat behind Inbox no longer reads its entries.
+- **One draft.** The reply box edits the chat's draft instead of its own text, so
+  there is no second place where unsent text can be lost.
+- **No merge button.** A ready pull request opens in **Code change**, where the
+  merge review already is.
+- **Drafts and Scheduled.** Two tabs beside the entries, like folders in an email
+  client, show each chat's own draft and the existing scheduled prompts. Neither
+  is unread work, so neither sets the sidebar dot.
+- **Not yet.** Snoozing in the phone client.

@@ -9,6 +9,8 @@ export function followClock(snapshot: Snapshot | null): void { hours = clockHour
 export const twelveHour = (): boolean => hours === "12h";
 export const clockTime = (value: Instant): string => formatClock(value, { hours });
 export const dayTime = (value: Instant): string => formatDayTime(value, { hours });
+/** "Thu 03:18" within the next week, where the weekday alone says which day. */
+export const shortDayTime = (value: Instant): string => `${new Date(value).toLocaleDateString("en", { weekday: "short" })} ${clockTime(value)}`;
 export const upcomingTime = (value: Instant): string => formatUpcoming(value, { hours });
 
 /** The time of a chat message. It gains its day once it is 24 hours old, also in a chat that stays open. */

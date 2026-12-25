@@ -83,6 +83,7 @@ test("Automations creates recurring workflows with or without a project, runs th
     expect(fixture.service.controller.snapshot().attention.find((value) => value.id === entry.id)?.active).toBe(true);
     expect(fixture.requests).toHaveLength(3);
     await freeItem.getByRole("button", { name: "Generated project-free digest", exact: true }).click();
+    await inbox.getByRole("button", { name: "Open chat", exact: true }).click();
     await expect(page.getByRole("article", { name: "User prompt", exact: true }).first()).toContainText("Generated project-free automation step.");
   } finally { await app.close(); await fixture.close(); }
 });

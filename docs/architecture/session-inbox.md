@@ -39,6 +39,34 @@ partial removal or optimistic success. UI failures remain visible. Notification
 replay, sound and OS banner delivery remain governed by their original
 settings and source checks, not by opening Inbox.
 
+## Triage (protocol 139, D97)
+
+Reading, snoozing and their undo are service state, so every client agrees:
+`attention.acknowledge`/`unacknowledge` and `attention.snooze`/`unsnooze`. A snooze
+stores its end time (`null` for none) and marks the entry unread. Clients compare
+that time with the clock; no event marks the moment. `nextAttentionWake` tells a
+client when to redraw. Order, labels and snooze times come from the SDK
+(`compareAttentionTriage`, `attentionTriageLabels`, `attentionSnoozeChoices`).
+
+Reading an entry in the desktop Inbox acknowledges it. A chat acknowledges its
+entries only while it is on screen, never `ci`, `my-work`, `pr-ready` or snoozed
+ones. Replies go through the chat's one draft editor, with its revision checks and
+recovery. The next entry opens after the service accepted the reply, answer,
+approval, snooze or deletion; a failed one stays open with its error.
+
+`pr-ready` is raised by the service from a session's own pull request observation,
+once per head commit, and settles when the pull request is merged, closed, detached
+or no longer mergeable. It grants nothing: merging keeps its own review.
+
+**Drafts** and **Scheduled** are views, not new records. Drafts reads
+`session.draft` of active agent and Kupo chats and edits it through the chat's one
+draft editor. Send later is `prompt.schedule` with the exact saved draft
+revision, so the service owns the timer
+([contract](recovery-scheduling-kupo.md#scheduled-prompts)). Back to drafts saves
+the text in an empty draft first and cancels the schedule second; if the cancel is
+refused because the prompt was just sent, the copy is removed. A chat with another
+draft refuses it. Changing the time is the same cancel followed by a new schedule.
+
 ## Explicit skill-load evidence
 
 Discovery, source inspection and mentioning a skill are not loads.

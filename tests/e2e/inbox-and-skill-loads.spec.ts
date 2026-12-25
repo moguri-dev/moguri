@@ -27,7 +27,7 @@ async function centered(hero: Locator, viewport: Locator) {
   expect(Math.abs(heading!.x + heading!.width / 2 - area!.x - area!.width / 2)).toBeLessThanOrEqual(12);
 }
 
-test("Inbox follows Dashboard, opens the exact questioning session and lets the user answer then independently delete notifications", async () => {
+test("Inbox follows Dashboard, answers the exact questioning session in place and lets the user independently delete notifications", async () => {
   const f = await setupFixture(), sdk = await new MoguriSdk(f.service.connection).ready();
   await sdk.sessions.rename(f.sessionId, "Generated Inbox question");
   await f.configure(); await f.send("generated structured question choices only");
@@ -48,12 +48,12 @@ test("Inbox follows Dashboard, opens the exact questioning session and lets the 
     await expect(inbox).toBeVisible(); await expect(inbox).toContainText(question.question);
     const requests = f.requests.length;
     await inbox.getByRole("button", { name: "Generated Inbox question", exact: true }).click();
-    const card = page.getByRole("region", { name: "User question", exact: true });
+    const card = inbox.getByRole("region", { name: "User question", exact: true });
     await expect(card).toBeVisible();
     expect(f.session().pendingQuestionId).toBe(questionId); expect(f.requests.length).toBe(requests);
     await card.getByRole("button", { name: question.choices[0]!, exact: true }).click(); await f.terminal();
     expect(f.service.controller.snapshot().questions.find((entry) => entry.id === questionId)?.answer?.actor).toBe("user");
-    await inboxButton.click(); await expect(inbox).toContainText("Agent done and waiting");
+    await expect(inbox).toContainText("Agent done and waiting");
     const remove = inbox.getByRole("button", { name: "Delete notification", exact: true });
     await remove.focus(); await page.keyboard.press("Enter");
     await expect(inbox.locator(".attention-item")).toHaveCount(0);

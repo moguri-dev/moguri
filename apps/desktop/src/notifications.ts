@@ -28,6 +28,7 @@ export function notificationToneAllowed(snapshot: Snapshot, tone: NotificationTo
     return Boolean(operation?.ci && operation.originSessionId === session.id && operation.status !== "running" &&
       operation.revision === attention.operationRevision);
   }
+  if (attention.reason === "pr-ready") return true;
   if (attention.reason === "failed") return !session.turnId && ["failed", "partial"].includes(session.status);
   if (attention.reason === "script-review") return snapshot.scriptReviews.some((review) => review.id === attention.messageId &&
     review.sessionId === session.id && scriptReviewNeedsApproval(review));
@@ -69,14 +70,15 @@ export class AttentionNotifier {
       const automation = attention.automation;
       const generic = automation ? automation.status === "running" ? "An automation run started." : automation.status === "completed" ? "An automation run completed." : "An automation run needs inspection." :
         attention.reason === "tool-suggestion" ? `A repeated request could become the script tool ${bounded(attention.messageId ?? "", 64)}. Review it in Capabilities / Tools.` :
-        attention.reason === "my-work" ? "The GitHub inbox needs attention." : attention.reason === "ci" ? "A PR CI watch needs inspection." :
+        attention.reason === "my-work" ? "The GitHub inbox needs attention." : attention.reason === "ci" ? "A PR CI watch needs inspection." : attention.reason === "pr-ready" ? "A pull request is ready to merge." :
         attention.reason === "script-review" ? "Repository script assessments need your review." : attention.kind === "question" ? "A session may be asking a question." : attention.kind === "done" ? "Agent done and waiting." : attention.reason === "approval" ? "A session needs your approval." : "Work needs inspection.";
       const preview = automation ? automationAttentionText(automation) : summary ? `${summary.repository}#${summary.number}: ${summary.categories.join(", ")}; head ${summary.headSha.slice(0, 12)}.` :
         script?.advice ? `${script.source.path}: ${script.advice.verdict}. ${script.advice.summary}` :
+        attention.pullRequest ? `PR #${attention.pullRequest.number} in ${attention.pullRequest.repo} is ready to merge.` :
         operation?.ci ? `PR #${operation.ci.target.number} at ${operation.ci.target.headSha.slice(0, 12)}: watch ${operation.status}, CI ${operation.ci.state ?? "unobserved"}.` :
         session?.messages.findLast((message) => message.role === "assistant")?.text ?? generic;
       show({ id: attention.id, sessionId: attention.sessionId, ...(summary ? { itemId: summary.itemId } : {}),
-        ...(script || attention.reason === "tool-suggestion" || automation && !session ? { inbox: true } : {}), kind: attention.kind, title: "Moguri",
+        ...(script || attention.pullRequest || attention.reason === "tool-suggestion" || automation && !session ? { inbox: true } : {}), kind: attention.kind, title: "Moguri",
         body: snapshot.settings.values.notifications.previewContent && (session || summary || automation) ? `${session && !automation ? `${bounded(session.title, 100)}: ` : ""}${bounded(preview, 160)}` : generic });
     }
   }

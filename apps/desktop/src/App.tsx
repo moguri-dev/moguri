@@ -12,23 +12,25 @@ import { Icon } from "./Icon.tsx";
 import { CopyButton } from "./CopyButton.tsx";
 import { pendingWork, pendingWorkSettled } from "./pending-work.ts";
 import { StatusBadge } from "./StatusBadge.tsx";
-import { ApprovalCall, approvalBoundary } from "./ApprovalCall.tsx";
+import { ApprovalCard } from "./ApprovalCard.tsx";
 import { WorkspaceNavigation } from "./WorkspaceNavigation.tsx";
 import { BrowserPanel, ChangesPanel, FilesPanel, HomeWriterReview, PlanPanel, SideChat } from "./SessionPanels.tsx";
 import { SessionCoordinationPanel } from "./SessionCoordination.tsx";
 import { InteractiveHtml } from "./InteractiveHtml.tsx";
 import { CodeChangePane } from "./CodeChangePane.tsx";
 import { ChatComposer } from "./ChatComposer.tsx";
-import { AttentionPanel, ConfigurationProposals } from "./EngagementPanels.tsx";
+import { ConfigurationProposals } from "./EngagementPanels.tsx";
+import { InboxWorkspace } from "./InboxWorkspace.tsx";
+import { useAttentionWake } from "./InboxPanel.tsx";
+import { readByOpeningChat, unreadAttention } from "./inbox.ts";
 import { AttachmentChip } from "./ContextAttachments.tsx";
 import { SandboxPanel } from "./SandboxPanel.tsx";
-import { ModelAdvice, QuestionCard, questionBatch } from "./QuestionCard.tsx";
+import { QuestionCard, questionBatch } from "./QuestionCard.tsx";
 import { SessionBudgetSummary } from "./BudgetControls.tsx";
 import { MyWorkFiltersSchema, RoundupFiltersSchema, autonomyLabel, envLabel, parse, type MyWorkFilters, type RoundupFilters } from "@moguri-dev/sdk";
 import { ActivityRow, CurrentActivity, TurnActions } from "./ChatActivity.tsx";
 import { decisionLatency, KupoDecisionWarnings } from "./KupoDecision.tsx";
 import { NotificationAudio } from "./notification-audio.ts";
-import { ApprovalActions } from "./ApprovalActions.tsx";
 import { SessionGitHub } from "./SessionGitHub.tsx";
 import { Tooltip } from "./Tooltip.tsx";
 import { SidebarDisk } from "./VirtualDiskSettings.tsx";
@@ -459,7 +461,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     }
     setSelectedId(id); setProjectId(projectId); setOnboardingOpen(false);
   };
-  const chooseSession = (id: string, ownership?: "agent") => run(async () => {
+  const chooseSession = (id: string, ownership?: "agent", withPanel?: Panel) => run(async () => {
     if (!canNavigate() || (globalView || id !== session?.id) && !await confirmTerminalNavigation()) return;
     if (!leaveSurface()) return;
     // The switch never waits for the service: an unsaved draft stays in its own chat's editor, which saves it now or after reconnecting.
@@ -467,22 +469,25 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     const target = client.getState().snapshot?.sessions.find((session) => session.id === id);
     if (!target) throw new Error("This session was removed.");
     selectMainSession(id, target.projectId, ownership); setBoardOpen(target.purpose === "kanban"); setNavOpen(false); setSideSessionId(null);
+    if (withPanel) { setTerminalIntent(null); setPanel(withPanel); setPanelOpen(true); }
   });
   // Opening a chat marks it read and clears its attention once the service is reachable, without blocking or failing the switch.
   const markingRead = useRef<string | null>(null);
-  useEffect(() => { markingRead.current = null; }, [selectedId]);
+  useEffect(() => { markingRead.current = null; }, [selectedId, globalView]);
   useEffect(() => {
     if (status !== "connected") { markingRead.current = null; return; }
-    if (!snapshot || !selectedId || markingRead.current === selectedId) return;
+    // Behind Inbox or another page the chat is not on screen, so nothing in it was read and an entry marked unread stays unread.
+    if (!snapshot || !selectedId || globalView || markingRead.current === selectedId) return;
     const target = snapshot.sessions.find((entry) => entry.id === selectedId);
-    const attention = snapshot.attention.filter((entry) => entry.sessionId === selectedId && !entry.deleted && !entry.acknowledged && entry.reason !== "ci" && entry.reason !== "my-work").map((entry) => entry.id);
+    const attention = snapshot.attention.filter((entry) => entry.sessionId === selectedId && readByOpeningChat(entry)).map((entry) => entry.id);
     if (!target || !target.unread && !attention.length) return;
     markingRead.current = selectedId;
     void (async () => {
       if (target.unread) await client.sessions.organize(selectedId, { unread: false });
       if (attention.length) await client.attention.acknowledge(attention.slice(-100));
     })().catch((error: unknown) => console.error("Marking the chat as read failed; it is retried after the next reconnect:", error instanceof Error ? error.message : error));
-  }, [client, status, snapshot, selectedId]);
+  }, [client, status, snapshot, selectedId, globalView]);
+  useAttentionWake(snapshot?.attention);
   const openKanban = (id: string) => run(async () => {
     if (!canNavigate() || !await confirmTerminalNavigation()) return;
     await editor?.flush();
@@ -874,17 +879,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     <RepositoryProposal key={`${client.profileId}:${session.id}`} sdk={client} session={session} snapshot={snapshot} />
     <RepositoryCreation key={`repository-creation:${client.profileId}:${session.id}`} sdk={client} session={session} snapshot={snapshot} />
     <InstallerPreference key={`installer:${client.profileId}:${session.id}`} sdk={client} session={session} snapshot={snapshot} />
-    {session.pendingApproval && <section className="approval" aria-label="Tool approval"><div className="approval-body">
-      <div className="approval-heading"><span className="attention-dot" /><strong>Your approval is required</strong><span>{autonomyLabel(session.controls.autonomy)}</span></div>
-      {decisionReview?.source.kind === "tool" && decisionReview.source.approvalId === session.pendingApproval.id &&
-        <p className="fine-print" role="status">A separately metered decision provider is reviewing the existing exact delegation. You can override it now; your actual answer wins and cancelled usage may remain held.</p>}
-      <ApprovalCall call={session.pendingApproval.call} snapshot={snapshot} boundary={approvalBoundary(session.pendingApproval.call, session.controls.env)} />
-      {session.controls.env === "Local" && session.homeRoot && <p className="fine-print path">Working directory: {session.homeRoot.root}</p>}
-      {session.pendingApproval.recommendation && session.pendingApproval.recommendationSource?.stepId === session.pendingApproval.stepId && session.pendingApproval.recommendationSource.callId === session.pendingApproval.call.id ?
-        <ModelAdvice text={session.pendingApproval.recommendation} source={session.pendingApproval.recommendationSource} /> :
-        session.controls.autonomy === "Guided" && <p className="fine-print">The current solver supplied no explicit recommendation. Review the exact arguments; only your decision or an existing deterministic grant can authorize this action.</p>}
-      </div><ApprovalActions key={session.pendingApproval.id} sdk={client} session={session} busy={busy} run={run} />
-    </section>}
+    <ApprovalCard sdk={client} session={session} snapshot={snapshot} busy={busy} run={run} reviewing={decisionReview?.source.kind === "tool" && decisionReview.source.approvalId === session.pendingApproval?.id} />
     {editor ? <Queue key={JSON.stringify(["queue", client.profileId, session.id])} session={session} snapshot={snapshot} command={command} client={client} modal={setNativeModal} editor={editor} /> :
       session.queue.length > 0 && <Queue key={JSON.stringify(["queue", client.profileId, session.id])} session={session} snapshot={snapshot} command={command} client={client} modal={setNativeModal} />}
     {editor && <ChatComposer key={session.id} session={session} project={project && activeWorkspace ? { ...project, path: activeWorkspace.path } : project} snapshot={snapshot} client={client} editor={editor} run={run} busy={busy} connected={status === "connected"} onConnect={() => openSettings("providers")} onSlash={handleSlash} onTerminal={() => void showPanel("Terminal")} onWorkItem={() => void showPanel("Work item")} onStartupDefaults={() => openSettings("startup")} onMenuChange={setComposerMenuOpen} onGuardrails={() => openSettings("permissions")} onLocalModels={() => openSettings("localModels")} onRemote={() => openSettings("remote")} onSandbox={() => openSettings("sendbox")} onRouting={() => openSettings("kupo")} onDecisions={() => openSettings("decisions")} onVoiceSettings={() => openSettings("voice")} />}
@@ -892,7 +887,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const presentationModels = status === "connected" && snapshot && isModelDiscoveryPending(snapshot.provider) &&
     cachedModels.profileId === client.profileId && cachedModels.storeId === client.connection.storeId ? cachedModels.models : [];
   const pendingProposals = snapshot?.proposals.filter((proposal) => proposal.status === "pending" && proposal.actor === "model").length ?? 0;
-  const inboxUnread = Boolean(snapshot?.settings.values.notifications.inApp && snapshot.attention.some((entry) => entry.active && !entry.acknowledged));
+  const inboxUnread = Boolean(snapshot?.settings.values.notifications.inApp && unreadAttention(snapshot));
   return <StartupModelContext.Provider value={presentationModels}><PolicyNavigationContext.Provider value={openPolicy}><SettingsLinkContext.Provider value={openSettingsLink}><ProjectFolderActions.Provider value={requestProjectAction}><div inert={profilePending} aria-busy={profilePending} style={shellStyle}
     data-profile-id={client.profileId} data-session-id={selectedId ?? ""} data-side-session-id={sideSessionId ?? ""} data-service-status={status}
     className={`app-shell ${navOpen ? "nav-open" : ""} ${panelVisible ? "context-open" : ""} ${panelExpanded ? "context-maximized" : ""}`}>
@@ -943,7 +938,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
           <ScheduledPromptsPanel sdk={client} snapshot={snapshot} run={run} openSession={(id) => void chooseSession(id)} openTools={() => openSkills("Tools")} /></> :
           globalView === "Skills" ? <SkillsWorkspace key={client.profileId} sdk={client} snapshot={snapshot} tab={skillsTab} setTab={setSkillsTab} openSettings={openSettings} openSession={chooseSession} openAutomations={() => openGlobal("Automations")} run={run} /> :
           globalView === "Artifacts" ? <ArtifactsWorkspace key={client.profileId} sdk={client} snapshot={snapshot} initialProjectId={session ? session.projectId : project?.id} openSession={chooseSession} openSettings={openSettings} /> :
-          <ContextPanel key={`${client.profileId}-${globalView}`} panel={globalView} events={events} client={client} run={run} snapshot={snapshot} prUrl={null} sideId={null} selectSide={setSideSessionId} onDirty={reportPanelDirty} onSlash={handleSlash} editorFor={editorFor} chooseSession={chooseSession} openSettings={openSettings} openSkills={openSkills} openAutomations={() => openGlobal("Automations")} setupSandbox={() => openSettings("sendbox")} modal={setNativeModal} nativeAllowed={!palette && !nativeModal} initialWorkItemId={inboxItemId} initialWorkFilters={inboxFilters} initialRoundupFilters={roundupFilters} chooseWork={openInbox} />}
+          <ContextPanel key={`${client.profileId}-${globalView}`} panel={globalView} events={events} client={client} run={run} snapshot={snapshot} prUrl={null} sideId={null} selectSide={setSideSessionId} onDirty={reportPanelDirty} onSlash={handleSlash} editorFor={editorFor} chooseSession={chooseSession} openSettings={openSettings} openSkills={openSkills} openAutomations={() => openGlobal("Automations")} setupSandbox={() => openSettings("sendbox")} modal={setNativeModal} nativeAllowed={!palette && !nativeModal} initialWorkItemId={inboxItemId} initialWorkFilters={inboxFilters} initialRoundupFilters={roundupFilters} chooseWork={openInbox} busy={busy} openPullRequest={(id) => void chooseSession(id, undefined, "Code change")} />}
         </div>
       </section> : onboardingOpen && snapshot ? <Suspense fallback={<div className="loading-state" role="status">Loading Getting started...</div>}>
         <Onboarding key={client.profileId} sdk={client} snapshot={snapshot} onClose={() => setOnboardingOpen(false)}
@@ -1206,7 +1201,7 @@ function ClientDiagnostics({ client }: { client: MoguriClient }) {
     <CopyButton label="Copy client request timings" text={text} /><pre>{text}</pre>
   </details>;
 }
-function ContextPanel({ panel, session, project, events, client, run, snapshot, sideId, selectSide, onDirty, onSlash, editorFor, nativeAllowed, visible = true, terminalAutoStart = false, terminalShowAgent = false, onTerminalOpeningHandled, terminalCommand = null, onTerminalCommandHandled, chooseSession, modal, setupSandbox, openSettings, openSkills, openAutomations, initialWorkItemId, initialWorkFilters, initialRoundupFilters, chooseWork, openKanban }: {
+function ContextPanel({ panel, session, project, events, client, run, snapshot, sideId, selectSide, onDirty, onSlash, editorFor, nativeAllowed, visible = true, terminalAutoStart = false, terminalShowAgent = false, onTerminalOpeningHandled, terminalCommand = null, onTerminalCommandHandled, chooseSession, modal, setupSandbox, openSettings, openSkills, openAutomations, initialWorkItemId, initialWorkFilters, initialRoundupFilters, chooseWork, openKanban, busy = false, openPullRequest }: {
   panel: Panel; session?: Session; project?: Project; events: StoredEvent[]; client: MoguriClient; run: Run; snapshot: Snapshot | null; openKanban?: (projectId: string) => void;
   prUrl: string | null; sideId: string | null; selectSide: (id: string) => void; onDirty: (dirty: boolean) => void;
   onSlash: (session: Session, editor: DraftEditor, text: string) => Promise<void>; nativeAllowed: boolean; visible?: boolean; terminalAutoStart?: boolean; terminalShowAgent?: boolean; onTerminalOpeningHandled?: () => void;
@@ -1214,12 +1209,12 @@ function ContextPanel({ panel, session, project, events, client, run, snapshot, 
   editorFor: (session: Session) => DraftEditor;
   chooseSession: (id: string, ownership?: "agent") => Promise<void>; modal: (open: boolean) => void;
   setupSandbox: () => void; openSettings: (tab: SettingsTab) => void; openSkills?: (tab: SkillsTab) => void; openAutomations?: () => void;
-  initialWorkItemId?: string | null; initialWorkFilters?: MyWorkFilters; initialRoundupFilters?: RoundupFilters; chooseWork?: (id: string) => void;
+  initialWorkItemId?: string | null; initialWorkFilters?: MyWorkFilters; initialRoundupFilters?: RoundupFilters; chooseWork?: (id: string) => void; busy?: boolean; openPullRequest?: (sessionId: string) => void;
 }) {
   const [trace, setTrace] = useState(false);
   if (panel === "Dashboard" && snapshot) return <Suspense fallback={<p role="status">Loading dashboard...</p>}><Dashboard key={client.profileId} sdk={client} snapshot={snapshot} openSession={chooseSession} initialItemId={initialWorkItemId} initialFilters={initialWorkFilters} initialRoundupFilters={initialRoundupFilters} onDirty={onDirty} /></Suspense>;
   if (panel === "Terminal" && snapshot && session) return <Suspense fallback={<p role="status">Loading Ghostty...</p>}><SessionTerminal sdk={client} session={session} snapshot={snapshot} active={nativeAllowed} visible={visible} autoStart={terminalAutoStart} showAgent={terminalShowAgent} onAutoStartHandled={onTerminalOpeningHandled} command={terminalCommand} onCommandHandled={onTerminalCommandHandled} openAgent={(id) => chooseSession(id, "agent")} /></Suspense>;
-  if (panel === "Attention" && snapshot) return <AttentionPanel sdk={client} snapshot={snapshot} chooseSession={chooseSession} chooseWork={chooseWork} openTools={openSkills && (() => openSkills("Tools"))} openAutomations={openAutomations} />;
+  if (panel === "Attention" && snapshot) return <InboxWorkspace sdk={client} snapshot={snapshot} editorFor={editorFor} busy={busy} onDirty={onDirty} openPullRequest={openPullRequest ?? (() => {})} chooseSession={chooseSession} chooseWork={chooseWork} openTools={openSkills && (() => openSkills("Tools"))} openAutomations={openAutomations} />;
   if (!session) return <div className="panel-empty"><Icon name={panel} /><h2>Your session context</h2><p>Open a session to see its {panel.toLowerCase()}. This panel follows the conversation in the main pane.</p></div>;
   const workspaceScope = JSON.stringify([client.profileId, session.id, session.controls.env, session.workspaceId, project?.path, session.homeRoot,
     session.repositories?.map((binding) => [binding, snapshot?.projectConfigurations.find((configuration) => configuration.projectId === binding.projectId)]),
