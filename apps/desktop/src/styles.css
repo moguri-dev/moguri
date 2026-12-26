@@ -729,7 +729,7 @@ body:has(.opening-workspace), body:has(#root:empty) { background: var(--brand-ni
 .conversation-history { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 /* A classic scroll bar sits inside the transcript's end gutter; only the part wider than that gutter moves the composer column in. */
 .timeline-jump { position: absolute; z-index: 2; left: 50%; translate: -50% 0; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1-5);
-  min-width: var(--target-size); height: var(--target-size); padding: var(--space-1-5); border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); box-shadow: 0 2px 8px rgb(0 0 0 / 0.18); }
+  min-width: var(--target-size); height: var(--target-size); padding: var(--space-1-5); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--muted); box-shadow: 0 2px 8px rgb(0 0 0 / 0.18); }
 .timeline-jump:hover { color: var(--text); }
 .timeline-jump-start { top: var(--space-2); }
 .timeline-jump-end { bottom: var(--space-2); }
