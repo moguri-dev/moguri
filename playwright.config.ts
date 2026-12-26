@@ -4,7 +4,7 @@ import { ciTime } from "./tests/fixtures/time-scale.ts";
 
 const ci = Boolean(process.env.CI);
 // One worker by default: the latency budgets are measured on an otherwise idle machine. MOGURI_E2E_WORKERS runs
-// spec files side by side, on CI (.github/workflows/e2e.yml, which also splits the suite with --shard) or for a faster
+// spec files side by side, on CI (two workers on its one macOS runner; Linux and Windows also split the suite with --shard) or for a faster
 // local pass; budgets missed that way say nothing about the product.
 const workers = Math.max(1, Math.trunc(Number(process.env.MOGURI_E2E_WORKERS)) || 1);
 // These specs each run a real sshd and SSH worker against the service's fixed 15 s deadline, which two at once can miss

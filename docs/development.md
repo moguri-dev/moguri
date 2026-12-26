@@ -175,12 +175,16 @@ the real GitHub authorization page. Phase 0 and platform spikes
 ## Continuous integration
 
 [`ci.yml`](../.github/workflows/ci.yml) runs on pushes to `main` and every
-other branch except `release/**`, on macOS and Ubuntu: audit, typecheck,
-build and `npm test`. Beside them, [`e2e.yml`](../.github/workflows/e2e.yml)
-runs `test:e2e` on two macOS runners, one Playwright shard each
-(`--shard=N/2`) with two workers (`MOGURI_E2E_WORKERS=2`). The `remote*.spec.ts` files, which run
-real SSH, never run side by side. Electron downloads itself on first use, so the suite does that once before the workers start. Together the shards run every spec file exactly once. When one shard fails, **Re-run failed
-jobs** repeats only that shard. Keep the number of macOS jobs low: when
+other branch except `release/**`. An Ubuntu job runs audit, typecheck, build
+and `npm test`. One macOS job runs build, `npm test` and then the whole hidden
+`test:e2e` suite with two workers (`MOGURI_E2E_WORKERS=2`), unsplit; a failed
+unit test does not stop the end-to-end suite, so one run reports both. The `remote*.spec.ts` files, which run
+real SSH, never run side by side. Electron downloads itself on first use, so the suite does that once before the workers start.
+A `main` commit whose exact Git tree already passed CI on another branch (a
+squash or fast-forward merge of an up-to-date pull request) skips both jobs:
+the first job links the verified branch run. CI uses one macOS runner per
+push, because hosted macOS arm64 runners are scarce and every job waits for
+its own. Keep it at one: when
 GitHub is short of macOS runners it cancels a queued job with "The job was not
 acquired by Runner of type hosted", which a rerun also fixes. Jobs install the public SDK
 package with the workflow's own `GITHUB_TOKEN`. A new push to a branch cancels
@@ -210,7 +214,7 @@ CI also sets `MOGURI_SKIP_LATENCY_BUDGETS=1`: a missed budget is logged as
 "Latency budget not enforced on CI" instead of failing. Hosted releases (D91) report them the same way. Local runs and
 `scripts/release.sh`, which clears the variable, always enforce them. Inline
 budget checks in a spec follow the same switch through
-`latencyBudgetsEnforced`. Each e2e shard also sets `DEBUG=pw:browser`, so the job
+`latencyBudgetsEnforced`. The end-to-end step also sets `DEBUG=pw:browser`, so the job
 log includes each hidden app's stderr, such as a refused close or a browser
 host report, for failures that only happen on the runner.
 

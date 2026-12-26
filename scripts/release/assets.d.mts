@@ -9,3 +9,5 @@ export function assetNames(version: string): AssetNames;
 export function fileDigest(path: string, algorithm?: string): Promise<string>;
 export function stageAssets(options: AssetIdentity & { source: string; out: string; builtAt?: string }): Promise<AssetNames>;
 export function verifyAssets(options: AssetIdentity & { dir: string; digests?: Record<string, string> }): Promise<{ names: AssetNames; sha256: Record<string, string> }>;
+/** Throws unless every release file in `dir` equals, by SHA-256, the same-named file in `verifiedDir`. */
+export function sameAsVerified(options: { dir: string; verifiedDir: string; version: string }): Promise<void>;

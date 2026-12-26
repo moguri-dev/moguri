@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { MOGURI_RELEASE_REPOSITORIES } from "@moguri-dev/sdk/testing";
-import { assetNames, fileDigest, RELEASE_REPOSITORIES, releaseRepository, REPOSITORY, stageAssets, verifyAssets } from "../scripts/release/assets.mjs";
+import { assetNames, fileDigest, RELEASE_REPOSITORIES, releaseRepository, REPOSITORY, sameAsVerified, stageAssets, verifyAssets } from "../scripts/release/assets.mjs";
 
 const version = "0.33.0-alpha.1", identity = { version, tag: `v${version}`, prerelease: true, commit: "a".repeat(40), tree: "b".repeat(40) };
 
@@ -58,6 +58,21 @@ test("verification refuses extra, missing, altered or misattributed release asse
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("publishing away from a Mac accepts only the exact files the macOS package job verified", async () => {
+  const root = await mkdtemp(join(tmpdir(), "moguri-release-verified-"));
+  try {
+    const source = await generatedBuild(root), verified = join(root, "verified"), downloaded = join(root, "downloaded"), names = assetNames(version);
+    await stageAssets({ source, out: verified, ...identity });
+    await cp(verified, downloaded, { recursive: true });
+    await sameAsVerified({ dir: downloaded, verifiedDir: verified, version });
+    await writeFile(join(downloaded, names.dmg), randomBytes(8192));
+    await assert.rejects(sameAsVerified({ dir: downloaded, verifiedDir: verified, version }), new RegExp(`${names.dmg.replaceAll(".", "\\.")} is not the file the macOS package job verified`));
+    await cp(join(verified, names.dmg), join(downloaded, names.dmg));
+    await rm(join(verified, names.zip));
+    await assert.rejects(sameAsVerified({ dir: downloaded, verifiedDir: verified, version }), /package job verified no/);
+  } finally { await rm(root, { recursive: true, force: true }); }
 });
 
 test("release helpers publish to the repository release.sh verified and refuse any other", () => {

@@ -58,6 +58,18 @@ export async function stageAssets({ source, out, version, tag, commit, tree, pre
 }
 
 // digests: optional { name: "sha256:<hex>" } from the GitHub release API.
+/**
+ * Proves that the downloaded release files are, byte for byte, the ones the macOS package job checked with
+ * verify-update-package.mjs before it staged them. A job that is not on a Mac publishes on that proof.
+ */
+export async function sameAsVerified({ dir, verifiedDir, version }) {
+  const names = assetNames(version);
+  for (const name of Object.values(names)) {
+    const verified = await fileDigest(join(verifiedDir, name)).catch((error) => { if (error.code === "ENOENT") throw new Error(`The macOS package job verified no ${name}. Nothing was published.`); throw error; });
+    if (await fileDigest(join(dir, name)) !== verified) throw new Error(`${name} is not the file the macOS package job verified. Nothing was published.`);
+  }
+}
+
 export async function verifyAssets({ dir, version, tag, commit, tree, prerelease, digests }) {
   const names = assetNames(version), expected = Object.values(names).sort();
   const actual = (await readdir(dir)).sort();

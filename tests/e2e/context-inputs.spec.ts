@@ -30,6 +30,9 @@ test("long clipboard text becomes an exact scoped file and modifier queueing nev
     const attachment = fixture.session().draft.attachments[0]!;
     expect(attachment.kind).toBe("paste_file");
     expect((await sdk.attachments.read(fixture.sessionId, attachment.id)).content).toEqual({ kind: "text", text });
+    // The composer ignores a queue request while the pasted file is still being attached or the draft is being saved.
+    await expect(page.getByRole("switch", { name: "Agent mode", exact: true })).toBeEnabled();
+    await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
     await prompt.press("Meta+Enter");
     await finishIdleSchedule(page);
     await expect.poll(() => sdk.scheduledPrompts.list(fixture.sessionId)[0]?.status).toBe("scheduled");

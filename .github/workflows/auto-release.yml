@@ -1,9 +1,9 @@
 name: Auto release
 # Every merge to main ships a desktop release on GitHub-hosted runners (moguri-dev/moguri#154, D91).
 # plan bumps and merges "release: X.Y.Z" when needed; image builds the Sandbox worker image with docker buildx on
-# linux/arm64 (moguri-sdk D93); e2e runs the hidden Electron suite in two shards; package validates, packages and
-# attests the app on macOS; publish waits for both, uploads the draft,
-# pushes the annotated tag and runs the same verify-and-publish step as release.yml.
+# linux/arm64 (moguri-sdk D93); package runs the unit tests and the hidden Electron suite, then packages and attests
+# the app, all on one macOS runner because hosted macOS arm64 runners are scarce; publish uploads the draft, pushes the
+# annotated tag and publishes from Ubuntu after checking that the draft holds the exact files the package job verified.
 # scripts/release.sh stays the local fallback. See docs/releasing.md.
 on:
   push:
@@ -93,24 +93,13 @@ jobs:
           compression-level: 0
           retention-days: 3
 
-  # The same sharded hidden Electron suite as CI, on the release commit, beside the worker image and the package job.
-  e2e:
-    name: End-to-end
-    needs: plan
-    if: needs.plan.outputs.release == 'true'
-    uses: ./.github/workflows/e2e.yml
-    permissions:
-      contents: read
-      packages: read
-    with:
-      ref: ${{ needs.plan.outputs.commit }}
-      evidence: release-test-evidence-e2e
-
+  # The only macOS job of a release. Nothing is packaged unless the unit tests and the whole hidden Electron suite, the
+  # same one CI runs, passed on the release commit.
   package:
     name: Validate, package and attest (macOS arm64)
     needs: [plan, image]
     runs-on: macos-15
-    timeout-minutes: 180
+    timeout-minutes: 240
     permissions:
       contents: read
       packages: read
@@ -124,6 +113,7 @@ jobs:
       MOGURI_TEST_TIME_SCALE: "4"
       # Hosted runners can't meet the product latency budgets; hosted releases report misses (owner decision in docs/releasing.md).
       MOGURI_SKIP_LATENCY_BUDGETS: "1"
+      MOGURI_E2E_WORKERS: "2"
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -145,6 +135,11 @@ jobs:
       - run: npm test
         env:
           NODE_OPTIONS: --test-reporter=tap
+      - run: npm run test:e2e
+        env:
+          MOGURI_TEST_WINDOW: hidden
+          # Prints each hidden app's stderr (close refusals, browser-host reports) so runner-only failures can be diagnosed.
+          DEBUG: pw:browser
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: worker-image
@@ -182,9 +177,10 @@ jobs:
 
   publish:
     name: Draft, tag and publish
-    # Nothing is drafted, tagged or published unless every end-to-end shard passed on this commit.
-    needs: [plan, package, e2e]
-    runs-on: macos-15
+    # Nothing is drafted, tagged or published unless the package job passed every test on this commit. Publishing needs no
+    # Mac: the DMG and updater checks that do ran in the package job, on the exact files this job publishes.
+    needs: [plan, package]
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       contents: write
@@ -206,7 +202,8 @@ jobs:
           cache: npm
           registry-url: https://npm.pkg.github.com
           scope: "@moguri-dev"
-      - run: npm ci --no-fund --no-progress
+      # Only the release helpers' own dependencies; package scripts never run here.
+      - run: npm ci --ignore-scripts --no-fund --no-progress
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -217,7 +214,7 @@ jobs:
         run: node scripts/release/hosted.mjs draft --version "$VERSION" --commit "$COMMIT" --dir "$RUNNER_TEMP/assets"
       # A tag pushed with the workflow token does not start release.yml, so the same verify-and-publish step runs here.
       - name: Verify and publish the draft release
-        run: node scripts/release/publish.mjs --tag "$TAG" --dir "$RUNNER_TEMP/release-assets"
+        run: node scripts/release/publish.mjs --tag "$TAG" --dir "$RUNNER_TEMP/release-assets" --verified-dir "$RUNNER_TEMP/assets"
 
   # Linux packages (part of moguri-dev/moguri#161). Every release builds and starts them, and that is all it does until the
   # pinned SDK runs Local sessions on Linux: linux-assets is skipped while linux reports local-runtime=false. To turn
