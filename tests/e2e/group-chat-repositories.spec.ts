@@ -13,6 +13,8 @@ const launch = (stateDir: string) => electron.launch({ executablePath: require("
 
 test("a group chat shows every repository's changes and opens one linked draft pull request per changed repository", async () => {
   test.setTimeout(ciTime(120_000));
+  // Publishing runs many Git commands per repository: about 7 s for two on an idle developer Mac.
+  const publishing = { timeout: ciTime(30_000) };
   const fixture = await groupGithubFixture(), id = await fixture.chat("Generated cross-repository change");
   await fixture.commit(id, "generated-api", "api.txt"); await fixture.commit(id, "generated-web", "web.txt");
   await writeFile(join(fixture.root(id, "generated-web"), "loose.txt"), "Generated loose file.\n");
@@ -44,7 +46,7 @@ test("a group chat shows every repository's changes and opens one linked draft p
     await form.getByLabel("Title", { exact: true }).fill("Generated change"); await form.getByLabel("Description", { exact: true }).fill("Generated description.");
     await form.getByRole("button", { name: "Push and open 2 drafts", exact: true }).click();
     const results = list.getByRole("status", { name: "Pull request results", exact: true });
-    await expect(results.locator("li")).toHaveText([/^generated-api: draft pull request opened/, /^generated-web: draft pull request opened/]);
+    await expect(results.locator("li")).toHaveText([/^generated-api: draft pull request opened/, /^generated-web: draft pull request opened/], publishing);
     await expect(row("generated-api")).toContainText("Draft pull request #11"); await expect(row("generated-web")).toContainText("Draft pull request #21");
     expect(fixture.pulls.get("generated-docs")).toEqual([]);
     expect(fixture.pulls.get("generated-api")![0]!.body).toContain("generated-owner/generated-web#21"); expect(fixture.pulls.get("generated-web")![0]!.body).toContain("generated-owner/generated-api#11");
@@ -62,7 +64,7 @@ test("a group chat shows every repository's changes and opens one linked draft p
     await expect(row("generated-api")).toContainText("new commits not pushed");
     await list.getByRole("button", { name: "Push new commits...", exact: true }).click();
     await form.getByRole("button", { name: "Push", exact: true }).click();
-    await expect(results).toContainText("generated-api: new commits pushed");
+    await expect(results).toContainText("generated-api: new commits pushed", publishing);
     expect(fixture.pulls.get("generated-api")).toHaveLength(1);
 
     await row("generated-api").click(); await change.getByRole("button", { name: "Detach PR #11", exact: true }).click();

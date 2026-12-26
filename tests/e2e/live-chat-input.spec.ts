@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { CHAT_TITLE_PROMPT, CHAT_TITLE_REFRESH_PROMPT, MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
+import { assertOperationLatency } from "../fixtures/latency-budgets.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
@@ -25,7 +26,7 @@ test("ordinary active input has a Send now action and an acknowledged live row w
     const began = performance.now(); await page.getByRole("button", { name: "Send now", exact: true }).click();
     const live = page.getByRole("article", { name: "Live message", exact: true });
     await expect(live).toContainText("Generated actual desktop interjection.");
-    expect(performance.now() - began).toBeLessThan(750);
+    assertOperationLatency("message.send", performance.now() - began);
     const item = f.session().queue[0]!;
     expect(item.delivery).toBe("steer"); expect(item.targetTurnId).toBe(turn);
     expect(f.session().turnId).toBe(turn); expect(f.requests).toHaveLength(1);
@@ -98,7 +99,7 @@ test("a new factory topic is model-summarized and a started inline user edit win
     await expect.poll(() => f.service.controller.snapshot().sessions.find((session) => session.id === id)?.title).toBe("Generated bounded chat summary");
     const began = performance.now(); await field.press("Enter");
     await expect.poll(() => f.service.controller.snapshot().sessions.find((session) => session.id === id)?.title).toBe("Generated actual user naming choice");
-    expect(performance.now() - began).toBeLessThan(750);
+    assertOperationLatency("session.organize", performance.now() - began);
     await expect(form).toHaveCount(0); await expect(page.getByRole("dialog", { name: "Rename", exact: true })).toHaveCount(0);
     expect(f.requests).toHaveLength(2);
     expect(f.service.controller.snapshot().budgetEntries.filter((entry) => entry.sessionId === id && entry.role === "title")).toHaveLength(1);

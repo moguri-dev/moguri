@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { isRecord, MoguriError } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
+import { assertOperationLatency } from "../fixtures/latency-budgets.ts";
 import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
@@ -34,9 +35,9 @@ for (const outcome of ["accepted", "refused"] as const) test(`a sent input shows
     const began = performance.now();
     await page.getByRole("button", { name: "Send", exact: true }).click();
     const pending = page.locator(".sent-input");
-    await expect(pending).toBeVisible({ timeout: 1000 });
+    await expect(pending).toBeVisible();
     const visibleMs = performance.now() - began;
-    expect(visibleMs).toBeLessThan(1000);
+    assertOperationLatency("message.visible", visibleMs);
     await expect(pending).toContainText(original);
     await expect(pending.getByRole("article", { name: "User prompt", exact: true })).toContainText(original);
     await expect(pending.getByRole("status").first()).toContainText("Sending message...");

@@ -253,6 +253,8 @@ test("held prompts, shared slash actions, nested sessions, real Ghostty and proj
     await page.getByRole("complementary", { name: "Session sidebar" }).getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(() => fixture.service.controller.snapshot().artifacts.length).toBe(1);
     const artifactId = fixture.service.controller.snapshot().artifacts[0]!.id;
+    // The service has the snapshot before the pane's save settles, and a pane that is still saving refuses to switch.
+    await expect(page.getByLabel("Bound project plan", { exact: true })).toHaveAttribute("aria-busy", "false");
     await page.getByRole("button", { name: "Code change", exact: true }).click();
     await expect(page.locator(".unified-diff")).toContainText("Generated local diff.");
     await slash("/subsession Generated attached session");

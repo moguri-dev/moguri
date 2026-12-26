@@ -64,6 +64,8 @@ test("desktop worktree creation, new chat, files, diff, plan and terminal all us
     await page.locator(".plan-panel").getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(async () => readFile(join(workspace.path, "docs/plan.md"), "utf8").catch(() => "")).toBe("Generated isolated desktop plan.");
     await expect(readFile(join(fixture.project, "docs/plan.md"))).rejects.toThrow(/ENOENT/);
+    // The file is written before the pane's save settles, and a pane that is still saving refuses to switch.
+    await expect(page.locator(".plan-panel")).toHaveAttribute("aria-busy", "false");
     await openProjectMenu(page, "project");
     await page.getByRole("menuitem", { name: "Open project terminal", exact: true }).click();
     await expect.poll(() => sdk.getState().snapshot!.terminals.find((terminal) => terminal.sessionId === selected.id)?.workspaceId).toBe(workspace.id);
