@@ -2146,6 +2146,8 @@ because existing rows stay valid.
   - unknown while a PR's state is unverified and none is open.
 
   The label says how many PRs are in each state.
+  [D98](#d98-pull-request-marks-say-what-github-last-reported-and-the-pr-view-reads-only-when-needed)
+  replaces the closed and unknown rules.
 
 ## D66. Dependency update roundups over My Work
 
@@ -3191,3 +3193,38 @@ this entry covers the desktop and the release. Revises
   client, show each chat's own draft and the existing scheduled prompts. Neither
   is unread work, so neither sets the sidebar dot.
 - **Not yet.** Snoozing in the phone client.
+
+## D98. Pull request marks say what GitHub last reported, and the PR view reads only when needed
+
+**Decision, 2026-12-26.** Owner request: PR status and icons were not reliable,
+and the PR should be cached and read again only when needed. The service part is
+SDK 0.36.11: a finished GitHub operation made in Moguri rereads the project's
+PRs at once, and a failed read keeps the last reported state next to its
+diagnostic.
+
+- **Marks.** Open, draft, merged and closed each have their own icon and label
+  in the sidebar, the Code change PR tabs and a group chat's repository list. A
+  closed, unmerged PR shows the closed icon (red, with a red row dot), never the
+  merged one. A session with several PRs shows merged only when every one
+  merged; when all are finished and at least one was closed unmerged it shows
+  closed. This replaces D65's "purple once every PR is closed or merged".
+- **Not verified.** When the newest read failed, the mark keeps the icon of the
+  last state GitHub reported and adds a small warning. Its label and tooltip
+  give the reason. A PR that was never read shows the neutral PR icon with the
+  same warning. Nothing is guessed.
+- **CI.** When the observation carries checks for the head of an open or draft
+  PR, a second small icon with its own accessible name says CI is passing,
+  failing or pending. No reported checks shows nothing, never passing.
+- **One state.** The PR view's own read and the service's polled observation
+  are compared by `checkedAt`; the newer one is what the PR tabs and the view's
+  state controls show. The view no longer overrides a newer observation.
+- **When GitHub is read.** The view reads the PR when it opens without a read
+  from the last 120 seconds (the window the SDK's observer uses), on
+  **Refresh**, after a write made in the view, and once when a newer
+  observation reports another head commit. Otherwise it shows its cached read.
+  The Checks tab reads the check list again when the observation's CI summary
+  for that head changes, so it follows CI without **Refresh**.
+- **Cost.** A PR changed on GitHub by someone else shows in the view after the
+  next observation (up to about two minutes) or **Refresh**, not on every open.
+- **Tests.** `tests/pr-marks.test.ts`, `tests/e2e/session-indicators.spec.ts`,
+  `tests/e2e/pr-view.spec.ts`.

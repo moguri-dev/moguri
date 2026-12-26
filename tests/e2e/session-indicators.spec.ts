@@ -104,7 +104,7 @@ test("live work, real questions and permission pauses override merged PRs and re
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });
 
-test("completed rows show checks plus green open or gray draft PRs, while only a verified merge shows the purple merged glyph", async () => {
+test("completed rows show checks plus green open or gray draft PRs, a closed PR its own mark, and only a verified merge the purple merged glyph", async () => {
   const fixture = await setupFixture({ platform: { integrations: { fetch: github } } }), sdk = await new MoguriSdk(fixture.service.connection).ready();
   const projectId = fixture.session().projectId;
   const draft = await sdk.sessions.fromWork(projectId, { prUrl: url(2) }), open = await sdk.sessions.fromWork(projectId, { prUrl: url(3) });
@@ -130,8 +130,12 @@ test("completed rows show checks plus green open or gray draft PRs, while only a
     await draftLink.hover(); await contrast(draftIcon);
     const closedLink = link(closed.id!);
     await expect(closedLink.getByRole("img", { name: "Attached pull request is closed, not merged", exact: true })).toBeVisible();
-    // D65: once every PR is closed, merged or not, the session shows the purple merged mark.
-    await expect(closedLink.locator('[data-icon="PRMerged"]')).toHaveCount(1);
+    // A closed, unmerged PR has its own closed mark and never the merged one.
+    const closedIcon = closedLink.getByRole("img", { name: "Attached pull request is closed, not merged", exact: true });
+    await expect(closedIcon.locator("svg")).toHaveAttribute("data-icon", "PRClosed"); await expect(closedIcon).toHaveAttribute("data-pr-state", "closed");
+    await expect(closedLink.locator('[data-icon="PRMerged"]')).toHaveCount(0);
+    await expect(closedLink.locator(".session-status-dot")).toHaveAttribute("data-session-state", "closed");
+    await closedLink.click(); expect(await contrast(closedIcon)).not.toBe(gray);
     const mergedLink = link(merged.id!), mergedIcon = mergedLink.getByRole("img", { name: "Attached pull request merged", exact: true });
     await mergedLink.click(); await expect(mergedIcon.locator("svg")).toHaveAttribute("data-icon", "PRMerged");
     await expect(mergedLink.locator('[data-icon="Check"]')).toHaveCount(0);
@@ -141,6 +145,9 @@ test("completed rows show checks plus green open or gray draft PRs, while only a
     await navigation.getByRole("button", { name: `Show more sessions in ${project.name}`, exact: true }).click();
     const unverified = link(unknown.id!).getByRole("img", { name: /^Attached pull request status is not verified:/ });
     await expect(unverified).toBeVisible(); await expect(unverified).toHaveAttribute("title", /could not read this reference/);
+    // A state that was never verified keeps a neutral PR icon with a warning beside it.
+    await expect(unverified).toHaveAttribute("data-pr-verified", "false"); await expect(unverified.locator('[data-icon="Attention"]')).toHaveCount(1);
+    await expect(draftIcon).toHaveAttribute("data-pr-verified", "true"); await expect(draftIcon.locator('[data-icon="Attention"]')).toHaveCount(0);
     await expect(link(unknown.id!).locator('[data-icon="PRMerged"]')).toHaveCount(0);
     await mkdir(".moguri/artifacts", { recursive: true });
     await page.screenshot({ path: ".moguri/artifacts/desktop-session-status-indicators.png", animations: "disabled" });

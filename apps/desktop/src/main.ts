@@ -766,9 +766,11 @@ else {
       current();
       const library = await client!.artifacts.library(projectId);
       current();
-      if (!library.files.some((file) => file.path === path)) throw new Error("This file is no longer in the artifact library. Refresh Artifacts; nothing was shown.");
-      const metadata = await lstat(path).catch(() => null);
-      if (!metadata || metadata.isSymbolicLink() || await realpath(path).catch(() => null) !== path) throw new Error("The exact file is unavailable or changed. Nothing was shown.");
+      const metadata = library.files.some((file) => file.path === path) ? await lstat(path).catch(() => null) : null;
+      if (!metadata || metadata.isSymbolicLink() || await realpath(path).catch(() => null) !== path) {
+        console.error("Moguri artifact reveal: no longer listed or on disk:", path);
+        return { revealed: false, path, missing: true };
+      }
       if (process.env.MOGURI_TEST_WINDOW === "hidden") return { revealed: false, path };
       shell.showItemInFolder(path);
       return { revealed: true, path };
@@ -787,20 +789,23 @@ else {
       current();
       const project = projectId === null ? null : client!.getState().snapshot?.projects.find((value) => value.id === projectId);
       if (projectId !== null && !project) throw new Error(`This project is no longer in the profile. Nothing was moved to the ${words.trash}.`);
-      const results: { path: string; trashed: boolean; error?: string }[] = [];
+      const results: { path: string; trashed: boolean; error?: string; missing?: boolean }[] = [];
       for (const path of paths as string[]) {
         current();
         const file = library.files.find((entry) => entry.path === path);
-        let error: string | null = null;
-        if (!file) error = "It's no longer in the artifact library. Refresh Artifacts.";
+        let error: string | null = null, missing = false;
+        if (!file) { error = "It's no longer in the artifact library."; missing = true; }
         else if (project?.workspaceFolderId && file.root === project.path) error = `Moguri doesn't change files in a workspace folder's own checkout. Use ${words.showInFileManager} instead.`;
         else {
           const metadata = await lstat(path).catch(() => null);
-          if (!metadata || metadata.isSymbolicLink() || await realpath(path).catch(() => null) !== path) error = "The exact file is unavailable or changed.";
+          if (!metadata || metadata.isSymbolicLink() || await realpath(path).catch(() => null) !== path) { error = "The exact file is unavailable or changed."; missing = true; }
         }
-        if (!error) try { await moveToTrash(path); } catch (failure) { error = failure instanceof Error ? failure.message : `It couldn't be moved to the ${words.trash}.`; }
-        if (error) console.error("Moguri artifact Trash:", path, error);
-        results.push({ path, trashed: !error, ...(error ? { error } : {}) });
+        if (!error) try { await moveToTrash(path); } catch (failure) {
+          console.error("Moguri artifact Trash:", path, failure);
+          error = `It couldn't be moved to the ${words.trash}.`;
+        }
+        else console.error("Moguri artifact Trash:", path, error);
+        results.push({ path, trashed: !error, ...(error ? { error } : {}), ...(missing ? { missing } : {}) });
       }
       return results;
     });

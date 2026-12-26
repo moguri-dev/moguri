@@ -64,6 +64,24 @@ test("the model control opens cascading model, effort and context popups with ex
     await expect(models.getByRole("menuitemradio", { name: /^Kupo/ })).toBeVisible();
     await models.getByRole("menuitem", { name: /^Expand .+ models$/ }).click();
     await expect(copilotModel).toBeVisible();
+    // Search finds a model by ID, by provider and by words in any order, keeps the provider group and drops groups without a match.
+    const search = models.getByRole("textbox", { name: "Search models", exact: true }), groups = models.getByRole("group");
+    const providerName = (await providerGroup.getAttribute("aria-label"))!.replace(/ models$/, "");
+    for (const query of [fixture.modelId, providerName, "model copilot generated"]) {
+      await search.fill(query);
+      await expect(providerGroup.getByRole("menuitemradio", { name: /^Generated Copilot model/ }), query).toBeVisible();
+      await expect(groups, query).toHaveCount(1);
+      await expect(models.getByRole("status"), query).toHaveCount(0);
+    }
+    await search.fill("kupo");
+    await expect(models.getByRole("menuitemradio", { name: /^Kupo/ })).toBeVisible();
+    await expect(groups).toHaveCount(0);
+    await search.fill("generated absent model");
+    await expect(models.getByRole("menuitemradio")).toHaveCount(0);
+    await expect(groups).toHaveCount(0);
+    await expect(models.getByRole("status")).toHaveText("No models match this search.");
+    await search.fill("");
+    await expect(copilotModel).toBeVisible();
     const kupo = models.getByRole("menuitemradio", { name: /^Kupo/ });
     await expect(kupo).toHaveAttribute("aria-disabled", "true");
     await models.getByRole("button", { name: "Why Kupo is unavailable", exact: true }).click();

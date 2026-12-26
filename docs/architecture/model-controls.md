@@ -382,6 +382,22 @@ expanded, a search shows every match regardless, and collapsed providers are a
 per-profile view preference in the renderer's local storage. Collapsing only
 hides rows: it never disables a model or changes a selection.
 
+**Model search.** The menu's search uses the SDK's `searchModels` (SDK 0.36.11)
+with the provider name the app shows, so every query word must match the
+model's name, an ID, its provider, source or AI lab, in any order. Matches stay
+under their provider, best match first, groups without a match are left out,
+and a query with no match shows **No models match this search.** The same
+search backs every other model dropdown once it is searchable (more than 7
+options): the session readiness model, **Settings** default, global default,
+chat naming and Kupo classifier models, the decision model, the compactor
+model, a custom agent's model, an automation's model, the compound review's
+draft and critic models and the Usage model filter. Their options carry the
+model ID (`ModelOption` in `SelectSearch.tsx`), and `model-search.ts` looks
+the IDs up in the current snapshot. **Settings / Models** availability keeps
+its own fuzzy search over name, API ID and provider. `modelMenuGroups` returns
+a list of groups that each name their `kind`, so a later group such as starred
+models can go before the provider groups without changing the menu.
+
 Opening the Model menu, opening Providers settings or returning focus to the
 window refreshes model availability once (at most every 15 seconds) while an
 enabled agent harness reports that it is signed out. The service already

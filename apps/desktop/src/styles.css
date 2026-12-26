@@ -458,6 +458,7 @@ kbd { font: var(--font-size-2xs) var(--font-mono); padding: var(--space-0) var(-
 .session-status-dot[data-session-state="question"], .session-status-dot[data-session-state="approval"] { background: var(--indicator-attention); }
 .session-status-dot[data-session-state="completed"] { background: var(--indicator-completed); }
 .session-status-dot[data-session-state="merged"] { background: var(--indicator-merged); }
+.session-status-dot[data-session-state="closed"] { background: var(--status-failed); }
 .session-status-dot[data-session-state="failed"] { background: var(--status-failed); }
 .session-status-dot[data-session-state="partial"] { background: var(--status-partial); }
 .session-indicators { display: inline-flex; align-items: center; gap: var(--space-1-5); flex-shrink: 0; }
@@ -620,7 +621,6 @@ body:has(.opening-workspace), body:has(#root:empty) { background: var(--brand-ni
 .pr-switcher { display: flex; flex-wrap: wrap; gap: var(--space-1-5); }
 .pr-switcher [role="tab"] { display: inline-flex; align-items: center; gap: var(--space-1-5); border-radius: var(--radius-pill); padding: var(--space-1) var(--space-2-5); color: var(--muted); }
 .pr-switcher [role="tab"][aria-selected="true"] { color: var(--text); background: var(--selected); border-color: var(--control-line); }
-.pr-switcher .github-state[data-github-state="unknown"] { color: var(--muted); }
 .pr-detach { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin: var(--space-2) 0; }
 .pr-detach .check-setting { margin: 0; }
 .code-change-follow-up { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); }
@@ -642,7 +642,15 @@ body:has(.opening-workspace), body:has(#root:empty) { background: var(--brand-ni
 .session-mark[data-session-state="question"], .session-mark[data-session-state="approval"] { color: var(--indicator-attention); }
 .session-mark[data-session-state="completed"], .session-pr-icon[data-pr-state="open"] { color: var(--indicator-completed); }
 .session-pr-icon[data-pr-state="merged"] { color: var(--indicator-merged); }
-.session-mark[data-session-state="merged"] { color: var(--indicator-merged); }
+.session-pr-icon[data-pr-state="closed"] { color: var(--status-failed); }
+/* A state that the newest read could not confirm keeps its icon and gains a small warning; CI on the head sits beside the mark. */
+.pr-mark-warning, .pr-ci { display: inline-flex; flex-shrink: 0; }
+.pr-mark-warning { margin-inline-start: calc(-1 * var(--space-1)); align-self: flex-end; color: var(--status-attention); }
+.session-pr-icon .pr-mark-warning svg, .pr-mark-warning svg, .session-indicators .pr-ci svg { width: var(--font-size-2xs); height: var(--font-size-2xs); }
+.pr-ci svg { width: var(--font-size-sm); height: var(--font-size-sm); }
+.pr-ci[data-pr-ci="passing"] { color: var(--status-completed); }
+.pr-ci[data-pr-ci="failing"] { color: var(--status-failed); }
+.pr-ci[data-pr-ci="pending"] { color: var(--status-attention); }
 .session-mark[data-session-state="failed"] { color: var(--status-failed); }
 .session-mark[data-session-state="partial"] { color: var(--status-partial); }
 @keyframes session-blue-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }

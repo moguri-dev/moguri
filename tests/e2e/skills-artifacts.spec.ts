@@ -1,6 +1,6 @@
 import { _electron as electron, expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
-import { mkdir, readdir, realpath, writeFile } from "node:fs/promises";
+import { mkdir, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
@@ -93,6 +93,8 @@ test("Artifacts deletes selected saved notes and moves selected files to the Tra
   await mkdir(dist, { recursive: true });
   for (const name of ["Generated-a.dmg", "Generated-b.zip", "Generated-keep.pdf"]) await writeFile(join(dist, name), `generated ${name}`);
   const note = await sdk.artifacts.create(f.sessionId, { kind: "report", name: "Generated deletable note", text: "Generated note body.", projectId });
+  // The library lists a checkout's outputs only for the chat that was active when they were made.
+  await sdk.sessions.rename(f.sessionId, "Generated artifact chat");
   const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
     env: { ...process.env, MOGURI_STATE_DIR: join(f.directory, "state"), MOGURI_TEST_WINDOW: "hidden", MOGURI_TEST_TRASH_DIR: trash } });
   try {
@@ -129,15 +131,18 @@ test("Artifacts deletes selected saved notes and moves selected files to the Tra
   } finally { await app.close(); sdk.disconnect(); await f.close(); }
 });
 
-test("Artifacts never offers or performs Trash for files in a workspace folder's own read-only checkout", async () => {
+test("Artifacts lists nothing from a workspace folder's own read-only checkout and never moves its files to the Trash", async () => {
   test.setTimeout(ciTime(60_000));
   const f = await setupFixture(), sdk = await new MoguriSdk(f.service.connection).ready();
   const root = join(f.directory, "generated-folder"), alpha = join(root, "alpha"), trash = join(f.directory, "generated-trash");
   await mkdir(join(alpha, "dist"), { recursive: true });
-  await writeFile(join(alpha, "fixture.txt"), "generated original\n"); await writeFile(join(alpha, "dist", "Generated.dmg"), "generated dmg");
+  await writeFile(join(alpha, "fixture.txt"), "generated original\n");
   initializeGeneratedRepository(alpha);
   await sdk.projects.folders.import((await sdk.projects.folders.preview(root)).preview, ["alpha"], false, true);
   const project = await waitFor(() => f.service.controller.snapshot().projects.find((value) => value.name === "alpha" && value.workspaceFolderId));
+  const chat = await sdk.sessions.create(project.id, "Generated folder chat");
+  await writeFile(join(alpha, "dist", "Generated.dmg"), "generated dmg");
+  await sdk.sessions.rename(chat.id!, "Generated folder artifact chat");
   const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
     env: { ...process.env, MOGURI_STATE_DIR: join(f.directory, "state"), MOGURI_TEST_WINDOW: "hidden", MOGURI_TEST_TRASH_DIR: trash } });
   try {
@@ -145,13 +150,13 @@ test("Artifacts never offers or performs Trash for files in a workspace folder's
     await page.getByRole("navigation", { name: "Profile resources", exact: true }).getByRole("button", { name: "Artifacts", exact: true }).click();
     const library = page.getByRole("region", { name: "Artifacts library", exact: true });
     await library.getByRole("combobox", { name: "Artifacts project", exact: true }).selectOption(project.id);
-    const item = library.locator(".artifact-item", { hasText: "Generated.dmg" });
-    await expect(item.getByRole("button", { name: words.showInFileManager, exact: true })).toBeVisible();
-    await expect(item.getByRole("checkbox")).toHaveCount(0);
-    await expect(item.getByRole("button", { name: `Move Generated.dmg to the ${words.trash}`, exact: true })).toHaveCount(0);
+    // A workspace folder's chats work in their own worktrees, so no chat made this file in the folder's checkout and it is not an artifact.
+    await expect(library.locator(".artifacts-empty")).toContainText("No artifacts yet.");
+    await expect(library.locator(".artifact-item")).toHaveCount(0);
+    await expect(library.getByRole("alert")).toHaveCount(0);
     const path = join(await realpath(alpha), "dist", "Generated.dmg");
     const results = await page.evaluate(([profileId, projectId, file]) => window.moguri.trashArtifacts(profileId, projectId, [file]), [sdk.profileId, project.id, path] as const);
-    expect(results).toEqual([{ path, trashed: false, error: expect.stringContaining("workspace folder") }]);
+    expect(results).toEqual([{ path, trashed: false, missing: true, error: expect.stringContaining("no longer in the artifact library") }]);
     expect(await readdir(join(alpha, "dist"))).toEqual(["Generated.dmg"]);
   } finally { await app.close(); sdk.disconnect(); await f.close(); }
 });
@@ -162,8 +167,11 @@ test("Artifacts All projects lists every project and project-free note with its 
   const first = f.service.controller.snapshot().projects.find((project) => project.id === f.session().projectId)!;
   const secondRoot = join(f.directory, "generated-second"), trash = join(f.directory, "generated-trash");
   await mkdir(join(first.path, "dist"), { recursive: true }); await writeFile(join(first.path, "dist", "Generated-first.dmg"), "generated first");
-  await mkdir(join(secondRoot, "dist"), { recursive: true }); await writeFile(join(secondRoot, "dist", "Generated-second.zip"), "generated second");
+  await mkdir(join(secondRoot, "dist"), { recursive: true });
   const added = await sdk.projects.add(secondRoot), second = await waitFor(() => f.service.controller.snapshot().projects.find((project) => project.id === added.id));
+  const chat = await sdk.sessions.create(second.id, "Generated second chat");
+  await writeFile(join(secondRoot, "dist", "Generated-second.zip"), "generated second");
+  for (const [id, title] of [[f.sessionId, "Generated first artifact chat"], [chat.id!, "Generated second artifact chat"]] as const) await sdk.sessions.rename(id, title);
   await sdk.artifacts.create(null, { kind: "report", name: "Generated project-free note", text: "Generated note body.", projectId: null });
   const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
     env: { ...process.env, MOGURI_STATE_DIR: join(f.directory, "state"), MOGURI_TEST_WINDOW: "hidden", MOGURI_TEST_TRASH_DIR: trash } });
@@ -193,6 +201,62 @@ test("Artifacts All projects lists every project and project-free note with its 
     expect(await readdir(join(first.path, "dist"))).toEqual(["Generated-first.dmg"]);
     await expect(firstFile).toBeVisible();
     await expect(note).toBeVisible();
+    expect(f.requests.length).toBe(0);
+  } finally { await app.close(); sdk.disconnect(); await f.close(); }
+});
+
+test("Artifacts reports a missing file and a missing folder on their own rows and lists nothing for a deleted chat", async () => {
+  test.setTimeout(ciTime(60_000));
+  const f = await setupFixture(), sdk = await new MoguriSdk(f.service.connection).ready();
+  const first = f.service.controller.snapshot().projects.find((project) => project.id === f.session().projectId)!, secondRoot = join(f.directory, "generated-second");
+  await mkdir(join(first.path, "dist"), { recursive: true });
+  for (const name of ["Generated-gone.pdf", "Generated-stay.dmg"]) await writeFile(join(first.path, "dist", name), `generated ${name}`);
+  await mkdir(join(secondRoot, "dist"), { recursive: true });
+  const added = await sdk.projects.add(secondRoot), second = await waitFor(() => f.service.controller.snapshot().projects.find((project) => project.id === added.id));
+  const chat = await sdk.sessions.create(second.id, "Generated second chat");
+  await writeFile(join(secondRoot, "dist", "Generated-second.zip"), "generated second");
+  for (const [id, title] of [[f.sessionId, "Generated first artifact chat"], [chat.id!, "Generated second artifact chat"]] as const) await sdk.sessions.rename(id, title);
+  const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
+    env: { ...process.env, MOGURI_STATE_DIR: join(f.directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
+  try {
+    const page = await app.firstWindow(), errors: string[] = []; page.on("pageerror", (error) => errors.push(error.message));
+    await waitForWorkspace(page);
+    await page.getByRole("navigation", { name: "Profile resources", exact: true }).getByRole("button", { name: "Artifacts", exact: true }).click();
+    const library = page.getByRole("region", { name: "Artifacts library", exact: true });
+    await library.getByRole("combobox", { name: "Artifacts project", exact: true }).selectOption({ label: "All projects" });
+    const files = library.locator('.artifact-item[data-artifact-type="file"]'), missing = library.locator('.artifact-item[data-artifact-type="missing"]');
+    await expect(files).toHaveCount(3);
+    await expect(files.filter({ hasText: "Generated-stay.dmg" }).getByRole("button", { name: "Generated first artifact chat", exact: true })).toBeVisible();
+    await expect(missing).toHaveCount(0);
+
+    // A file deleted outside Moguri after the list was read gets its own row with a plain sentence, not an error.
+    await rm(join(first.path, "dist", "Generated-gone.pdf"));
+    await files.filter({ hasText: "Generated-gone.pdf" }).getByRole("button", { name: words.showInFileManager, exact: true }).click();
+    await expect(missing).toHaveCount(1);
+    await expect(missing).toContainText("Generated-gone.pdf");
+    await expect(missing).toContainText("This file no longer exists. It was moved or deleted outside Moguri.");
+    await expect(files).toHaveCount(2);
+    await expect(library.getByRole("alert")).toHaveCount(0);
+    await expect(library).not.toContainText("Error invoking");
+
+    // A project folder that is gone is one row; the other project's files stay listed.
+    await rm(secondRoot, { recursive: true });
+    await library.getByRole("button", { name: "Refresh artifacts", exact: true }).click();
+    await expect(missing).toHaveCount(1);
+    await expect(missing).toContainText(second.path);
+    await expect(missing).toContainText("This folder no longer exists.");
+    await expect(missing).toContainText(second.name);
+    await expect(files).toHaveCount(1);
+    await expect(files).toContainText("Generated-stay.dmg");
+    await expect(library.getByRole("alert")).toHaveCount(0);
+
+    // Deleting the chat removes its outputs from the list at once; the file itself is left on disk.
+    await sdk.sessions.delete(f.sessionId, true);
+    await expect(files).toHaveCount(0);
+    await expect(library).not.toContainText("Chat removed");
+    await expect(library).not.toContainText("No linked chat");
+    expect(await readdir(join(first.path, "dist"))).toEqual(["Generated-stay.dmg"]);
+    expect(errors).toEqual([]);
     expect(f.requests.length).toBe(0);
   } finally { await app.close(); sdk.disconnect(); await f.close(); }
 });

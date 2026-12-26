@@ -1,4 +1,5 @@
-import { compareSessionPriority, defaultProjectConfiguration, parseShortcut, sessionIndicator, type Session, type Snapshot } from "@moguri-dev/sdk";
+import { compareSessionPriority, defaultProjectConfiguration, parseShortcut, sessionIndicator, type PullRequestLink, type Session, type Snapshot } from "@moguri-dev/sdk";
+import { lastKnownState } from "./pr-marks.ts";
 
 /** What a tray click asks for. Renderer actions reuse the window's own flows (confirmations, unsaved-edit guards). */
 export type TrayAction =
@@ -19,6 +20,8 @@ const ellipsis = (text: string, limit: number) => {
   const chars = Array.from(text.replace(/\s+/g, " ").trim());
   return chars.length > limit ? `${chars.slice(0, limit - 1).join("").trimEnd()}…` : chars.join("");
 };
+/** The named PR's own verified state; a closed PR is never called merged. */
+const prState = (link: PullRequestLink) => { const state = link.diagnostic ? "unknown" : lastKnownState(link); return state === "unknown" ? "linked" : state; };
 const STATUS: Partial<Record<ReturnType<typeof sessionIndicator>["kind"], string>> = { running: "Working", question: "Needs you", approval: "Needs you", failed: "Failed" };
 
 /** Structural subset of Electron's MenuItemConstructorOptions, so this module stays free of Electron imports. */
@@ -69,7 +72,7 @@ export function trayMenu(snapshot: Snapshot | null, options: { openShortcut: str
     for (const session of sessions) {
       const indicator = sessionIndicator(session, snapshot), status = STATUS[indicator.kind], working = indicator.kind === "running";
       const title = session.titleSource === "factory" ? "New session" : session.title;
-      const pr = indicator.prUrl && indicator.pr ? `PR #${indicator.pr.number} · ${indicator.prState === "unknown" ? "linked" : indicator.prState}` : null;
+      const pr = indicator.prUrl && indicator.pr ? `PR #${indicator.pr.number} · ${prState(indicator.pr)}` : null;
       items.push({ type: "submenu", label: status ? `${ellipsis(title, 30)} · ${status}` : ellipsis(title, 44), items: [
         { type: "label", label: [indicator.label, pr].filter(Boolean).join(" · ") },
         { type: "separator" },

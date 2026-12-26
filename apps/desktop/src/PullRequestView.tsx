@@ -1,7 +1,7 @@
 import { host } from "./host.ts";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { githubItemIdentity, githubSourceOwner, type GithubAction, type GithubBrowse, type GithubItem, type GithubResponse, type GithubScope,
-  type MoguriSdk, type Session, type Snapshot } from "@moguri-dev/sdk";
+  type MoguriSdk, type PullRequestLink, type Session, type Snapshot } from "@moguri-dev/sdk";
 import { GitHubStateIcon, githubStateMark, type GithubSelection } from "./GitHubPickers.tsx";
 import { Alert } from "./Alert.tsx";
 import { AnchoredMenu } from "./AnchoredMenu.tsx";
@@ -11,6 +11,7 @@ import { PrTour } from "./PrTour.tsx";
 import { sessionGithubScope, sessionGithubWritable } from "./github-session.ts";
 import { ReviewedWritePanel, useReviewedWrite } from "./reviewed-write.tsx";
 import { RecentCache } from "./recent-cache.ts";
+import { PR_FRESH_MS, observedLater, viewedPullRequest } from "./pr-marks.ts";
 const RichMessage = lazy(() => import("./RichMessage.tsx"));
 const PrDiff = lazy(() => import("./PrDiff.tsx"));
 
@@ -86,7 +87,9 @@ async function readPages(read: (page: number) => Promise<Browse>, accountId: str
   return { items, more: true };
 }
 type Pages = { items: GithubItem[]; more: boolean };
-const linkedPullRequests = new RecentCache<GithubSelection>(20);
+/** A PR read by the view and when, so a reopened view shows it without another read while it is fresh. */
+interface ViewedPullRequest { selection: GithubSelection; readAt: string }
+const linkedPullRequests = new RecentCache<ViewedPullRequest>(20);
 const githubContexts = new RecentCache<GithubSelection["context"]>(20);
 const preloads = new RecentCache<unknown>(100);
 interface Preloaded<T> { value: T | null; error: string; refresh: () => void }
@@ -109,18 +112,24 @@ function usePreload<T>(name: string, key: string, read: (() => Promise<T>) | nul
   return state.key === key ? { value: state.value, error: state.error, refresh } : { value: cached(), error: "", refresh };
 }
 
-/** Loads the session's linked PR through the project's exact account, then shows it. */
-export function LinkedPullRequest({ sdk, session, snapshot, url, onDirty, openSettings, observed, repository }: {
+/**
+ * Loads the session's linked PR through the project's exact account, then shows it. GitHub is read when the view opens without a
+ * read newer than `PR_FRESH_MS`, on Refresh, after a write made here, and when a newer observation reports another head.
+ */
+export function LinkedPullRequest({ sdk, session, snapshot, url, onDirty, openSettings, observation, observed, repository }: {
   sdk: MoguriSdk; session: Session; snapshot: Snapshot; url: string; onDirty: (dirty: boolean) => void; openSettings?: () => void;
-  /** Receives each fresh read of this PR so surrounding views can show its live state. */
-  observed?: (item: GithubItem) => void;
+  /** The service's polled observation of this PR. When it is newer than the view's read, its state is the one shown. */
+  observation?: PullRequestLink | null;
+  /** Receives each read of this PR, cached or new, so surrounding views can compare it with the polled state. */
+  observed?: (link: PullRequestLink) => void;
   /** The member of a group chat the PR belongs to. */
   repository?: string;
 }) {
   const scope = sessionGithubScope(session, repository);
   const key = JSON.stringify([sdk.profileId, scope, url]);
-  const [selection, setSelection] = useState<GithubSelection | null>(() => linkedPullRequests.get(key) ?? null), [loading, setLoading] = useState(false), [error, setError] = useState("");
+  const [viewed, setViewed] = useState<ViewedPullRequest | null>(() => linkedPullRequests.get(key) ?? null), [loading, setLoading] = useState(false), [error, setError] = useState("");
   const generation = useRef(0);
+  const report = (value: ViewedPullRequest) => { const link = viewedPullRequest(url, value.selection.item, value.readAt); if (link) observed?.(link); };
   const load = async () => {
     if (!scope) return;
     const token = ++generation.current; setLoading(true); setError("");
@@ -135,27 +144,44 @@ export function LinkedPullRequest({ sdk, session, snapshot, url, onDirty, openSe
       const source = { kind: "pull" as const, repository: context.repository, account: context.account, accountId: context.accountId, number: identity.number };
       const value = await sdk.github.source(scope, source);
       if (value.accountId !== context.accountId) throw new Error("The GitHub account changed while reading this pull request. Reload it.");
-      const next = { context, source, binding: value.binding, item: value.item, digest: value.digest };
+      const next = { selection: { context, source, binding: value.binding, item: value.item, digest: value.digest }, readAt: new Date().toISOString() };
       linkedPullRequests.set(key, next);
-      if (token === generation.current) { setSelection(next); observed?.(value.item); }
+      if (token === generation.current) { setViewed(next); report(next); }
     } catch (error) {
       githubContexts.delete(JSON.stringify([sdk.profileId, scope]));
       if (token === generation.current) setError(failure(error, "The pull request could not be read. Check this project's upstream and GitHub CLI sign-in."));
     }
     finally { if (token === generation.current) setLoading(false); }
   };
-  useEffect(() => { setSelection(linkedPullRequests.get(key) ?? null); void load(); return () => { generation.current++; }; }, [key]);
+  useEffect(() => {
+    const cached = linkedPullRequests.get(key) ?? null;
+    setViewed(cached);
+    if (cached) report(cached);
+    if (!cached || Date.now() - Date.parse(cached.readAt) >= PR_FRESH_MS) void load();
+    return () => { generation.current++; };
+  }, [key]);
+  // Refresh and a finished write replace the cached read: a reopened view never shows the copy from before them.
+  const reload = async () => { linkedPullRequests.delete(key); await load(); };
+  const later = viewed && observedLater(observation, viewed.readAt) ? observation : null;
+  // New commits change every tab, so a newer observation of another head rereads the PR once; a failed reread waits for Refresh.
+  const moved = later?.headSha && viewed?.selection.item.headSha && later.headSha !== viewed.selection.item.headSha ? later.headSha : null;
+  useEffect(() => { if (moved) void load(); }, [moved]);
   if (!scope) return <p className="fine-print">Pull request views need a Local project. Remote host and Sandbox do not borrow {host.thisComputer}'s GitHub account.</p>;
-  if (!selection) return <div className="pr-view-loading"><p className="fine-print path">{url}</p>{loading && <p className="fine-print" role="status">Reading the pull request...</p>}
+  if (!viewed) return <div className="pr-view-loading"><p className="fine-print path">{url}</p>{loading && <p className="fine-print" role="status">Reading the pull request...</p>}
     {error && <><Alert as="p" className="inline-error" role="alert">{error}</Alert><button type="button" onClick={() => void load()}>Try again</button></>}</div>;
+  const { item } = viewed.selection;
+  const selection = later ? { ...viewed.selection, item: { ...item, state: later.state, draft: later.state === "open" ? later.draft ?? item.draft : false } } : viewed.selection;
+  const checks = (later ?? observation)?.checks, observedChecks = checks && (later ?? observation)?.headSha === item.headSha ? JSON.stringify(checks) : "";
   return <>{loading && <p className="fine-print" role="status">Refreshing the pull request...</p>}{error && <Alert as="p" className="inline-error" role="alert">{error} The last successful read is shown.</Alert>}
-    <PullRequestView sdk={sdk} session={session} snapshot={snapshot} scope={scope} selection={selection} reload={load} onDirty={onDirty} openSettings={openSettings} /></>;
+    <PullRequestView sdk={sdk} session={session} snapshot={snapshot} scope={scope} selection={selection} reload={reload} onDirty={onDirty} openSettings={openSettings} observedChecks={observedChecks} /></>;
 }
 
 /** One pull request: header with state control and Description, Files, Reviews, Checks and Commits tabs. */
-export function PullRequestView({ sdk, session, snapshot, scope, selection, reload, onDirty, openSettings, footer }: {
+export function PullRequestView({ sdk, session, snapshot, scope, selection, reload, onDirty, openSettings, footer, observedChecks = "" }: {
   sdk: MoguriSdk; session: Session; snapshot: Snapshot; scope: GithubScope; selection: GithubSelection; reload: () => Promise<void>;
   onDirty?: (dirty: boolean) => void; openSettings?: () => void; footer?: ReactNode;
+  /** The polled CI summary of this head. The check list is read again when it changes, so the tab follows CI without Refresh. */
+  observedChecks?: string;
 }) {
   const { item } = selection, { repository, account } = selection.source, number = item.number, head = item.headSha;
   const key = JSON.stringify([sdk.profileId, scope, selection.context.accountId, repository, number, head, githubSourceOwner(selection.binding)]);
@@ -180,6 +206,11 @@ export function PullRequestView({ sdk, session, snapshot, scope, selection, relo
     } catch (error) { if (current.current === captured) { setChecks(null); setError(failure(error, "Checks could not be read. Missing CI is not successful CI.")); } }
   };
   useEffect(() => { setChecks(null); reviewed.cancel(); setError(""); void loadChecks(); }, [key]);
+  const followed = useRef({ key, observedChecks });
+  useEffect(() => {
+    const previous = followed.current; followed.current = { key, observedChecks };
+    if (previous.key === key && observedChecks && previous.observedChecks !== observedChecks) void loadChecks();
+  }, [key, observedChecks]);
   const accountId = selection.context.accountId;
   const files = usePreload<Pages>("files", key,head ? () => readPages((page) => sdk.github.files(scope, repository, account, number!, head, page, 100), accountId) : null, "Changed files could not be read.");
   const timeline = usePreload<Pages>("timeline", key,() => readPages((page) => sdk.github.browse(scope, { resource: "timeline", repository, account, number: number!, page, perPage: 100 }), accountId), "Review activity could not be read.");

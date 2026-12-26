@@ -191,7 +191,12 @@ test("a linked PR opens as tabs: reviewed edits, draft state, files with an agen
     await switcher.getByRole("tab", { name: /^Pull request #12,/ }).click();
     const merged = pane.getByRole("region", { name: "Pull request 12", exact: true });
     await expect(merged.getByRole("heading", { level: 3 })).toContainText("Generated PR 12");
+    // Reopened inside the freshness window the view shows its cached read without asking GitHub again; Refresh reads it.
+    await expect(switcher.getByRole("tab", { name: "Pull request #12, draft pull request", exact: true })).toBeVisible();
+    await merged.getByRole("button", { name: "Refresh pull request", exact: true }).click();
     await expect(merged.locator(".pr-state-badge")).toContainText("Merged");
+    // The switcher follows the view's newer read, and a merged PR has its own mark.
+    await expect(switcher.getByRole("tab", { name: "Pull request #12, merged pull request", exact: true }).getByRole("img", { name: "Merged pull request", exact: true })).toHaveAttribute("data-pr-state", "merged");
     await expect(merged.getByRole("button", { name: "Revert", exact: true })).toBeVisible();
     await expect(merged.getByRole("button", { name: "Delete branch", exact: true })).toHaveCount(0);
     await switcher.getByRole("tab", { name: /^Pull request #11,/ }).click();

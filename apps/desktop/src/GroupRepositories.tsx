@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { githubItemIdentity, type GroupPrOutcome, type GroupRepositoryPr, type MoguriSdk, type Session, type Snapshot } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
-import { GitHubStateIcon, githubStateMark } from "./GitHubPickers.tsx";
+import { PullRequestMark } from "./PullRequestMark.tsx";
+import { pullRequestMark } from "./pr-marks.ts";
 import { Icon } from "./Icon.tsx";
 import { sessionGithubWritable } from "./github-session.ts";
 import { usePendingWork } from "./pending-work.ts";
@@ -10,7 +11,7 @@ const count = (value: number, word: string) => `${value} ${word}${value === 1 ? 
 const publishable = (entry: GroupRepositoryPr) => entry.state === "ready" || entry.state === "open" && entry.behind;
 
 function describe(entry: GroupRepositoryPr): string {
-  const pull = entry.pullRequest && `${githubStateMark("pull", { state: entry.pullRequest.state, draft: entry.pullRequest.draft ?? false }).label} #${entry.pullRequest.number}`;
+  const pull = entry.pullRequest && `${pullRequestMark(entry.pullRequest).label} #${entry.pullRequest.number}`;
   if (entry.state === "unavailable") return entry.reason ?? "Unavailable";
   if (entry.state === "uncommitted") return ["Uncommitted changes", entry.commits ? count(entry.commits, "commit") : null, pull].filter(Boolean).join(", ");
   if (entry.state === "ready") return `${count(entry.commits, "commit")}, no pull request`;
@@ -49,7 +50,7 @@ export function GroupRepositories({ sdk, session, snapshot, selected, select, lo
       const entry = entries?.find((value) => value.projectId === member.projectId), branch = entry?.branch ?? snapshot.managedWorkspaces.find((value) => value.id === member.workspaceId)?.branch;
       return <li key={member.projectId}><button type="button" aria-pressed={selected === member.projectId} disabled={locked && selected !== member.projectId}
         title={locked && selected !== member.projectId ? "Save or discard your edit first." : undefined} onClick={() => select(member.projectId)}>
-        <span className="group-repository-name">{member.name}{entry?.pullRequest && <GitHubStateIcon kind="pull" item={{ state: entry.pullRequest.state, draft: entry.pullRequest.draft ?? false }} />}</span>
+        <span className="group-repository-name">{member.name}{entry?.pullRequest && <PullRequestMark mark={pullRequestMark(entry.pullRequest)} />}</span>
         {branch && <code title={branch}>{branch}</code>}
         <small>{entry ? describe(entry) : archived ? "Archived" : loading ? "Reading..." : "Not read yet"}</small></button></li>;
     })}</ul>

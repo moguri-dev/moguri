@@ -237,7 +237,10 @@ chats; the optional **Repeated-task tool check** in Automations runs that local
 check every 6, 12, 24 or 168 hours while Moguri runs and adds new suggestions
 to Inbox. **Artifacts** lists each project's build outputs, files agents wrote,
 chat images, links and saved notes with their chat; **Show in Finder** only
-reveals a listed file. Select files or saved notes (or use an item's own
+reveals a listed file. A build output is listed with the chat that made it and
+leaves the list when that chat is deleted (the file stays on disk); saved notes
+stay until you delete them. A file or folder that was moved or deleted outside
+Moguri is shown on its own row saying so. Select files or saved notes (or use an item's own
 action) and confirm to move the files to the Trash and delete the notes. TUI: `/skills install ID SHA [global]`,
 `/artifacts library`. CLI: `moguri skills install`, `moguri toolsets`,
 `moguri artifact library`. See
@@ -1179,7 +1182,9 @@ publishes it to your tailnet over HTTPS.
 - **TUI and slash:** `/phone`, `/phone allow LOGIN`, `/phone on|off`,
   `/phone pair` and `/phone revoke DEVICE_ID`.
 
-A phone can also search, filter and sort sessions, and show a chat's changes,
+A phone can archive, restore and continue a session, and delete one after
+confirming (protocol 140, SDK D124); a deleted session is gone, as on the
+computer. A phone can also search, filter and sort sessions, and show a chat's changes,
 files, plan, pull request (checks, reviews and merge), GitHub items, side chat
 and tour. It can pair with several computers: in the Android app, open
 **Computers** to add, rename, switch or remove one. Removing one erases its data
@@ -2260,7 +2265,10 @@ draft state. The additive indicator marker does not rewrite encrypted history
 or turn old missing draft information into a ready PR. Session dots and trailing
 icons show active work or required input before a merged PR, then completion:
 blue blinking dot/spinner, yellow question or approval pause, green completed
-check with a green open or gray draft PR, or purple merged-PR glyph.
+check with a green open or gray draft PR, a purple merged-PR glyph, or a red
+closed-PR glyph for a pull request that was closed without merging. A failed
+read keeps the last known glyph with a small warning, and a small CI icon shows
+passing, failing or pending checks on an open pull request (D98).
 Reduced motion keeps those indicators static. Failure, partial, stopped and
 held states never become successful completion.
 See [session indicator authority](architecture/session-interactions.md#session-status-and-linked-pr-indicators).
@@ -5321,7 +5329,11 @@ workspace's Git status, excluding protected paths; failed reads show no count
 rather than zero. Existing dirty-editor and running-console hide guards still
 apply. Artifacts remain in Settings / Artifacts.
 
-**Code change** shows the linked pull request when one exists. Otherwise it
+**Code change** shows the linked pull request when one exists. It keeps its
+last read of the pull request and asks GitHub again only when that read is older
+than two minutes, when you click **Refresh pull request**, after a change you
+make in the view, or when new commits are observed; the Checks tab follows CI by
+itself. Otherwise it
 shows the bound workspace changes (or the SendBox stage for Sandbox sessions),
 with **Link or open a pull request** below. **Detach PR** takes the shown pull
 request off the chat; nothing changes on GitHub, in Git or in the worktree. It

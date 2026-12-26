@@ -59,7 +59,8 @@ export function PhoneSettings({ sdk }: { sdk: MoguriSdk }) {
     "On, but not listening.";
   return <section aria-label="Phone">
     <SettingsHelp label="More about this setting" target={<h2><IntegrationTitle id="phone">Phone</IntegrationTitle></h2>}>Steer chats from your phone through
-      Tailscale Serve. A paired phone can read chats, send, steer or queue prompts, stop work and answer questions or one-off approvals. It can also show a chat's
+      Tailscale Serve. A paired phone can read chats, send, steer or queue prompts, stop work and answer questions or one-off approvals. It can archive, restore,
+      continue or, after confirming, delete a chat. It can also show a chat's
       changes, files, plan, pull request, GitHub items, side chat and tour, and review, push a new branch or merge after the same confirmations. Terminals and
       notifications are separate switches below, both off until you turn them on. It can't change
       settings, permissions, credentials, autonomy or Envs, and it only reaches Moguri while {host.thisComputer} is awake and on your tailnet.</SettingsHelp>

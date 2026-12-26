@@ -20,7 +20,7 @@ export function KupoDecisionModelField({ selectedId, choices, error, disabled, s
     <label className="setting-field">Model that decides<select aria-label="Kupo decision model" value={selectedId ?? ""} disabled={disabled} onChange={(event) => save(event.target.value || null)}>
       <option value="">Automatic (Kupo picks from its own pool)</option>
       {selectedId && !selected && <option value={selectedId} disabled>{choices ? `Saved unavailable model: ${selectedId}` : selectedId}</option>}
-      {choices?.map((model) => <option key={model.modelId} value={model.modelId} disabled={!model.environments.length} title={model.reason ?? undefined}>{choiceLabel(model)}</option>)}
+      {choices?.map((model) => <option key={model.modelId} value={model.modelId} data-model-id={model.modelId} disabled={!model.environments.length} title={model.reason ?? undefined}>{choiceLabel(model)}</option>)}
     </select></label>
     {!choices && !error && <p className="fine-print" role="status">Reading decision models...</p>}
     {error && <><Alert as="p" className="inline-error" role="alert">{`Decision models could not be read: ${error} Your saved choice is unchanged.`}</Alert>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ModelOption } from "./SelectSearch.tsx";
 import {
   activePersonaRun, outcomeLabel, personaPresets, skillListGroups,
   type GatewaySkill, type MoguriSdk, type Persona, type PersonaDefinition, type PersonaPreset, type PersonaRun, type Snapshot,
@@ -146,7 +147,7 @@ function PersonaDialog({ sdk, snapshot, persona, preset, close }: { sdk: MoguriS
       <label className="setting-field">Where it can be tagged<select value={projectId} disabled={busy} onChange={(event) => setProjectId(event.target.value)}>
         <option value="">Every project and chat</option>{snapshot.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
       <label className="setting-field">Model<select value={modelId} disabled={busy} onChange={(event) => setModelId(event.target.value)}>
-        <option value="">The tagging chat's model</option>{snapshot.provider.models.map((model) => <option key={model.id} value={model.id}>{model.name}</option>)}</select></label>
+        <option value="">The tagging chat's model</option>{snapshot.provider.models.map((model) => <ModelOption key={model.id} model={model} />)}</select></label>
       <label className="setting-field">Tools<select value={access} disabled={busy} onChange={(event) => setAccess(event.target.value as PersonaDefinition["access"])}>
         <option value="read-only">Read-only (investigate and recommend)</option><option value="agent">Writable agent (changes need approval)</option></select></label>
       <SkillPicker sdk={sdk} snapshot={snapshot} value={skills} change={setSkills} disabled={busy} />

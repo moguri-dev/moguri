@@ -1,15 +1,26 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { wordMatch } from "@moguri-dev/sdk";
+import { wordMatch, type ModelInfo } from "@moguri-dev/sdk";
 import { Icon } from "./Icon.tsx";
+import { searchModelIds } from "./model-search.ts";
 
 /** Single-choice dropdowns with more than this many selectable options always open with search. */
 export const SELECT_SEARCH_LIMIT = 7;
-type Choice = { option: HTMLOptionElement; index: number; label: string; group: string | null; disabled: boolean };
+type Choice = { option: HTMLOptionElement; index: number; label: string; group: string | null; disabled: boolean; modelId: string | null };
+
+/** A model in a native select. Once the select is searchable, its search also finds the model by ID, provider and AI lab. */
+export function ModelOption({ model, disabled, children }: { model: Pick<ModelInfo, "id" | "name">; disabled?: boolean; children?: ReactNode }) {
+  return <option value={model.id} data-model-id={model.id} disabled={disabled}>{children ?? model.name}</option>;
+}
+/** Options whose label has every query word, plus model options the shared model search finds. */
+export function matchingChoices<T extends Pick<Choice, "label" | "modelId">>(all: readonly T[], query: string, models: (ids: string[], query: string) => Set<string> = searchModelIds): T[] {
+  const found = models(all.flatMap((choice) => choice.modelId ? [choice.modelId] : []), query);
+  return all.filter((choice) => wordMatch(query, choice.label) || choice.modelId !== null && found.has(choice.modelId));
+}
 
 const choices = (select: HTMLSelectElement): Choice[] => Array.from(select.options).filter((option) => !option.hidden).map((option, index) => {
   const group = option.parentElement instanceof HTMLOptGroupElement ? option.parentElement : null;
-  return { option, index, label: option.label || option.text, group: group?.label ?? null, disabled: option.disabled || Boolean(group?.disabled) };
+  return { option, index, label: option.label || option.text, group: group?.label ?? null, disabled: option.disabled || Boolean(group?.disabled), modelId: option.dataset.modelId ?? null };
 });
 const searchable = (target: EventTarget | null): HTMLSelectElement | null => target instanceof HTMLSelectElement && !target.multiple && target.size <= 1 &&
   !target.matches(":disabled") && choices(target).filter((choice) => !choice.disabled).length > SELECT_SEARCH_LIMIT ? target : null;
@@ -66,7 +77,7 @@ function SelectSearchList({ select, initialQuery, close }: { select: HTMLSelectE
   closeRef.current = close;
   const [query, setQuery] = useState(initialQuery), [revision, setRevision] = useState(0), [active, setActive] = useState<HTMLOptionElement | null>(null);
   const all = useMemo(() => choices(select), [select, revision]), name = useMemo(() => selectName(select), [select, revision]);
-  const matches = all.filter((choice) => wordMatch(query, choice.label)), enabled = matches.filter((choice) => !choice.disabled);
+  const matches = matchingChoices(all, query), enabled = matches.filter((choice) => !choice.disabled);
   const highlighted = enabled.find((choice) => choice.option === active) ?? enabled.find((choice) => choice.option.selected) ?? enabled[0];
   const optionId = (choice: Choice) => `${id}-option-${choice.index}`;
   const host = select.closest<HTMLElement>("dialog, [popover]") ?? document.body;

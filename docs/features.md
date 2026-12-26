@@ -367,8 +367,12 @@ A linked pull request opens as a full view: an editable description with reviewe
 agent **Tour**, review activity, GitHub Actions checks that open their workflow runs, and commits. Its Draft / Ready control works for
 you and for the agent ([D64](architecture/decisions.md#d64-pull-request-view-draft-state-and-guided-tours)).
 Diff lines take inline review comments that post to GitHub and show under Reviews. A session's pull requests stay linked once
-associated; switch between them with the PR tabs, and the sidebar mark is green, grey or purple for all of them together
-([D65](architecture/decisions.md#d65-inline-review-comments-fixed-pr-associations-and-one-session-pr-mark)).
+associated; switch between them with the PR tabs, and one sidebar mark covers all of them: open, draft, merged or closed, each with its own icon, a warning when the
+last read failed and a small CI icon (passing, failing or pending) when checks were read
+([D65](architecture/decisions.md#d65-inline-review-comments-fixed-pr-associations-and-one-session-pr-mark),
+[D98](architecture/decisions.md#d98-pull-request-marks-say-what-github-last-reported-and-the-pr-view-reads-only-when-needed)).
+The view keeps its last read and asks GitHub again only when that read is older than two minutes, on **Refresh**, after a change
+you make there or when new commits are observed.
 Its header merges the PR, deletes the merged remote branch on request and opens a revert pull request, each after a review
 ([D71](architecture/decisions.md#d71-merge-delete-the-merged-branch-and-revert-from-the-pr-view)).
 **Delete branch** appears only while that branch still exists on GitHub, so a branch GitHub already removed on merge offers nothing
@@ -762,6 +766,8 @@ with the same name, and Moguri asks you to rename such skills.
 
 [**Kupo**](architecture/automatic-kupo.md) is always in the model picker,
 pinned above the other models, which are grouped under collapsible provider headers.
+Search in the picker, and in every other model dropdown, finds a model by name, ID, provider or AI lab with the words in any
+order ([model search](architecture/model-controls.md)).
 Its automatic policy uses configured models: none blocks inference, one runs
 directly in Single, and multiple models support task-based Single, gated
 Cascade, read-only Critique by a model from a different AI lab, or a Council of
