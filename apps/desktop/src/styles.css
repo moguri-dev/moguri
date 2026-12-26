@@ -728,6 +728,13 @@ body:has(.opening-workspace), body:has(#root:empty) { background: var(--brand-ni
 :is(.main-pane, .side-chat-panel):has(> .conversation-history > .turn-navigation[data-compact="true"].expanded) { --conversation-rail: 0px; }
 .conversation-history { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 /* A classic scroll bar sits inside the transcript's end gutter; only the part wider than that gutter moves the composer column in. */
+.timeline-jump { position: absolute; z-index: 2; left: 50%; translate: -50% 0; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1-5);
+  min-width: var(--target-size); height: var(--target-size); padding: var(--space-1-5); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--muted); box-shadow: 0 2px 8px rgb(0 0 0 / 0.18); }
+.timeline-jump:hover { color: var(--text); }
+.timeline-jump-start { top: var(--space-2); }
+.timeline-jump-end { bottom: var(--space-2); }
+.timeline-jump[data-unseen] { padding-inline: var(--space-3); color: var(--text); border-color: var(--accent); font-size: var(--font-size-sm); }
+.timeline:focus { outline: none; }
 .timeline { flex: 1; overflow: auto; scrollbar-gutter: stable; padding: var(--space-6) var(--conversation-gutter); padding-inline-end: max(0px, var(--conversation-gutter) - var(--scrollbar-width)); min-width: 0; min-height: 0; scroll-behavior: auto; }
 .timeline-empty { display: flex; align-items: safe center; justify-content: center; }
 .timeline-empty > .timeline-content { width: 100%; }
@@ -761,6 +768,9 @@ body:has(.opening-workspace), body:has(#root:empty) { background: var(--brand-ni
 /* In the main chat the turn rail runs from the transcript top to the pane bottom, beside the approval, queue and composer. */
 .main-pane:has(> .conversation-history > .turn-navigation) { position: relative; }
 .main-pane > .conversation-history:has(> .turn-navigation) { position: static; anchor-name: --main-conversation; padding-inline-end: var(--conversation-rail); }
+.main-pane > .conversation-history:has(> .turn-navigation) .timeline-jump { left: anchor(--main-conversation center); }
+.main-pane > .conversation-history:has(> .turn-navigation) .timeline-jump-start { top: calc(anchor(--main-conversation top) + var(--space-2)); }
+.main-pane > .conversation-history:has(> .turn-navigation) .timeline-jump-end { bottom: calc(anchor(--main-conversation bottom) + var(--space-2)); }
 .main-pane > .conversation-history > .turn-navigation { position: absolute; z-index: 3; right: 0; top: anchor(--main-conversation top); bottom: 0; }
 .main-pane > .conversation-history > .turn-navigation[data-compact="true"].expanded { top: anchor(--main-conversation top); bottom: 0; }
 .main-pane:has(> .conversation-history > .turn-navigation) > .conversation-history ~ :is(.repository-proposal, .configuration-proposals) {
