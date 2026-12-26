@@ -66,6 +66,11 @@ Conversation Markdown is rendered without raw HTML, automatic remote images or
 implicit external navigation. Long transcripts progressively reveal older
 messages. The transcript follows its latest output until the reader scrolls up;
 content growth or a window resize alone never stops following.
+Two round buttons sit over the transcript, centered, and only while they have
+somewhere to go. **Go to first prompt**, at the top, shows the whole history
+and moves to its start. **Go to latest message**, at the bottom, shows once the
+reader has left the end, and reads **New messages** when something arrived
+since; it moves to the end and follows again.
 Code stays selectable and horizontally scrollable.
 Fenced code uses a quiet language caption with a stable exact-copy action
 outside its keyboard-scrollable source. Inline code stays ordinary text.
