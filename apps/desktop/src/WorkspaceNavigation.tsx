@@ -1,6 +1,6 @@
 import { lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { cancelledByApp } from "./cancelled.ts";
-import { ClientError, runningSessionNames, runningSessions, sessionShortId, compareSessionPrompts, compareSessions, compareSessionPriority, defaultBoard, defaultProjectConfiguration, fuzzyMatch, kanbanPreferences, sessionIndicator, sessionLocalFolder, matchesSessionStatuses, sessionOrderScope, sessionProjectFolder, sessionTitle, type SessionNavigationStatus, type SessionPromptOrder, type MoguriSdk, type NavigationFolder, type Project, type ProjectConfiguration, type Session, type Snapshot, type ProjectArtifactChoice, type ProjectArtifactPreview } from "@moguri-dev/sdk";
+import { ClientError, runningSessionNames, runningSessions, sessionShortId, compareSessionPrompts, compareSessions, compareSessionPriority, defaultBoard, defaultProjectConfiguration, fuzzyMatch, kanbanPreferences, sessionIndicator, sessionPullRequestStates, sessionLocalFolder, matchesSessionStatuses, sessionOrderScope, sessionProjectFolder, sessionTitle, type SessionNavigationStatus, type SessionPromptOrder, type MoguriSdk, type NavigationFolder, type Project, type ProjectConfiguration, type Session, type Snapshot, type ProjectArtifactChoice, type ProjectArtifactPreview } from "@moguri-dev/sdk";
 import type { ArtifactMaterialization, BulkSessionAction } from "@moguri-dev/sdk";
 import { ArtifactRepositoryCopy } from "./ArtifactRepositoryCopy.tsx";
 import { Icon } from "./Icon.tsx";
@@ -19,6 +19,8 @@ import { LocationActions } from "./LocationActions.tsx";
 import { readCollapsedNavigation, saveCollapsedNavigation } from "./navigation-collapse.ts";
 import { usePullRequestPrefetch } from "./pull-request-cache.ts";
 import { useMissingProjects } from "./missing-projects.ts";
+import { PullRequestMark } from "./PullRequestMark.tsx";
+import { sessionPullRequestMark, type PrMark } from "./pr-marks.ts";
 const RichMessage = lazy(() => import("./RichMessage.tsx"));
 
 type EditKind = "attach" | "group" | "new-group" | "folder" | "new-folder" | "merge-projects" | "color" | "folder-color" | "pr" | "work" | "relocate" | "remove-project";
@@ -467,7 +469,9 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
     await sdk.issues.configure(project.id, { ...current, kanban: { ...kanbanPreferences(current), visible: !kanbanPreferences(current).visible } }, current.revision);
   });
   const renderSession = (session: Session, depth: number, location?: string) => {
-    const indicator = sessionIndicator(session, snapshot);
+    const indicator = sessionIndicator(session, snapshot), mark = sessionPullRequestMark(sessionPullRequestStates(session, snapshot), indicator.prCount, indicator.prLabel);
+    // Finished PRs give the row its state: purple only when every one merged, otherwise closed.
+    const rowState = indicator.kind === "merged" && mark.state === "closed" ? "closed" : indicator.kind;
     const unread = unreadSession(session, snapshot);
     const selecting = selection?.projectId === session.projectId, selected = selecting ? selection.ids.includes(session.id) : session.id === selectedId;
     return <div className={`session-row ${selected ? "selected" : ""} ${drop?.id === session.id ? `drop-${drop.edge}` : ""}`} key={session.id} data-session-selected={selecting ? String(selected) : undefined} style={{ paddingInlineStart: `${Math.min(8, depth) * 10}px` }}
@@ -508,9 +512,9 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
         if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
         event.preventDefault(); const bounds = event.currentTarget.getBoundingClientRect(); openMenu("session", session.id, event.currentTarget, bounds.right, bounds.top);
       }}>
-      <span className="status-dot session-status-dot" data-session-state={indicator.kind} title={indicator.label} aria-hidden="true" /><span className="session-link-text"><span>{sessionTitle(session, 60, "New chat")}</span>
+      <span className="status-dot session-status-dot" data-session-state={rowState} title={indicator.label} aria-hidden="true" /><span className="session-link-text"><span>{sessionTitle(session, 60, "New chat")}</span>
         {location && <small className="session-location">{location}</small>}
-        {session.status === "waiting_input" && <small title="Needs attention">Needs attention</small>}</span><SessionIndicators indicator={indicator} />{session.orchestrator && <span className="session-mark" role="img" aria-label="Group orchestrator" title="Orchestrates its project group"><Icon name="Agent" /></span>}{session.pinned && <Icon name="Pin" />}{session.queue.length > 0 && <span className="queue-count">{session.queue.length}</span>}
+        {session.status === "waiting_input" && <small title="Needs attention">Needs attention</small>}</span><SessionIndicators indicator={indicator} mark={mark} />{session.orchestrator && <span className="session-mark" role="img" aria-label="Group orchestrator" title="Orchestrates its project group"><Icon name="Agent" /></span>}{session.pinned && <Icon name="Pin" />}{session.queue.length > 0 && <span className="queue-count">{session.queue.length}</span>}
     </button>}
   </div>;
   };
@@ -806,19 +810,17 @@ function NavigationColors({ label, color, busy, pick, customLabel, custom }: { l
     </button>
   </div></div>;
 }
-function SessionIndicators({ indicator }: { indicator: ReturnType<typeof sessionIndicator> }) {
+function SessionIndicators({ indicator, mark }: { indicator: ReturnType<typeof sessionIndicator>; mark: PrMark }) {
   const names: Partial<Record<typeof indicator.kind, string>> = {
-    running: "Progress", question: "Question", approval: "Waiting", completed: "Check", merged: "PRMerged",
+    running: "Progress", question: "Question", approval: "Waiting", completed: "Check",
     failed: "Close", partial: "Issue", stopped: "Waiting", queued: "Clock",
   };
-  const name = names[indicator.kind];
+  const name = names[indicator.kind], several = indicator.prCount > 1 ? `${indicator.prCount} associated pull requests. ` : "";
+  const count = indicator.prCount > 1 && <span className="pr-count" aria-hidden="true">{indicator.prCount}</span>;
   return <span className="session-indicators">
-    {name && <span className={`session-mark${indicator.kind === "merged" ? " session-pr-icon" : ""}`} data-session-state={indicator.kind} role="img"
-      aria-label={`${indicator.kind === "merged" && indicator.prCount > 1 ? `${indicator.prCount} associated pull requests. ` : ""}${indicator.label}`} title={indicator.label}><Icon name={name} />
-      {indicator.kind === "merged" && indicator.prCount > 1 && <span className="pr-count" aria-hidden="true">{indicator.prCount}</span>}</span>}
-    {indicator.prUrl && indicator.kind !== "merged" && <span className="session-pr-icon" data-pr-state={indicator.prState} role="img"
-      aria-label={`${indicator.prCount > 1 ? `${indicator.prCount} associated pull requests. ` : ""}${indicator.prLabel}`} title={indicator.prLabel}><Icon name={indicator.prState === "draft" ? "PRDraft" : indicator.prState === "merged" ? "PRMerged" : "PR"} />
-      {indicator.prCount > 1 && <span className="pr-count" aria-hidden="true">{indicator.prCount}</span>}</span>}
+    {name && <span className="session-mark" data-session-state={indicator.kind} role="img" aria-label={indicator.label} title={indicator.label}><Icon name={name} /></span>}
+    {indicator.kind === "merged" ? <PullRequestMark mark={mark} label={`${several}${indicator.label}`} className="session-mark session-pr-icon">{count}</PullRequestMark> :
+      indicator.prUrl && <PullRequestMark mark={mark} label={`${several}${mark.label}`} className="session-pr-icon">{count}</PullRequestMark>}
   </span>;
 }
 function InlineSessionRename({ sdk, id, original, source, titleRevision, close }: { sdk: MoguriSdk; id: string; original: string; source: Session["titleSource"]; titleRevision: Session["titleRevision"]; close: () => void }) {

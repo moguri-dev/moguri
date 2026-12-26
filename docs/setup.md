@@ -2262,7 +2262,10 @@ draft state. The additive indicator marker does not rewrite encrypted history
 or turn old missing draft information into a ready PR. Session dots and trailing
 icons show active work or required input before a merged PR, then completion:
 blue blinking dot/spinner, yellow question or approval pause, green completed
-check with a green open or gray draft PR, or purple merged-PR glyph.
+check with a green open or gray draft PR, a purple merged-PR glyph, or a red
+closed-PR glyph for a pull request that was closed without merging. A failed
+read keeps the last known glyph with a small warning, and a small CI icon shows
+passing, failing or pending checks on an open pull request (D98).
 Reduced motion keeps those indicators static. Failure, partial, stopped and
 held states never become successful completion.
 See [session indicator authority](architecture/session-interactions.md#session-status-and-linked-pr-indicators).
@@ -5323,7 +5326,11 @@ workspace's Git status, excluding protected paths; failed reads show no count
 rather than zero. Existing dirty-editor and running-console hide guards still
 apply. Artifacts remain in Settings / Artifacts.
 
-**Code change** shows the linked pull request when one exists. Otherwise it
+**Code change** shows the linked pull request when one exists. It keeps its
+last read of the pull request and asks GitHub again only when that read is older
+than two minutes, when you click **Refresh pull request**, after a change you
+make in the view, or when new commits are observed; the Checks tab follows CI by
+itself. Otherwise it
 shows the bound workspace changes (or the SendBox stage for Sandbox sessions),
 with **Link or open a pull request** below. **Detach PR** takes the shown pull
 request off the chat; nothing changes on GitHub, in Git or in the worktree. It

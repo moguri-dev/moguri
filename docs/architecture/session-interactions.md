@@ -946,8 +946,11 @@ they cannot answer a question or approve work.
 
 Active work has a blue pulsing point and rotating loading glyph. Completion has
 a green point/check plus a green open-PR or gray draft-PR glyph when applicable.
-A verified merge has a purple point/merged-PR glyph. Unknown draft/PR access is
-neutral and labelled unverified, never guessed ready or merged. Labels and
+A verified merge has a purple point/merged-PR glyph; a PR closed without merging
+has a red point/closed-PR glyph, never the merged one (D98). A failed read keeps
+the last reported glyph with a warning and its reason; a PR that was never read is
+neutral and labelled unverified, never guessed ready or merged. Reported checks
+on an open PR add a labelled passing, failing or pending CI icon. Labels and
 distinct glyphs supplement color; selected, hover and normal colors meet 3:1
 non-text contrast in light/dark/custom palettes. Reduced-motion preference
 disables both new animations without hiding the work indicator.
