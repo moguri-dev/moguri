@@ -1179,7 +1179,9 @@ publishes it to your tailnet over HTTPS.
 - **TUI and slash:** `/phone`, `/phone allow LOGIN`, `/phone on|off`,
   `/phone pair` and `/phone revoke DEVICE_ID`.
 
-A phone can also search, filter and sort sessions, and show a chat's changes,
+A phone can archive, restore and continue a session, and delete one after
+confirming (protocol 140, SDK D124); a deleted session is gone, as on the
+computer. A phone can also search, filter and sort sessions, and show a chat's changes,
 files, plan, pull request (checks, reviews and merge), GitHub items, side chat
 and tour. It can pair with several computers: in the Android app, open
 **Computers** to add, rename, switch or remove one. Removing one erases its data

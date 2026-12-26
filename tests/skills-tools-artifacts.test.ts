@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DraftEditor, MoguriSdk, artifactFileKind, scriptEntries, detectToolSuggestions, groupToolsets, messageLinks, scriptDescription, type EventInput, type Session, type Snapshot, type SuggestionPreview } from "@moguri-dev/sdk";
@@ -37,36 +37,43 @@ test("script descriptions come from the header comment; toolsets keep every buil
   assert.deepEqual(["Moguri.dmg", "setup.EXE", "shot.png", "main.js", "notes.md"].map(artifactFileKind), ["installer", "installer", "image", null, "document"]);
 });
 
-test("the artifact library lists output folders and agent-written files with their sessions, never dependencies, sources or protected paths", async () => {
+test("the artifact library lists only what a session made: its outputs and agent-written files, never unlinked files, dependencies, sources or protected paths", async () => {
   const directory = await realpath(await mkdtemp(join(tmpdir(), "moguri-generated-library-")));
   try {
-    const project = join(directory, "project"), worktree = join(directory, "worktree");
+    const project = join(directory, "project"), worktree = join(directory, "worktree"), orphan = join(directory, "orphan");
     for (const folder of ["dist", "apps/desktop/release/mac/Generated.app/Contents", "node_modules/pkg/dist", "src", "docs"]) await mkdir(join(project, folder), { recursive: true });
-    await mkdir(join(worktree, "out"), { recursive: true }); await mkdir(join(directory, "outside"));
+    await mkdir(join(worktree, "out"), { recursive: true }); await mkdir(join(orphan, "out"), { recursive: true }); await mkdir(join(directory, "outside"));
     await writeFile(join(directory, "outside", "private.pdf"), "pdf"); await symlink(join(directory, "outside"), join(project, "linked"));
     await Promise.all([
       writeFile(join(project, "dist/Generated.dmg"), "dmg"), writeFile(join(project, "dist/main.js"), "js"), writeFile(join(project, "dist/.env"), "SECRET=1"),
       writeFile(join(project, "apps/desktop/release/mac/Generated.app/Contents/icon.png"), "png"), writeFile(join(project, "node_modules/pkg/dist/bundle.zip"), "zip"),
       writeFile(join(project, "src/logo.png"), "png"), writeFile(join(project, "docs/report.pdf"), "pdf"), writeFile(join(worktree, "out/setup.exe"), "exe"),
+      writeFile(join(project, "dist/Before.dmg"), "dmg"), writeFile(join(project, "docs/notes.md"), "notes"), writeFile(join(orphan, "out/Orphan.dmg"), "dmg"),
     ]);
+    // Built before any session existed: no session made it.
+    const before = new Date("2025-06-01T00:00:00.000Z"); await utimes(join(project, "dist/Before.dmg"), before, before);
     const call = (name: string, path: string) => ({ id: `${name}-${path}`, name, arguments: { path } });
     const sessions = [
-      { id: "checkout", projectId: "project", workspaceId: null, controls: { env: "Local" }, updatedAt: "2026-01-02T00:00:00.000Z",
+      { id: "checkout", projectId: "project", workspaceId: null, controls: { env: "Local" }, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2099-01-01T00:00:00.000Z",
         messages: [{ role: "assistant", toolCalls: [call("write_document", "docs/report.pdf"), call("write_file", "src/index.ts"), call("write_file", "../escape.pdf"),
-          call("write_document", "linked/private.pdf")] }] },
-      { id: "worktree-session", projectId: "project", workspaceId: "workspace", controls: { env: "Local" }, updatedAt: "2026-01-01T00:00:00.000Z", messages: [] },
+          call("write_document", "linked/private.pdf"), { id: "generated-harness-write", name: "Write", arguments: { file_path: join(project, "docs/notes.md") } }] }] },
+      { id: "worktree-session", projectId: "project", workspaceId: "workspace", controls: { env: "Local" }, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", messages: [] },
     ];
     const snapshot = { projects: [{ id: "project", path: project }], sessions,
-      managedWorkspaces: [{ id: "workspace", projectId: "project", path: worktree, status: "ready" }] } as unknown as Snapshot;
+      managedWorkspaces: [{ id: "workspace", projectId: "project", path: worktree, status: "ready" }, { id: "orphan", projectId: "project", path: orphan, status: "ready" }] } as unknown as Snapshot;
     const library = await artifactLibrary({ snapshot: () => snapshot, sessionRoot: (session) => session.workspaceId ? worktree : project }, "project", AbortSignal.timeout(5000));
     assert.deepEqual(library.files.map((file) => [file.relativePath, file.kind, file.sessionId, file.origin]).sort(), [
-      ["apps/desktop/release/mac/Generated.app", "installer", null, "output"],
-      ["dist/Generated.dmg", "installer", null, "output"],
+      ["apps/desktop/release/mac/Generated.app", "installer", "checkout", "output"],
+      ["dist/Generated.dmg", "installer", "checkout", "output"],
+      ["docs/notes.md", "document", "checkout", "agent"],
       ["docs/report.pdf", "document", "checkout", "agent"],
       ["out/setup.exe", "installer", "worktree-session", "output"],
     ]);
     assert.deepEqual(library.roots.map((root) => [root.path, root.sessionId, root.status]), [[project, null, "scanned"], [worktree, "worktree-session", "scanned"]]);
     assert.equal(library.truncated, false);
+    // Once its session is gone, a checkout lists nothing and its worktree is neither scanned nor reported.
+    const deleted = await artifactLibrary({ snapshot: () => ({ ...snapshot, sessions: [] }) as Snapshot, sessionRoot: () => project }, "project", AbortSignal.timeout(5000));
+    assert.deepEqual([deleted.files, deleted.roots], [[], []]);
     await assert.rejects(() => artifactLibrary({ snapshot: () => snapshot, sessionRoot: () => null }, "missing", AbortSignal.timeout(5000)), /existing project/);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
