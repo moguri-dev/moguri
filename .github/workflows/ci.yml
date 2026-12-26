@@ -14,17 +14,47 @@ concurrency:
   group: ci-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || 'latest' }}
   cancel-in-progress: true
 jobs:
+  # A main commit whose exact tree already passed this workflow on a branch (a squash or fast-forward merge of an up-to-date
+  # pull request) is not tested again: hosted macOS arm64 runners are scarce. Any other main commit runs everything.
+  reuse:
+    name: Reuse a verified branch tree
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      verified: ${{ steps.check.outputs.verified }}
+    steps:
+      - id: check
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          tree="$(gh api "repos/$REPO/git/commits/$SHA" --jq .tree.sha)"
+          for head in "$SHA" $(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[].head.sha'); do
+            [ "$(gh api "repos/$REPO/git/commits/$head" --jq .tree.sha)" = "$tree" ] || continue
+            run="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$head&status=success&per_page=100" \
+              --jq '[.workflow_runs[] | select(.head_branch != "main")][0].html_url // empty')"
+            if [ -n "$run" ]; then
+              echo "::notice::Tree $tree already passed CI on a branch ($run); the suites are not repeated on main."
+              echo "verified=true" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+          done
+          echo "No successful branch run verified tree $tree; running everything."
+  # Audit and types are the same on every runner, so they run here only, with the unit tests on Linux.
   verify:
-    name: Verify (${{ matrix.os }})
+    name: Verify (ubuntu-latest)
+    needs: reuse
+    if: needs.reuse.outputs.verified != 'true'
+    runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
     env:
-      # Shared macOS runners run the suites three to four times slower than a developer Mac, so harness deadlines
-      # (waitFor, per-test, polling and Playwright waits, never product latency budgets) stretch 4x. See docs/development.md.
+      # Shared runners run the suites slower than a developer Mac, so harness deadlines (waitFor, per-test, polling and
+      # Playwright waits, never product latency budgets) stretch 4x. See docs/development.md.
       MOGURI_TEST_TIME_SCALE: "4"
       # Shared runners can't meet the product latency budgets (tests/fixtures/latency-budgets.ts), which are never relaxed.
       # CI reports a miss instead of failing; local runs and scripts/release.sh still enforce every budget.
@@ -50,15 +80,57 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: generated-test-evidence-${{ matrix.os }}
+          name: generated-test-evidence-ubuntu-latest
           path: |
             test-results/
             .moguri/artifacts/
           if-no-files-found: ignore
-  # The hidden Electron suite, split across two macOS runners beside the unit tests.
-  e2e:
-    name: End-to-end
-    uses: ./.github/workflows/e2e.yml
-    permissions:
-      contents: read
-      packages: read
+  # The only macOS job: hosted macOS arm64 runners are scarce and every job waits for its own. It runs the unit tests and
+  # then the whole hidden Electron suite with two workers, unsplit. A failed unit test does not stop the Electron suite,
+  # so one run reports both.
+  macos:
+    name: Unit and end-to-end tests (macos-15)
+    needs: reuse
+    if: needs.reuse.outputs.verified != 'true'
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      MOGURI_TEST_TIME_SCALE: "4"
+      MOGURI_SKIP_LATENCY_BUDGETS: "1"
+      MOGURI_E2E_WORKERS: "2"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+          registry-url: https://npm.pkg.github.com
+          scope: "@moguri-dev"
+      - run: npm ci --no-fund --no-progress
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - id: build
+        run: npm run build
+      - run: npm exec -- playwright install chromium
+      - run: npm test
+        env:
+          NODE_OPTIONS: --test-reporter=tap
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npm run test:e2e
+        env:
+          MOGURI_TEST_WINDOW: hidden
+          # Prints each hidden app's stderr (close refusals, browser-host reports) so runner-only failures can be diagnosed.
+          DEBUG: pw:browser
+      - name: Tests left tracked files unchanged
+        if: ${{ !cancelled() }}
+        run: test -z "$(git status --porcelain)" || { git status --short; echo "::error::The tests changed tracked files."; exit 1; }
+      - if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: generated-test-evidence-macos-15
+          path: |
+            test-results/
+            .moguri/artifacts/
+          if-no-files-found: ignore

@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-// Run by .github/workflows/release.yml on a pushed release tag. It never builds: it re-verifies the draft release that
-// scripts/release.sh uploaded from the merged commit, then is the only step that publishes (undrafts) it.
+// Run by .github/workflows/release.yml on a pushed release tag and by auto-release.yml's publish job. It never builds:
+// it re-verifies the draft release built from the merged commit, then is the only step that publishes (undrafts) it.
 import { execFile, spawn } from "node:child_process";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseArgs, promisify } from "node:util";
-import { assetNames, REPOSITORY, verifyAssets } from "./assets.mjs";
+import { assetNames, REPOSITORY, sameAsVerified, verifyAssets } from "./assets.mjs";
 import { compareAssets, downloadAsset, gh, releaseFor } from "./github.mjs";
 import { normalizeVersion } from "./version-policy.mjs";
 
 const run = promisify(execFile);
-const { values } = parseArgs({ options: { tag: { type: "string" }, dir: { type: "string" }, "verify-only": { type: "boolean" } } });
+const { values } = parseArgs({ options: { tag: { type: "string" }, dir: { type: "string" }, "verified-dir": { type: "string" }, "verify-only": { type: "boolean" } } });
 const fail = (message) => { throw new Error(message); };
 const git = async (...args) => (await run("git", args, { maxBuffer: 1024 * 1024 })).stdout.trim();
 const step = (message) => console.log(`==> ${message}`);
@@ -67,8 +67,15 @@ for (const asset of release.assets) await downloadAsset(asset, join(dir, asset.n
 step("Verifying checksums, digests, provenance and the update manifest");
 await verifyAssets({ dir, version, tag, commit, tree, prerelease, digests: Object.fromEntries(release.assets.map((asset) => [asset.name, asset.digest])) });
 
-step("Verifying the ZIP through the production updater and the DMG layout and app bundle");
-if (await exitCode(process.execPath, ["--import", "tsx", "scripts/verify-update-package.mjs", join(dir, assetNames(version).manifest)]) !== 0) fail("The packaged app did not pass update/DMG verification.");
+// Mounting the DMG and staging the update need a Mac. The hosted release's package job did both on a Mac before it
+// staged these files, so its publish job passes them in --verified-dir and runs anywhere.
+if (values["verified-dir"]) {
+  step("Checking that these are the exact files the macOS package job verified");
+  await sameAsVerified({ dir, verifiedDir: resolve(values["verified-dir"]), version });
+} else {
+  step("Verifying the ZIP through the production updater and the DMG layout and app bundle");
+  if (await exitCode(process.execPath, ["--import", "tsx", "scripts/verify-update-package.mjs", join(dir, assetNames(version).manifest)]) !== 0) fail("The packaged app did not pass update/DMG verification.");
+}
 
 if (!release.draft) {
   step(`${tag} is already published; its assets were re-verified. Nothing to publish.`);

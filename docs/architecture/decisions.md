@@ -3004,6 +3004,14 @@ release watcher as the default.
   lack of a macOS runner. Publishing needs every shard and the
   package job. Failed tests are still never retried; a failed shard is rerun
   on its own.
+- **One macOS job, 2026-12-26.** GitHub's macOS arm64 runners became too scarce
+  for several jobs per push: a push needed three (CI) and a release four more.
+  CI now runs the unit tests and the whole Electron suite, two workers, in one
+  macOS job, and skips a `main` commit whose tree already passed on a branch.
+  A release runs the same in its package job and publishes from Ubuntu, after
+  proving by SHA-256 that the draft holds the files the package job verified
+  on a Mac. This replaces the two shards above. `release.yml`, for a release
+  built locally with `scripts/release.sh`, still verifies on a Mac.
 
 ## D92. Group chats across repositories
 
