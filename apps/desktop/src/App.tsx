@@ -1,5 +1,5 @@
 import { host } from "./host.ts";
-import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { isAskMoguriSession, moguriReportDraft, activeDecision, automaticApprovalsEnabled, kupoModeLabel, outcomeLabel, sessionStatusLabel, sentPromptText, sessionShortId, activeProjectWork, appearanceColors, continueWorkInput, conversationNavigation, sessionIndicatorColors, sessionPullRequestUrl, themeVariable, shortcutMatches, DraftEditor, isRecord, sessionTitle as title, type ActivityEntry, type ContinueWorkReview, type ConversationNavigationEntry, type PublicMessage, type MoguriSdk, type Command, type Project, type Session, type Snapshot, type StoredEvent, type SessionPanel, type SlashResult, type ArtifactEditorRequest } from "@moguri-dev/sdk";
 import { useMoguri, useSessionActivity } from "@moguri-dev/sdk/react";
 import { HISTORY_PAGE, useRecentStart } from "./recent-messages.ts";
@@ -1064,9 +1064,20 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
     const values = answers.get(entry.messageId) ?? []; values.push(entry); answers.set(entry.messageId, values);
   }
   const follow = useRef(true), last = useRef({ top: 0, content: 0, view: 0 });
-  const remember = (view: HTMLDivElement) => { last.current = { top: view.scrollTop, content: view.scrollHeight, view: view.clientHeight }; };
+  // `away`: the reader left the end of the chat. `unseen`: messages arrived since. `pastStart`: there is something above to go back to.
+  const [away, setAway] = useState(false), [unseen, setUnseen] = useState(false), [pastStart, setPastStart] = useState(false), [startJump, setStartJump] = useState(0);
+  const setFollow = (value: boolean) => { follow.current = value; setAway(!value); if (value) setUnseen(false); };
+  const remember = (view: HTMLDivElement) => {
+    last.current = { top: view.scrollTop, content: view.scrollHeight, view: view.clientHeight };
+    setPastStart(view.scrollTop > 200);
+  };
   const toBottom = (view: HTMLDivElement) => { view.scrollTop = view.scrollHeight; remember(view); };
-  useEffect(() => { follow.current = true; }, [session.id]);
+  useEffect(() => { setFollow(true); }, [session.id]);
+  useLayoutEffect(() => {
+    const view = scroll.current;
+    if (!startJump || !view) return;
+    view.scrollTop = 0; remember(view); view.focus({ preventScroll: true });
+  }, [startJump]);
   useEffect(() => {
     const view = scroll.current;
     if (!view) return;
@@ -1074,14 +1085,16 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
     observer.observe(view); if (content.current) observer.observe(content.current);
     return () => observer.disconnect();
   }, [session.id]);
-  useEffect(() => { if (follow.current && scroll.current) toBottom(scroll.current); }, [session.messages.length, session.messages.at(-1)?.text, session.id]);
+  useEffect(() => {
+    if (follow.current) { if (scroll.current) toBottom(scroll.current); } else setUnseen(true);
+  }, [session.messages.length, session.messages.at(-1)?.text, session.id]);
   const scrolled = () => {
     const view = scroll.current!;
     // Content can grow between a scroll to the bottom and its scroll event, so only moving up stops following.
     // Shorter content or a resized view also moves the position up, without the reader scrolling.
     const resized = view.clientHeight !== last.current.view || view.scrollHeight < last.current.content;
-    if (view.scrollHeight - view.scrollTop - view.clientHeight < 100) follow.current = true;
-    else if (view.scrollTop < last.current.top && !resized) follow.current = false;
+    if (view.scrollHeight - view.scrollTop - view.clientHeight < 100) setFollow(true);
+    else if (view.scrollTop < last.current.top && !resized) setFollow(false);
     remember(view);
   };
   const entries = activity.activity?.entries ?? [], positions = new Map(activity.activity?.messageOrder.map((entry) => [entry.id, entry.sequence]) ?? []);
@@ -1129,7 +1142,13 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
         {message.attachments?.some((attachment) => attachment.kind !== "image" && attachment.kind !== "html") && <div className="message-documents attachment-list">{message.attachments.filter((attachment) => attachment.kind !== "image" && attachment.kind !== "html").map((attachment) => <AttachmentChip sdk={client} sessionId={session.id} attachment={attachment} key={attachment.id} onOpenChange={modal} />)}</div>}
       </article>}{answers.get(message.id)?.map((entry) => <AnsweredQuestion key={entry.id} entry={entry} />)}</Fragment>;
   };
-  return <><div className="conversation-history"><div ref={scroll} className={`timeline${empty ? " timeline-empty" : ""}`} role="log" aria-label={label} onScroll={scrolled}><div ref={content} className="timeline-content">
+  return <><div className="conversation-history">
+    {(pastStart || start > 0) && navigation.some((entry) => entry.kind === "prompt") && <Tooltip content="Go to first prompt"><button type="button" className="timeline-jump timeline-jump-start"
+      aria-label="Go to first prompt" onClick={() => { setFollow(false); setHistoryStart(0); setStartJump((value) => value + 1); }}><Icon name="ArrowUp" /></button></Tooltip>}
+    {away && <Tooltip content={unseen ? "Go to new messages" : "Go to latest message"}><button type="button" className="timeline-jump timeline-jump-end" data-unseen={unseen || undefined}
+      aria-label={unseen ? "Go to new messages" : "Go to latest message"} onClick={() => { const view = scroll.current; if (!view) return; setFollow(true); toBottom(view); view.focus({ preventScroll: true }); }}>
+      <Icon name="ArrowDown" />{unseen && <span>New messages</span>}</button></Tooltip>}
+    <div ref={scroll} className={`timeline${empty ? " timeline-empty" : ""}`} role="log" aria-label={label} tabIndex={-1} onScroll={scrolled}><div ref={content} className="timeline-content">
     {empty && <div className="session-empty"><img className="welcome-mascot small" src={mascot} alt="Moguri face and bat-wing mascot" /><h2>{session.kind === "metachat" ? "Make Moguri work for you" : askMoguri ? "Ask Moguri anything" : `What are we working on${snapshot.settings.values.user?.name ? `, ${snapshot.settings.values.user.name}` : ""}?`}</h2><p>{session.kind === "metachat" ? "Discuss settings or request a change. You review every exact proposal before it applies." : askMoguri ? "Ask about features, setup or a problem. Moguri answers from its bundled docs and code. Pick a starter to draft a prompt." : session.projectId || session.repositories ? <>Ask a question, explore {session.repositories ? "these repositories" : "this project"}, or make a change.<br />{automaticApprovalsEnabled(session.controls) ? "Tools and commands are approved automatically within hard policy." : "Approve an action once, or remember it for later."}</> : "Ask a question without a workspace. Files, commands and repository memory are unavailable."}</p><div className="empty-contract"><span>{session.kind === "metachat" ? "Reviewed proposals" : askMoguri ? "Moguri docs and code" : session.projectId || session.repositories ? `${envLabel(session.controls.env)} execution` : "No workspace access"}</span>{session.repositories && <span>{session.repositories.length} captured repositories</span>}<span>{session.controls.autonomy === "Manual" ? "Manual approvals" : session.controls.autonomy}</span><span>Durable history</span></div>
       {askMoguri && <AskMoguriStarters choose={(prompt) => { editor.edit(prompt); document.getElementById(`prompt-${session.id}`)?.focus(); }} reviewPrompts={reviewPrompts} />}</div>}
     {start > 0 && (historyStart !== null || !recent.filling) && <button className="load-history" onClick={() => setHistoryStart(Math.max(0, start - HISTORY_PAGE))}>Show earlier messages ({start})</button>}
@@ -1186,7 +1205,7 @@ function Timeline({ session, editor, snapshot, run, client, modal, label = "Sess
   </div>
   </div>{(navigation.length > 0 || rewind) && <ConversationNavigation entries={navigation} viewport={scroll} renderedFrom={start} label={navigationLabel}
     rewind={rewind ? { sdk: client, session, snapshot } : undefined} modal={modal} onNavigate={(entry) => {
-    follow.current = false; setHistoryStart(Math.min(start, entry.messageIndex));
+    setFollow(false); setHistoryStart(Math.min(start, entry.messageIndex));
   }} />}</div></>;
 }
 function ClientDiagnostics({ client }: { client: MoguriClient }) {

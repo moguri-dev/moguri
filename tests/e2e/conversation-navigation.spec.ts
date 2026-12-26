@@ -95,6 +95,45 @@ test("older turn links reveal paged history and new streamed output does not pul
   } finally { await app.close(); await fixture.close(); }
 });
 
+test("jump buttons go to the first prompt and back to the latest message, and say when messages arrived meanwhile", async () => {
+  const fixture = await setupFixture({ responseMode: "text", replyText: "Generated jump reply." });
+  await fixture.configure();
+  const session = fixture.session(), events: EventInput[] = [];
+  for (let index = 0; index < 160; index++) {
+    const turnId = `generated-jump-turn-${index}`;
+    events.push({ event_type: "turn.started", profile_id: "default", project_id: session.projectId, session_id: session.id, turn_id: turnId,
+      payload: { item: { id: `generated-jump-message-${index}`, text: `Generated jump prompt ${index + 1}.`, attachments: [], delivery: "queue" }, controls: session.controls, policyRevision: 0 } },
+    { event_type: "turn.finished", profile_id: "default", project_id: session.projectId, session_id: session.id, turn_id: turnId, payload: { outcome: "completed", diagnostic: null } });
+  }
+  fixture.service.store.commit(events); fixture.service.controller.refreshProfile();
+  const app = await launch(fixture.directory);
+  try {
+    const page = await app.firstWindow(), transcript = page.getByRole("log", { name: "Session transcript", exact: true });
+    const prompt = (text: string) => transcript.getByRole("article", { name: "User prompt", exact: true }).filter({ hasText: text });
+    const toFirst = page.getByRole("button", { name: "Go to first prompt", exact: true }), toLatest = page.getByRole("button", { name: "Go to latest message", exact: true });
+    await expect(prompt("Generated jump prompt 160.")).toBeInViewport();
+    // At the end of the chat there is nothing newer to go to.
+    await expect(toLatest).toHaveCount(0);
+    await expect(prompt("Generated jump prompt 1.")).toHaveCount(0);
+    await toFirst.click();
+    await expect(prompt("Generated jump prompt 1.")).toBeInViewport({ ratio: 1 });
+    await expect(toFirst).toHaveCount(0);
+    await expect(toLatest).toBeVisible();
+    await fixture.send("Generated prompt sent while reading the start."); await fixture.terminal();
+    const toNew = page.getByRole("button", { name: "Go to new messages", exact: true });
+    await expect(toNew).toContainText("New messages");
+    // The button sits inside the transcript, never over the composer below it.
+    const [button, log] = await Promise.all([toNew.boundingBox(), transcript.boundingBox()]);
+    expect(button!.y + button!.height).toBeLessThanOrEqual(log!.y + log!.height);
+    expect(button!.y).toBeGreaterThan(log!.y);
+    await expect(prompt("Generated jump prompt 1.")).toBeInViewport({ ratio: 1 });
+    await toNew.click();
+    await expect(transcript.getByText("Generated jump reply.", { exact: true })).toBeInViewport();
+    await expect(toNew).toHaveCount(0); await expect(toLatest).toHaveCount(0);
+    await expect(toFirst).toBeVisible();
+  } finally { await app.close(); await fixture.close(); }
+});
+
 test("the transcript keeps following content and window size changes before its own scroll event and stops once the reader scrolls up", async () => {
   const fixture = await setupFixture({ responseMode: "text", replyText: "Generated followed transcript output.\n\n".repeat(40) });
   await fixture.configure(); await fixture.send("Generated followed transcript prompt."); await fixture.terminal();
