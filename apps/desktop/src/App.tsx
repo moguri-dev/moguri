@@ -1,4 +1,5 @@
 import { host } from "./host.ts";
+import { setSearchableModels } from "./model-search.ts";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { isAskMoguriSession, moguriReportDraft, activeDecision, automaticApprovalsEnabled, kupoModeLabel, outcomeLabel, sessionStatusLabel, sentPromptText, sessionShortId, activeProjectWork, appearanceColors, continueWorkInput, conversationNavigation, sessionIndicatorColors, sessionPullRequestUrl, themeVariable, shortcutMatches, DraftEditor, isRecord, sessionTitle as title, type ActivityEntry, type ContinueWorkReview, type ConversationNavigationEntry, type PublicMessage, type MoguriSdk, type Command, type Project, type Session, type Snapshot, type StoredEvent, type SessionPanel, type SlashResult, type ArtifactEditorRequest } from "@moguri-dev/sdk";
 import { useMoguri, useSessionActivity } from "@moguri-dev/sdk/react";
@@ -176,6 +177,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const clients = useRef(new Set([initialClient]));
   const { snapshot, status, error: connectionError, events } = useMoguri(client);
   followClock(snapshot);
+  useEffect(() => { setSearchableModels(snapshot ?? null); return () => setSearchableModels(null); }, [snapshot]);
   useAgentSignInRecheck(client);
   const restoredSession = startupView && startupView.storeId === initialClient.connection.storeId && startupView.profileId === initialClient.profileId ?
     initialClient.getState().snapshot?.sessions.find((session) => session.id === startupView.session?.id) : undefined;

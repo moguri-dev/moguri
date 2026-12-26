@@ -1,4 +1,5 @@
 import { SettingsHelp, SettingsInput, SettingsTextarea } from "./SettingsFields.tsx";
+import { ModelOption } from "./SelectSearch.tsx";
 import { useEffect, useState } from "react";
 import { type CompoundLineageInput, type CompoundLineageReview, type ModelInfo, type MoguriSdk } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
@@ -27,9 +28,9 @@ export function CompoundLineageReview({ sdk, models, disabled, onPrepared, onDir
 
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}{notice && <Alert as="p" className="fine-print" role="status">{notice}</Alert>}
     <label className="setting-field">Draft model<select aria-label="Lineage draft model" value={draftModelId} disabled={disabled || busy} onChange={(event) => setDraftModel(event.target.value)}>
-      <option value="">Choose a model</option>{models.map((model) => <option key={model.id} value={model.id}>{model.name} / {model.id}</option>)}</select></label>
+      <option value="">Choose a model</option>{models.map((model) => <ModelOption key={model.id} model={model}>{model.name} / {model.id}</ModelOption>)}</select></label>
     <label className="setting-field">Critic model<select aria-label="Lineage critic model" value={criticModelId} disabled={disabled || busy} onChange={(event) => setCriticModel(event.target.value)}>
-      <option value="">Choose a model</option>{models.map((model) => <option key={model.id} value={model.id} disabled={model.id === draftModelId}>{model.name} / {model.id}</option>)}</select></label>
+      <option value="">Choose a model</option>{models.map((model) => <ModelOption key={model.id} model={model} disabled={model.id === draftModelId}>{model.name} / {model.id}</ModelOption>)}</select></label>
     <label className="setting-field">Draft model lineage, from the source<SettingsInput aria-label="Reviewed draft lineage" value={draftLineage} maxLength={256} disabled={disabled || busy} onChange={(event) => setDraftLineage(event.target.value)} /></label>
     <label className="setting-field">Critic model lineage, from the source<SettingsInput aria-label="Reviewed critic lineage" value={criticLineage} maxLength={256} disabled={disabled || busy} onChange={(event) => setCriticLineage(event.target.value)} /></label>
     <label className="setting-field">Source type<select aria-label="Lineage source kind" value={sourceKind} disabled={disabled || busy} onChange={(event) => {

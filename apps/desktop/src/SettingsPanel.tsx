@@ -1,4 +1,5 @@
 import { host, hostIs, shortcutText } from "./host.ts";
+import { ModelOption } from "./SelectSearch.tsx";
 import { SettingsAction, SettingsCommitInput, SettingsInput, SettingsTextarea } from "./SettingsFields.tsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { autonomyLabel, autonomyValues, envLabel, automaticCompactionPolicy, defaultSettings, defaultCompactionSettings, CLAUDE_AGENT_PROVIDER_ID, CODEX_AGENT_PROVIDER_ID, RETENTION_DAY_CHOICES, BRANCH_PREFIX_PATTERN, DEFAULT_SESSION_LIFECYCLE, DEFAULT_PR_AUTOMATION, DEFAULT_PR_TOUR_PROMPT, defaultClaudeAgentSettings, defaultCodexAgentSettings, defaultAcpAgentSettings, isAgentHarnessModel, parse, appearanceColors, themePalettes, voiceShortcutMode, GUIDANCE_GROUPS, readinessGuidance, routingModelReady, routingWorkingWindow, VerbositySchema, KupoModeSchema, kupoModes, SettingsSchema, AutomaticKupoSettingsSchema, CompoundSettingsSchema, defaultKupoSettings, defaultKupoCompaction, DEFAULT_ROUTER_PROMPT, SYSTEM_PROMPT_WARNING, effectiveToolPreferences, toolMethods, type ArtifactEditorRequest, type ControlDefaults, type Guidance, type ThemeMode, type ThemeColor, type MoguriSdk, type Project, type Session, type SettingsSection, type Snapshot, type UserSettings, type VoiceStatus, type VoiceModelInspection, type VoiceModelDiscovery, type McpToolInfo, type RemoteReadiness, type ProfileCatalog, type ModelInfo } from "@moguri-dev/sdk";
@@ -614,7 +615,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
             <option value="">Automatic (chat's Env)</option>
             {draft.chatTitles?.modelId && !snapshot.provider.models.some((model) => model.id === draft.chatTitles!.modelId) &&
               <option value={draft.chatTitles.modelId} disabled>Configured naming model unavailable</option>}
-            {snapshot.provider.models.filter((model) => !model.synthetic && !isAgentHarnessModel(model)).map((model) => <option key={model.id} value={model.id}>{model.name} / {model.environments?.join(", ")}</option>)}
+            {snapshot.provider.models.filter((model) => !model.synthetic && !isAgentHarnessModel(model)).map((model) => <ModelOption key={model.id} model={model}>{model.name} / {model.environments?.join(", ")}</ModelOption>)}
           </select></label>
           <label className="check-setting"><SettingsInput type="checkbox" role="switch" checked={draft.chatTitles?.enabled !== false && draft.chatTitles?.refresh !== false}
             disabled={saving || draft.chatTitles?.enabled === false} onChange={(event) =>
@@ -786,7 +787,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
           </> : <><SettingsHelp label="More about this setting" target={<label className="check-setting"><SettingsInput type="checkbox" aria-label="Enable kupo Single" checked={draft.kupo.enabled} disabled={saving} onChange={(event) => automatic("kupo", { enabled: event.target.checked })} />Enable kupo Single for this profile</label>} descriptionFirst>A classifier model picks one of your approved solvers for each task. Both calls are billed and use your normal permissions and Env.</SettingsHelp>
           <label className="setting-field">Classifier<select aria-label="kupo classifier" value={draft.kupo.classifierModelId ?? ""} disabled={saving} onChange={(event) => automatic("kupo", { classifierModelId: event.target.value || null })}><option value="">Choose a configured classifier</option>
             {draft.kupo.classifierModelId && !routingModels.some((model) => model.id === draft.kupo.classifierModelId) && <option value={draft.kupo.classifierModelId} disabled>Saved unavailable model: {draft.kupo.classifierModelId}</option>}
-            {routingModels.map((model) => <option key={model.id} value={model.id} disabled={!routingReady(model)}>{model.name} / {modelBoundary(model)} / {model.environments?.join(", ") ?? "Local"}{!routingReady(model) ? " / unavailable for Kupo" : ""}</option>)}</select></label>
+            {routingModels.map((model) => <ModelOption key={model.id} model={model} disabled={!routingReady(model)}>{model.name} / {modelBoundary(model)} / {model.environments?.join(", ") ?? "Local"}{!routingReady(model) ? " / unavailable for Kupo" : ""}</ModelOption>)}</select></label>
           <SettingsHelp label="More about this setting" target={<h3>Approved solvers</h3>}>Approve up to eight models. Each is rechecked for availability, Env, context and output limits before every call.</SettingsHelp>
           {routingModels.length === 0 && <p>No configured models. Connect a provider or add a local model first.</p>}
           <GroupedModelList label="Approved solvers by provider" items={modelListItems(snapshot, routingModels)} row={({ model }) => {
@@ -867,7 +868,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
           }}>
             <option value="last-used">Last selected model and thinking effort</option><option value="none">No selected model</option>
             {draft.startup.global.modelId && !globalDefaultModel && <option value={draft.startup.global.modelId}>Saved unavailable model: {draft.startup.global.modelId}</option>}
-            {snapshot.provider.models.map((model) => <option value={model.id} key={model.id}>{model.name}</option>)}
+            {snapshot.provider.models.map((model) => <ModelOption key={model.id} model={model} />)}
           </select></label>
           {globalDefaultModel?.synthetic ? <label className="setting-field">Global default Kupo mode<select aria-label="Global default Kupo mode" disabled={saving}
             value={draft.startup.global.kupoMode ?? "legacy"} onChange={(event) => automaticDefaults({ kupoMode: parse(KupoModeSchema, event.target.value) }, ["modelOptions"], "global")}>
@@ -895,7 +896,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
             ...(event.target.value === "kupo" ? { kupoMode: draft.startup.profile.kupoMode ?? draft.startup.global.kupoMode ?? "balanced", modelOptions: {} } : {}) })}>
             <option value="inherit">Use shared global / last selected model</option><option value="none">No selected model</option>
             {defaultModelId && !defaultModel && <option value={defaultModelId}>Saved unavailable model: {defaultModelId}</option>}
-            {snapshot.provider.models.map((model) => <option value={model.id} key={model.id}>{model.name}</option>)}
+            {snapshot.provider.models.map((model) => <ModelOption key={model.id} model={model} />)}
           </select></label>
           {defaultModel?.synthetic ? <label className="setting-field">Default Kupo mode<select aria-label="Default Kupo mode" disabled={saving} value={draft.startup.profile.kupoMode ?? "inherit"}
             onChange={(event) => event.target.value === "inherit" ? automaticDefaults({}, ["kupoMode"]) : automaticDefaults({ kupoMode: parse(KupoModeSchema, event.target.value) }, ["modelOptions"])}>

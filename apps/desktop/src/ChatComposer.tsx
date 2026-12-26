@@ -1,4 +1,5 @@
 import { host, hostIs, shortcutText } from "./host.ts";
+import { ModelOption } from "./SelectSearch.tsx";
 import { Fragment, lazy, Suspense, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { useVirtualDisk } from "./VirtualDiskSettings.tsx";
 import { agentHarnessOf, agentHarnessProduct, autonomyLabel, autonomyValues, envLabel, hostedProvider, configuredReadinessModels, continueWorkInput, parseShellCommand, resolveSessionReference, sessionReferences, DraftEditor, isRecord, KUPO_MODEL_ID, kupoModes, RECOVERY_DELAYS_MS, retryFailure, modelContextWindows, supportsModelContextWindow, pasteLineCount, sentPromptHistory, sessionTitle, slashCommands, isSharedSlash, parseSlash, attachmentTriggers, parseAttachmentTrigger, voiceShortcutMode, type DraftDictation, type Controls, type ModelInfo, type ModelOptions, type MoguriSdk, type Project, type Session, type Snapshot, type SlashSuggestion, type GatewaySkill, type ThinkingEffort, type Persona, type KupoMode, type KupoModeAvailability, type KupoOptionsReport, type QueueableControlCommand } from "@moguri-dev/sdk";
@@ -733,8 +734,8 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
     finally { setSaving(false); onSaving(false); }
   };
   const locked = saving || pending;
-  const listed = snapshot.provider.models.filter((model) => (model.synthetic || !model.environments || model.environments.includes(session.controls.env)) && model.name.toLowerCase().includes(search.toLowerCase()));
-  const menuGroups = modelMenuGroups(snapshot, listed);
+  const listed = snapshot.provider.models.filter((model) => model.synthetic || !model.environments || model.environments.includes(session.controls.env));
+  const menuGroups = modelMenuGroups(snapshot, listed, search);
   const toggleProvider = (id: string) => setCollapsed((current) => {
     const next = current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id];
     saveCollapsedProviders(globalThis.localStorage, sdk.profileId, next);
@@ -767,7 +768,7 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
     </details>}
     <ModelSubmenu label="Choose model" text="Model" value={current?.name ?? "Select model"} open={submenu === "models"} disabled={locked}
       toggle={() => setSubmenu(submenu === "models" ? null : "models")} close={() => setSubmenu(null)}>
-      <input className="composer-model-search" aria-label="Search models" placeholder="Search models" value={search} onChange={(event) => setSearch(event.target.value)} />
+      <input className="composer-model-search" aria-label="Search models" placeholder="Name, ID or provider" value={search} onChange={(event) => setSearch(event.target.value)} />
       <div className="composer-model-list">{menuGroups.pinned.map(modelRow)}
         {menuGroups.groups.map((group) => {
           const expanded = Boolean(search.trim()) || !collapsed.includes(group.id);
@@ -782,7 +783,7 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
             {expanded && group.models.map(modelRow)}
           </div>;
         })}
-        {!menuGroups.pinned.length && !menuGroups.groups.length && <p className="fine-print">{search.trim() ? "No models match this search." : "No models yet. Sign in or configure a provider."}</p>}
+        {!menuGroups.pinned.length && !menuGroups.groups.length && <p className="fine-print" role={search.trim() ? "status" : undefined}>{search.trim() ? "No models match this search." : "No models yet. Sign in or configure a provider."}</p>}
       </div>
     </ModelSubmenu>
     {current?.synthetic ? <ModelSubmenu label="Kupo routing preference" text="Routing" value={snapshot.settings.values.kupo.workflow !== "auto" ? "Retained explicit policy" : session.controls.kupoMode ? kupoModes.find((mode) => mode.id === session.controls.kupoMode)!.name : "Legacy / choose a preference"}
@@ -841,7 +842,7 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
         <label htmlFor={inspectionControlId}>Inspect configured model without selecting it</label>
         <select id={inspectionControlId} value={inspectedId} onChange={(event) => setInspectionId(event.target.value)}>
           <option value="">Choose an exact configured model for inspection</option>
-          {readinessModels.map((model) => <option key={model.id} value={model.id}>{model.name} / {model.providerId}</option>)}
+          {readinessModels.map((model) => <ModelOption key={model.id} model={model}>{model.name} / {model.providerId}</ModelOption>)}
         </select>
       </div>}
       {detailsOpen && inspectedModel && <Suspense fallback={<p role="status">Loading runtime-readiness controls...</p>}>

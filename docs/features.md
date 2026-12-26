@@ -766,6 +766,8 @@ with the same name, and Moguri asks you to rename such skills.
 
 [**Kupo**](architecture/automatic-kupo.md) is always in the model picker,
 pinned above the other models, which are grouped under collapsible provider headers.
+Search in the picker, and in every other model dropdown, finds a model by name, ID, provider or AI lab with the words in any
+order ([model search](architecture/model-controls.md)).
 Its automatic policy uses configured models: none blocks inference, one runs
 directly in Single, and multiple models support task-based Single, gated
 Cascade, read-only Critique by a model from a different AI lab, or a Council of
