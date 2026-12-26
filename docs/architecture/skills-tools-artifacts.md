@@ -168,13 +168,19 @@ Tools; reading or deleting it changes nothing else.
 
 - **Output folders:** `dist`, `out`, `build`, `release(s)`, `artifacts`,
   `output(s)`, `target`, `publish`, `bin` and `exports` at a root or up to two
-  levels below it, in the project checkout (no linked session) and in every
-  ready managed worktree (linked to the session that owns it). Walks skip hidden
+  levels below it. Since SDK 0.36.11 every listed file belongs to a session: a
+  file in the project checkout is listed only when a Local session that works
+  in the checkout existed while it was written (its modification time lies
+  between that session's creation and last update), and a managed worktree is
+  scanned only while a session still uses it. A deleted session's outputs are
+  no longer listed; the files stay on disk. Walks skip hidden
   entries, symlinks, protected paths and dependency/cache folders, list
   `.app` bundles as one installer without descending, and stop at 6 levels,
   20,000 entries or 600 files (`truncated: true`).
 - **Agent-written files:** `path` arguments of `write_file`, `write_document`
-  and `edit_document` in Local single-project or project-free sessions,
+  and `edit_document`, and `file_path` / `notebook_path` of an agent harness's
+  `Write`, `Edit`, `MultiEdit` and `NotebookEdit`, in Local single-project or
+  project-free sessions,
   resolved inside that session's actual root and listed only if the file still
   exists. They keep the writing session.
 - Only installers, archives, images, documents and media are listed; source
@@ -182,7 +188,18 @@ Tools; reading or deleting it changes nothing else.
 
 The desktop combines the library with chat images (message attachments), links
 in user and assistant messages (`messageLinks`) and active retained documents,
-then filters by type and search. Every item links to its chat when known.
+then filters by type and search. Every file links to its chat; a file whose
+session is no longer in the snapshot is not shown, and the scan is read again
+when a chat is created or deleted. A saved note keeps its own life in the SDK:
+it is still returned after its chat is deleted and is then labelled **Chat
+removed** (**Saved without a chat** when it never had one). The desktop keeps no
+list of its own, so whatever the service stops returning disappears.
+**Missing files and folders.** A scanned folder that no longer exists, and a
+file found gone when it is revealed or moved to the Trash, each get their own
+row with the path and one sentence saying it was moved or deleted outside
+Moguri. The rest of the page keeps working. Bridge and scan failures show their
+own sentence without Electron's `Error invoking remote method` wrapper, and the
+underlying error goes to the log.
 **Scope.** The Project picker offers **All projects**, each project and
 **Chats without a project**. It opens on the current chat's or project's scope,
 or on All projects when neither is open. All projects is a desktop view over the
@@ -193,8 +210,8 @@ by project while still showing the rest. Every item keeps its own owner, so
 Finder reveal and Trash re-verify it against that owner's library, never a
 combined list.
 **Show in Finder** goes through `moguri:reveal-artifact`, which re-queries the
-library, requires the exact listed path, rejects symlinks and changed real
-paths, and only reveals the file; nothing is opened or executed. Links open
+library, requires the exact listed path, treats symlinks and changed real
+paths as missing, and only reveals the file; nothing is opened or executed. Links open
 through the existing external-link bridge. Retained documents are edited in
 Settings / Artifacts.
 
@@ -206,7 +223,9 @@ are removed; chats and other copies stay). Files go to the system Trash through
 paths that are no longer listed, symlinks and changed real paths, and calls
 Electron `shell.trashItem`; nothing is permanently deleted, opened or run. Files
 in a workspace folder project's own checkout are never offered or moved, because
-those projects are read-only sources; their worktree outputs can be. Each file
+those projects are read-only sources; their chats work in worktrees, so the
+checkout's outputs are not listed at all and their worktree outputs can be
+deleted. Each file
 reports its own result, so a partial failure is shown rather than hidden. Chat
 images and links are conversation history and can't be deleted here. Hidden
 test windows move files into `MOGURI_TEST_TRASH_DIR` instead of the real Trash.

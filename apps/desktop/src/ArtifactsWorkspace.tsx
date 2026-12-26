@@ -6,6 +6,7 @@ import { Alert } from "./Alert.tsx";
 import { AttachmentPreview, ContextImage } from "./ContextAttachments.tsx";
 import type { SettingsTab } from "./SettingsPanel.tsx";
 import { dayTime } from "./times.tsx";
+import { bridgeMessage, missingFile, missingFolders, missingMessage, sessionFiles, type MissingArtifact } from "./artifact-problems.ts";
 
 const filters = [
   { id: "all", label: "All" }, { id: "builds", label: "Builds and installers" }, { id: "documents", label: "Documents" },
@@ -42,6 +43,11 @@ export function ArtifactsWorkspace({ sdk, snapshot, initialProjectId, openSessio
   const [filter, setFilter] = useState<Filter>("all"), [query, setQuery] = useState(""), [limit, setLimit] = useState(PAGE), [revision, setRevision] = useState(0);
   const [preview, setPreview] = useState<string | null>(null), [opened, setOpened] = useState<string | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set()), [confirming, setConfirming] = useState<Item[] | null>(null), [deleting, setDeleting] = useState(false);
+  /** Files found gone when the user acted on them; kept as rows until the next Refresh or scope change. */
+  const [gone, setGone] = useState<readonly MissingArtifact[]>([]);
+  const lost = (found: MissingArtifact[]) => { if (found.length) setGone((current) => [...current.filter((value) => !found.some((entry) => entry.key === value.key)), ...found]); };
+  /** A scan lists files by session, so it is read again when a chat is created or deleted. */
+  const sessionsKey = snapshot.sessions.map((session) => session.id).sort().join(" ");
   const projectOf = (id: string | null) => id === null ? undefined : snapshot.projects.find((value) => value.id === id);
   /** Saved notes and files outside a workspace folder's own read-only checkout can be deleted; chat images and links are conversation history. */
   const deletable = (item: Item) => {
@@ -59,7 +65,7 @@ export function ArtifactsWorkspace({ sdk, snapshot, initialProjectId, openSessio
         const index = next++, id = ids[index]!;
         try { values[index] = await sdk.artifacts.library(id); }
         catch (failure) {
-          const reason = failure instanceof Error ? failure.message : "Output files couldn't be listed.";
+          const reason = bridgeMessage(failure, "Output files couldn't be listed.");
           console.error("Moguri artifact library:", id ?? "project-free", reason);
           failures[index] = ids.length > 1 ? `${ownerLabel(snapshot, id)}: ${reason}` : reason;
         }
@@ -72,13 +78,14 @@ export function ArtifactsWorkspace({ sdk, snapshot, initialProjectId, openSessio
       if (failed.length) setError(`${failed.join(" ")} Other artifacts are still shown.`);
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [sdk, ownersKey, revision]);
+  }, [sdk, ownersKey, revision, sessionsKey]);
   useEffect(() => { setLimit(PAGE); setPreview(null); setNotice(""); setSelected(new Set()); setConfirming(null); }, [scope, filter, query]);
+  useEffect(() => { setGone([]); }, [scope]);
   const items = useMemo(() => {
     const inScope = (id: string | null) => all || id === projectId;
     const sessions = snapshot.sessions.filter((session) => inScope(session.projectId) && session.kind !== "subagent");
-    const result: Item[] = [], links = new Map<string, Item>(), paths = new Set<string>();
-    for (const value of library?.key === ownersKey ? library.values : []) for (const file of value.files) {
+    const result: Item[] = [], links = new Map<string, Item>(), paths = new Set<string>(), live = new Set(snapshot.sessions.map((session) => session.id));
+    for (const value of library?.key === ownersKey ? library.values : []) for (const file of sessionFiles(value, live)) {
       // A file reachable from two projects (nested checkouts) is listed once, under the first project that found it.
       if (paths.has(file.path)) continue;
       paths.add(file.path);
@@ -105,7 +112,7 @@ export function ArtifactsWorkspace({ sdk, snapshot, initialProjectId, openSessio
     return result.sort((a, b) => b.when.localeCompare(a.when) || a.key.localeCompare(b.key));
   }, [library, ownersKey, all, projectId, snapshot.sessions, snapshot.artifacts]);
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const visible = items.filter((item) => (filter === "all" || item.filter === filter) && terms.every((term) => {
+  const visible = items.filter((item) => !(item.type === "file" && gone.some((value) => value.path === item.file.path)) && (filter === "all" || item.filter === filter) && terms.every((term) => {
     const session = snapshot.sessions.find((value) => value.id === item.sessionId);
     return `${item.name} ${item.detail} ${session ? sessionTitle(session) : ""} ${all ? ownerLabel(snapshot, item.projectId) : ""}`.toLowerCase().includes(term);
   }));
@@ -114,7 +121,7 @@ export function ArtifactsWorkspace({ sdk, snapshot, initialProjectId, openSessio
   const toggle = (key: string, on: boolean) => setSelected((current) => { const next = new Set(current); if (on) next.add(key); else next.delete(key); return next; });
   const remove = async (targets: Item[]) => {
     setDeleting(true); setError(""); setNotice("");
-    const failures: string[] = [];
+    const failures: string[] = [], missing: MissingArtifact[] = [];
     let trashed = 0, deleted = 0;
     try {
       // The Trash bridge re-checks each path against one owner's library, at most 100 paths per call.
@@ -128,20 +135,23 @@ export function ArtifactsWorkspace({ sdk, snapshot, initialProjectId, openSessio
       for (const [owner, groups] of batches) for (const group of groups) {
         try {
           for (const result of await window.moguri.trashArtifacts(sdk.profileId, owner, group.map((item) => item.file.path))) {
+            const item = group.find((value) => value.file.path === result.path);
             if (result.trashed) trashed++;
+            else if (result.missing && item) missing.push(missingFile(item.file, item.projectId));
             else failures.push(`${group.find((item) => item.file.path === result.path)?.name ?? result.path}: ${result.error ?? "not moved"}`);
           }
-        } catch (failure) { failures.push(`${group.length} ${group.length === 1 ? "file" : "files"} from ${ownerLabel(snapshot, owner)}: ${failure instanceof Error ? failure.message : "not moved"}`); }
+        } catch (failure) { failures.push(`${group.length} ${group.length === 1 ? "file" : "files"} from ${ownerLabel(snapshot, owner)}: ${bridgeMessage(failure, "not moved")}`); }
       }
       for (const item of targets) if (item.type === "note") {
         try { await sdk.artifacts.delete(item.artifact.id, item.artifact.revision, true); deleted++; }
-        catch (failure) { failures.push(`${item.name}: ${failure instanceof Error ? failure.message : "not deleted"}`); }
+        catch (failure) { failures.push(`${item.name}: ${bridgeMessage(failure, "not deleted")}`); }
       }
-    } catch (failure) { failures.push(failure instanceof Error ? failure.message : "The delete couldn't finish."); }
+    } catch (failure) { failures.push(bridgeMessage(failure, "The delete couldn't finish.")); }
     finally {
       setDeleting(false); setConfirming(null); setSelected(new Set()); setRevision((value) => value + 1);
       const done = [trashed ? `Moved ${trashed} ${trashed === 1 ? "file" : "files"} to the ${host.trash}.` : "", deleted ? `Deleted ${deleted} saved ${deleted === 1 ? "note" : "notes"}.` : ""].filter(Boolean).join(" ");
       if (done) setNotice(done);
+      lost(missing);
       if (failures.length) setError(`${trashed + deleted === 0 ? "Nothing was deleted." : "Some artifacts weren't deleted."} ${failures.join(" ")}`);
     }
   };
@@ -150,25 +160,33 @@ export function ArtifactsWorkspace({ sdk, snapshot, initialProjectId, openSessio
     setError(""); setNotice("");
     try {
       const result = await window.moguri.revealArtifact(sdk.profileId, item.projectId, item.file.path);
-      if (!result.revealed) setNotice(`Located ${result.path}.`);
-    } catch (failure) { setError(failure instanceof Error ? failure.message : `The file couldn't be shown in ${host.fileManager}.`); }
+      if (result.missing) lost([missingFile(item.file, item.projectId)]);
+      else if (!result.revealed) setNotice(`Located ${result.path}.`);
+    } catch (failure) {
+      console.error("Moguri artifact reveal:", item.file.path, failure);
+      setError(bridgeMessage(failure, `The file couldn't be shown in ${host.fileManager}.`));
+    }
   };
   const libraries = library?.key === ownersKey ? library.values : [];
+  const missing = [...missingFolders(libraries), ...gone];
+  const chat = (sessionId: string | null) => {
+    const session = snapshot.sessions.find((value) => value.id === sessionId);
+    return session && <button type="button" className="quiet" onClick={() => void openSession(session.id)}>{sessionTitle(session)}</button>;
+  };
   return <section className="artifacts-workspace" aria-label="Artifacts library" data-scope={all ? "all" : projectId ?? "project-free"}>
     <header className="artifacts-toolbar">
       <label className="setting-field">Project<select aria-label="Artifacts project" value={scope} onChange={(event) => setScope(event.target.value)}>
         <option value={ALL}>All projects</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}<option value={PROJECT_FREE}>Chats without a project</option>
       </select></label>
       <label className="setting-field">Search<input type="search" aria-label="Search artifacts" maxLength={200} value={query} placeholder={all ? "Name, path, chat or project" : "Name, path or chat"} onChange={(event) => setQuery(event.target.value)} /></label>
-      <button type="button" className="icon-button" aria-label="Refresh artifacts" title="Refresh" disabled={loading} onClick={() => setRevision((value) => value + 1)}><Icon name="Refresh" /></button>
+      <button type="button" className="icon-button" aria-label="Refresh artifacts" title="Refresh" disabled={loading} onClick={() => { setGone([]); setRevision((value) => value + 1); }}><Icon name="Refresh" /></button>
     </header>
     <div className="artifact-filters" role="group" aria-label="Artifact types">{filters.map(({ id, label }) => <button key={id} type="button" aria-pressed={filter === id}
       onClick={() => setFilter(id)}>{label}<span aria-hidden="true">{counts[id]}</span><span className="sr-only">, {counts[id]} items</span></button>)}</div>
-    <p className="fine-print">Build outputs come from dist, out, build, release and similar folders in {all ? "each project" : "the project"} and its sessions' worktrees. Moguri reads only file names, sizes and dates; revealing a file in {host.fileManager} never opens or runs it.</p>
+    <p className="fine-print">Build outputs come from dist, out, build, release and similar folders in {all ? "each project" : "the project"} and its chats' worktrees, and are listed only with the chat that made them. Deleting a chat takes its files off this list without touching them on disk. Moguri reads only file names, sizes and dates; revealing a file in {host.fileManager} never opens or runs it.</p>
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}{notice && <p className="fine-print" role="status">{notice}</p>}
     {loading && <p className="fine-print" role="status">Looking for output files...</p>}
     {libraries.some((value) => value.truncated) && <p className="fine-print">Some folders were too large to list completely. The newest files found are shown.</p>}
-    {libraries.flatMap((value) => value.roots.filter((root) => root.status === "missing")).map((root) => <p className="fine-print" key={root.path}>{root.path}: {root.diagnostic}</p>)}
     {removable.length > 0 && <div className="artifact-selection" role="group" aria-label="Selected artifacts">
       <button type="button" disabled={deleting} onClick={() => setSelected(chosen.length === removable.length ? new Set() : new Set(removable.map((item) => item.key)))}>
         {chosen.length === removable.length ? "Clear selection" : "Select all shown"}</button>
@@ -182,21 +200,27 @@ export function ArtifactsWorkspace({ sdk, snapshot, initialProjectId, openSessio
         <button type="button" disabled={deleting} onClick={() => setConfirming(null)}>Cancel</button></div>
     </section>}
     {!loading && !visible.length && <p className="artifacts-empty">{items.length ? "No artifacts match these filters." : `No artifacts yet. Builds, files the agent writes, images, links and saved notes from ${all ? "every project's chats and chats without a project" : scope === PROJECT_FREE ? "chats without a project" : "this project's chats"} appear here.`}</p>}
-    <ul className="artifact-list">{shown.map((item) => {
+    {missing.length > 0 && <ul className="artifact-list" aria-label="Missing files and folders">{missing.map((value) => <li className="artifact-item" key={value.key} data-artifact-type="missing">
+      <span className="artifact-select-placeholder" aria-hidden="true" /><Icon name="Attention" />
+      <div className="artifact-item-body"><strong title={value.path}>{value.name}</strong><small className="path">{value.path}</small>
+        <small role="status">{missingMessage(value.kind)}</small>
+        <small>{all && `${ownerLabel(snapshot, value.projectId)}`}{all && chat(value.sessionId) && " / "}{chat(value.sessionId)}</small></div>
+    </li>)}</ul>}
+    <ul className="artifact-list" aria-label="Artifacts">{shown.map((item) => {
       const session = snapshot.sessions.find((value) => value.id === item.sessionId);
       return <li className="artifact-item" key={item.key} data-artifact-type={item.type}>
         {deletable(item) ? <input type="checkbox" aria-label={`Select ${item.name}`} checked={selected.has(item.key)} disabled={deleting} onChange={(event) => toggle(item.key, event.target.checked)} /> :
           <span className="artifact-select-placeholder" aria-hidden="true" />}<Icon name={item.icon} />
         <div className="artifact-item-body"><strong title={item.name}>{item.name}</strong><small className="path">{item.detail}</small>
           <small>{all && `${ownerLabel(snapshot, item.projectId)} / `}{session ? <button type="button" className="quiet" onClick={() => void openSession(session.id)}>{sessionTitle(session)}</button> :
-            <span>{item.sessionId ? "Chat removed" : "No linked chat"}</span>} / <time dateTime={item.when}>{dayTime(item.when)}</time></small>
+            <span>{item.sessionId ? "Chat removed" : "Saved without a chat"}</span>} / <time dateTime={item.when}>{dayTime(item.when)}</time></small>
           {item.type === "image" && preview === item.key && item.sessionId && <div className="artifact-preview">
             <button type="button" className="inline-media-open" aria-label={`Open image ${item.name}`} onClick={() => setOpened(item.key)}><ContextImage sdk={sdk} sessionId={item.sessionId} attachment={item.attachment} /></button>
             {opened === item.key && <AttachmentPreview sdk={sdk} sessionId={item.sessionId} attachment={item.attachment} close={() => setOpened(null)} />}</div>}</div>
         <div className="artifact-item-actions">
           {item.type === "file" && <button type="button" onClick={() => void reveal(item)}>{host.showInFileManager}</button>}
           {item.type === "image" && <button type="button" aria-expanded={preview === item.key} onClick={() => setPreview((value) => value === item.key ? null : item.key)}>{preview === item.key ? "Hide" : "Preview"}</button>}
-          {item.type === "link" && <button type="button" onClick={() => void window.moguri.openExternal(item.url).catch((failure: unknown) => setError(failure instanceof Error ? failure.message : "The link couldn't be opened."))}>Open link</button>}
+          {item.type === "link" && <button type="button" onClick={() => void window.moguri.openExternal(item.url).catch((failure: unknown) => setError(bridgeMessage(failure, "The link couldn't be opened.")))}>Open link</button>}
           {item.type === "note" && <button type="button" onClick={() => openSettings("artifacts")}>Open in Settings</button>}
           {deletable(item) && <button type="button" className="danger" aria-label={item.type === "file" ? `Move ${item.name} to the ${host.trash}` : `Delete ${item.name}`}
             disabled={deleting || Boolean(confirming)} onClick={() => setConfirming([item])}>{item.type === "file" ? `Move to ${host.trash}` : "Delete"}</button>}
