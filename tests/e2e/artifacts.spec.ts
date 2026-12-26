@@ -52,6 +52,7 @@ test("desktop retains real model provenance, persists exports and keeps artifact
     await panel.getByRole("button", { name: "Save artifact", exact: true }).click();
     await expect.poll(() => sdk.getState().snapshot!.artifacts.length).toBe(3);
     expect(sdk.getState().snapshot!.sessions.length).toBe(0);
+    await expect(panel.getByRole("button", { name: "New artifact", exact: true })).toBeEnabled();
     await openProjectMenu(page, "project");
     await page.getByRole("menu", { name: "Project actions for project", exact: true }).getByRole("menuitem", { name: "Remove", exact: true }).click();
     const removal = page.getByRole("dialog", { name: "Remove project", exact: true });
