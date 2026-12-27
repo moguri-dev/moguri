@@ -3014,6 +3014,19 @@ release watcher as the default.
   proving by SHA-256 that the draft holds the files the package job verified
   on a Mac. This replaces the two shards above. `release.yml`, for a release
   built locally with `scripts/release.sh`, still verifies on a Mac.
+- **Tests reused from CI, 2026-12-27.** Owner request: a release skips `npm test`
+  and `test:e2e` (about 50 minutes on a scarce macOS runner) when a `ci.yml` run
+  on a branch passed in the last 24 hours on the exact Git tree of the release
+  commit, or of its parent when the commit changes only the version fields of
+  `package.json` and `package-lock.json`. Runs on `main` never count, because
+  they may have skipped the suites themselves. A bump that pins a newer TUI, a
+  merge that was not up to date, an older run or a failed lookup runs both
+  suites in full. Audit, typecheck, build, packaging, the DMG and updater checks
+  and the attestation always run on the release commit. Trade-off: the macOS
+  suites no longer run with the bumped version number itself.
+  `linux.yml` and `windows.yml` skip `main` commits by the same rule for exact
+  trees; release packages are still built, installed and started. Tests:
+  `tests/passed-run.test.ts`.
 
 ## D92. Group chats across repositories
 

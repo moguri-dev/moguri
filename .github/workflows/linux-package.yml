@@ -39,13 +39,7 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version-file: .node-version
-          cache: npm
-          # @moguri-dev/sdk is public on GitHub Packages, which still needs a token; the workflow token can read public packages.
-          registry-url: https://npm.pkg.github.com
-          scope: "@moguri-dev"
+      - uses: ./.github/actions/setup-node
       - run: npm ci --no-fund --no-progress
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

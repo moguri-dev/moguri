@@ -28,7 +28,10 @@ next release. The workflow uses only the workflow token with per-job permissions
    `release: X.Y.Z` patch bump PR (with the newest stable `@moguri-dev/tui`
    pinned, as `release.sh` does), which the workflow opens and squash-merges. A
    version whose tag exists but whose release is still a draft is resumed from
-   its tag, so a rerun never bumps, tags or drafts twice.
+   its tag, so a rerun never bumps, tags or drafts twice. It also looks for the
+   branch CI run of the last day that passed on the release commit's files, or
+   on its parent's when the bump changed nothing but the app's own version
+   ([D91](architecture/decisions.md#d91-releases-build-on-github-hosted-runners)).
 2. **Worker image** (`ubuntu-24.04-arm`). The pinned SDK's
    `prepare-worker-image.mjs --build --builder docker` builds the Sandbox worker
    image with docker buildx and exports `worker.oci.tar` and `image.json`
@@ -37,8 +40,10 @@ next release. The workflow uses only the workflow token with per-job permissions
 3. **Validate, package and attest** (`macos-15`, the release's only macOS
    job, because hosted macOS arm64 runners are scarce). `npm ci`, audit,
    typecheck, build, `npm test` and the whole hidden `npm run test:e2e` suite
-   with two workers, on the release commit. Nothing is packaged, drafted,
-   tagged or published unless all of it passes. Then
+   with two workers, on the release commit. Both suites are skipped when the
+   plan found a CI run that covers the commit; the job links it. A bump that
+   also pins a newer TUI changes a dependency, so it runs them. Nothing is
+   packaged, drafted, tagged or published unless all of it passed. Then
    `node scripts/package.mjs --worker-archive ... --worker-receipt ... --worker-digest "$DIGEST"`,
    which assembles the bundled Sandbox distribution without Apple `container`,
    then `npm run verify:update`. The image is downloaded outside the checkout,

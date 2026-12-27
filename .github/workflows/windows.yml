@@ -12,6 +12,18 @@ concurrency:
   group: windows-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || 'latest' }}
   cancel-in-progress: true
 jobs:
+  # A merge gives main exactly the files its branch just passed with; they are not tested twice.
+  reuse:
+    name: Reuse a verified branch tree
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/reuse.yml
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    with:
+      workflow: windows.yml
+
   switch:
     name: Local runtime switch
     uses: ./.github/workflows/local-ports.yml
@@ -20,8 +32,8 @@ jobs:
       packages: read
   test:
     name: ${{ matrix.name }}
-    needs: switch
-    if: needs.switch.outputs.local-runtime == 'true'
+    needs: [reuse, switch]
+    if: ${{ !cancelled() && needs.reuse.outputs.verified != 'true' && needs.switch.outputs.local-runtime == 'true' }}
     runs-on: windows-2025
     timeout-minutes: 90
     permissions:
@@ -64,13 +76,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version-file: .node-version
-          cache: npm
-          # @moguri-dev/sdk is public on GitHub Packages, which still needs a token; the workflow token can read public packages.
-          registry-url: https://npm.pkg.github.com
-          scope: "@moguri-dev"
+      - uses: ./.github/actions/setup-node
       - name: Install ripgrep
         run: choco install ripgrep --no-progress --yes && rg --version
       - run: npm ci --no-fund --no-progress
@@ -94,6 +100,8 @@ jobs:
           if-no-files-found: ignore
   package:
     name: Package
+    needs: reuse
+    if: ${{ !cancelled() && needs.reuse.outputs.verified != 'true' }}
     uses: ./.github/workflows/windows-package.yml
     permissions:
       contents: read

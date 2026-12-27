@@ -2,7 +2,7 @@
 // GitHub-hosted side of desktop releases (.github/workflows/auto-release.yml, moguri-dev/moguri#154). Every merge to main ships:
 //   plan   decides what this merge ships. A merge that changed the version is released as it is; any other merge gets a
 //          "release: X.Y.Z" patch bump PR, which this script opens and squash-merges. A version whose tag exists but whose
-//          release is not published yet is resumed from its tag. Writes release, version, tag, commit, tree to $GITHUB_OUTPUT.
+//          release is not published yet is resumed from its tag. Writes release, version, tag, commit, tree and tested (the CI run that covers it, if any) to $GITHUB_OUTPUT.
 //   draft  creates (or reuses) the draft release for the built commit, uploads the staged assets that are still missing,
 //          then pushes the annotated tag. scripts/release/publish.mjs verifies and publishes afterwards.
 // Requires GH_TOKEN (the workflow token). Never uses a personal token. See docs/releasing.md.
@@ -13,6 +13,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import semver from "semver";
 import { assetNames, REPOSITORY } from "./assets.mjs";
+import { releaseTestedBy } from "../passed-run.mjs";
 import { compareAssets, gh, publishedVersions, releaseFor } from "./github.mjs";
 import { normalizeVersion } from "./version-policy.mjs";
 import { releaseNotes } from "./notes.mjs";
@@ -49,7 +50,10 @@ async function plan() {
   let target = decision.action === "resume" ? tagCommit : tip;
   if (decision.action === "bump") target = await bump(tip, decision.version);
   const { tag: next, prerelease } = normalizeVersion(decision.version);
-  return output({ release: true, version: decision.version, tag: next, prerelease, commit: target, tree: git(["rev-parse", `${target}^{tree}`]) });
+  // Without an answer, the release runs every test itself.
+  const tested = await releaseTestedBy(target).catch((error) => { console.error(`WARNING: Looking for a passed CI run failed: ${error.message}`); return null; });
+  say(tested ? `The tests already passed on these files in ${tested}.` : "No passed CI run covers these files; the release runs every test.");
+  return output({ release: true, version: decision.version, tag: next, prerelease, commit: target, tree: git(["rev-parse", `${target}^{tree}`]), tested: tested ?? "" });
 }
 
 /** Opens and squash-merges the "release: X.Y.Z" bump PR, pinning the newest stable TUI like scripts/release.sh. Returns the merged commit. */
