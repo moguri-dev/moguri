@@ -37,7 +37,7 @@ export const SECTION_SETTINGS: Record<SettingsTab, readonly string[]> = {
     "Project startup control overrides", "Project SendBox configuration (null inherits global)", "Project scripts", "Reviewed project MCP servers",
   ],
   providers: [
-    "Claude Agent transport", "Chat naming model", "Summarize new chat topics automatically", "Rename the chat when the topic changes", "Accounts",
+    "Claude Agent transport", "Update Claude Code automatically", "Chat naming model", "Summarize new chat topics automatically", "Rename the chat when the topic changes", "Accounts",
     "Agent harnesses", "Agent accounts", "Local models", "Chat names", "Review agent", "Review model", "Claude Code sessions outside Moguri", "Watch Claude Code sessions started outside Moguri", "AWS Region", "Azure resource endpoint", "Azure deployments", "Search model availability",
     "Availability", "Enabled models and sources",
   ],

@@ -182,6 +182,7 @@ function AutomationDialog({ sdk, snapshot, automation, close }: { sdk: MoguriSdk
       <fieldset className="automation-controls"><legend>Runs with</legend>
         <label className="setting-field">Model<select value={modelId} disabled={busy} onChange={(event) => setModelId(event.target.value)}>
           {!automation && <option value="">{defaultLabel}</option>}
+          {modelId && !snapshot.provider.models.some((model) => model.id === modelId) && <option value={modelId}>Saved unavailable model: {modelId}</option>}
           <ModelChoices snapshot={snapshot} models={snapshot.provider.models} /></select></label>
         <label className="setting-field">Env<select value={env} disabled={busy} onChange={(event) => setEnv(event.target.value as Controls["env"] | "")}>
           {!automation && <option value="">{defaultLabel}</option>}{envValues.map((value) => <option key={value} value={value}>{envLabel(value)}</option>)}</select></label>

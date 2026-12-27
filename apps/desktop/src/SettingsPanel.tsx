@@ -38,6 +38,7 @@ import { PhoneSettings } from "./PhoneSettings.tsx";
 import { VideoSettings, WorktreeSettings } from "./WorkspaceSettings.tsx";
 import { UpdateSettings } from "./UpdateSettings.tsx";
 import { REVIEW_AGENT_SCOPE, reviewModels } from "./review-notes.ts";
+import { ClaudeInstallationPanel } from "./ClaudeInstallationPanel.tsx";
 import { ExternalSessionsSettings } from "./ExternalSessions.tsx";
 import { HarnessAccountsSettings } from "./HarnessAccounts.tsx";
 import { AboutSettings } from "./AboutSettings.tsx";
@@ -573,7 +574,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
               .map(([key, id, name, logo, subtitle, executableLabel, about, note]) => {
               const defaults = harnessDefaults(key), value = { ...defaults, ...draft[key] };
               const entry = snapshot.provider.catalogue?.providers.find((provider) => provider.id === id), active = committed[key]?.enabled === true;
-              const choose = (patch: { enabled?: boolean; transport?: "sdk" | "stream-json" }) => key === "claudeAgent" ?
+              const choose = (patch: { enabled?: boolean; transport?: "sdk" | "stream-json"; autoUpdate?: boolean }) => key === "claudeAgent" ?
                 automatic("claudeAgent", patch, false, defaultClaudeAgentSettings()) : automatic(key, { enabled: patch.enabled }, false, defaults as never);
               const path = value.executablePath ? localPath(value.executablePath) || null : null, savedPath = committed[key]?.executablePath ?? null;
               const savePath = () => void write({ ...committedValues.current, [key]: { ...defaults, ...committedValues.current[key], executablePath: path } },
@@ -598,6 +599,8 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
                   </form>
                   <p className="fine-print">{note} Changes are checked automatically, and so is a new sign-in when you return to Moguri.</p>
                 </div>}
+                {active && key === "claudeAgent" && <ClaudeInstallationPanel sdk={sdk} installation={entry?.installation ?? null} autoUpdate={draft.claudeAgent?.autoUpdate === true}
+                  disabled={saving} setAutoUpdate={(autoUpdate) => choose({ autoUpdate })} />}
                 {active && entry?.diagnostic && <Alert as="p" className="inline-error" role="status">{entry.diagnostic}</Alert>}
               </ProviderCard>;
             })}
@@ -806,7 +809,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
             <ModelChoices snapshot={snapshot} models={routingModels} disabled={(model) => !routingReady(model)} label={(model) => `${model.name} / ${modelBoundary(model)} / ${model.environments?.join(", ") ?? "Local"}${!routingReady(model) ? " / unavailable for Kupo" : ""}`} /></select></label>
           <SettingsHelp label="More about this setting" target={<h3>Approved solvers</h3>}>Approve up to eight models. Each is rechecked for availability, Env, context and output limits before every call.</SettingsHelp>
           {routingModels.length === 0 && <p>No configured models. Connect a provider or add a local model first.</p>}
-          <GroupedModelList label="Approved solvers by provider" items={modelListItems(snapshot, routingModels)} row={({ model }) => {
+          <GroupedModelList label="Approved solvers by provider" items={modelListItems(snapshot, routingModels)} chosen={({ model }) => draft.kupo.approvedModelIds.includes(model.id)} row={({ model }) => {
             const ready = routingSolverReady(model), approved = draft.kupo.approvedModelIds.includes(model.id);
             return <div><label className="check-setting"><SettingsInput type="checkbox" role="checkbox" aria-label={`Approve solver ${model.name}`} checked={ready && approved} disabled={saving || !ready || !approved && draft.kupo.approvedModelIds.length >= 8}
               onChange={(event) => automatic("kupo", { approvedModelIds: event.target.checked ? [...draft.kupo.approvedModelIds, model.id] : draft.kupo.approvedModelIds.filter((id) => id !== model.id) })} /><span>{model.name}<br /><small className="path">{model.id} / {modelBoundary(model)} / {model.environments?.join(", ") ?? "Local"}{!ready ? " / unavailable for Kupo (check Env, privacy, context and output limits)" : ""}</small></span></label>

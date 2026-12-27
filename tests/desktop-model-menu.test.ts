@@ -4,6 +4,7 @@ import type { ModelInfo, ModelProvider, MoguriSdk, Snapshot } from "@moguri-dev/
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { modelGroups, modelMenuGroups, readCollapsedProviders, saveCollapsedProviders, STARRED_GROUP_ID } from "../apps/desktop/src/model-menu-groups.ts";
+import { GroupedModelList, modelListItems } from "../apps/desktop/src/GroupedModelList.tsx";
 import { ModelChoices } from "../apps/desktop/src/ModelChoices.tsx";
 import { KupoProviderChoices } from "../apps/desktop/src/KupoProviderChoices.tsx";
 import { UltracodeControl } from "../apps/desktop/src/UltracodeControl.tsx";
@@ -93,6 +94,30 @@ test("model dropdowns list Kupo, then Starred, then each provider's models, and 
     '<optgroup label="Starred" data-model-group="starred"><option value="b" data-model-id="b">Generated shared / b</option></optgroup>' +
     '<optgroup label="Generated workshop" data-model-group="provider"><option value="a" data-model-id="a" disabled="">Generated shared / a</option></optgroup>' +
     '<optgroup label="Generated other" data-model-group="provider"><option value="b" data-model-id="b">Generated shared / b</option></optgroup></select>');
+});
+
+test("older versions leave the main list for their provider's More models part, stay in Starred, and are found by search", () => {
+  const snapshot = snapshotOf([provider("claude-agent", "Claude Agent", "agent"), provider("anthropic", "Anthropic API", "hosted")]);
+  const models = [model("claude-agent.opus", "claude-agent", { name: "Claude Agent / Opus 9.2", family: "opus" }), model("claude-agent.claude-opus-9-1", "claude-agent", { name: "Claude Agent / Opus 9.1", family: "opus", older: true }),
+    model("anthropic.opus-9-1", "anthropic", { name: "Generated Opus 9.1", family: "opus", older: true }), model("anthropic.opus-9-2", "anthropic", { name: "Generated Opus 9.2", family: "opus" })];
+  const shape = (query = "") => modelMenuGroups(snapshot, models, query).groups.map((group) => [group.id, group.models.map((entry) => entry.id), group.older.map((entry) => entry.id)]);
+  assert.deepEqual(shape(), [["claude-agent", ["claude-agent.opus"], ["claude-agent.claude-opus-9-1"]], ["anthropic", ["anthropic.opus-9-2"], ["anthropic.opus-9-1"]]]);
+  assert.deepEqual(shape("opus 9.1"), [["claude-agent", [], ["claude-agent.claude-opus-9-1"]], ["anthropic", [], ["anthropic.opus-9-1"]]], "a group with only older matches stays");
+  snapshot.settings = { values: { favoriteModels: ["claude-agent.claude-opus-9-1"] } } as Snapshot["settings"];
+  assert.deepEqual(shape()[0], ["starred", ["claude-agent.claude-opus-9-1"], []], "a starred older version is a first-level choice");
+  const html = renderToStaticMarkup(createElement("select", null, createElement(ModelChoices, { snapshot, models })));
+  assert.deepEqual([...html.matchAll(/<optgroup label="([^"]+)" data-model-group="([^"]+)">(.*?)<\/optgroup>/g)].map((match) => [match[1], match[2], match[3]!.match(/value="[^"]+"/g)!.length]),
+    [["Starred", "starred", 1], ["Claude Agent", "provider", 1], ["Claude Agent / More models", "older", 1], ["Anthropic API", "provider", 1], ["Anthropic API / More models", "older", 1]]);
+  assert.doesNotMatch(renderToStaticMarkup(createElement("select", null, createElement(ModelChoices, { snapshot, models: models.slice(1, 2) }))), /label="Claude Agent" /, "no empty group");
+});
+
+test("grouped model lists close their older versions, except the ones a setting already uses", () => {
+  const snapshot = snapshotOf([provider("claude-agent", "Claude Agent", "agent")]);
+  const items = modelListItems(snapshot, [model("a-old", "claude-agent", { older: true }), model("b-new", "claude-agent"), model("c-old", "claude-agent", { older: true })]);
+  const shown = (props: Partial<Parameters<typeof GroupedModelList>[0]>) => [...renderToStaticMarkup(createElement(GroupedModelList, { label: "Generated", items, defaultOpen: true, row: ({ model }) => createElement("i", null, model.id), ...props })).matchAll(/<i>([^<]+)<\/i>|(More models)/g)].map((match) => match[1] ?? match[2]);
+  assert.deepEqual(shown({}), ["b-new", "More models"]);
+  assert.deepEqual(shown({ chosen: ({ model }) => model.id === "c-old" }), ["b-new", "More models", "c-old"]);
+  assert.deepEqual(shown({ query: "old" }), ["b-new", "More models", "a-old", "c-old"], "a query opens the part");
 });
 
 test("Kupo settings offer a provider choice only for models two or more providers offer", () => {

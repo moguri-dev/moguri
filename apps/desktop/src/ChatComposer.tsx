@@ -2,7 +2,7 @@ import { host, hostIs, shortcutText } from "./host.ts";
 import { ModelChoices } from "./ModelChoices.tsx";
 import { Fragment, lazy, Suspense, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { useVirtualDisk } from "./VirtualDiskSettings.tsx";
-import { agentHarnessOf, agentHarnessProduct, autonomyLabel, autonomyValues, envLabel, hostedProvider, configuredReadinessModels, continueWorkInput, parseShellCommand, resolveSessionReference, sessionReferences, DraftEditor, isRecord, KUPO_MODEL_ID, kupoModes, RECOVERY_DELAYS_MS, retryFailure, modelContextWindows, supportsModelContextWindow, pasteLineCount, sentPromptHistory, sessionTitle, slashCommands, isSharedSlash, parseSlash, attachmentTriggers, parseAttachmentTrigger, voiceShortcutMode, type DraftDictation, type Controls, type ModelInfo, type ModelOptions, type MoguriSdk, type Project, type Session, type Snapshot, type SlashSuggestion, type GatewaySkill, type ThinkingEffort, type Persona, type KupoMode, type KupoModeAvailability, type KupoOptionsReport, type QueueableControlCommand } from "@moguri-dev/sdk";
+import { claudeUpdateNotice, agentHarnessOf, agentHarnessProduct, autonomyLabel, autonomyValues, envLabel, hostedProvider, configuredReadinessModels, continueWorkInput, parseShellCommand, resolveSessionReference, sessionReferences, DraftEditor, isRecord, KUPO_MODEL_ID, kupoModes, RECOVERY_DELAYS_MS, retryFailure, modelContextWindows, supportsModelContextWindow, pasteLineCount, sentPromptHistory, sessionTitle, slashCommands, isSharedSlash, parseSlash, attachmentTriggers, parseAttachmentTrigger, voiceShortcutMode, type DraftDictation, type Controls, type ModelInfo, type ModelOptions, type MoguriSdk, type Project, type Session, type Snapshot, type SlashSuggestion, type GatewaySkill, type ThinkingEffort, type Persona, type KupoMode, type KupoModeAvailability, type KupoOptionsReport, type QueueableControlCommand } from "@moguri-dev/sdk";
 import { Icon, modelIcon } from "./Icon.tsx";
 import { personaMentionText, PersonaSuggestions } from "./ComposerMentions.tsx";
 import { AttachmentChip, AttachmentMenu, matchingContextSessions, SESSION_DRAG_TYPE } from "./ContextAttachments.tsx";
@@ -17,7 +17,7 @@ import { DictationButton } from "./DictationButton.tsx";
 import { KupoDecisionSummary } from "./KupoDecision.tsx";
 import { ModelSubmenu } from "./ModelSubmenu.tsx";
 import { recheckAgentSignIn } from "./agent-sign-in.ts";
-import { modelListItems } from "./GroupedModelList.tsx";
+import { modelListItems, MORE_MODELS } from "./GroupedModelList.tsx";
 import { UltracodeControl } from "./UltracodeControl.tsx";
 import { modelMenuGroups, readCollapsedProviders, saveCollapsedProviders } from "./model-menu-groups.ts";
 import { ProviderLogo, providerLogoId } from "./ProviderLogo.tsx";
@@ -28,6 +28,7 @@ import { SchedulePromptDialog } from "./ScheduledPrompts.tsx";
 import { StartupModelContext } from "./StartupModelContext.ts";
 import { isModelDiscoveryPending } from "./startup-cache.ts";
 import { workItemLinkDecision } from "./work-item-links.ts";
+import { claudeInstallationOf, goneClaudeModel } from "./claude-installation.ts";
 import { defaultModelFallback } from "./default-model-fallback.ts";
 import { clockTime } from "./times.tsx";
 
@@ -133,6 +134,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
   const [delivery, setDelivery] = useState<"auto" | "queue" | "steer" | "interrupt">("auto");
   const model = snapshot.provider.models.find((model) => model.id === session.controls.modelId);
   const cachedModels = useContext(StartupModelContext), cachedModel = cachedModels.find((model) => model.id === session.controls.modelId);
+  const goneModel = goneClaudeModel(snapshot, session.controls.modelId);
   const eligibleModel = Boolean(model && (!model.environments || model.environments.includes(session.controls.env)));
   const nativeStage = snapshot.sandboxWorkspaces?.find((value) => value.id === session.sandboxWorkspaceId && value.sessionId === session.id);
   const automaticNative = snapshot.settings.values.sandboxManagement?.enabled && snapshot.settings.values.sandboxManagement.automaticWorkspaces;
@@ -455,7 +457,8 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
     {localProblem && <Alert as="p" className="composer-context-warning" role="status">{localProblem}</Alert>}
     {configuring && <Alert as="p" className="composer-context-warning" role="status">Saving model settings. Your draft is preserved until the change settles.</Alert>}
     {configurationError && menu !== "model" && <Alert as="p" className="inline-error" role="alert">{configurationError}</Alert>}
-    {session.controls.modelId && (!model || model.synthetic && !eligibleModel) && <button type="button" className="setup-hint" onClick={session.controls.modelId === KUPO_MODEL_ID ? onRouting : onConnect}>{session.controls.modelId === KUPO_MODEL_ID ? `Kupo is unavailable in ${envLabel(session.controls.env)}. ${snapshot.routingDiagnostics?.join(" ") ?? "Inspect its model pool and budget policy."}` : `Saved model ${session.controls.modelId} is unavailable. Reconnect or explicitly choose another model.`}<Icon name="Down" /></button>}
+    {goneModel && <button type="button" className="setup-hint" onClick={() => setMenu("model")}>{goneModel}<Icon name="Down" /></button>}
+    {!goneModel && session.controls.modelId && (!model || model.synthetic && !eligibleModel) && <button type="button" className="setup-hint" onClick={session.controls.modelId === KUPO_MODEL_ID ? onRouting : onConnect}>{session.controls.modelId === KUPO_MODEL_ID ? `Kupo is unavailable in ${envLabel(session.controls.env)}. ${snapshot.routingDiagnostics?.join(" ") ?? "Inspect its model pool and budget policy."}` : `Saved model ${session.controls.modelId} is unavailable. Reconnect or explicitly choose another model.`}<Icon name="Down" /></button>}
     {model && !eligibleModel && <button type="button" className="setup-hint" onClick={() => setMenu("model")}>This saved model is not available in {envLabel(session.controls.env)}. Choose a compatible model explicitly.<Icon name="Down" /></button>}
     {requiresImages && model && !model.imageInput && !answering && <Alert as="p" className="composer-context-warning" role="status">Select an image-capable model. The complete context stays in your draft or conversation.</Alert>}
     {documentBlocked && !answering && <Alert as="p" className="composer-context-warning" role="status">Documents need an ordinary chat and tool-capable model. Your complete draft and held queue are preserved; no document is dropped or expanded into the prompt.</Alert>}
@@ -657,6 +660,7 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
   const [submenu, setSubmenu] = useState<"models" | "effort" | "context" | "mode" | null>(null);
   useEffect(() => { recheckAgentSignIn(sdk, "model menu opened"); }, [sdk]);
   const [collapsed, setCollapsed] = useState(() => readCollapsedProviders(globalThis.localStorage, sdk.profileId));
+  const [moreModels, setMoreModels] = useState<string[]>([]);
   const [modeChoices, setModeChoices] = useState<KupoModeAvailability[]>([]), [modeError, setModeError] = useState("");
   const [poolControls, setPoolControls] = useState<KupoOptionsReport | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -754,6 +758,9 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
   };
   const listed = snapshot.provider.models.filter((model) => model.synthetic || !model.environments || model.environments.includes(session.controls.env));
   const menuGroups = modelMenuGroups(snapshot, listed, search);
+  const claude = claudeInstallationOf(snapshot), claudeListed = listed.some((model) => model.source === "claude-agent");
+  const claudeNotes = claudeListed ? [claudeUpdateNotice(claude), claude?.modelsDiagnostic].filter(Boolean).join(" ") : "";
+  const toggleMore = (id: string) => setMoreModels((current) => current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id]);
   const toggleProvider = (id: string) => setCollapsed((current) => {
     const next = current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id];
     saveCollapsedProviders(globalThis.localStorage, sdk.profileId, next);
@@ -791,21 +798,29 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
       <input className="composer-model-search" aria-label="Search models" placeholder="Name, ID or provider" value={search} onChange={(event) => setSearch(event.target.value)} />
       <div className="composer-model-list">{menuGroups.pinned.map(modelRow)}
         {menuGroups.groups.map((group) => {
-          const expanded = Boolean(search.trim()) || !collapsed.includes(group.id);
+          const expanded = Boolean(search.trim()) || !collapsed.includes(group.id), more = Boolean(search.trim()) || moreModels.includes(group.id);
           return <div className="composer-model-group" key={group.id} role="group" aria-label={`${group.name} models`} data-model-group={group.kind}>
             <button type="button" role="menuitem" className="model-group-toggle composer-model-group-toggle" aria-expanded={expanded}
               aria-label={`${expanded ? "Collapse" : "Expand"} ${group.name} models`} disabled={Boolean(search.trim())}
               onClick={() => toggleProvider(group.id)} onKeyDown={(event) => {
                 if (event.key === "ArrowRight" && !expanded || event.key === "ArrowLeft" && expanded) { event.preventDefault(); event.stopPropagation(); toggleProvider(group.id); }
               }}>
-              <Icon name={expanded ? "Down" : "ChevronRight"} />{group.kind === "starred" ? <Icon name="Star" /> : <ProviderLogo logo={group.provider ? providerLogoId(group.provider) : null} fallback="House" />}<strong>{group.name}</strong><small>{group.models.length}</small>
+              <Icon name={expanded ? "Down" : "ChevronRight"} />{group.kind === "starred" ? <Icon name="Star" /> : <ProviderLogo logo={group.provider ? providerLogoId(group.provider) : null} fallback="House" />}<strong>{group.name}</strong><small>{group.models.length + group.older.length}</small>
             </button>
             {expanded && group.models.map(modelRow)}
+            {expanded && group.older.length > 0 && <div className="composer-model-older" role="group" aria-label={`${group.name} older models`} data-model-group="older">
+              <button type="button" role="menuitem" className="model-group-toggle composer-model-group-toggle" aria-expanded={more} aria-label={`${MORE_MODELS} from ${group.name}`}
+                disabled={Boolean(search.trim())} onClick={() => toggleMore(group.id)} onKeyDown={(event) => {
+                  if (event.key === "ArrowRight" && !more || event.key === "ArrowLeft" && more) { event.preventDefault(); event.stopPropagation(); toggleMore(group.id); }
+                }}><Icon name={more ? "Down" : "ChevronRight"} />{MORE_MODELS}<small>{group.older.length}</small></button>
+              {group.older.filter((model) => more || model.id === session.controls.modelId).map(modelRow)}
+            </div>}
           </div>;
         })}
         {!menuGroups.pinned.length && !menuGroups.groups.length && <p className="fine-print" role={search.trim() ? "status" : undefined}>{search.trim() ? "No models match this search." : "No models yet. Sign in or configure a provider."}</p>}
       </div>
     </ModelSubmenu>
+    {claudeNotes && <p className="fine-print model-claude-notice" role="status">{claudeNotes} <button type="button" className="quiet" onClick={onConnect}>Claude Agent settings</button></p>}
     {current?.synthetic ? <ModelSubmenu label="Kupo routing preference" text="Routing" value={snapshot.settings.values.kupo.workflow !== "auto" ? "Retained explicit policy" : session.controls.kupoMode ? kupoModes.find((mode) => mode.id === session.controls.kupoMode)!.name : "Legacy / choose a preference"}
       open={submenu === "mode"} disabled={locked || snapshot.settings.values.kupo.workflow !== "auto"} toggle={() => setSubmenu(submenu === "mode" ? null : "mode")} close={() => setSubmenu(null)}>
       {!modeChoices.length && !modeError && <p role="status">Reading shared mode readiness...</p>}
