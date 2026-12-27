@@ -846,7 +846,8 @@ breaks ties. Pinned attached sessions are promoted visually, not reparented.
 The project menu's **Select sessions** offers homogeneous attach/detach and
 whole-set archive/delete. Review unselected children. Scoped **Do not ask me
 again** controls skip only repeat confirmations, never changed-set review,
-policy or unconfirmed cleanup. Independent artifacts and Git resources survive.
+policy or unconfirmed cleanup. Deleting a session permanently deletes the artifacts
+it saved; artifacts made without a chat and Git resources survive.
 
 **Code change** shows a count beside its PR icon when multiple verified PRs
 are associated. Select an exact association, then **Files**, **Actions** or

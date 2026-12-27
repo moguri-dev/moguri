@@ -162,7 +162,7 @@ const retention = (label: string, days: string, enabled: "archiveCompleted" | "a
   toggle("retention", label, S, profile("retention", enabled, false), warning ? { protect: on(warning) } : {}),
   number("retention", days, S, { min: 1, max: 3650, integer: true, unit: "days" }, profile("retention", after, 7), warning ? { protect: warning } : {}),
 ];
-const DELETES = "Archived sessions older than the set number of days are deleted permanently, by themselves. That can't be undone.";
+const DELETES = "Archived sessions older than the set number of days are deleted permanently, by themselves, with every artifact they saved. That can't be undone.";
 
 const harness = (entry: typeof AGENT_HARNESSES[number], property: "enabled" | "executablePath"): Lens<UserSettings> => {
   const base = () => entry.key === "claudeAgent" ? defaultClaudeAgentSettings() : entry.key === "codexAgent" ? defaultCodexAgentSettings() : defaultAcpAgentSettings();

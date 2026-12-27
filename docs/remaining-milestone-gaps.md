@@ -69,7 +69,7 @@ physical guest.
 | Queue editing/claiming under concurrent clients | `queued-drafts.test.ts`, `queued-continuation.test.ts`, `delivery.test.ts` |
 | Distinct Interrupt, Steer and Queue semantics | `delivery.test.ts`, `active-message-delivery.test.ts` |
 | Cancellation stops or reports failure to stop the owned process tree | `supervisor.test.ts`, `program.test.ts`, `command-jobs.test.ts`, `native-tree.test.ts` |
-| Artifacts survive source-session archival and deletion | `artifacts.test.ts`, `session-retention.test.ts`, `artifact-materialization.test.ts` |
+| Artifacts survive source-session archival and are deleted with the session | `artifacts.test.ts`, `session-retention.test.ts`, `artifact-materialization.test.ts` |
 | Profile isolation of credentials, projects, policies, artifacts | `profiles.test.ts`, `profile-store.test.ts`, `profile-controller.test.ts`, native `native-profiles.test.ts` |
 | Dashboard totals trace to immutable events | `telemetry-dashboard.test.ts`, `dashboard-overview.test.ts`, `budget-metering.test.ts` |
 | Estimated, provider-reported and billed costs never conflated | `budgets.test.ts`, `provider-pricing.test.ts`, `stream-metrics.test.ts`, `ds4-compatibility.test.ts`; every matrix cell asserts null billed USD |

@@ -266,7 +266,7 @@ test("deleting subsessions supports cascade review and a remembered child dispos
     await page.getByRole("menu", { name: `Actions for ${fixture.session().title}`, exact: true }).getByRole("menuitem", { name: "Delete", exact: true }).click();
     const firstDialog = page.getByRole("dialog", { name: "Delete session", exact: true });
     await firstDialog.getByRole("radio", { name: /Delete attached sessions/ }).check();
-    await firstDialog.getByLabel("I confirm deletion of this session, its unsent content and originating candidates.", { exact: true }).check();
+    await firstDialog.getByLabel("I confirm deletion of this session, its unsent content, saved artifacts and originating candidates.", { exact: true }).check();
     await firstDialog.getByLabel("Don't ask me again about child sessions when deleting", { exact: true }).check();
     await firstDialog.getByRole("button", { name: "Delete session", exact: true }).click();
     await expect.poll(() => sdk.getState().snapshot?.sessions.some((session) => session.id === fixture.sessionId || session.id === firstChild.id)).toBe(false);
@@ -278,7 +278,7 @@ test("deleting subsessions supports cascade review and a remembered child dispos
     const rememberedDialog = page.getByRole("dialog", { name: "Delete session", exact: true });
     await expect(rememberedDialog.locator(".session-children-choice")).toHaveCount(0);
     await expect(rememberedDialog).toContainText("selected preference will also delete all 1 attached sessions");
-    await rememberedDialog.getByLabel("I confirm deletion of this session, its unsent content and originating candidates.", { exact: true }).check();
+    await rememberedDialog.getByLabel("I confirm deletion of this session, its unsent content, saved artifacts and originating candidates.", { exact: true }).check();
     await rememberedDialog.getByRole("button", { name: "Delete session", exact: true }).click();
     await expect.poll(() => sdk.getState().snapshot?.sessions.some((session) => session.id === second.id || session.id === secondChild.id)).toBe(false);
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
@@ -312,7 +312,7 @@ test("blocked deletion opens the exact partial tool result for inspection withou
     await page.getByRole("button", { name: session.title, exact: true }).click({ button: "right" });
     await page.getByRole("menu", { name: `Actions for ${session.title}`, exact: true }).getByRole("menuitem", { name: "Delete", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Delete session", exact: true });
-    await dialog.getByLabel("I confirm deletion of this session, its unsent content and originating candidates.", { exact: true }).check();
+    await dialog.getByLabel("I confirm deletion of this session, its unsent content, saved artifacts and originating candidates.", { exact: true }).check();
     await dialog.getByRole("button", { name: "Delete session", exact: true }).click();
     await expect(dialog.getByRole("alert")).toContainText("Owned tool/process effects remain unconfirmed");
     const inspect = dialog.getByRole("button", { name: "Open session to inspect", exact: true });
@@ -370,10 +370,10 @@ test("native rows reorder siblings, explicit menus attach, and reviewed drags de
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });
 
-test("remembered delete confirmation applies only to explicit deletion and preserves independent documents", async () => {
+test("remembered delete confirmation applies only to explicit deletion and deletes the plan the session saved", async () => {
   const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();
   const title = fixture.session().title;
-  await mkdir(join(fixture.project, "docs")); await writeFile(join(fixture.project, "docs", "plan.md"), "Generated independently retained document.");
+  await mkdir(join(fixture.project, "docs")); await writeFile(join(fixture.project, "docs", "plan.md"), "Generated saved plan.");
   const artifact = await sdk.plans.capture(fixture.sessionId);
   const second = await sdk.sessions.create(fixture.session().projectId, "Generated delete second"), app = await launch(fixture.directory);
   try {
@@ -381,17 +381,16 @@ test("remembered delete confirmation applies only to explicit deletion and prese
     await page.getByRole("button", { name: title, exact: true }).click({ button: "right" });
     await page.getByRole("menu").getByRole("menuitem", { name: "Delete", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Delete session", exact: true });
-    await dialog.getByLabel("I confirm deletion of this session, its unsent content and originating candidates.", { exact: true }).check();
+    await dialog.getByLabel("I confirm deletion of this session, its unsent content, saved artifacts and originating candidates.", { exact: true }).check();
     await dialog.getByLabel("Do not ask again when deleting sessions", { exact: true }).check();
     await dialog.getByRole("button", { name: "Delete session", exact: true }).click();
     await expect.poll(() => sdk.getState().snapshot?.sessions.some((session) => session.id === fixture.sessionId)).toBe(false);
     expect(sdk.settings.get()?.values.retention.confirmDelete).toBe(false);
-    expect((await sdk.plans.artifact(artifact.id!)).text).toBe("Generated independently retained document.");
+    await expect(sdk.plans.artifact(artifact.id!)).rejects.toThrow(/missing|deleted/);
     await page.getByRole("button", { name: "Generated delete second", exact: true }).click({ button: "right" });
     await page.getByRole("menu").getByRole("menuitem", { name: "Delete", exact: true }).click();
     await expect.poll(() => sdk.getState().snapshot?.sessions.some((session) => session.id === second.id)).toBe(false);
     await expect(page.getByRole("dialog", { name: "Delete session", exact: true })).toHaveCount(0);
-    expect((await sdk.plans.artifact(artifact.id!)).text).toBe("Generated independently retained document.");
     expect(sdk.settings.get()?.values.retention.deleteArchived).toBe(false);
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });

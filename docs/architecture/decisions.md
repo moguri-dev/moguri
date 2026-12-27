@@ -3374,3 +3374,21 @@ and their usage. This entry fixes what the desktop app shows.
   for the sign-in command.
 - **Tests.** `tests/harness-accounts.test.ts`,
   `tests/e2e/harness-accounts.spec.ts`.
+
+## D102. A deleted chat takes its saved artifacts with it
+
+- **Decision (2026-12-27).** SDK D129 deletes every artifact a chat saved when
+  the chat is deleted: notes, plans and kept answers, by hand, in bulk or by
+  automatic cleanup. The first start after the update also removes what chats
+  deleted earlier left behind. Nothing can be restored.
+- **What the app says.** The delete dialogs, the confirmation checkbox, the
+  Retention warning, the kept-answers help and the Artifacts panel name the
+  saved artifacts. They used to promise that independent artifacts survive.
+- **What stays.** Artifacts made without a chat, and artifacts kept when a
+  project is removed. Those of a removed project's chats still read
+  "Chat removed" in the library.
+- **An open document.** When its chat is deleted elsewhere, the panel keeps the
+  text on screen with the existing "changed or was deleted elsewhere" warning
+  and cannot save it back.
+- **Tests.** `tests/e2e/artifacts.spec.ts`, `settings-preferences.spec.ts`,
+  `session-workspace.spec.ts` and the packaged-app check.

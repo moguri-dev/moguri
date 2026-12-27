@@ -184,7 +184,7 @@ function WorkspacePlanFile({ sdk, session, snapshot, workspaceScope, onDirty }: 
       <p className="fine-print path">Phase: {save.phase}. File: {save.fileOutcome}. Source: {save.root}/{save.path}.</p>
       <p className="fine-print path">Pinned host: {save.hostFingerprint}. Worker cleanup: {execution?.cleanup === "acknowledged" ? "user inspection acknowledged, not proof" : execution?.cleanup ?? "not confirmed"}. SSH is not sandbox isolation or descendant-containment proof.</p>
       {save.createdDirectories.length > 0 && <p className="fine-print">Created directories: {save.createdDirectories.join(", ")}. No rollback is implied.</p>}
-      {save.artifactId && <p className="fine-print">Independent retained snapshot: <code>{save.artifactId}</code>. Open it from Artifacts.</p>}
+      {save.artifactId && <p className="fine-print">Saved copy: <code>{save.artifactId}</code>. Open it from Artifacts.</p>}
       {save.diagnostic && <Alert as="p" className="inline-error" role="alert">{save.diagnostic}</Alert>}
       {save.status === "running" && <button type="button" disabled={stopping} onClick={() => { setStopping(true); void sdk.plans.stopSave(session.id, save.id).catch((error: unknown) => setError(error instanceof Error ? error.message : "Exact save stop was not confirmed.")).finally(() => setStopping(false)); }}>Stop Remote save</button>}
     </details>}

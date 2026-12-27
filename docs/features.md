@@ -644,7 +644,8 @@ status, time, tokens and USD with group totals, and a reviewed **Stop group**
 stops every chat in it, reporting each outcome (D84). Permanent session deletion also deletes its
 originating candidates and generation proposals; archiving alone preserves them.
 Fresh verification of an exact linked PR's merge also cleans up its candidates.
-Ordinary artifacts, applied code, worktrees and external PRs survive. See
+Every artifact the session saved is deleted with it: notes, plans and kept answers.
+Artifacts made without a chat, applied code, worktrees and external PRs survive. See
 [candidate retention](architecture/candidate-cleanup.md). A terminal is an explicit Local or pinned SSH
 user console, not an agent permission or a claimed sandbox.
 

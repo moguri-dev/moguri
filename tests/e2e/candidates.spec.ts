@@ -94,7 +94,7 @@ test("desktop retries a failed permanent cleanup after preserving an unsent edit
     const requestDeletion = async () => {
       await page.getByRole("button", { name: title, exact: true }).click({ button: "right" });
       await page.getByRole("menu").getByRole("menuitem", { name: "Delete", exact: true }).click();
-      await deletion.getByLabel("I confirm deletion of this session, its unsent content and originating candidates.", { exact: true }).check();
+      await deletion.getByLabel("I confirm deletion of this session, its unsent content, saved artifacts and originating candidates.", { exact: true }).check();
       await deletion.getByRole("button", { name: "Delete session", exact: true }).click();
     };
     await requestDeletion();

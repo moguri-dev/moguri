@@ -10,7 +10,7 @@ import { desktopHost, DESKTOP_HOST_REASON } from "../fixtures/desktop-host.ts";
 
 const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
-test("desktop retains real model provenance, persists exports and keeps artifacts through session/project deletion", async () => {
+test("desktop retains real model provenance, persists exports, deletes a chat's artifacts with it and keeps the rest through project removal", async () => {
   const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready(), exports = join(fixture.directory, "generated-exports");
   await mkdir(exports, { mode: 0o700 });
   await fixture.configure(); await fixture.send("Generated model answer to retain."); await fixture.terminal();
@@ -44,26 +44,29 @@ test("desktop retains real model provenance, persists exports and keeps artifact
     const exportName = (await sdk.artifacts.export(retained.id)).export.filename;
     await expect.poll(async () => readFile(join(exports, exportName), "utf8").catch(() => "")).toContain(assistant.text);
     await sdk.sessions.delete(fixture.sessionId, true);
-    await expect(panel.getByLabel("Artifact text", { exact: true })).toHaveValue(assistant.text);
+    await expect.poll(() => sdk.getState().snapshot!.artifacts.length).toBe(0);
+    await expect(panel).toContainText("This document changed or was deleted elsewhere.");
     await panel.getByRole("button", { name: "New artifact", exact: true }).click();
     await panel.getByLabel("Artifact scope", { exact: true }).selectOption("");
     await panel.getByLabel("Artifact name", { exact: true }).fill("Generated standalone profile note");
     await panel.getByLabel("Artifact text", { exact: true }).fill("Generated with no conversation.");
     await panel.getByRole("button", { name: "Save artifact", exact: true }).click();
-    await expect.poll(() => sdk.getState().snapshot!.artifacts.length).toBe(3);
+    await expect.poll(() => sdk.getState().snapshot!.artifacts.length).toBe(1);
+    const project = await sdk.artifacts.create(null, { projectId: sdk.getState().snapshot!.projects[0]!.id, kind: "report", name: "Generated project report", text: "Generated without a chat." });
+    await expect.poll(() => sdk.getState().snapshot!.artifacts.length).toBe(2);
     expect(sdk.getState().snapshot!.sessions.length).toBe(0);
     await expect(panel.getByRole("button", { name: "New artifact", exact: true })).toBeEnabled();
     await openProjectMenu(page, "project");
     await page.getByRole("menu", { name: "Project actions for project", exact: true }).getByRole("menuitem", { name: "Remove", exact: true }).click();
     const removal = page.getByRole("dialog", { name: "Remove project", exact: true });
-    await expect(removal).toContainText("2 independent documents");
+    await expect(removal).toContainText("1 independent document,");
     await removal.getByLabel("Artifact disposition", { exact: true }).selectOption("retain");
     await removal.getByText("I understand and confirm this removal.", { exact: true }).click();
     await removal.getByRole("button", { name: "Delete", exact: true }).click();
     await expect.poll(() => sdk.getState().snapshot!.projects.length).toBe(0);
-    expect((await sdk.artifacts.read(retained.id)).artifact.projectId).toBeNull();
-    await panel.getByLabel("Retained artifact", { exact: true }).selectOption(retained.id);
-    await expect(panel).toContainText("Model output");
+    expect((await sdk.artifacts.read(project.id!)).artifact.projectId).toBeNull();
+    await panel.getByLabel("Retained artifact", { exact: true }).selectOption(project.id!);
+    await expect(panel).toContainText("Text you entered");
     await mkdir(resolve(".moguri/artifacts"), { recursive: true });
     await page.screenshot({ path: resolve(".moguri/artifacts/retained-artifacts-desktop.png") });
     await page.setViewportSize({ width: 900, height: 740 });
