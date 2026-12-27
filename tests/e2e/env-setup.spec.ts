@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { frameDigest } from "@moguri-dev/sdk/testing";
 import { generatedSandboxDistribution } from "../fixtures/sandbox-distribution.ts";
+import { ciTime } from "../fixtures/time-scale.ts";
 import { assertOperationLatency } from "../fixtures/latency-budgets.ts";
 import { setupFixture } from "../fixture.ts";
 import { openSettingsSection } from "./navigation.ts";
@@ -118,6 +119,29 @@ test("first-use cancellation waits for its original import, preserves the draft 
     expect(f.session().controls.env).toBe("Local"); expect(f.session().draft.text).toBe("Generated draft survives cancelled SendBox setup.");
     await page.keyboard.press("Escape"); expect(f.requests).toHaveLength(0);
   } finally { release.resolve(); await app.close(); sdk.disconnect(); await f.close(); await generated.close(); }
+});
+
+test("closing while the setup dialog reads its review waits for the read instead of asking about unsaved edits", async () => {
+  test.skip(macOnly, MAC_ONLY_REASON.sandbox);
+  const generated = await generatedSandboxDistribution(), release = Promise.withResolvers<void>();
+  let reads = 0;
+  const f = await setupFixture({ platform: { sandbox: { distribution: generated.directory, setup: { automatic: false,
+    installed: async () => { reads++; await release.promise; return true; },
+  } } } });
+  await f.configure();
+  const app = await launch(join(f.directory, "state")), child = app.process(), closed = app.waitForEvent("close", { timeout: ciTime(20_000) });
+  closed.catch(() => {});
+  try {
+    const page = await app.firstWindow();
+    await page.getByRole("button", { name: "Execution environment", exact: true }).click();
+    await page.getByRole("dialog", { name: "Execution environment", exact: true }).getByRole("button", { name: /^Sandbox / }).click();
+    await expect(page.getByRole("dialog", { name: "Set up SendBox", exact: true }).getByRole("button", { name: "Close", exact: true })).toBeDisabled();
+    await expect.poll(() => reads).toBe(1);
+    await app.evaluate(({ app: electronApp }) => { setTimeout(() => electronApp.quit(), 0); });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    release.resolve();
+    await closed;
+  } finally { release.resolve(); if (child.exitCode === null) child.kill("SIGKILL"); await f.close(); await generated.close(); }
 });
 
 test("completed setup cannot select Env through a stale original session revision", async () => {

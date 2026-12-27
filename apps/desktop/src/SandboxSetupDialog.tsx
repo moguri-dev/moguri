@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MoguriSdk, Snapshot } from "@moguri-dev/sdk";
+import { usePendingWork } from "./pending-work.ts";
 import { SandboxSetupPanel } from "./SandboxSetupPanel.tsx";
 
 const unchanged = () => {};
@@ -9,11 +10,7 @@ export function SandboxSetupDialog({ sdk, snapshot, sessionId, expectedRevision,
   const ref = useRef<HTMLDialogElement>(null), choosing = useRef(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => { ref.current?.showModal(); }, []);
-  useEffect(() => {
-    const prevent = (event: BeforeUnloadEvent) => { if (busy) { event.preventDefault(); event.returnValue = ""; } };
-    window.addEventListener("beforeunload", prevent);
-    return () => window.removeEventListener("beforeunload", prevent);
-  }, [busy]);
+  usePendingWork(busy);
   const ready = useCallback(async () => {
     if (choosing.current) throw new Error("The original Env selection was already submitted. Inspect that exact outcome or close this dialog; no selection was replayed.");
     const current = sdk.getState();
