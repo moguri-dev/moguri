@@ -108,7 +108,10 @@ test("desktop reopens the same Remote owner after service restart without a prob
     peer = await new MoguriSdk(restarted.connection).ready();
     expect((await peer.remote.status()).remote.ready).toBe(false);
     await writeFile(resume, "Generated Remote replacement ready."); expect(await nativeHeld).toBeNull();
-    await page.getByRole("button", { name: "Reconnect existing terminal", exact: true }).click();
+    const reconnect = page.getByRole("button", { name: "Reconnect existing terminal", exact: true });
+    await reconnect.click();
+    // Input typed before the new attachment is in place is discarded by design.
+    await expect(reconnect).toBeEnabled();
     tty = page.getByRole("textbox", { name: "Ghostty terminal", exact: true });
     await expect(tty).toHaveAttribute("aria-disabled", "false"); await tty.focus(); await page.keyboard.type("GENERATED_REMOTE_NATIVE_AFTER_RESTART");
     await expect.poll(async () => (await peer!.terminal.read(terminal.id)).data).toContain("GENERATED_REMOTE_NATIVE_AFTER_RESTART");
