@@ -88,7 +88,8 @@ homogeneous current attachment state and a valid complete resulting tree.
 Archive/delete recheck every selected session and descendant before effects
 and again before final publication. Scoped opt-outs remember only UI
 confirmation, never cleanup, source, policy or execution permission.
-Independent artifacts, worktrees, external PRs and unknown accounting survive.
+Artifacts made without a session, worktrees, external PRs and unknown accounting
+survive; the artifacts a deleted session saved go with it.
 
 ## Voice ownership
 

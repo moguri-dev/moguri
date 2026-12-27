@@ -343,10 +343,10 @@ Protocol/database migration 4 must preserve prior events, receipts, queues,
 capabilities and indexes without asking users to delete state. New payload
 retention compartments keep the typed event log append-only: deletion erases
 authorized session/project payload keys and derived data, not immutable audit
-records. Ordinary session artifacts use independent ownership and survive
-session deletion. [Candidates and generation proposals](candidate-cleanup.md)
-are the explicit exception: permanent origin-session deletion erases their
-proposal compartments after exact owned work settles. Archiving preserves them.
+records. The artifacts a session saved are deleted with it; artifacts made
+without a session stay. [Candidates and generation proposals](candidate-cleanup.md)
+go too: permanent origin-session deletion erases their proposal compartments
+after exact owned work settles. Archiving preserves all of them.
 Project removal follows the reviewed ordinary-artifact choice but cannot retain
 a proposal whose originating session it removes. It does not delete
 repository files or external PRs.

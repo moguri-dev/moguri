@@ -120,9 +120,10 @@ test("the complete shared preset catalogue colors real desktop controls in both 
   } finally { await close(app); sdk.disconnect(); await fixture.close(); }
 });
 
-test("session management deletes only the confirmed actual session and preserves independent artifacts", async () => {
+test("session management deletes only the confirmed actual session, with the artifacts it saved", async () => {
   const fixture = await setupFixture(), sdk = await new MoguriSdk(fixture.service.connection).ready();
   const artifact = await sdk.artifacts.create(fixture.sessionId, { kind: "decision", name: "Generated independent settings document", text: "Generated retained settings content." });
+  const standalone = await sdk.artifacts.create(null, { kind: "decision", name: "Generated document without a chat", text: "Generated standalone content." });
   const app = await launch(fixture.directory);
   try {
     const page = await app.firstWindow();
@@ -152,10 +153,11 @@ test("session management deletes only the confirmed actual session and preserves
     await page.getByRole("button", { name: "Review session deletion", exact: true }).click();
     const review = page.getByRole("dialog", { name: "Delete stored session", exact: true });
     await expect(review.getByRole("button", { name: "Delete stored session", exact: true })).toBeDisabled();
-    await review.getByLabel("I confirm deletion of this stored session, its unsent content and originating candidates.", { exact: true }).check();
+    await review.getByLabel("I confirm deletion of this stored session, its unsent content, saved artifacts and originating candidates.", { exact: true }).check();
     await review.getByRole("button", { name: "Delete stored session", exact: true }).click();
     await expect.poll(() => fixture.service.controller.snapshot().sessions.length).toBe(0);
-    expect((await sdk.artifacts.read(artifact.id!)).text).toBe("Generated retained settings content.");
+    await expect(sdk.artifacts.read(artifact.id!)).rejects.toThrow(/missing|deleted/);
+    expect((await sdk.artifacts.read(standalone.id!)).text).toBe("Generated standalone content.");
     expect(fixture.requests.length).toBe(0);
   } finally { await close(app); sdk.disconnect(); await fixture.close(); }
 });

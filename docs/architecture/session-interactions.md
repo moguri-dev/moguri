@@ -586,7 +586,8 @@ this inline editor. Archive is not a chat-header action.
 Routine archive/delete confirmation preferences are profile-owned settings, not
 permissions, automatic deletion grants or a way around project/artifact review.
 Failure to save a requested preference prevents the action; failed resource
-cleanup still blocks deletion. Independent artifacts and repository files survive.
+cleanup still blocks deletion. The artifacts a deleted session saved go with it;
+artifacts made without a session and repository files survive.
 
 The interaction follow-up reran Phase 0 before feature edits on macOS arm64:
 six generated primitives pass (six intercepted provider requests, 32.34-ms

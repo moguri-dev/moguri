@@ -347,7 +347,7 @@ The goal is not another chat interface. The goal is an inspectable and durable w
 | **Session** | A resumable execution context for one agent. Sessions are replaceable; project knowledge is not. |
 | **Turn** | Work initiated by one admitted user or system message. A turn may contain several model steps. |
 | **Step** | One model request and the tool activity caused by its response. |
-| **Artifact** | Durable knowledge such as a decision, plan, answer, research note, or report. Artifacts outlive sessions. |
+| **Artifact** | Durable knowledge such as a decision, plan, answer, research note, or report. An artifact a session saved is deleted with that session; one made without a session stays. |
 | **Workflow** | A declarative combination of a trigger, goal, profile, permissions, budget, stop conditions, and outputs. |
 
 The durable hierarchy is:
@@ -880,7 +880,7 @@ The first milestone is complete only when all of the following hold:
 - Queue editing and claiming remain correct under concurrent client actions.
 - Interrupt, steer, and queue have distinct tested semantics.
 - Cancelling a command terminates or reports failure to terminate its complete owned process tree.
-- Artifacts survive archival and deletion of their source session.
+- Artifacts survive archival of their source session and are deleted with it. Artifacts made without a session stay.
 - Profile boundaries prevent credentials, projects, policies, and artifacts from leaking across profiles.
 - Dashboard totals can be traced back to individual immutable events.
 - Estimated, provider-reported, and billed costs are never conflated.

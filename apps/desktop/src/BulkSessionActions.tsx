@@ -105,7 +105,7 @@ export function BulkSessionActions({ sdk, snapshot, ids, clear, prepare, modal, 
           <label className="check-setting"><input type="radio" name="bulk-children" checked={input.children === "detach"} disabled={busy} onChange={() => setInput({ ...input, children: "detach" })} />Settle owned work, then detach unselected direct children</label>
           <details><summary>Review unselected children</summary><ul>{descendants.map((session) => <li key={session.id}>{session.title} / <code>{session.id}</code></li>)}</ul></details>
         </fieldset>}
-        <p>Workspace and execution authority stay unchanged. Archive preserves drafts and history. Delete removes selected conversation content and candidates only after confirmed cleanup; independent artifacts, code, worktrees and external PRs survive.</p>
+        <p>Workspace and execution authority stay unchanged. Archive preserves drafts and history. Delete permanently removes selected conversation content, every artifact those sessions saved and their candidates, only after confirmed cleanup; code, worktrees and external PRs survive.</p>
         {confirmDelete && <label className="check-setting"><input type="checkbox" checked={confirmed} disabled={busy} onChange={(event) => setConfirmed(event.target.checked)} />I confirm permanent deletion of this exact selected set.{running.length > 0 && " Its running work stops."}</label>}
         {lifecycle && asks && <label className="check-setting"><input type="checkbox" checked={remember} disabled={busy} onChange={(event) => setRemember(event.target.checked)} />
           Do not ask me again for multiple {input.action === "delete" ? "deletion" : "archiving"}</label>}
