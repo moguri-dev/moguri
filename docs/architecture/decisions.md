@@ -3228,3 +3228,52 @@ diagnostic.
   next observation (up to about two minutes) or **Refresh**, not on every open.
 - **Tests.** `tests/pr-marks.test.ts`, `tests/e2e/session-indicators.spec.ts`,
   `tests/e2e/pr-view.spec.ts`.
+
+## D99. Limit resets, starred models, per-provider models, Ultracode and What's new in the desktop app
+
+SDK 0.36.12 (protocol 141, SDK D125) adds the data. This entry fixes what the
+desktop app shows.
+
+- **Limit reset.** A turn stopped by a subscription limit shows **Stopped at
+  the usage limit** with a **Continue automatically at HH:MM** switch for that
+  chat (`sessions.setContinueAtReset`). **Continue all at reset** is in that
+  notice and in **Continue interrupted work?** (`sessions.continueAllAtReset`);
+  skipped chats are listed with the SDK's reason. The profile default is
+  **Settings / Confirmations / Continue a chat when its usage limit resets**
+  (`interactions.continueAfterLimit`, on when absent). The app never computes
+  a reset time: it shows `HarnessLimit.resumeAt` and the refusal text of
+  `limitResumeRefusal`.
+- **New work at reset.** The Schedule prompt dialog offers **When the usage
+  limit resets** when `limitResetFor` returns a time, and schedules an ordinary
+  `at` prompt. There is no second scheduler.
+- **Stars.** `modelGroups` (`model-menu-groups.ts`) is the one grouping for the
+  composer menu and, through `ModelChoices`, for every model dropdown: Kupo,
+  then **Starred**, then providers. The star button is on each row of the
+  composer menu and of **Settings / Providers**.
+- **Same model, two providers.** Each offering is a row with its own switch
+  and star. The **Choose one provider** dropdown is removed. The preferred
+  provider is chosen under **Settings / Kupo routing / Model and provider**
+  (`models.providerChoices`, `models.selectSource`), shown only when a model
+  has two or more providers.
+- **Ultracode.** A switch in the Model menu of a chat whose model reports
+  `ultracode`. During a turn it is queued like the other controls.
+- **What's new.** The renderer remembers the last app version it saw
+  (`localStorage`). When the installed version is newer, a banner above the
+  chat shows the **New** and **Fixed** lists once; a first run shows nothing.
+  The lists are the bullets under "What's Changed" of that version's GitHub
+  release body, read by the main process from the release repository the
+  updater already uses (`api.github.com`, anonymous, 10 s deadline) and cached
+  under the Electron user data folder, so it is one request per version. The
+  SDK's update status carries no notes, only `releaseNotesUrl`, so this is the
+  only added request and it adds no host. A title that starts with "fix" is
+  Fixed, everything else is New, and the release commit is dropped.
+  **Settings / About / What's new** shows the same for the installed version.
+  A failed read shows one status line with **Try again** and **Open the full
+  release notes**; it raises no alert and blocks nothing. Hidden test windows
+  never use the network: they read `MOGURI_TEST_RELEASE_NOTES` or fail.
+- **Not built.** No e2e of a real limit stop or of Ultracode: the test
+  fixtures have no agent harness that reports a limit or an Ultracode model.
+  Both are covered by unit and component tests.
+- **Tests.** `tests/limit-reset.test.ts`, `tests/desktop-model-menu.test.ts`,
+  `tests/whats-new.test.ts`, `tests/e2e/model-availability.spec.ts`,
+  `tests/e2e/whats-new.spec.ts`.

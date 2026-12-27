@@ -102,7 +102,7 @@ export const SECTION_SETTINGS: Record<SettingsTab, readonly string[]> = {
     "Default thinking effort", "Default response verbosity", "Shared global model", "Current-profile overrides", "Global and current-profile startup defaults",
   ],
   interactions: [
-    "Scheduling in an idle chat", "Interrupted chats after a restart", "Ask before attaching content from a session",
+    "Scheduling in an idle chat", "Interrupted chats after a restart", "Continue a chat when its usage limit resets", "Ask before attaching content from a session",
     "Ask before closing the terminal pane", "Confirm before detaching a child session", "Ask before importing a repository a chat wrote code in",
     "Allow Sandbox model retries from the saved workspace snapshot", "Send the next queued prompt when a turn finishes",
   ],

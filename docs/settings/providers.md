@@ -19,13 +19,15 @@ this page keeps the full detail.
 
 ## Enabled models and sources
 
-- Only models that are enabled, available and have a selected source appear in model pickers, work through
-  `/model`, or are used by routing.
-- Models whose upstream IDs match exactly share one row. When several providers offer that ID, choose one
-  provider as the source. A saved source never changes silently when it becomes unavailable; the row shows
-  "Saved source unavailable" instead.
-- The list groups models by the provider that serves them (the chosen source, else the first available
-  offering), then by AI lab when a provider offers models from several labs. Every group starts collapsed;
+- Only models that are enabled and available appear in model pickers, work through `/model`, or are used
+  by routing.
+- A model that several providers offer has one row under each provider (protocol 141). Each row has its
+  own switch, so you can use the model from both, or turn one provider's offering off. The row names the
+  preferred provider, which Kupo uses when its policy names none; change it under **Settings / Kupo
+  routing / Model and provider**. Nothing switches to another provider when one becomes unavailable.
+- The star on a row keeps that provider's model in the **Starred** group at the top of every model
+  picker. It changes no permission.
+- The list groups models by the provider that serves them, then by AI lab when a provider offers models from several labs. Every group starts collapsed;
   searching or filtering opens the groups that match. **Order by price** lists free models first (local
   models and providers that declare a zero price), then priced models from the cheapest output price, then
   models without a known price. **Providers** and **AI labs** filters narrow the list. Prices come from the
@@ -56,8 +58,8 @@ not offered because Anthropic does not permit it for third-party apps.
   and your deployments, one `deployment-name=model` per line. Each deployment becomes one model.
 - **Vertex AI** uses a Google Cloud API key. Moguri never reads Application Default Credentials,
   service-account files or AWS profiles; only the key you paste is used.
-- Gemini models offered by both the Gemini API and Vertex AI need an explicit source choice under
-  Enabled models.
+- Gemini models offered by both the Gemini API and Vertex AI are listed under each and can be used from
+  either.
 - To change a Region, endpoint or deployment, use **Replace key** and save the key again with the new
   details.
 

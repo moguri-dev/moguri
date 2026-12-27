@@ -1337,6 +1337,30 @@ are unchanged. With **Continue all automatically**, Moguri continues each
 interrupted chat once after it finds its models; a chat that can't continue
 shows why and keeps its Continue button.
 
+## Chats stopped at a usage limit
+
+When a subscription limit stops an agent's turn (Claude Agent and the other
+agent harnesses that report one), the chat shows **Stopped at the usage limit**
+on that turn (protocol 141, SDK D125).
+
+- **Continue automatically at HH:MM** is that chat's own switch. It starts from
+  **Settings / Confirmations / Continue a chat when its usage limit resets**
+  (on by default) and overrides it for this chat. A limit that reported no
+  reset time, a spend or credit limit, or a turn with unconfirmed tool effects
+  shows why only you can continue it.
+- **Continue all at reset** turns the switch on for every chat a limit stopped.
+  It is in the chat's notice when other chats wait, and in **Continue
+  interrupted work?**. Chats that cannot continue by themselves are listed with
+  the reason.
+- **Continue now** and **Dismiss** work as for any interrupted chat.
+- **New work at reset:** scheduling a prompt in a chat whose agent is blocked
+  offers **When the usage limit resets** as its time. It is an ordinary
+  scheduled prompt: it is listed, survives a restart and can be cancelled like
+  the others.
+
+GitHub Copilot and ChatGPT failures carry no reset time, so they offer none of
+this.
+
 ## Kupo modes, evidence and context
 
 Selecting automatic Kupo exposes **Balanced**, **Savings**, **Performance** and

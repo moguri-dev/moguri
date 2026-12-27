@@ -61,7 +61,7 @@ Moguri adds no other runtime or proxy.
 - **Model identity.** Models are `hosted.<provider>.<sha256(apiModelId)[:24]>`
   with `source: "hosted"`, the provider as `providerId` and the upstream ID as
   `apiModelId`. Identical upstream IDs from different sources group in the
-  catalogue and need an explicit source choice, as for Copilot and local endpoints.
+  catalogue. Each provider's offering is selectable (protocol 141), as for Copilot and local endpoints.
   Hosted models run in the Local Env only.
 
 ### Google Gemini API and Vertex AI
@@ -69,7 +69,7 @@ Moguri adds no other runtime or proxy.
 The Gemini API key is sent as Google's `x-goog-api-key` header. Vertex AI uses a
 Google Cloud API key on the global endpoint, so it needs no project or location.
 Both serve the same upstream IDs (for example `gemini-3.8-flash`), so a model
-offered by both waits for an explicit source choice in Settings / Model providers.
+offered by both is listed under each provider and can be chosen from either.
 
 ### Amazon Bedrock
 

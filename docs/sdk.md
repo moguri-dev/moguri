@@ -2397,8 +2397,9 @@ set, plus the synthetic Kupo entry with its actual readiness.
 current profile settings revision when omitted. Concurrent edits fail rather
 than overwrite another client.
 
-Multiple offerings require one explicit selected source. Disabled models,
-providers and unselected offerings fail raw session selection and every new
+Since protocol 141 every usable offering is selectable, and the selected source
+is the preferred provider. Disabled models, providers and offerings turned off
+fail raw session selection and every new
 model admission, not only `/model`. Disabling preserves credentials, source
 choices, current session/default IDs, original results and ledger charges.
 Reenabling Copilot explicitly refreshes its configured metadata; a refresh

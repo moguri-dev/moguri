@@ -17,13 +17,14 @@ an account, scan a host, download weights or start inference.
 Model rows are grouped only by the exact upstream `apiModelId` (or its original
 concrete ID), not fuzzy display names, prices, vendor/family claims or inferred
 lineage. This is a declared catalog key, not proof of actual model identity,
-training independence or quality. Each group has one enabled preference and
-at most one selected concrete provider offering. Multiple offerings require
-an explicit source choice. A retained choice never silently switches when
-that provider becomes disabled, disappears or becomes unavailable. A sole
-offering without a saved choice is the default; adding a collision requires a
-choice before either source is selectable. Preparation rechecks the exact
-advertised API ID as well as availability after asynchronous credential work.
+training independence or quality. Each group has one enabled preference. Since
+protocol 141 (SDK D125) every usable offering of the group is selectable as a
+model of its own, and the group keeps one preferred provider for callers that
+do not name one. Each offering can be turned off separately. A preferred
+provider never silently switches when it becomes disabled, disappears or
+becomes unavailable, and no offering stands in for another. Preparation
+rechecks the exact advertised API ID as well as availability after
+asynchronous credential work.
 The ordinary boundary rechecks that exact metadata again after asynchronous
 repository attribution, immediately before reservation and `model.started`.
 An upstream API literally named `kupo` remains distinct from the synthetic
@@ -394,9 +395,32 @@ model, a custom agent's model, an automation's model, the compound review's
 draft and critic models and the Usage model filter. Their options carry the
 model ID (`ModelOption` in `SelectSearch.tsx`), and `model-search.ts` looks
 the IDs up in the current snapshot. **Settings / Models** availability keeps
-its own fuzzy search over name, API ID and provider. `modelMenuGroups` returns
-a list of groups that each name their `kind`, so a later group such as starred
-models can go before the provider groups without changing the menu.
+its own fuzzy search over name, API ID and provider.
+
+**Starred models and providers (protocol 141, SDK D125).** Every model row in
+the composer menu and in **Settings / Providers** has a star.
+`settings.favoriteModels` holds the starred `ModelInfo.id` values, written by
+`models.favorite.set`; a star changes no permission. `modelGroups` in
+`model-menu-groups.ts` wraps the SDK's `starredModelGroups`: a **Starred**
+group first, then every model under its provider, a starred model in both.
+`ModelChoices` renders the same groups as `optgroup`s in every model dropdown,
+with Kupo first.
+
+A model two enabled providers offer is one model per provider, each with its
+own ID, row, star and switch. **Settings / Providers** lists it under each
+provider: the switch of a shared model turns that provider's offering off
+(`models.model.set { apiModelId, modelId }`), and the row says which provider
+is preferred. The earlier **Choose one provider** dropdown is gone, because no
+choice is needed for a model to be selectable. **Settings / Kupo routing**
+shows **Model and provider** for those models (`models.providerChoices()`): the
+provider Kupo uses when its policy does not name one
+(`models.source.select`). Approving a provider's model in the Kupo lists runs
+Kupo on exactly that offering. A disabled or missing offering is never
+replaced by another provider's.
+
+**Ultracode.** A Claude Agent chat has an **Ultracode** switch in the Model
+menu (`controls.ultracode`, shown when `ModelInfo.ultracode`). During a turn
+the change is queued as `/ultracode on|off`. Choosing another model drops it.
 
 Opening the Model menu, opening Providers settings or returning focus to the
 window refreshes model availability once (at most every 15 seconds) while an

@@ -157,7 +157,8 @@ its explicit inspection/preparation gate instead of automatic root substitution.
 Closing or quitting the desktop app saves unsent drafts and open queued-prompt
 edits first. Chats a quit, restart or crash interrupted can be
 [continued](architecture/interrupted-sessions.md) one by one, all at once,
-or automatically after every restart.
+or automatically after every restart. A chat a subscription limit stopped can
+[continue by itself when the limit resets](setup.md#chats-stopped-at-a-usage-limit).
 
 A chat can wait for a pull request's or commit's checks, a workflow run, a
 release or a time. Moguri does the waiting, also across a restart, and resumes
@@ -766,7 +767,9 @@ with the same name, and Moguri asks you to rename such skills.
 
 [**Kupo**](architecture/automatic-kupo.md) is always in the model picker,
 pinned above the other models, which are grouped under collapsible provider headers.
-Search in the picker, and in every other model dropdown, finds a model by name, ID, provider or AI lab with the words in any
+Star a model to keep it in a **Starred** group above the providers. A model that two providers offer appears once under
+each, so you choose model and provider together; Kupo settings choose the provider Kupo prefers. Claude Agent chats have an
+**Ultracode** switch in the same menu. Search in the picker, and in every other model dropdown, finds a model by name, ID, provider or AI lab with the words in any
 order ([model search](architecture/model-controls.md)).
 Its automatic policy uses configured models: none blocks inference, one runs
 directly in Single, and multiple models support task-based Single, gated

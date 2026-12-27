@@ -63,6 +63,13 @@ model always runs directly in Single (without a classifier). With multiple model
 gated Cascade, cross-lab Critique or Council for each request, as the preference and workflow settings
 allow. Contract: `docs/architecture/automatic-kupo.md` (D56).
 
+## Model and provider
+
+Shown when two or more enabled providers offer the same model (protocol 141). Choose the provider Kupo
+uses for that model when its policy does not name one. The approval lists below name every provider's
+offering separately; approving one runs Kupo on exactly that provider. Changing the choice starts a new
+permission revision, as approving a model does.
+
 ## Kupo workflows
 
 Every workflow is on by default (`kupo.workflows` absent). Each has its own settings:

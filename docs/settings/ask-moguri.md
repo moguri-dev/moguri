@@ -36,7 +36,7 @@ warn in one direction only: turning a safeguard back on, or clearing the value, 
 | Dependency cache | Registry |
 | Scripts | Let the agent approve scripts with download or decode findings |
 | Startup defaults | Global and current-profile startup defaults |
-| Confirmations | Scheduling in an idle chat; Interrupted chats after a restart; Ask before attaching content from a session; Ask before closing the terminal pane; Confirm before detaching a child session; Ask before importing a repository a chat wrote code in; Allow Sandbox model retries from the saved workspace snapshot |
+| Confirmations | Scheduling in an idle chat; Interrupted chats after a restart; Continue a chat when its usage limit resets; Ask before attaching content from a session; Ask before closing the terminal pane; Confirm before detaching a child session; Ask before importing a repository a chat wrote code in; Allow Sandbox model retries from the saved workspace snapshot |
 | Worktrees | Where sessions work |
 | Retention | When deleting a session with subsessions; Confirm before archiving a session; Confirm before deleting a session; Confirm before archiving multiple sessions; Confirm before deleting multiple sessions; Delete archived sessions; Archived retention days |
 | Budgets | Estimate costs from each model's provider API prices; Use API-price estimates for USD limits (not exact billing caps); Budget wind-down policy; Budget model estimates; Current-profile hard policy; Global hard policy |
