@@ -1,0 +1,29 @@
+name: Set up Node.js
+description: Installs the pinned Node.js, points npm at GitHub Packages and restores npm's download cache.
+# setup-node's own cache also saves on branches. Nothing else can read those copies, and at GitHub's 10 GB limit they
+# evict the ones of main, which every branch reads.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version-file: .node-version
+        package-manager-cache: false
+        # @moguri-dev/sdk is public on GitHub Packages, which still needs a token; the workflow token can read public packages.
+        registry-url: https://npm.pkg.github.com
+        scope: "@moguri-dev"
+    - id: npm
+      shell: bash
+      run: echo "cache=$(npm config get cache)" >> "$GITHUB_OUTPUT"
+    - if: github.ref == 'refs/heads/main'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.npm.outputs.cache }}
+        # Exact matches only, so the saved copy never accumulates old packages.
+        key: npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+    - if: github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.npm.outputs.cache }}
+        key: npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+        restore-keys: npm-${{ runner.os }}-${{ runner.arch }}-

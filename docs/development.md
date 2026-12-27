@@ -180,9 +180,15 @@ and `npm test`. One macOS job runs build, `npm test` and then the whole hidden
 `test:e2e` suite with two workers (`MOGURI_E2E_WORKERS=2`), unsplit; a failed
 unit test does not stop the end-to-end suite, so one run reports both. The `remote*.spec.ts` files, which run
 real SSH, never run side by side. Electron downloads itself on first use, so the suite does that once before the workers start.
-A `main` commit whose exact Git tree already passed CI on another branch (a
-squash or fast-forward merge of an up-to-date pull request) skips both jobs:
-the first job links the verified branch run. CI uses one macOS runner per
+A `main` commit whose exact Git tree already passed on another branch in the
+last day (a squash or fast-forward merge of an up-to-date pull request) is not
+tested again by `ci.yml`, `linux.yml` or `windows.yml`: their first job,
+[`reuse.yml`](../.github/workflows/reuse.yml), runs `scripts/passed-run.mjs` and
+links the branch run. If it finds none, or fails, everything runs. All jobs set
+up Node through
+[`.github/actions/setup-node`](../.github/actions/setup-node/action.yml), which
+saves npm's download cache only on `main`; a branch cannot read another
+branch's copy, and those copies push `main`'s out of the 10 GB limit. CI uses one macOS runner per
 push, because hosted macOS arm64 runners are scarce and every job waits for
 its own. Keep it at one: when
 GitHub is short of macOS runners it cancels a queued job with "The job was not
@@ -218,7 +224,8 @@ budget checks in a spec follow the same switch through
 log includes each hidden app's stderr, such as a refused close or a browser
 host report, for failures that only happen on the runner.
 
-[`linux.yml`](../.github/workflows/linux.yml) runs on the same pushes. It runs
+[`linux.yml`](../.github/workflows/linux.yml) runs on the same pushes and reuses
+passed branch runs the same way. It runs
 the desktop end-to-end suite on `ubuntu-latest` in four shards, each with its
 own Xvfb display, D-Bus session and unlocked keyring, with the same time
 scaling as the macOS suite. It also calls
