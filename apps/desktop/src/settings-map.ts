@@ -38,12 +38,12 @@ export const SECTION_SETTINGS: Record<SettingsTab, readonly string[]> = {
   ],
   providers: [
     "Claude Agent transport", "Chat naming model", "Summarize new chat topics automatically", "Rename the chat when the topic changes", "Accounts",
-    "Agent harnesses", "Local models", "Chat names", "AWS Region", "Azure resource endpoint", "Azure deployments", "Search model availability",
+    "Agent harnesses", "Agent accounts", "Local models", "Chat names", "Review agent", "Review model", "Claude Code sessions outside Moguri", "Watch Claude Code sessions started outside Moguri", "AWS Region", "Azure resource endpoint", "Azure deployments", "Search model availability",
     "Availability", "Enabled models and sources",
   ],
   localModels: ["Local model credential endpoint", "API key", "Endpoint credentials", "Local model endpoints"],
   kupo: [
-    "Enable automatic Kupo", "Allow hosted or network routing data", "Enable automatic Kupo compaction", "Enable kupo Single", "kupo classifier",
+    "Enable automatic Kupo", "Allow hosted or network routing data", "Enable automatic Kupo compaction", "Enable kupo Single", "Model and provider", "kupo classifier",
     "Classifier confidence threshold", "Automatic context compaction", "Model capabilities", "Complete policy", "Approved solvers",
     "Saved-policy availability", "Enable Cascade", "Enable Critique", "First AI lab", "Second AI lab", "Enable Council", "Council size",
     "Decision model", "Kupo decision model", "Use every enabled model", "Preferences", "Workflows", "Models", "Model profile JSON", "Lineage draft model", "Lineage critic model",
@@ -102,7 +102,7 @@ export const SECTION_SETTINGS: Record<SettingsTab, readonly string[]> = {
     "Default thinking effort", "Default response verbosity", "Shared global model", "Current-profile overrides", "Global and current-profile startup defaults",
   ],
   interactions: [
-    "Scheduling in an idle chat", "Interrupted chats after a restart", "Ask before attaching content from a session",
+    "Scheduling in an idle chat", "Interrupted chats after a restart", "Continue a chat when its usage limit resets", "Ask before attaching content from a session",
     "Ask before closing the terminal pane", "Confirm before detaching a child session", "Ask before importing a repository a chat wrote code in",
     "Allow Sandbox model retries from the saved workspace snapshot", "Send the next queued prompt when a turn finishes",
   ],

@@ -16,6 +16,14 @@ Stopped, failed or partial turns, paused chats and prompts Moguri held after a s
 restart keep waiting for Send now or Resume. Turn it off to start every held prompt yourself. Contract:
 [D53](../architecture/decisions.md#d53-queued-prompts-you-held-start-after-each-completed-turn).
 
+## Continue a chat when its usage limit resets
+
+On by default (`interactions.continueAfterLimit`, protocol 141). A chat that a subscription limit stopped
+continues by itself at the limit's reset time. Each stopped chat has its own **Continue automatically at
+HH:MM** switch that overrides this setting, and **Continue all at reset** turns it on for every stopped
+chat. A limit without a reset time, a spend or credit limit, and a turn with unconfirmed tool effects
+always wait for you. See [Chats stopped at a usage limit](../setup.md#chats-stopped-at-a-usage-limit).
+
 ## Sandbox model retries
 
 The switch was previously labeled "Allow exact private-snapshot restaging for native model retries".

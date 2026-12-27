@@ -178,37 +178,71 @@ test("the provider list can reduce twenty-one models to three and disabled model
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });
 
-test("duplicate models use an exclusive provider dropdown and provider switches retain unavailable choices instead of falling back", async () => {
+test("a model two providers offer is selectable, starred and turned off per provider, and Kupo settings choose its preferred provider", async () => {
   const fixture = await setupFixture({ exposeModels: true }), sdk = await new MoguriSdk(fixture.service.connection).ready();
   const local = localModelId("ui-choice", fixture.modelId), settings = sdk.settings.get()!;
   await sdk.settings.update({ ...settings.values, localModels: [{ id: "ui-choice", name: "Generated UI source", enabled: true,
     baseUrl: `${fixture.baseUrl}/v1`, auth: "none", models: [{ id: fixture.modelId, name: "Generated duplicate model", contextWindow: fixture.contextWindow, maxTokens: 128, imageInput: false }] }] }, settings.revision);
   const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
     env: { ...process.env, MOGURI_STATE_DIR: join(fixture.directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
+  const offered = () => sdk.getState().snapshot!.provider.models.filter((model) => !model.synthetic).map((model) => model.id).sort();
   try {
-    const page = await app.firstWindow();
-    await openSettingsSection(page, "Providers"); await expandModelGroups(page.getByRole("region", { name: "Provider and model availability", exact: true }));
-    const panel = page.getByRole("region", { name: "Provider and model availability", exact: true }), source = panel.getByRole("combobox", { name: `Provider for ${fixture.modelId}`, exact: true });
+    const page = await app.firstWindow(), errors: string[] = []; page.on("pageerror", (error) => errors.push(error.message));
+    await openSettingsSection(page, "Providers");
+    const panel = page.getByRole("region", { name: "Provider and model availability", exact: true });
     await expandModelGroups(panel);
-    await expect(source).toHaveValue("");
-    await source.selectOption(local);
-    await expect.poll(() => sdk.getState().snapshot!.provider.models.filter((model) => !model.synthetic).map((model) => model.id)).toEqual([local]);
+    // Both offerings are models of their own at once; the old "Choose one provider" dropdown is gone.
+    await expect.poll(offered).toEqual([fixture.modelId, local].sort());
+    await expect(panel.getByRole("combobox", { name: `Provider for ${fixture.modelId}`, exact: true })).toHaveCount(0);
+    await expect(panel).not.toContainText("Choose one provider");
+    const copilotRow = panel.getByRole("group", { name: `Model ${fixture.modelId} from GitHub Copilot`, exact: true }), localRow = panel.getByRole("group", { name: `Model ${fixture.modelId} from Generated UI source`, exact: true });
+    await expect(copilotRow).toBeVisible(); await expect(localRow).toBeVisible();
+
+    // A star is one provider's offering and changes no permission.
+    const permissionRevision = sdk.getState().snapshot!.settings.permissionRevision;
+    await localRow.getByRole("button", { name: `Star ${fixture.modelId} from Generated UI source`, exact: true }).click();
+    await expect.poll(() => sdk.settings.get()!.values.favoriteModels).toEqual([local]);
+    await expect(localRow.getByRole("button", { name: `Unstar ${fixture.modelId} from Generated UI source`, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(copilotRow.getByRole("button", { name: `Star ${fixture.modelId} from GitHub Copilot`, exact: true })).toHaveAttribute("aria-pressed", "false");
+    expect(sdk.getState().snapshot!.settings.permissionRevision).toBe(permissionRevision);
+
+    // Turning one provider's offering off leaves the other selectable, and nothing falls back.
+    await localRow.getByRole("switch", { name: `Enable model ${fixture.modelId} from Generated UI source`, exact: true }).uncheck();
+    await expect(panel.getByRole("status", { name: "Model availability saving", exact: true })).toHaveText("Changes save automatically.");
+    await expect.poll(offered).toEqual([fixture.modelId]);
+    await expect(localRow).toContainText("This provider's offering is off in this profile.");
+    await localRow.getByRole("switch", { name: `Enable model ${fixture.modelId} from Generated UI source`, exact: true }).check();
+    await expect.poll(offered).toEqual([fixture.modelId, local].sort());
     await panel.getByRole("switch", { name: "Enable provider Generated UI source", exact: true }).uncheck();
-    await expect(source).toHaveValue(local);
-    await expect(panel).toContainText("The selected provider is disabled.");
-    await expect.poll(() => sdk.getState().snapshot!.provider.models.filter((model) => !model.synthetic).length).toBe(0);
-    await panel.getByRole("switch", { name: "Enable provider GitHub Copilot", exact: true }).uncheck();
-    await expect(page.getByRole("button", { name: "Refresh connection", exact: true })).toBeDisabled();
-    expect(fixture.provider.state.status).toBe("connected");
-    await panel.getByRole("switch", { name: "Enable provider GitHub Copilot", exact: true }).check();
-    await expect(panel.getByRole("status", { name: "Model availability saving", exact: true })).toHaveText("Changes save automatically.");
-    await expect(source).toHaveValue(local);
-    await source.selectOption(fixture.modelId);
-    await expect.poll(() => sdk.getState().snapshot!.provider.models.filter((model) => !model.synthetic).map((model) => model.id)).toEqual([fixture.modelId]);
-    await panel.getByRole("switch", { name: `Enable model ${fixture.modelId}`, exact: true }).uncheck();
-    await expect(panel).toContainText("Disabled in this profile.");
-    await expect(panel.getByRole("status", { name: "Model availability saving", exact: true })).toHaveText("Changes save automatically.");
-    expect(sdk.models.catalogue().models).toHaveLength(1);
-    expect(fixture.requests).toHaveLength(0);
+    await expect.poll(offered).toEqual([fixture.modelId]);
+    await panel.getByRole("switch", { name: "Enable provider Generated UI source", exact: true }).check();
+    await expect.poll(offered).toEqual([fixture.modelId, local].sort());
+
+    // Kupo settings choose which provider an unnamed model uses.
+    await openSettingsSection(page, "Kupo routing");
+    const kupo = page.getByRole("region", { name: "Kupo model providers", exact: true }), provider = kupo.getByRole("combobox", { name: `Kupo provider for ${fixture.modelId}`, exact: true });
+    expect((await provider.locator("option").allTextContents()).sort()).toEqual(["Generated UI source", "GitHub Copilot"]);
+    await provider.selectOption(local);
+    await expect.poll(() => sdk.models.catalogue().models.find((model) => model.apiModelId === fixture.modelId)?.sourceModelId).toBe(local);
+    await expect(provider).toHaveValue(local);
+    await provider.selectOption(fixture.modelId);
+    await expect.poll(() => sdk.models.catalogue().models.find((model) => model.apiModelId === fixture.modelId)?.sourceModelId).toBe(fixture.modelId);
+
+    // The composer lists the starred offering first and both providers' models separately.
+    await page.getByRole("button", { name: "Back to session", exact: true }).click();
+    await page.getByRole("button", { name: /^Model:/ }).click();
+    const choices = await openModelChoices(page), starred = choices.getByRole("group", { name: "Starred models", exact: true });
+    await expect(choices.getByRole("group").first()).toHaveAttribute("data-model-group", "starred");
+    await expect(starred.getByRole("menuitemradio")).toHaveCount(1);
+    await expect(choices.getByRole("group", { name: "Generated UI source models", exact: true }).getByRole("menuitemradio")).toHaveCount(1);
+    await expect(choices.getByRole("group", { name: "GitHub Copilot models", exact: true }).getByRole("menuitemradio")).toHaveCount(1);
+    await starred.getByRole("menuitemradio").click();
+    await expect.poll(() => fixture.session().controls.modelId).toBe(local);
+    await page.getByRole("dialog", { name: "Model", exact: true }).getByRole("button", { name: "Choose model", exact: true }).click();
+    await starred.getByRole("button", { name: /^Unstar /, }).click();
+    await expect.poll(() => sdk.settings.get()!.values.favoriteModels ?? []).toEqual([]);
+    await expect(choices.getByRole("group", { name: "Starred models", exact: true })).toHaveCount(0);
+    expect(fixture.session().controls.modelId).toBe(local);
+    expect(fixture.requests).toHaveLength(0); expect(errors).toEqual([]);
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });

@@ -2,6 +2,7 @@ import { app, BrowserWindow, Menu, nativeImage, Notification, Tray, WebContentsV
 import { createHash, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { DEFAULT_OPEN_APP_SHORTCUT, electronAccelerator, trayMenu, trayTemplate, type TrayAction } from "./tray-menu.ts";
+import { readReleaseNotes } from "./release-notes.ts";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { lstat, mkdir, readFile, realpath, rename } from "node:fs/promises";
@@ -698,6 +699,14 @@ else {
         tui: await stamp(join(tui, "dist", "build-info.json"), "@moguri-dev/tui") ?? await stamp(join(tui, "package.json"), "@moguri-dev/tui"),
         runtimes: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node, platform: `${process.platform} ${process.arch}` },
       };
+    });
+    ipcMain.handle("moguri:release-notes", async (event, version: unknown) => {
+      trusted(event);
+      if (typeof version !== "string") throw new Error("Choose an exact released version.");
+      // Hidden test windows read a generated file and never the network.
+      const hidden = process.env.MOGURI_TEST_WINDOW === "hidden";
+      return readReleaseNotes(version, { cacheDirectory: join(app.getPath("userData"), "release-notes"), fetcher: hidden ? null : (url, init) => fetch(url, init),
+        ...(hidden && process.env.MOGURI_TEST_RELEASE_NOTES ? { testFile: process.env.MOGURI_TEST_RELEASE_NOTES } : {}) });
     });
     ipcMain.handle("moguri:open-external", async (event, input: unknown) => {
       trusted(event);

@@ -10,6 +10,7 @@ import { Alert } from "./Alert.tsx";
 import { GroupRepositories } from "./GroupRepositories.tsx";
 import { useSessionRepository } from "./RepositoryPicker.tsx";
 import { sessionGithubScope } from "./github-session.ts";
+import { ReviewPanel } from "./ReviewPanel.tsx";
 
 interface CodeChangeProps {
   sdk: MoguriSdk; session: Session; snapshot: Snapshot; onDirty: (dirty: boolean) => void; chooseSession: (id: string) => Promise<void>;
@@ -38,6 +39,8 @@ function GroupCodeChange(props: CodeChangeProps) {
 function RepositoryCodeChange({ sdk, session, snapshot, onDirty, chooseSession, changes: readChanges, openSettings, repository }: CodeChangeProps & { repository?: string }) {
   const urls = repository ? repositoryPullRequests(session, repository).map((link) => link.url) : session.repositories ? [] : sessionPullRequestUrls(session, snapshot);
   const changes = readChanges(repository), name = session.repositories?.find((value) => value.projectId === repository)?.name;
+  // Reviews read one Local project checkout (D126); group, Remote and Sandbox chats have none.
+  const review = !session.repositories && session.controls.env === "Local" && session.projectId ? <ReviewPanel key={`${sdk.profileId}:${session.id}`} sdk={sdk} session={session} snapshot={snapshot} openSettings={openSettings} /> : null;
   const linkable = !session.repositories || Boolean(sessionGithubScope(session, repository)), [selected, setSelected] = useState<string | null>(urls[0] ?? null);
   const [linking, setLinking] = useState(false);
   // The PR view's own reads by URL. The newest of these and the polled observations is the one state every part of this pane shows.
@@ -57,6 +60,7 @@ function RepositoryCodeChange({ sdk, session, snapshot, onDirty, chooseSession, 
     <p className="fine-print">{actual ? "Pull request linked. It opens here next time; this view keeps the current linking result." : `No pull request is linked${name ? ` for ${name}` : ""} yet. Showing ${name ? "its" : "this session's bound"} workspace changes.`}</p>
     {!actual && detachedNote}
     {changes}
+    {review}
     {linkable && <details className="code-change-pr-link" open={linking} onToggle={(event) => setLinking(event.currentTarget.open)}>
       <summary>Link or open a pull request</summary>
       {linking && <SessionGitHub sdk={sdk} session={session} snapshot={snapshot} kind="pull" selectedUrl={null} onDirty={setOpening} chooseSession={chooseSession} repository={repository} />}
@@ -70,6 +74,7 @@ function RepositoryCodeChange({ sdk, session, snapshot, onDirty, chooseSession, 
     <LinkedPullRequest key={`${sdk.profileId}:${actual}`} sdk={sdk} session={session} snapshot={snapshot} url={actual} onDirty={setEditing} openSettings={openSettings} repository={repository}
       observation={polled.find((link) => link.url === actual) ?? null} observed={(link) => setViewed((values) => ({ ...values, [link.url]: link }))} />
     <details className="code-change-workspace" open><summary>Current {name ?? "workspace"} changes</summary>{changes}</details>
+    {review}
     <div className="code-change-follow-up">
       <PullRequestActions sdk={sdk} session={session} projectId={repository ?? session.projectId} url={actual} />
       <PrAutomationPanel sdk={sdk} session={session} snapshot={snapshot} url={actual} />

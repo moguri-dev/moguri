@@ -1,5 +1,5 @@
 import { host, hostIs, shortcutText } from "./host.ts";
-import { ModelOption } from "./SelectSearch.tsx";
+import { ModelChoices } from "./ModelChoices.tsx";
 import { SettingsAction, SettingsCommitInput, SettingsInput, SettingsTextarea } from "./SettingsFields.tsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { autonomyLabel, autonomyValues, envLabel, automaticCompactionPolicy, defaultSettings, defaultCompactionSettings, CLAUDE_AGENT_PROVIDER_ID, CODEX_AGENT_PROVIDER_ID, RETENTION_DAY_CHOICES, BRANCH_PREFIX_PATTERN, DEFAULT_SESSION_LIFECYCLE, DEFAULT_PR_AUTOMATION, DEFAULT_PR_TOUR_PROMPT, defaultClaudeAgentSettings, defaultCodexAgentSettings, defaultAcpAgentSettings, isAgentHarnessModel, parse, appearanceColors, themePalettes, voiceShortcutMode, GUIDANCE_GROUPS, readinessGuidance, routingModelReady, routingWorkingWindow, VerbositySchema, KupoModeSchema, kupoModes, SettingsSchema, AutomaticKupoSettingsSchema, CompoundSettingsSchema, defaultKupoSettings, defaultKupoCompaction, DEFAULT_ROUTER_PROMPT, SYSTEM_PROMPT_WARNING, effectiveToolPreferences, toolMethods, type ArtifactEditorRequest, type ControlDefaults, type Guidance, type ThemeMode, type ThemeColor, type MoguriSdk, type Project, type Session, type SettingsSection, type Snapshot, type UserSettings, type VoiceStatus, type VoiceModelInspection, type VoiceModelDiscovery, type McpToolInfo, type RemoteReadiness, type ProfileCatalog, type ModelInfo } from "@moguri-dev/sdk";
@@ -13,6 +13,7 @@ import { McpOAuthPanel } from "./McpOAuthPanel.tsx";
 import { RemoteMcpPanel } from "./RemoteMcpPanel.tsx";
 import { BudgetLimitEditor } from "./BudgetControls.tsx";
 import { CompoundLineageReview } from "./CompoundLineageReview.tsx";
+import { KupoProviderChoices } from "./KupoProviderChoices.tsx";
 import { useDecisionStatus } from "./DecisionPanel.tsx";
 import { KnowledgePanel } from "./KnowledgePanel.tsx";
 import { ExtensionPanel } from "./ExtensionPanel.tsx";
@@ -36,6 +37,9 @@ import { VirtualDiskSettings } from "./VirtualDiskSettings.tsx";
 import { PhoneSettings } from "./PhoneSettings.tsx";
 import { VideoSettings, WorktreeSettings } from "./WorkspaceSettings.tsx";
 import { UpdateSettings } from "./UpdateSettings.tsx";
+import { REVIEW_AGENT_SCOPE, reviewModels } from "./review-notes.ts";
+import { ExternalSessionsSettings } from "./ExternalSessions.tsx";
+import { HarnessAccountsSettings } from "./HarnessAccounts.tsx";
 import { AboutSettings } from "./AboutSettings.tsx";
 import { SETTINGS_GROUPS, searchSettings, settingsGroupOf, type SettingsGroup, type SettingsTab } from "./settings-catalog.ts";
 import { SandboxSetupPanel } from "./SandboxSetupPanel.tsx";
@@ -76,7 +80,7 @@ const GROUP_SLUGS = Object.fromEntries(SETTINGS_GROUPS.map((group) => [group.lab
 /** Sections whose choices save as soon as they change. Written values (text, numbers, JSON) keep an explicit Save. */
 const harnessDefaults = (key: "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent") =>
   key === "claudeAgent" ? defaultClaudeAgentSettings() : key === "codexAgent" ? defaultCodexAgentSettings() : defaultAcpAgentSettings();
-type AutomaticSection = "git" | "scriptReview" | "compaction" | "appearance" | "memory" | "subagents" | "evolution" | "voice" | "retention" | "artifacts" | "notifications" | "kupo" | "permissions" | "lifecycle" | "shortcuts" | "sandboxManagement" | "budgets" | "toolPreferences" | "interactions" | "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent" | "chatTitles" | "wrapUp" | "prAutomation";
+type AutomaticSection = "review" | "git" | "scriptReview" | "compaction" | "appearance" | "memory" | "subagents" | "evolution" | "voice" | "retention" | "artifacts" | "notifications" | "kupo" | "permissions" | "lifecycle" | "shortcuts" | "sandboxManagement" | "budgets" | "toolPreferences" | "interactions" | "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent" | "chatTitles" | "wrapUp" | "prAutomation";
 export function SettingsPanel({ sdk, snapshot, session, project, configurationProjectId, selectConfigurationProject, restartOnboarding, initialTab = "general", policyFocus = null, settingFocus = null, mcpProposal = null, onMcpProposalHandled, artifactRequest = null, onArtifactRequestHandled = () => {}, onBack, onUnsavedChange, openTerminal, openSession, onSwitchProfile, prepareMaintenance }: {
   sdk: MoguriSdk; snapshot: Snapshot; session?: Session; project?: Project; initialTab?: SettingsTab; onBack: () => void; restartOnboarding: () => void; onUnsavedChange: (unsaved: boolean) => void; openTerminal: () => void; openSession: (id: string) => void;
   configurationProjectId: string | null; selectConfigurationProject: (id: string) => void;
@@ -598,6 +602,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
               </ProviderCard>;
             })}
           </div>
+          <HarnessAccountsSettings key={`accounts:${sdk.profileId}`} sdk={sdk} snapshot={snapshot} disabled={dirty || saving} />
           <h3>Local models</h3>
           <div className="provider-list">
             <ProviderCard label="Local model servers" logo={null} fallback="House" name="Local model servers"
@@ -606,6 +611,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
                 openSection("localModels");
               }}>Configure local models</button>} />
           </div>
+          <ExternalSessionsSettings key={`external:${sdk.profileId}`} sdk={sdk} snapshot={snapshot} disabled={dirty || saving} />
           <ModelAvailabilityPanel key={sdk.profileId} sdk={sdk} snapshot={snapshot} disabled={dirty || saving || projectDirty || lineageBusy} onBusy={setModelsBusy} />
           <h3>Chat names</h3>
           <label className="check-setting"><SettingsInput type="checkbox" checked={draft.chatTitles?.enabled !== false} disabled={saving} onChange={(event) =>
@@ -615,12 +621,21 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
             <option value="">Automatic (chat's Env)</option>
             {draft.chatTitles?.modelId && !snapshot.provider.models.some((model) => model.id === draft.chatTitles!.modelId) &&
               <option value={draft.chatTitles.modelId} disabled>Configured naming model unavailable</option>}
-            {snapshot.provider.models.filter((model) => !model.synthetic && !isAgentHarnessModel(model)).map((model) => <ModelOption key={model.id} model={model}>{model.name} / {model.environments?.join(", ")}</ModelOption>)}
+            <ModelChoices snapshot={snapshot} models={snapshot.provider.models.filter((model) => !model.synthetic && !isAgentHarnessModel(model))} label={(model) => `${model.name} / ${model.environments?.join(", ")}`} />
           </select></label>
           <label className="check-setting"><SettingsInput type="checkbox" role="switch" checked={draft.chatTitles?.enabled !== false && draft.chatTitles?.refresh !== false}
             disabled={saving || draft.chatTitles?.enabled === false} onChange={(event) =>
             automatic("chatTitles", { refresh: event.target.checked }, false, { enabled: true, modelId: null })} />Rename the chat when the topic changes</label>
           <p className="fine-print">After the first reply, Moguri makes one billed model call with your first prompt to name the chat. When a later request clearly changes topic, it may rename it, up to three times. Names you set yourself are kept.</p>
+          <h3>Review agent</h3>
+          <label className="setting-field">Review model<select aria-label="Review model" value={draft.review?.model ?? ""} disabled={saving} onChange={(event) =>
+            automatic("review", { model: event.target.value || null }, false, { model: null })}>
+            <option value="">None: a review asks you to choose first</option>
+            {draft.review?.model && !reviewModels(snapshot.provider.models).some((model) => model.id === draft.review!.model) &&
+              <option value={draft.review.model} disabled>Configured review model unavailable</option>}
+            <ModelChoices snapshot={snapshot} models={reviewModels(snapshot.provider.models)} />
+          </select></label>
+          <p className="fine-print">{REVIEW_AGENT_SCOPE} It runs only when you start it from a chat's Code change and confirm its cost. Agent harnesses and Kupo cannot review, and no other model stands in for a missing one.</p>
         </>}</>;
       case "accessibility": return <>{<><SettingsHelp label="More about this setting" target={<h2>Keyboard shortcuts</h2>}>Record a shortcut or type one, then Save. Shortcuts that clash with editing or system keys are rejected; enter none to turn an optional shortcut off.</SettingsHelp><p>Shortcuts never interrupt typing, and a focused terminal keeps its own keys.</p>
 
@@ -739,6 +754,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
                 lineageReviews: draft.kupo.workflow === "single" ? [] : draft.kupo.lineageReviews }, true);
             }}>Switch to automatic Kupo</button></Alert>}
           {draft.kupo.workflow !== "auto" && kupoEngineSelect}
+          <KupoProviderChoices sdk={sdk} snapshot={snapshot} disabled={saving || sectionDirty("kupo")} />
           {draft.kupo.workflow === "auto" ? <>
             <SettingsHelp label="About automatic Kupo" target={<label className="check-setting"><SettingsInput type="checkbox" aria-label="Enable automatic Kupo" checked={draft.kupo.enabled} disabled={saving} onChange={(event) => automatic("kupo", { enabled: event.target.checked })} />Enable automatic Kupo for this profile</label>} descriptionFirst>Kupo picks from your configured models for each task. With one eligible model it uses that model directly; with several it chooses Single, Cascade or Critique (at most one revision).</SettingsHelp>
             <KupoWorkflowSettings sdk={sdk} snapshot={snapshot} policy={draft.kupo} models={routingModels} disabled={saving || sectionDirty("kupo")}
@@ -765,7 +781,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
               }} />
             <div className="kupo-advanced-policy"><h4>Complete policy</h4>
               {jsonEditor("kupo", "Advanced automatic routing policy", saving || lineageBusy)}
-              <CompoundLineageReview sdk={sdk} models={routingModels} disabled={saving} onDirty={setLineageDirty} onBusy={setLineageBusy}
+              <CompoundLineageReview sdk={sdk} snapshot={snapshot} models={routingModels} disabled={saving} onDirty={setLineageDirty} onBusy={setLineageBusy}
                 onPrepared={(review) => {
                   const policy = parse(AutomaticKupoSettingsSchema, raw.kupo === undefined ? draft.kupo : JSON.parse(raw.kupo));
                   setRaw((raw) => ({ ...raw, kupo: JSON.stringify({ ...policy, lineageReviews: [...policy.lineageReviews, review] }, null, 2) }));
@@ -776,7 +792,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
             <SettingsHelp label="More about this setting" target={jsonEditor("kupo", "Complete compound routing policy", saving || lineageBusy)} descriptionFirst>Declare up to four Cascade or Critique routes and up to eight approved models, using the model IDs below. The classifier only picks among routes you declare.</SettingsHelp>
 
             <details><summary>Available model IDs</summary><pre>{JSON.stringify(routingModels, null, 2)}</pre></details>
-            <CompoundLineageReview sdk={sdk} models={routingModels} disabled={saving} onDirty={setLineageDirty} onBusy={setLineageBusy}
+            <CompoundLineageReview sdk={sdk} snapshot={snapshot} models={routingModels} disabled={saving} onDirty={setLineageDirty} onBusy={setLineageBusy}
               onPrepared={(review, draftId, criticId) => {
                 const policy = parse(CompoundSettingsSchema, raw.kupo === undefined ? draft.kupo : JSON.parse(raw.kupo));
                 const next = { ...policy, lineageReviews: [...policy.lineageReviews, review],
@@ -787,7 +803,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
           </> : <><SettingsHelp label="More about this setting" target={<label className="check-setting"><SettingsInput type="checkbox" aria-label="Enable kupo Single" checked={draft.kupo.enabled} disabled={saving} onChange={(event) => automatic("kupo", { enabled: event.target.checked })} />Enable kupo Single for this profile</label>} descriptionFirst>A classifier model picks one of your approved solvers for each task. Both calls are billed and use your normal permissions and Env.</SettingsHelp>
           <label className="setting-field">Classifier<select aria-label="kupo classifier" value={draft.kupo.classifierModelId ?? ""} disabled={saving} onChange={(event) => automatic("kupo", { classifierModelId: event.target.value || null })}><option value="">Choose a configured classifier</option>
             {draft.kupo.classifierModelId && !routingModels.some((model) => model.id === draft.kupo.classifierModelId) && <option value={draft.kupo.classifierModelId} disabled>Saved unavailable model: {draft.kupo.classifierModelId}</option>}
-            {routingModels.map((model) => <ModelOption key={model.id} model={model} disabled={!routingReady(model)}>{model.name} / {modelBoundary(model)} / {model.environments?.join(", ") ?? "Local"}{!routingReady(model) ? " / unavailable for Kupo" : ""}</ModelOption>)}</select></label>
+            <ModelChoices snapshot={snapshot} models={routingModels} disabled={(model) => !routingReady(model)} label={(model) => `${model.name} / ${modelBoundary(model)} / ${model.environments?.join(", ") ?? "Local"}${!routingReady(model) ? " / unavailable for Kupo" : ""}`} /></select></label>
           <SettingsHelp label="More about this setting" target={<h3>Approved solvers</h3>}>Approve up to eight models. Each is rechecked for availability, Env, context and output limits before every call.</SettingsHelp>
           {routingModels.length === 0 && <p>No configured models. Connect a provider or add a local model first.</p>}
           <GroupedModelList label="Approved solvers by provider" items={modelListItems(snapshot, routingModels)} row={({ model }) => {
@@ -868,7 +884,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
           }}>
             <option value="last-used">Last selected model and thinking effort</option><option value="none">No selected model</option>
             {draft.startup.global.modelId && !globalDefaultModel && <option value={draft.startup.global.modelId}>Saved unavailable model: {draft.startup.global.modelId}</option>}
-            {snapshot.provider.models.map((model) => <ModelOption key={model.id} model={model} />)}
+            <ModelChoices snapshot={snapshot} models={snapshot.provider.models} />
           </select></label>
           {globalDefaultModel?.synthetic ? <label className="setting-field">Global default Kupo mode<select aria-label="Global default Kupo mode" disabled={saving}
             value={draft.startup.global.kupoMode ?? "legacy"} onChange={(event) => automaticDefaults({ kupoMode: parse(KupoModeSchema, event.target.value) }, ["modelOptions"], "global")}>
@@ -896,7 +912,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
             ...(event.target.value === "kupo" ? { kupoMode: draft.startup.profile.kupoMode ?? draft.startup.global.kupoMode ?? "balanced", modelOptions: {} } : {}) })}>
             <option value="inherit">Use shared global / last selected model</option><option value="none">No selected model</option>
             {defaultModelId && !defaultModel && <option value={defaultModelId}>Saved unavailable model: {defaultModelId}</option>}
-            {snapshot.provider.models.map((model) => <ModelOption key={model.id} model={model} />)}
+            <ModelChoices snapshot={snapshot} models={snapshot.provider.models} />
           </select></label>
           {defaultModel?.synthetic ? <label className="setting-field">Default Kupo mode<select aria-label="Default Kupo mode" disabled={saving} value={draft.startup.profile.kupoMode ?? "inherit"}
             onChange={(event) => event.target.value === "inherit" ? automaticDefaults({}, ["kupoMode"]) : automaticDefaults({ kupoMode: parse(KupoModeSchema, event.target.value) }, ["modelOptions"])}>
@@ -1048,6 +1064,8 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
             <option value="ask">Ask whether to continue them</option><option value="always">Continue all automatically</option>
           </select></label>
           <p className="fine-print">Continuing asks the agent to check where it left off; nothing it already did is repeated.</p>
+          <label className="check-setting"><SettingsInput type="checkbox" role="switch" checked={draft.interactions.continueAfterLimit !== false} disabled={saving} onChange={(event) => automatic("interactions", { continueAfterLimit: event.target.checked })} />Continue a chat when its usage limit resets</label>
+          <p className="fine-print">Applies to chats a subscription limit stopped with a reset time. Each chat can choose for itself on its stopped turn.</p>
           <label className="check-setting"><SettingsInput type="checkbox" role="switch" checked={draft.interactions.autoSendQueue !== false} disabled={saving} onChange={(event) => automatic("interactions", { autoSendQueue: event.target.checked })} />Send the next queued prompt when a turn finishes</label>
           <p className="fine-print">Prompts you hold with {host.primaryKey}+Enter start one at a time, top first, after each completed turn. Prompts held after a stop, failure or restart still wait for Resume.</p>
           <button type="button" onClick={() => void reset("interactions")} aria-label="Restore defaults for confirmations">Restore defaults</button></>}</>;

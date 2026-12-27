@@ -1337,6 +1337,131 @@ are unchanged. With **Continue all automatically**, Moguri continues each
 interrupted chat once after it finds its models; a chat that can't continue
 shows why and keeps its Continue button.
 
+## Chats stopped at a usage limit
+
+When a subscription limit stops an agent's turn (Claude Agent and the other
+agent harnesses that report one), the chat shows **Stopped at the usage limit**
+on that turn (protocol 141, SDK D125).
+
+- **Continue automatically at HH:MM** is that chat's own switch. It starts from
+  **Settings / Confirmations / Continue a chat when its usage limit resets**
+  (on by default) and overrides it for this chat. A limit that reported no
+  reset time, a spend or credit limit, or a turn with unconfirmed tool effects
+  shows why only you can continue it.
+- **Continue all at reset** turns the switch on for every chat a limit stopped.
+  It is in the chat's notice when other chats wait, and in **Continue
+  interrupted work?**. Chats that cannot continue by themselves are listed with
+  the reason.
+- **Continue now** and **Dismiss** work as for any interrupted chat.
+- **Continue on another account or model** lists what else the chat can run
+  on, with the reason for each one that cannot be used. See
+  [Several accounts of one agent](#several-accounts-of-one-agent).
+- **New work at reset:** scheduling a prompt in a chat whose agent is blocked
+  offers **When the usage limit resets** as its time. It is an ordinary
+  scheduled prompt: it is listed, survives a restart and can be cancelled like
+  the others.
+
+GitHub Copilot and ChatGPT failures carry no reset time, so they offer none of
+this.
+
+## Review notes and the review agent
+
+Protocol 142 (SDK D126). In a Local project chat, **Code change** has a
+**Review** section under the workspace changes.
+
+- **Notes on lines.** Hover or focus a line of the change and choose **Add a
+  note on this line**. A note can carry a severity. **Edit**, **Resolve** (or
+  **Reopen**) and **Remove** are on each note, under its line and in the
+  **Notes** list. The list groups notes as Open, Sent to the agent, Outdated
+  and Resolved. A note whose lines moved follows them; one whose lines are
+  gone stays, marked Outdated.
+- **Send to the agent.** **Send N open notes to the agent** sends every open
+  note as one prompt, queued when a turn is running. Nothing sends a note by
+  itself.
+- **Notes from the pull request.** With a linked pull request, **Notes from
+  failed checks** and **Notes from review threads** make notes from GitHub.
+  They only read GitHub, and their text is marked as not yours when sent.
+- **Review this change.** Shows what would be sent (sizes of the diff, the
+  changed files, the work item and the repository's rules), the model, the
+  number of requests and the estimated cost. The review starts only from
+  **Start review**. The review agent sees only the change, its changed files,
+  the work item and the repository's rules. It never sees the chat, its plan,
+  your notes or memory. Its findings become notes; they are advice, never an
+  approval. The last run shows its summary and the requirement checklist of
+  the work item. **Stop review** stops a running one.
+- **Review model.** Choose it under **Settings / Providers / Review agent**.
+  There is no default, agent harnesses and Kupo are refused, and no other
+  model is used when it is missing.
+- **Large changes.** A change over the limit lists its files with sizes; pick
+  the ones to show and review.
+
+Group, Remote and Sandbox chats have no Review section. Notes on the pull
+request's own diff and posting notes to GitHub are not built.
+
+## Claude Code sessions started outside Moguri
+
+Protocol 143 (SDK D127). Off by default.
+
+- **Turn it on:** **Settings / Providers / Claude Code sessions outside
+  Moguri / Watch Claude Code sessions started outside Moguri**. Moguri then
+  runs `claude agents --json --all` to list them. The status line under the
+  switch says what runs and whether the hook is installed.
+- **The hook.** Live activity, approvals and notes need one `http` hook in
+  your Claude Code settings. **Review and install the hook…** shows the file,
+  the events, the loopback port and the exact diff before anything is
+  written. If the file changes before you confirm, nothing is written and the
+  new change is shown. **Remove the hook…** shows its diff the same way and
+  removes only what Moguri wrote. Turning the switch off removes the hook
+  first, after the same confirmation.
+- **Sidebar.** An **External sessions** group lists each session with its
+  kind and state, and **Needs your answer** when a permission request waits.
+- **The session view** shows status, folder, recent activity and, on request,
+  the end of Claude Code's own transcript (never stored by Moguri). Moguri
+  watches these sessions but does not own them: no budget, cap or Moguri
+  approval rule applies.
+- **Permission requests.** A card shows the tool and a preview with **Allow
+  this call** and **Deny**, and counts down to the moment Claude Code asks in
+  its own terminal instead (25 seconds by default). Only you answer:
+  Autopilot, Kupo and approval rules never do. The same card is at the top of
+  the Inbox.
+- **Notes.** **Queue note** leaves a note Claude reads when the session next
+  stops or takes a prompt. **Withdraw** takes it back.
+- **Prompt and stop** work for Claude Code background sessions. Where
+  something is not possible, the button is disabled and its tooltip gives the
+  SDK's reason.
+- **Take over** starts a new Moguri chat on the Claude Agent harness from a
+  copy of the conversation. The Claude Code session keeps its history.
+
+## Several accounts of one agent
+
+Protocol 144 (SDK D128). **Settings / Providers / Agent accounts** lists the
+accounts of each enabled agent harness in this profile.
+
+- **The default account** is the agent's own usual sign-in. Moguri never
+  moves or removes it; you can rename it.
+- **Add an account.** Type a name and choose **Add account**. Moguri creates
+  an empty folder for it and shows the command to run in your own terminal,
+  for example `CLAUDE_CONFIG_DIR='…' claude auth login`. Moguri does not
+  start the sign-in and never reads the account's credentials. Choose
+  **Refresh accounts** after signing in.
+- **Use this account** makes it the account new turns of that agent use. A
+  running turn keeps the account it started with. An account that is not
+  signed in cannot be selected, and the row says so.
+- **Rename** and **Remove…**. Removing deletes only the folder Moguri created,
+  after a confirmation. Select another account first to remove the selected
+  one.
+- **Usage.** Each account shows its own plan usage, where the values come
+  from, and when and how they were read. Claude Code reports limits only
+  during a turn, so an account that has not run one shows none.
+- **One account only.** Antigravity CLI, Gemini CLI and GitHub Copilot keep
+  one account; the reason is shown under the agent's name. At most 8 accounts
+  per agent.
+- **At a usage limit**, the notice in the chat lists the other accounts and
+  models. Each one that can be used has its own button; each one that cannot
+  shows why. Nothing is switched for you: an account you pick becomes the
+  selected account, a model you pick changes that chat only. **Continue at
+  reset** and **Continue all** stay on the account and model the chat has.
+
 ## Kupo modes, evidence and context
 
 Selecting automatic Kupo exposes **Balanced**, **Savings**, **Performance** and

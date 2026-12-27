@@ -3228,3 +3228,136 @@ diagnostic.
   next observation (up to about two minutes) or **Refresh**, not on every open.
 - **Tests.** `tests/pr-marks.test.ts`, `tests/e2e/session-indicators.spec.ts`,
   `tests/e2e/pr-view.spec.ts`.
+
+## D99. Limit resets, starred models, per-provider models, Ultracode and What's new in the desktop app
+
+SDK 0.36.12 (protocol 141, SDK D125) adds the data. This entry fixes what the
+desktop app shows.
+
+- **Limit reset.** A turn stopped by a subscription limit shows **Stopped at
+  the usage limit** with a **Continue automatically at HH:MM** switch for that
+  chat (`sessions.setContinueAtReset`). **Continue all at reset** is in that
+  notice and in **Continue interrupted work?** (`sessions.continueAllAtReset`);
+  skipped chats are listed with the SDK's reason. The profile default is
+  **Settings / Confirmations / Continue a chat when its usage limit resets**
+  (`interactions.continueAfterLimit`, on when absent). The app never computes
+  a reset time: it shows `HarnessLimit.resumeAt` and the refusal text of
+  `limitResumeRefusal`.
+- **New work at reset.** The Schedule prompt dialog offers **When the usage
+  limit resets** when `limitResetFor` returns a time, and schedules an ordinary
+  `at` prompt. There is no second scheduler.
+- **Stars.** `modelGroups` (`model-menu-groups.ts`) is the one grouping for the
+  composer menu and, through `ModelChoices`, for every model dropdown: Kupo,
+  then **Starred**, then providers. The star button is on each row of the
+  composer menu and of **Settings / Providers**.
+- **Same model, two providers.** Each offering is a row with its own switch
+  and star. The **Choose one provider** dropdown is removed. The preferred
+  provider is chosen under **Settings / Kupo routing / Model and provider**
+  (`models.providerChoices`, `models.selectSource`), shown only when a model
+  has two or more providers.
+- **Ultracode.** A switch in the Model menu of a chat whose model reports
+  `ultracode`. During a turn it is queued like the other controls.
+- **What's new.** The renderer remembers the last app version it saw
+  (`localStorage`). When the installed version is newer, a banner above the
+  chat shows the **New** and **Fixed** lists once; a first run shows nothing.
+  The lists are the bullets under "What's Changed" of that version's GitHub
+  release body, read by the main process from the release repository the
+  updater already uses (`api.github.com`, anonymous, 10 s deadline) and cached
+  under the Electron user data folder, so it is one request per version. The
+  SDK's update status carries no notes, only `releaseNotesUrl`, so this is the
+  only added request and it adds no host. A title that starts with "fix" is
+  Fixed, everything else is New, and the release commit is dropped.
+  **Settings / About / What's new** shows the same for the installed version.
+  A failed read shows one status line with **Try again** and **Open the full
+  release notes**; it raises no alert and blocks nothing. Hidden test windows
+  never use the network: they read `MOGURI_TEST_RELEASE_NOTES` or fail.
+- **Not built.** No e2e of a real limit stop or of Ultracode: the test
+  fixtures have no agent harness that reports a limit or an Ultracode model.
+  Both are covered by unit and component tests.
+- **Tests.** `tests/limit-reset.test.ts`, `tests/desktop-model-menu.test.ts`,
+  `tests/whats-new.test.ts`, `tests/e2e/model-availability.spec.ts`,
+  `tests/e2e/whats-new.spec.ts`.
+
+## D100. Review notes, the review agent and external Claude Code sessions in the desktop app
+
+SDK 0.36.16 carries protocols 142 and 143 (SDK D126 and D127), which add the
+data and the rules.
+This entry fixes what the desktop app shows.
+
+- **Review section.** `ReviewPanel` sits in **Code change** of a Local project
+  chat, under the workspace changes. It reads `review.diff` and draws it with
+  the SDK's `renderReviewDiff`, so a note is under the last line it is on.
+  Every line has an add-note button; a removed line is noted on the old side.
+  Notes are listed again in a panel by state. The app holds no copy of the
+  notes: it reads `sdk.review.notes` and `sdk.review.runs`, which events keep
+  current.
+- **Sending.** One button sends every open note (`review.notes.send`), queued
+  while a turn runs. Importing from the pull request is two buttons, enabled
+  only with a linked pull request.
+- **The review run.** **Review this change** always opens the SDK's preview as
+  a confirmation with the sizes, requests, estimated tokens and cost; the run
+  starts only from there with that preview's digest. A preview without a
+  model offers Settings, never a start. The scope sentence ("sees only the
+  change, its changed files, the work item and the repository's rules; never
+  this chat") is one constant shown in the panel, the confirmation and
+  Settings.
+- **Review model.** A dropdown in **Settings / Providers / Review agent** with
+  the shared `ModelChoices` (search and Starred group), limited to hosted and
+  local models.
+- **External sessions.** A sidebar group lists `snapshot.external.sessions`
+  (not the gone or taken-over ones), shown only when the setting is on or a
+  session is listed. A session opens in the main pane as a surface of its own.
+  Every action button takes its enabled state and its tooltip from
+  `sdk.external.actions`, so the app never offers what the service refuses.
+- **Hook consent.** Install and remove both open a dialog with the file, the
+  events, the port and the exact diff; the confirm button sends that
+  preview's digest. A refusal reloads the preview. Turning the switch off
+  while the hook is installed runs the removal dialog first and saves the
+  setting only after the hook is gone.
+- **Inbox.** Waiting external permission requests are shown at the top of the
+  Inbox with the same card as the session view, and they light the Inbox
+  mark. They are live requests, not Inbox entries: the SDK's `Attention` has
+  no reason for them, so they cannot be read, snoozed or deleted and they
+  leave when answered or expired.
+- **Not built.** Finished review runs are not in the Inbox (no `Attention`
+  reason and no read state to hang them on; the run shows in the chat's
+  Review section). Notes on the pull request's own diff, and Take over with a
+  chosen project or model, are not built.
+- **Tests.** `tests/review-external.test.ts`,
+  `tests/e2e/review-notes.spec.ts`, `tests/e2e/external-sessions.spec.ts`.
+
+## D101. Agent accounts and the offer at a usage limit in the desktop app
+
+SDK 0.36.16 (protocol 144, SDK D128) keeps several accounts per agent harness
+and their usage. This entry fixes what the desktop app shows.
+
+- **Where.** **Settings / Providers / Agent accounts**, under the harness
+  cards. One group per harness in `snapshot.harnessAccounts`, with the name
+  the SDK gives it. The app keeps no copy: every row is read from the
+  snapshot and `accountUsageRows`.
+- **A row** shows the name with the plan the agent reported, **Default** and
+  **Selected** marks, the sign-in state with its time, the SDK's diagnostic,
+  and the account's own usage with its source and when and how it was read
+  (during a turn or on a refresh).
+- **Add.** A name creates the account (`harness.account.add`). The row then
+  shows the SDK's sign-in command with the variable set to the account's
+  folder, in the host's shell syntax, and the sentence that Moguri does not
+  start it. There is no button that runs it.
+- **Select, rename, remove.** **Use this account** is disabled, with the
+  reason beside it, until a managed account is signed in. Rename works on
+  every account, the default included. **Remove…** asks in a dialog and
+  sends the account ID as its own confirmation; it is disabled for the
+  selected account. The default account has no remove button and says why.
+- **Single-account harnesses** show "One account only." and the SDK's reason,
+  and no add, select or remove.
+- **At a limit.** The limit notice in the chat lists `limitAlternatives`:
+  every other account with its usage, and the models. An offered account has
+  its own **Continue on …** button; offered models are one dropdown with
+  **Continue with this model**; everything not offered is listed with the
+  SDK's reason. The app sends `session.limit.switch` only from those buttons
+  and selects nothing by itself.
+- **Not built.** The offer is not in the restart dialog, plan usage in the
+  toolbar still shows the selected account only, and there is no copy button
+  for the sign-in command.
+- **Tests.** `tests/harness-accounts.test.ts`,
+  `tests/e2e/harness-accounts.spec.ts`.

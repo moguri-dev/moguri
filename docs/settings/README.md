@@ -74,7 +74,7 @@ Previously four groups (Appearance, Voice, Accessibility, Notifications).
 
 ## About
 
-- About Moguri: version and updates; see [GitHub updates](general.md#github-updates).
+- About Moguri: version, what is new in the installed version, and updates; see [GitHub updates](general.md#github-updates).
 
 ## Links to a setting
 

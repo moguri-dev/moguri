@@ -1,5 +1,5 @@
 import { host, hostIs, shortcutText } from "./host.ts";
-import { ModelOption } from "./SelectSearch.tsx";
+import { ModelChoices } from "./ModelChoices.tsx";
 import { Fragment, lazy, Suspense, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { useVirtualDisk } from "./VirtualDiskSettings.tsx";
 import { agentHarnessOf, agentHarnessProduct, autonomyLabel, autonomyValues, envLabel, hostedProvider, configuredReadinessModels, continueWorkInput, parseShellCommand, resolveSessionReference, sessionReferences, DraftEditor, isRecord, KUPO_MODEL_ID, kupoModes, RECOVERY_DELAYS_MS, retryFailure, modelContextWindows, supportsModelContextWindow, pasteLineCount, sentPromptHistory, sessionTitle, slashCommands, isSharedSlash, parseSlash, attachmentTriggers, parseAttachmentTrigger, voiceShortcutMode, type DraftDictation, type Controls, type ModelInfo, type ModelOptions, type MoguriSdk, type Project, type Session, type Snapshot, type SlashSuggestion, type GatewaySkill, type ThinkingEffort, type Persona, type KupoMode, type KupoModeAvailability, type KupoOptionsReport, type QueueableControlCommand } from "@moguri-dev/sdk";
@@ -17,6 +17,8 @@ import { DictationButton } from "./DictationButton.tsx";
 import { KupoDecisionSummary } from "./KupoDecision.tsx";
 import { ModelSubmenu } from "./ModelSubmenu.tsx";
 import { recheckAgentSignIn } from "./agent-sign-in.ts";
+import { modelListItems } from "./GroupedModelList.tsx";
+import { UltracodeControl } from "./UltracodeControl.tsx";
 import { modelMenuGroups, readCollapsedProviders, saveCollapsedProviders } from "./model-menu-groups.ts";
 import { ProviderLogo, providerLogoId } from "./ProviderLogo.tsx";
 import { InfoTip } from "./Tooltip.tsx";
@@ -734,6 +736,22 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
     finally { setSaving(false); onSaving(false); }
   };
   const locked = saving || pending;
+  const favorites = snapshot.settings.values.favoriteModels ?? [], [starring, setStarring] = useState(false);
+  // A star changes no permission, so it saves beside an unsaved model edit and never locks the menu.
+  const star = async (model: ModelInfo, favorite: boolean) => {
+    setStarring(true); setError(""); onError("");
+    try { await sdk.models.setFavorite(model.id, favorite, sdk.settings.get()?.revision); }
+    catch (error) { const message = error instanceof Error ? error.message : "The star was not saved."; console.error("Moguri model star:", model.id, message); setError(message); onError(message); }
+    finally { setStarring(false); }
+  };
+  const providerLabel = (model: ModelInfo) => { const name = modelListItems(snapshot, [model])[0]?.provider?.name; return name ? ` from ${name}` : ""; };
+  const setUltracode = async (on: boolean) => {
+    if (turnActive) return queue("ultracode", on ? "on" : "off");
+    setSaving(true); onSaving(true); setError(""); onError("");
+    try { const result = await sdk.sessions.ultracode(session.id, on, revision.current); revision.current = result.revision!; }
+    catch (error) { const message = error instanceof Error ? error.message : "Ultracode was not changed."; setError(message); onError(message); }
+    finally { setSaving(false); onSaving(false); }
+  };
   const listed = snapshot.provider.models.filter((model) => model.synthetic || !model.environments || model.environments.includes(session.controls.env));
   const menuGroups = modelMenuGroups(snapshot, listed, search);
   const toggleProvider = (id: string) => setCollapsed((current) => {
@@ -751,10 +769,12 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
       model.source === "antigravity-agent" || model.source === "gemini-agent" ? `Runs your installed ${agentHarnessProduct(model.source)} / Local / tools it asks about need Moguri approval` :
       model.source === "hosted" && model.providerId === "chatgpt" ? `Using ChatGPT plan / ${compact(model.contextWindow)} maximum context` :
       `${model.source === "local" ? model.providerId : model.source === "hosted" ? hostedProvider(model.providerId ?? "")?.name ?? model.providerId : "GitHub Copilot"} / ${compact(model.contextWindow)} maximum context`;
-    const disabled = locked || dirty || unavailable || requiresImages && !model.imageInput;
+    const disabled = locked || dirty || unavailable || requiresImages && !model.imageInput, starred = favorites.includes(model.id);
     return <div className="model-choice-row" key={model.id}><button type="button" role="menuitemradio" className="composer-menu-option" aria-checked={model.id === session.controls.modelId}
       aria-disabled={disabled} onClick={() => { if (!disabled) { setSubmenu(null); void select(model); } }}>
       <Icon name={modelIcon(model)} /><span>{model.name}<small>{unavailable ? "Unavailable" : description}</small></span>{model.id === session.controls.modelId && <Icon name="Check" />}</button>
+      {!model.synthetic && <button type="button" className="icon-button model-star" aria-pressed={starred} aria-label={`${starred ? "Unstar" : "Star"} ${model.name}${providerLabel(model)}`}
+        title={starred ? "Remove from Starred" : "Add to Starred"} disabled={starring} onClick={() => void star(model, !starred)}><Icon name="Star" /></button>}
       {unavailable && (model.synthetic ? <PolicyHint label="Why Kupo is unavailable" target="kupo" navigationBlocked={dirty || saving || pending ? "Save or reload your model setting edit before opening Kupo settings." : undefined}>{description}</PolicyHint> :
         <InfoTip label={`Why ${model.name} is unavailable`}>{description}</InfoTip>)}
     </div>;
@@ -772,13 +792,13 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
       <div className="composer-model-list">{menuGroups.pinned.map(modelRow)}
         {menuGroups.groups.map((group) => {
           const expanded = Boolean(search.trim()) || !collapsed.includes(group.id);
-          return <div className="composer-model-group" key={group.id} role="group" aria-label={`${group.name} models`}>
+          return <div className="composer-model-group" key={group.id} role="group" aria-label={`${group.name} models`} data-model-group={group.kind}>
             <button type="button" role="menuitem" className="model-group-toggle composer-model-group-toggle" aria-expanded={expanded}
               aria-label={`${expanded ? "Collapse" : "Expand"} ${group.name} models`} disabled={Boolean(search.trim())}
               onClick={() => toggleProvider(group.id)} onKeyDown={(event) => {
                 if (event.key === "ArrowRight" && !expanded || event.key === "ArrowLeft" && expanded) { event.preventDefault(); event.stopPropagation(); toggleProvider(group.id); }
               }}>
-              <Icon name={expanded ? "Down" : "ChevronRight"} /><ProviderLogo logo={group.provider ? providerLogoId(group.provider) : null} fallback="House" /><strong>{group.name}</strong><small>{group.models.length}</small>
+              <Icon name={expanded ? "Down" : "ChevronRight"} />{group.kind === "starred" ? <Icon name="Star" /> : <ProviderLogo logo={group.provider ? providerLogoId(group.provider) : null} fallback="House" />}<strong>{group.name}</strong><small>{group.models.length}</small>
             </button>
             {expanded && group.models.map(modelRow)}
           </div>;
@@ -799,6 +819,7 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
       <p className="fine-print">Modes are routing preferences, not effort levels. Dynamic picks Savings, Balanced or Performance for each request. Kupo's classifier chooses supported thinking for each role. Context, metered budgets and normal permissions still apply.</p>
       {modeError && <Alert as="p" className="inline-error" role="alert">{modeError}</Alert>}
     </ModelSubmenu> : harness ? <>
+      <UltracodeControl model={current} on={session.controls.ultracode === true} disabled={locked} change={(on) => void setUltracode(on)} />
       <ModelSubmenu label="Thinking effort" text="Effort" value="Provider defined" open={false} disabled toggle={() => {}} close={() => {}}>{null}</ModelSubmenu>
       <ModelSubmenu label="Working context window" text="Context window" value="Provider defined" open={false} disabled toggle={() => {}} close={() => {}}>{null}</ModelSubmenu>
       <p className="fine-print">{agentHarnessProduct(harness)} uses its own thinking and context settings. Change them in {agentHarnessProduct(harness)} itself.</p>
@@ -842,7 +863,7 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
         <label htmlFor={inspectionControlId}>Inspect configured model without selecting it</label>
         <select id={inspectionControlId} value={inspectedId} onChange={(event) => setInspectionId(event.target.value)}>
           <option value="">Choose an exact configured model for inspection</option>
-          {readinessModels.map((model) => <ModelOption key={model.id} model={model}>{model.name} / {model.providerId}</ModelOption>)}
+          <ModelChoices snapshot={snapshot} models={readinessModels} />
         </select>
       </div>}
       {detailsOpen && inspectedModel && <Suspense fallback={<p role="status">Loading runtime-readiness controls...</p>}>

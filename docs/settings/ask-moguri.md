@@ -74,9 +74,9 @@ A group title. Its settings have their own addresses.
 | General | You; Profiles; Application; OpenTelemetry export |
 | Repositories | Clone from URLs; Workspace folders; After adding |
 | Project | User guidance overrides; Repository; New-session defaults; Folder access; Sandbox; Remote SSH workspace; Scripts; Run and cleanup; Preview port and Porto; Repository instructions and MCP; Project Kanban; Optional Linear team; Tour prompt for this repository; Isolated worktrees |
-| Providers | Agent harnesses; Local models; Chat names |
+| Providers | Agent harnesses; Agent accounts; Local models; Chat names; Review agent; Claude Code sessions outside Moguri |
 | Local models | Endpoint credentials |
-| Kupo routing | Automatic context compaction; Complete policy; Decision model; Preferences; Workflows |
+| Kupo routing | Automatic context compaction; Complete policy; Decision model; Model and provider; Preferences; Workflows |
 | GitHub | After each request; Git pushes; Branch names; Pull request automation; PR tour |
 | MCP gateway | Servers; Remote MCP access |
 | Guardrails | Allowed execution environments |
@@ -182,6 +182,7 @@ Needs a review in Settings of exactly what will change before it is saved.
 | Section | Settings |
 | --- | --- |
 | Project | Remote name; New remote URL; Change remote URL |
+| Providers | Watch Claude Code sessions started outside Moguri |
 | Kupo routing | Model profile JSON; Lineage draft model; Lineage critic model; Reviewed draft lineage; Reviewed critic lineage; Lineage source kind; Lineage source URL; Lineage source text; Lineage review expiry; Lineage review limitations; Reviewed exact lineage source; Independent model pair |
 | MCP gateway | Allow Remote MCP access forwarding; Confirm exact Remote MCP review |
 | Marketplace | Installed capabilities |

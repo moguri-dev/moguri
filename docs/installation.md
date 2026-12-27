@@ -285,6 +285,12 @@ On Linux the `.deb` already provides `moguri`; see
 - **On Windows:** download the newest installer from the releases page and run
   it. It replaces the old version and keeps your data.
 
+After an update, the first start shows **Moguri was updated to X** once, with
+what is new and what is fixed in that release. The same list stays under
+**Settings / About / What's new**. It is read from the public GitHub release
+(the source the updater already uses) and kept on disk. If it cannot be read,
+one line says so and **Open the full release notes** opens the release page.
+
 Moguri migrates its local state forward on first start. Migrations are
 one-way: an older Moguri refuses newer state rather than deleting it, so you
 cannot downgrade after running a newer version.
