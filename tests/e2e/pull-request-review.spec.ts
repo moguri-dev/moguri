@@ -58,7 +58,7 @@ test("a pull request without a chat is reviewed from the board after its cost is
     await expect(review).toContainText("Nothing is posted to GitHub.");
     await expect(review.getByRole("region", { name: "Change with review notes", exact: true })).toContainText("+new generated line");
     await expect(review.getByRole("note", { name: "Why notes cannot be sent", exact: true })).toContainText("No chat owns the branch generated-feature");
-    const send = review.getByRole("button", { name: /^Send .* open notes? to / }), run = review.getByRole("button", { name: "Review this pull request", exact: true });
+    const send = review.getByRole("button", { name: /^Send .*open notes? to / }), run = review.getByRole("button", { name: "Review this pull request", exact: true });
     await expect(send).toBeDisabled();
 
     // No model is chosen for the user, and a preview calls none.

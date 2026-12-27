@@ -82,7 +82,7 @@ test("the newest ended run is the last review and one made on another head says 
 });
 
 test("one message carries at most the notes the service takes, oldest first, and the button says so", () => {
-  assert.deepEqual(sendableReviewNotes([]), { ids: [], label: "Send no open notes" });
+  assert.deepEqual(sendableReviewNotes([]), { ids: [], label: "Send open notes" });
   assert.deepEqual(sendableReviewNotes([pullNote("a", "open"), pullNote("b", "sent"), pullNote("c", "outdated")]), { ids: ["a"], label: "Send 1 open note" });
   const many = sendableReviewNotes(Array.from({ length: 62 }, (_, index) => pullNote(String(index).padStart(3, "0"), "open")));
   assert.deepEqual([many.ids.length, many.ids[0], many.label], [50, "000", "Send the first 50 of 62 open notes"]);

@@ -57,7 +57,7 @@ export function useReview<D extends ReviewChange>(source: ReviewSource<D>, reloa
   const start = async () => {
     if (!preview) return;
     setBusy(true); setPreviewError("");
-    try { await source.start(preview, chosen(paths)); setPreview(null); setStatus("The review started. Its findings become notes here."); }
+    try { await source.start(preview, chosen(paths)); setPreview(null); setStatus(""); }
     catch (problem) { const text = failure(problem, "The review did not start."); console.error("Review run:", text); setPreviewError(text); }
     finally { setBusy(false); }
   };

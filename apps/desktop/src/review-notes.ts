@@ -19,7 +19,7 @@ export function groupReviewNotes(notes: readonly ReviewNote[]): { state: ReviewN
 /** The open notes one message carries, oldest first: the service takes a bounded number at once. */
 export function sendableReviewNotes(notes: readonly ReviewNote[]): { ids: string[]; label: string } {
   const open = groupReviewNotes(notes).find((group) => group.state === "open")?.notes ?? [], ids = open.slice(0, REVIEW_LIMITS.sendNotes).map((note) => note.id);
-  return { ids, label: ids.length < open.length ? `Send the first ${ids.length} of ${open.length} open notes` : `Send ${open.length || "no"} open note${open.length === 1 ? "" : "s"}` };
+  return { ids, label: ids.length < open.length ? `Send the first ${ids.length} of ${open.length} open notes` : `Send ${open.length ? `${open.length} ` : ""}open note${open.length === 1 ? "" : "s"}` };
 }
 /** Runs newest first, whatever order they arrived in. */
 export const newestReviewRuns = (runs: readonly ReviewRun[]): ReviewRun[] => [...runs].sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.id.localeCompare(a.id));
