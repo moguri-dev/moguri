@@ -77,7 +77,7 @@ test("SSH setup, explicit workspace, model-preserving env selection and real rem
     expect(await readFile(join(workspace, "docs/plan.md"), "utf8")).toBe("Generated explicitly saved Remote desktop plan.\n");
     expect(fixture.requests.length).toBe(1);
     await page.getByText("Remote save: completed", { exact: true }).click();
-    await expect(page.getByRole("region", { name: "Bound project plan", exact: true })).toContainText("Independent retained snapshot");
+    await expect(page.getByRole("region", { name: "Bound project plan", exact: true })).toContainText("Saved copy");
     await mkdir(resolve(".moguri/artifacts"), { recursive: true });
     await page.screenshot({ path: resolve(".moguri/artifacts/remote-workspace-plan.png") });
     const otherWorkspace = join(root, "other-remote-workspace");

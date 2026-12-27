@@ -36,7 +36,7 @@ test("desktop saves a reviewed SSH plan without a selected model, preserves the 
     await expect(plan.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
     await plan.getByText("Remote save: completed", { exact: true }).click();
     await expect(plan).toContainText("owned-worker-stopped");
-    await expect(plan).toContainText("Independent retained snapshot");
+    await expect(plan).toContainText("Saved copy");
     expect(await readFile(join(f.workspace, "docs/plan.md"), "utf8")).toBe(text);
     await expect(page.getByLabel("Prompt", { exact: true })).toHaveValue("Generated unsent prompt survives a manual plan save.");
     expect(f.session().controls.modelId).toBeNull(); expect(f.requests.length).toBe(0);
