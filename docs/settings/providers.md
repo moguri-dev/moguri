@@ -17,6 +17,22 @@ this page keeps the full detail.
   refresh. It reads the same sign-in status as **Refresh available models** and never signs in.
 - Until the profile's provider inventory loads, no default models are substituted.
 
+## Claude Code sessions outside Moguri
+
+Off by default (`externalSessions.enabled`, protocol 143). On, Moguri lists the Claude Code sessions on
+this computer with `claude agents --json --all`. The hook is a separate, reviewed step: the dialog shows
+the exact diff of your Claude Code settings file, consent is bound to that diff, and removal takes out
+only what Moguri wrote. Turning the switch off removes the hook first. See
+[Claude Code sessions started outside Moguri](../setup.md#claude-code-sessions-started-outside-moguri).
+
+## Review agent
+
+`review.model` (protocol 142) names the model the review agent runs on. None by default, so the first
+review asks. Only hosted and local models are offered; agent harnesses and Kupo are refused, and a
+missing model is an error, never replaced. The review agent sees only the change, its changed files,
+the work item and the repository's rules. See
+[Review notes and the review agent](../setup.md#review-notes-and-the-review-agent).
+
 ## Enabled models and sources
 
 - Only models that are enabled and available appear in model pickers, work through `/model`, or are used

@@ -37,6 +37,8 @@ import { VirtualDiskSettings } from "./VirtualDiskSettings.tsx";
 import { PhoneSettings } from "./PhoneSettings.tsx";
 import { VideoSettings, WorktreeSettings } from "./WorkspaceSettings.tsx";
 import { UpdateSettings } from "./UpdateSettings.tsx";
+import { REVIEW_AGENT_SCOPE, reviewModels } from "./review-notes.ts";
+import { ExternalSessionsSettings } from "./ExternalSessions.tsx";
 import { AboutSettings } from "./AboutSettings.tsx";
 import { SETTINGS_GROUPS, searchSettings, settingsGroupOf, type SettingsGroup, type SettingsTab } from "./settings-catalog.ts";
 import { SandboxSetupPanel } from "./SandboxSetupPanel.tsx";
@@ -77,7 +79,7 @@ const GROUP_SLUGS = Object.fromEntries(SETTINGS_GROUPS.map((group) => [group.lab
 /** Sections whose choices save as soon as they change. Written values (text, numbers, JSON) keep an explicit Save. */
 const harnessDefaults = (key: "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent") =>
   key === "claudeAgent" ? defaultClaudeAgentSettings() : key === "codexAgent" ? defaultCodexAgentSettings() : defaultAcpAgentSettings();
-type AutomaticSection = "git" | "scriptReview" | "compaction" | "appearance" | "memory" | "subagents" | "evolution" | "voice" | "retention" | "artifacts" | "notifications" | "kupo" | "permissions" | "lifecycle" | "shortcuts" | "sandboxManagement" | "budgets" | "toolPreferences" | "interactions" | "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent" | "chatTitles" | "wrapUp" | "prAutomation";
+type AutomaticSection = "review" | "git" | "scriptReview" | "compaction" | "appearance" | "memory" | "subagents" | "evolution" | "voice" | "retention" | "artifacts" | "notifications" | "kupo" | "permissions" | "lifecycle" | "shortcuts" | "sandboxManagement" | "budgets" | "toolPreferences" | "interactions" | "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent" | "chatTitles" | "wrapUp" | "prAutomation";
 export function SettingsPanel({ sdk, snapshot, session, project, configurationProjectId, selectConfigurationProject, restartOnboarding, initialTab = "general", policyFocus = null, settingFocus = null, mcpProposal = null, onMcpProposalHandled, artifactRequest = null, onArtifactRequestHandled = () => {}, onBack, onUnsavedChange, openTerminal, openSession, onSwitchProfile, prepareMaintenance }: {
   sdk: MoguriSdk; snapshot: Snapshot; session?: Session; project?: Project; initialTab?: SettingsTab; onBack: () => void; restartOnboarding: () => void; onUnsavedChange: (unsaved: boolean) => void; openTerminal: () => void; openSession: (id: string) => void;
   configurationProjectId: string | null; selectConfigurationProject: (id: string) => void;
@@ -607,6 +609,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
                 openSection("localModels");
               }}>Configure local models</button>} />
           </div>
+          <ExternalSessionsSettings key={`external:${sdk.profileId}`} sdk={sdk} snapshot={snapshot} disabled={dirty || saving} />
           <ModelAvailabilityPanel key={sdk.profileId} sdk={sdk} snapshot={snapshot} disabled={dirty || saving || projectDirty || lineageBusy} onBusy={setModelsBusy} />
           <h3>Chat names</h3>
           <label className="check-setting"><SettingsInput type="checkbox" checked={draft.chatTitles?.enabled !== false} disabled={saving} onChange={(event) =>
@@ -622,6 +625,15 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
             disabled={saving || draft.chatTitles?.enabled === false} onChange={(event) =>
             automatic("chatTitles", { refresh: event.target.checked }, false, { enabled: true, modelId: null })} />Rename the chat when the topic changes</label>
           <p className="fine-print">After the first reply, Moguri makes one billed model call with your first prompt to name the chat. When a later request clearly changes topic, it may rename it, up to three times. Names you set yourself are kept.</p>
+          <h3>Review agent</h3>
+          <label className="setting-field">Review model<select aria-label="Review model" value={draft.review?.model ?? ""} disabled={saving} onChange={(event) =>
+            automatic("review", { model: event.target.value || null }, false, { model: null })}>
+            <option value="">None: a review asks you to choose first</option>
+            {draft.review?.model && !reviewModels(snapshot.provider.models).some((model) => model.id === draft.review!.model) &&
+              <option value={draft.review.model} disabled>Configured review model unavailable</option>}
+            <ModelChoices snapshot={snapshot} models={reviewModels(snapshot.provider.models)} />
+          </select></label>
+          <p className="fine-print">{REVIEW_AGENT_SCOPE} It runs only when you start it from a chat's Code change and confirm its cost. Agent harnesses and Kupo cannot review, and no other model stands in for a missing one.</p>
         </>}</>;
       case "accessibility": return <>{<><SettingsHelp label="More about this setting" target={<h2>Keyboard shortcuts</h2>}>Record a shortcut or type one, then Save. Shortcuts that clash with editing or system keys are rejected; enter none to turn an optional shortcut off.</SettingsHelp><p>Shortcuts never interrupt typing, and a focused terminal keeps its own keys.</p>
 

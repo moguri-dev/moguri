@@ -52,6 +52,8 @@ import { InstallerPreference } from "./InstallerPreference.tsx";
 import { AnsweredQuestion, ConversationNavigation } from "./ConversationNavigation.tsx";
 import { Alert } from "./Alert.tsx";
 import { UpdateReadyPrompt } from "./UpdateReadyPrompt.tsx";
+import { ExternalApprovalsInbox, ExternalSessionsGroup, ExternalSessionView } from "./ExternalSessions.tsx";
+import { waitingExternal } from "./external-sessions.ts";
 import { WhatsNewPrompt } from "./WhatsNew.tsx";
 import { AboutPopover } from "./AboutPopover.tsx";
 import { PlanUsageButton } from "./PlanUsage.tsx";
@@ -192,6 +194,8 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const [layout] = useState(savedLayout);
   const [panel, setPanel] = useState<Panel>(isGlobalPanel(layout.panel) || resourceSettings(layout.panel) ? "Insights" : layout.panel === "PR" || layout.panel === "Changes" ? "Code change" : layout.panel);
   const [globalView, setGlobalView] = useState<GlobalView | null>(isGlobalPanel(layout.panel) ? layout.panel : null);
+  // The external Claude Code session shown in the main pane (D127). It is a surface like Settings: opening anything else leaves it.
+  const [externalId, setExternalId] = useState<string | null>(null);
   const [skillsTab, setSkillsTab] = useState<SkillsTab>("Skills");
   const [inboxItemId, setInboxItemId] = useState<string | null>(null), [inboxFilters, setInboxFilters] = useState<MyWorkFilters | undefined>();
   const [roundupFilters, setRoundupFilters] = useState<RoundupFilters | undefined>();
@@ -259,7 +263,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const [artifactRequest, setArtifactRequest] = useState<ArtifactEditorRequest | null>(null);
   const switchingProfile = useRef(false);
   const [profilePending, setProfilePending] = useState(false);
-  const panelVisible = panelOpen && !settingsTab && !boardOpen && !globalView;
+  const panelVisible = panelOpen && !settingsTab && !boardOpen && !globalView && !externalId;
   const panelExpanded = panelVisible && panelMaximized;
   const leftMax = Math.max(180, Math.min(400, viewportWidth - 44 - 340 - (panelVisible ? 240 : 0)));
   const navWidth = Math.min(leftWidth, leftMax);
@@ -419,10 +423,11 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     return canChangePanel();
   };
   const leaveSettings = () => { if (!canNavigate()) return false; setSettingsTab(null); setPolicyFocus(null); setSettingFocus(null); setMcpProposal(null); return true; };
-  const leaveSurface = () => { if (!leaveSettings()) return false; setBoardOpen(false); setGlobalView(null); return true; };
+  const leaveSurface = () => { if (!leaveSettings()) return false; setBoardOpen(false); setGlobalView(null); setExternalId(null); return true; };
+  const openExternal = (id: string) => { if (!canNavigate()) return; beforeHidingTerminal(() => { if (!leaveSurface()) return; setExternalId(id); setNavOpen(false); }); };
   const beforeHidingTerminal = (action: () => void, cancel?: () => void) => {
     if (terminalDismiss) { cancel?.(); return; }
-    const visible = !settingsTab && !boardOpen && !globalView && panelOpen && panel === "Terminal";
+    const visible = !settingsTab && !boardOpen && !globalView && !externalId && panelOpen && panel === "Terminal";
     const running = snapshot?.terminals.some((terminal) => terminal.sessionId === session?.id && !["closed", "failed", "acknowledged"].includes(terminal.status));
     if (visible && running && snapshot?.settings.values.interactions.confirmTerminalClose !== false) { setTerminalDismiss({ action, cancel }); return; }
     action();
@@ -431,7 +436,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const terminalOpeningHandled = (opening: typeof terminalIntent) => setTerminalIntent((intent) => intent === opening ? null : intent);
   const openSettings = (tab: SettingsTab, target?: PolicyTarget, prepare?: () => void) => { if (!canNavigate()) return; beforeHidingTerminal(() => {
     if (!settingsTab && tab !== "project") setSettingsProjectId(session ? session.projectId : projectId);
-    setSettingFocus(null); prepare?.(); setBoardOpen(false); setGlobalView(null); setSettingsTab(tab); setPolicyFocus(target ? { target, id: crypto.randomUUID() } : null);
+    setSettingFocus(null); prepare?.(); setBoardOpen(false); setGlobalView(null); setExternalId(null); setSettingsTab(tab); setPolicyFocus(target ? { target, id: crypto.randomUUID() } : null);
   }); };
   /** Follows a `#settings/...` link from a chat (D94). It only navigates; the unsaved-edit and terminal guards of `openSettings` apply. */
   const openSettingsLink: OpenSettingsLink = (href, target) => {
@@ -454,7 +459,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     if (!toggle && globalView === view) return;
     beforeHidingTerminal(() => {
       if (toggle && globalView === view) { setGlobalView(null); return; }
-      setSettingsTab(null); setBoardOpen(false); setGlobalView(view); setNavOpen(false);
+      setSettingsTab(null); setBoardOpen(false); setExternalId(null); setGlobalView(view); setNavOpen(false);
     });
   };
   const openSkills = (tab: SkillsTab) => { setSkillsTab(tab); openGlobal("Skills"); };
@@ -480,7 +485,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   useEffect(() => {
     if (status !== "connected") { markingRead.current = null; return; }
     // Behind Inbox or another page the chat is not on screen, so nothing in it was read and an entry marked unread stays unread.
-    if (!snapshot || !selectedId || globalView || markingRead.current === selectedId) return;
+    if (!snapshot || !selectedId || globalView || externalId || markingRead.current === selectedId) return;
     const target = snapshot.sessions.find((entry) => entry.id === selectedId);
     const attention = snapshot.attention.filter((entry) => entry.sessionId === selectedId && readByOpeningChat(entry)).map((entry) => entry.id);
     if (!target || !target.unread && !attention.length) return;
@@ -489,7 +494,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       if (target.unread) await client.sessions.organize(selectedId, { unread: false });
       if (attention.length) await client.attention.acknowledge(attention.slice(-100));
     })().catch((error: unknown) => console.error("Marking the chat as read failed; it is retried after the next reconnect:", error instanceof Error ? error.message : error));
-  }, [client, status, snapshot, selectedId, globalView]);
+  }, [client, status, snapshot, selectedId, globalView, externalId]);
   useAttentionWake(snapshot?.attention);
   const openKanban = (id: string) => run(async () => {
     if (!canNavigate() || !await confirmTerminalNavigation()) return;
@@ -890,7 +895,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const presentationModels = status === "connected" && snapshot && isModelDiscoveryPending(snapshot.provider) &&
     cachedModels.profileId === client.profileId && cachedModels.storeId === client.connection.storeId ? cachedModels.models : [];
   const pendingProposals = snapshot?.proposals.filter((proposal) => proposal.status === "pending" && proposal.actor === "model").length ?? 0;
-  const inboxUnread = Boolean(snapshot?.settings.values.notifications.inApp && unreadAttention(snapshot));
+  const inboxUnread = Boolean(snapshot?.settings.values.notifications.inApp && (unreadAttention(snapshot) || waitingExternal(snapshot).length > 0));
   return <StartupModelContext.Provider value={presentationModels}><PolicyNavigationContext.Provider value={openPolicy}><SettingsLinkContext.Provider value={openSettingsLink}><ProjectFolderActions.Provider value={requestProjectAction}><div inert={profilePending} aria-busy={profilePending} style={shellStyle}
     data-profile-id={client.profileId} data-session-id={selectedId ?? ""} data-side-session-id={sideSessionId ?? ""} data-service-status={status}
     className={`app-shell ${navOpen ? "nav-open" : ""} ${panelVisible ? "context-open" : ""} ${panelExpanded ? "context-maximized" : ""}`}>
@@ -910,6 +915,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
         setupSandbox={() => openSettings("sendbox")}
         sessionActionRequest={sessionActionRequest} onSessionActionRequestHandled={(nonce) => setSessionActionRequest((request) => request?.nonce === nonce ? null : request)}
         projectActionRequest={projectActionRequest} onProjectActionRequestHandled={(nonce) => setProjectActionRequest((request) => request?.nonce === nonce ? null : request)} />}
+      {snapshot && !archived && !boardOpen && <ExternalSessionsGroup snapshot={snapshot} selectedId={externalId} open={openExternal} />}
       </div>
       <div className="nav-footer">
         <div className="profile-actions">
@@ -934,6 +940,8 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       {(notice || connectionError) && <Alert className={`notice ${notice?.info && !connectionError ? "info" : "error"}`} role={notice?.info && !connectionError ? "status" : "alert"} onDismiss={() => setNotice(null)}>{connectionError ?? notice?.text}</Alert>}
       {boardOpen && snapshot && project ? <Suspense fallback={<div className="loading-state" role="status">Loading project Kanban...</div>}><ProjectBoard key={project.id} sdk={client} project={project} snapshot={snapshot} onBack={leaveSurface} onUnsavedChange={reportSettingsUnsaved} onSettings={() => projectSettings(project.id)} openSession={chooseSession}>{chatContent}</ProjectBoard></Suspense> :
       settingsTab && snapshot ? <Suspense fallback={<div className="loading-state" role="status">Loading shared SDK settings...</div>}><SettingsPanel sdk={client} snapshot={snapshot} restartOnboarding={() => { if (leaveSettings()) setOnboardingOpen(true); }} session={(session?.projectId ?? null) === (project?.id ?? null) ? session : undefined} project={project} configurationProjectId={settingsProjectId} selectConfigurationProject={setSettingsProjectId} initialTab={settingsTab} policyFocus={policyFocus} settingFocus={settingFocus} mcpProposal={mcpProposal} onMcpProposalHandled={() => setMcpProposal(null)} artifactRequest={artifactRequest} onArtifactRequestHandled={() => setArtifactRequest(null)} onBack={leaveSettings} onUnsavedChange={reportSettingsUnsaved} onSwitchProfile={async (id) => { await openProfile(id); }} openSession={(id) => { void chooseSession(id); }} prepareMaintenance={prepareMaintenance} openTerminal={() => { setTerminalIntent({ panel: "Terminal", sessionId: session?.id ?? null }); setSettingsTab(null); reportSettingsUnsaved(false); setPanel("Terminal"); setPanelOpen(true); }} /></Suspense> :
+      externalId && snapshot ? <ExternalSessionView key={`${client.profileId}:${externalId}`} sdk={client} snapshot={snapshot} id={externalId} back={() => { if (canNavigate()) leaveSurface(); }}
+        chooseSession={chooseSession} openSettings={() => openSettings("providers")} /> :
       globalView && snapshot ? <section className="global-page" aria-label={`${globalLabel(globalView)} workspace`}>
         <header className="global-toolbar"><button className="icon-button" aria-label="Back to chat" onClick={() => { if (canNavigate()) beforeHidingTerminal(() => { leaveSurface(); }); }}><Icon name="Back" /></button><h1>{globalLabel(globalView)}</h1>
         </header>
@@ -942,7 +950,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
           <ScheduledPromptsPanel sdk={client} snapshot={snapshot} run={run} openSession={(id) => void chooseSession(id)} openTools={() => openSkills("Tools")} /></> :
           globalView === "Skills" ? <SkillsWorkspace key={client.profileId} sdk={client} snapshot={snapshot} tab={skillsTab} setTab={setSkillsTab} openSettings={openSettings} openSession={chooseSession} openAutomations={() => openGlobal("Automations")} run={run} /> :
           globalView === "Artifacts" ? <ArtifactsWorkspace key={client.profileId} sdk={client} snapshot={snapshot} initialProjectId={session ? session.projectId : project?.id} openSession={chooseSession} openSettings={openSettings} /> :
-          <ContextPanel key={`${client.profileId}-${globalView}`} panel={globalView} events={events} client={client} run={run} snapshot={snapshot} prUrl={null} sideId={null} selectSide={setSideSessionId} onDirty={reportPanelDirty} onSlash={handleSlash} editorFor={editorFor} chooseSession={chooseSession} openSettings={openSettings} openSkills={openSkills} openAutomations={() => openGlobal("Automations")} setupSandbox={() => openSettings("sendbox")} modal={setNativeModal} nativeAllowed={!palette && !nativeModal} initialWorkItemId={inboxItemId} initialWorkFilters={inboxFilters} initialRoundupFilters={roundupFilters} chooseWork={openInbox} busy={busy} openPullRequest={(id) => void chooseSession(id, undefined, "Code change")} />}
+          <>{globalView === "Attention" && <ExternalApprovalsInbox sdk={client} snapshot={snapshot} open={openExternal} />}<ContextPanel key={`${client.profileId}-${globalView}`} panel={globalView} events={events} client={client} run={run} snapshot={snapshot} prUrl={null} sideId={null} selectSide={setSideSessionId} onDirty={reportPanelDirty} onSlash={handleSlash} editorFor={editorFor} chooseSession={chooseSession} openSettings={openSettings} openSkills={openSkills} openAutomations={() => openGlobal("Automations")} setupSandbox={() => openSettings("sendbox")} modal={setNativeModal} nativeAllowed={!palette && !nativeModal} initialWorkItemId={inboxItemId} initialWorkFilters={inboxFilters} initialRoundupFilters={roundupFilters} chooseWork={openInbox} busy={busy} openPullRequest={(id) => void chooseSession(id, undefined, "Code change")} /></>}
         </div>
       </section> : onboardingOpen && snapshot ? <Suspense fallback={<div className="loading-state" role="status">Loading Getting started...</div>}>
         <Onboarding key={client.profileId} sdk={client} snapshot={snapshot} onClose={() => setOnboardingOpen(false)}

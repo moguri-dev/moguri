@@ -157,7 +157,11 @@ its explicit inspection/preparation gate instead of automatic root substitution.
 Closing or quitting the desktop app saves unsent drafts and open queued-prompt
 edits first. Chats a quit, restart or crash interrupted can be
 [continued](architecture/interrupted-sessions.md) one by one, all at once,
-or automatically after every restart. A chat a subscription limit stopped can
+or automatically after every restart. [Review notes](setup.md#review-notes-and-the-review-agent) on the lines of a
+change reach the agent only when you send them, and an independent review agent
+that sees only the change and the work item can add its findings.
+[Claude Code sessions started outside Moguri](setup.md#claude-code-sessions-started-outside-moguri)
+can be listed, answered, steered and taken over. A chat a subscription limit stopped can
 [continue by itself when the limit resets](setup.md#chats-stopped-at-a-usage-limit).
 
 A chat can wait for a pull request's or commit's checks, a workflow run, a

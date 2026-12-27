@@ -1,0 +1,129 @@
+import { _electron as electron, expect, test } from "@playwright/test";
+import { createRequire } from "node:module";
+import { createServer } from "node:net";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { MoguriSdk } from "@moguri-dev/sdk";
+import { setupFixture } from "../fixture.ts";
+import { waitForWorkspace } from "./navigation.ts";
+import { ciTime } from "../fixtures/time-scale.ts";
+import { DESKTOP_HOST_REASON, desktopHost } from "../fixtures/desktop-host.ts";
+
+const require = createRequire(import.meta.url);
+test.skip(!desktopHost, DESKTOP_HOST_REASON);
+test.skip(process.platform === "win32", "The generated Claude Code stand-in is a script with a shebang.");
+
+const NATIVE_ID = "0d1f6f3a-7c1e-4b55-9d0a-5f3b2a9c4e10";
+const freePort = () => new Promise<number>((resolve, reject) => { const server = createServer(); server.once("error", reject);
+  server.listen(0, "127.0.0.1", () => { const address = server.address(); server.close(() => typeof address === "object" && address ? resolve(address.port) : reject(new Error("No free port."))); }); });
+
+test("external Claude Code sessions: hook consent shows the exact change, the sidebar lists them, a permission request is answered, a note is queued and withdrawn, and turning off removes the hook", async () => {
+  test.setTimeout(ciTime(120_000));
+  const scratch = await mkdtemp(join(tmpdir(), "moguri-generated-external-")), home = join(scratch, "home"), cwd = join(scratch, "generated-work"), claude = join(scratch, "claude"), calls = join(scratch, "calls.log");
+  await mkdir(join(home, ".claude"), { recursive: true }); await mkdir(cwd);
+  // The user's own settings: they must survive the install and the removal untouched.
+  await writeFile(join(home, ".claude", "settings.json"), `${JSON.stringify({ model: "generated-own-setting" }, null, 2)}\n`);
+  // A stand-in for the Claude Code CLI: it lists one background session and accepts a stop.
+  await writeFile(claude, `#!/usr/bin/env node
+const args = process.argv.slice(2);
+require("node:fs").appendFileSync(${JSON.stringify(calls)}, args.join(" ") + "\\n");
+if (args[0] === "agents") process.stdout.write(JSON.stringify([{ kind: "background", cwd: ${JSON.stringify(cwd)}, id: "gen12345", sessionId: "${NATIVE_ID}", name: "Generated external work", state: "working", status: "busy", startedAt: 1790000000000 }]));
+`);
+  await chmod(claude, 0o755);
+  const port = await freePort();
+  const f = await setupFixture({ platform: { external: { home, managedSettingsDir: null, claude: { executable: claude }, pollMs: { fast: 300, slow: 300 } } } }), sdk = await new MoguriSdk(f.service.connection).ready();
+  const first = sdk.settings.get()!;
+  await sdk.settings.update({ ...first.values, externalSessions: { enabled: false, hookPort: port } }, first.revision);
+  const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
+    env: { ...process.env, MOGURI_STATE_DIR: join(f.directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
+  const settingsFile = () => readFile(join(home, ".claude", "settings.json"), "utf8");
+  try {
+    const page = await app.firstWindow(), errors: string[] = []; page.on("pageerror", (error) => errors.push(error.message));
+    await waitForWorkspace(page);
+    const group = page.getByRole("region", { name: "External sessions", exact: true });
+    await expect(group).toHaveCount(0);
+
+    // Off by default; the switch starts the watcher only.
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("navigation", { name: "Settings categories", exact: true }).getByRole("button", { name: "Models", exact: true }).click();
+    const settings = page.getByRole("region", { name: "Claude Code sessions outside Moguri", exact: true }), watch = settings.getByRole("switch", { name: "Watch Claude Code sessions started outside Moguri", exact: true });
+    await expect(watch).not.toBeChecked();
+    await expect(settings.getByRole("status", { name: "External sessions status", exact: true })).toHaveText("Off. No process is started and nothing listens.");
+    await watch.click();
+    await expect.poll(() => sdk.settings.get()!.values.externalSessions?.enabled).toBe(true);
+    await expect(settings.getByRole("status", { name: "External sessions status", exact: true })).toContainText("The hook is not installed");
+    expect(await settingsFile()).not.toContain("/v1/external/hooks/");
+
+    // The hook: the exact diff first, nothing written before the confirmation.
+    await settings.getByRole("button", { name: "Review and install the hook…", exact: true }).click();
+    const consent = page.getByRole("dialog", { name: "Install the Claude Code hook", exact: true });
+    await expect(consent).toContainText(join(home, ".claude", "settings.json"));
+    await expect(consent).toContainText(`127.0.0.1:${port}`);
+    const change = consent.getByRole("region", { name: "Exact change to your Claude Code settings", exact: true });
+    await expect(change).toContainText(`/v1/external/hooks/PermissionRequest`);
+    expect(await settingsFile()).not.toContain("/v1/external/hooks/");
+    await consent.getByRole("button", { name: "Install this hook", exact: true }).click();
+    await expect(consent).toHaveCount(0);
+    await expect.poll(() => sdk.getState().snapshot!.external?.hooks?.installed).toBe(true);
+    const written = JSON.parse(await settingsFile()) as { model: string; hooks: Record<string, { hooks: { url: string; headers: Record<string, string> }[] }[]> };
+    expect(written.model).toBe("generated-own-setting");
+    const handler = written.hooks.PermissionRequest!.flatMap((entry) => entry.hooks).find((entry) => entry.url.includes(`:${port}/v1/external/hooks/`))!;
+    await expect(settings.getByRole("status", { name: "External sessions status", exact: true })).toContainText(`The hook is installed and Moguri listens on port ${port}.`);
+
+    // The sidebar lists the session with its status; its view says Moguri does not own it.
+    await page.getByRole("button", { name: "Back to session", exact: true }).click();
+    const row = group.getByRole("button", { name: /Generated external work/ });
+    await expect(row).toContainText("working");
+    await row.click();
+    const view = page.getByRole("region", { name: "External session Generated external work", exact: true });
+    await expect(view).toContainText("Moguri watches this session but does not own it: no budget, cap or Moguri approval rule applies to it.");
+    await expect(view).toContainText(cwd);
+    // Take over needs an idle session: disabled with the SDK's reason while it works.
+    const takeOver = view.getByRole("button", { name: "Take over into a Moguri chat", exact: true });
+    await expect(takeOver).toBeDisabled(); await expect(takeOver).toHaveAttribute("title", /.+/);
+
+    // A note is queued and withdrawn.
+    await view.getByLabel("Note for Claude", { exact: true }).fill("Generated note for Claude.");
+    await view.getByRole("button", { name: "Queue note", exact: true }).click();
+    const queued = view.getByRole("list", { name: "Queued notes", exact: true });
+    await expect(queued).toContainText("Generated note for Claude.");
+    await queued.getByRole("button", { name: "Withdraw", exact: true }).click();
+    await expect(queued).toHaveCount(0);
+
+    // A permission request waits for the user's own answer and is written to the one hook call that asked.
+    const asked = fetch(handler.url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: handler.headers.Authorization! },
+      body: JSON.stringify({ hook_event_name: "PermissionRequest", session_id: NATIVE_ID, cwd, tool_name: "Bash", tool_input: { command: "generated-command --dry-run" } }) }).then(async (response) => ({ status: response.status, body: await response.json() as unknown }));
+    const card = view.getByRole("region", { name: "Permission request from Generated external work", exact: true });
+    await expect(card).toContainText("Claude Code asks to use Bash"); await expect(card).toContainText("generated-command --dry-run");
+    await expect(card).toContainText("Only you answer this. Moguri's approval rules, Autopilot and Kupo never do.");
+    await expect(group.getByRole("button", { name: /Generated external work/ })).toContainText("Needs your answer");
+    // The Inbox shows the same request.
+    await page.getByRole("navigation", { name: "Profile resources", exact: true }).getByRole("button", { name: "Inbox", exact: true }).click();
+    const inbox = page.getByRole("region", { name: "Claude Code permission requests", exact: true });
+    await expect(inbox.getByRole("heading", { name: "Claude Code is waiting for you (1)", exact: true })).toBeVisible();
+    await inbox.getByRole("button", { name: "Allow this call", exact: true }).click();
+    expect(await asked).toEqual({ status: 200, body: { hookSpecificOutput: { hookEventName: "PermissionRequest", decision: { behavior: "allow" } } } });
+    await expect(inbox).toHaveCount(0);
+
+    // Stop is possible for a background session and runs Claude Code's own command.
+    await group.getByRole("button", { name: /Generated external work/ }).click();
+    await view.getByRole("button", { name: "Stop session", exact: true }).click();
+    await expect(view.getByRole("status", { name: "External session status", exact: true })).toHaveText("Claude Code was asked to stop this session.");
+    await expect.poll(async () => (await readFile(calls, "utf8")).split("\n")).toContain("stop gen12345");
+
+    // Turning the switch off removes the hook first, after showing that change too.
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("navigation", { name: "Settings categories", exact: true }).getByRole("button", { name: "Models", exact: true }).click();
+    await watch.click();
+    const removal = page.getByRole("dialog", { name: "Remove the Claude Code hook", exact: true });
+    await expect(removal).toContainText("Turning this off removes Moguri's hook from your Claude Code settings first.");
+    expect(await settingsFile()).toContain("/v1/external/hooks/");
+    await removal.getByRole("button", { name: "Remove this hook", exact: true }).click();
+    await expect(removal).toHaveCount(0);
+    await expect.poll(() => sdk.settings.get()!.values.externalSessions?.enabled).toBe(false);
+    expect(JSON.parse(await settingsFile())).toEqual({ model: "generated-own-setting" });
+    await expect(watch).not.toBeChecked();
+    expect(errors).toEqual([]); expect(f.requests).toHaveLength(0);
+  } finally { await app.close(); await f.close(); await rm(scratch, { recursive: true, force: true }); }
+});

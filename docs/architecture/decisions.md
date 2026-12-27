@@ -3277,3 +3277,50 @@ desktop app shows.
 - **Tests.** `tests/limit-reset.test.ts`, `tests/desktop-model-menu.test.ts`,
   `tests/whats-new.test.ts`, `tests/e2e/model-availability.spec.ts`,
   `tests/e2e/whats-new.spec.ts`.
+
+## D100. Review notes, the review agent and external Claude Code sessions in the desktop app
+
+SDK 0.36.14 (protocol 143; SDK D126 and D127) adds the data and the rules.
+This entry fixes what the desktop app shows.
+
+- **Review section.** `ReviewPanel` sits in **Code change** of a Local project
+  chat, under the workspace changes. It reads `review.diff` and draws it with
+  the SDK's `renderReviewDiff`, so a note is under the last line it is on.
+  Every line has an add-note button; a removed line is noted on the old side.
+  Notes are listed again in a panel by state. The app holds no copy of the
+  notes: it reads `sdk.review.notes` and `sdk.review.runs`, which events keep
+  current.
+- **Sending.** One button sends every open note (`review.notes.send`), queued
+  while a turn runs. Importing from the pull request is two buttons, enabled
+  only with a linked pull request.
+- **The review run.** **Review this change** always opens the SDK's preview as
+  a confirmation with the sizes, requests, estimated tokens and cost; the run
+  starts only from there with that preview's digest. A preview without a
+  model offers Settings, never a start. The scope sentence ("sees only the
+  change, its changed files, the work item and the repository's rules; never
+  this chat") is one constant shown in the panel, the confirmation and
+  Settings.
+- **Review model.** A dropdown in **Settings / Providers / Review agent** with
+  the shared `ModelChoices` (search and Starred group), limited to hosted and
+  local models.
+- **External sessions.** A sidebar group lists `snapshot.external.sessions`
+  (not the gone or taken-over ones), shown only when the setting is on or a
+  session is listed. A session opens in the main pane as a surface of its own.
+  Every action button takes its enabled state and its tooltip from
+  `sdk.external.actions`, so the app never offers what the service refuses.
+- **Hook consent.** Install and remove both open a dialog with the file, the
+  events, the port and the exact diff; the confirm button sends that
+  preview's digest. A refusal reloads the preview. Turning the switch off
+  while the hook is installed runs the removal dialog first and saves the
+  setting only after the hook is gone.
+- **Inbox.** Waiting external permission requests are shown at the top of the
+  Inbox with the same card as the session view, and they light the Inbox
+  mark. They are live requests, not Inbox entries: the SDK's `Attention` has
+  no reason for them, so they cannot be read, snoozed or deleted and they
+  leave when answered or expired.
+- **Not built.** Finished review runs are not in the Inbox (no `Attention`
+  reason and no read state to hang them on; the run shows in the chat's
+  Review section). Notes on the pull request's own diff, and Take over with a
+  chosen project or model, are not built.
+- **Tests.** `tests/review-external.test.ts`,
+  `tests/e2e/review-notes.spec.ts`, `tests/e2e/external-sessions.spec.ts`.

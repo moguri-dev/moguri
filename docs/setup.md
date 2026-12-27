@@ -1361,6 +1361,74 @@ on that turn (protocol 141, SDK D125).
 GitHub Copilot and ChatGPT failures carry no reset time, so they offer none of
 this.
 
+## Review notes and the review agent
+
+Protocol 142 (SDK D126). In a Local project chat, **Code change** has a
+**Review** section under the workspace changes.
+
+- **Notes on lines.** Hover or focus a line of the change and choose **Add a
+  note on this line**. A note can carry a severity. **Edit**, **Resolve** (or
+  **Reopen**) and **Remove** are on each note, under its line and in the
+  **Notes** list. The list groups notes as Open, Sent to the agent, Outdated
+  and Resolved. A note whose lines moved follows them; one whose lines are
+  gone stays, marked Outdated.
+- **Send to the agent.** **Send N open notes to the agent** sends every open
+  note as one prompt, queued when a turn is running. Nothing sends a note by
+  itself.
+- **Notes from the pull request.** With a linked pull request, **Notes from
+  failed checks** and **Notes from review threads** make notes from GitHub.
+  They only read GitHub, and their text is marked as not yours when sent.
+- **Review this change.** Shows what would be sent (sizes of the diff, the
+  changed files, the work item and the repository's rules), the model, the
+  number of requests and the estimated cost. The review starts only from
+  **Start review**. The review agent sees only the change, its changed files,
+  the work item and the repository's rules. It never sees the chat, its plan,
+  your notes or memory. Its findings become notes; they are advice, never an
+  approval. The last run shows its summary and the requirement checklist of
+  the work item. **Stop review** stops a running one.
+- **Review model.** Choose it under **Settings / Providers / Review agent**.
+  There is no default, agent harnesses and Kupo are refused, and no other
+  model is used when it is missing.
+- **Large changes.** A change over the limit lists its files with sizes; pick
+  the ones to show and review.
+
+Group, Remote and Sandbox chats have no Review section. Notes on the pull
+request's own diff and posting notes to GitHub are not built.
+
+## Claude Code sessions started outside Moguri
+
+Protocol 143 (SDK D127). Off by default.
+
+- **Turn it on:** **Settings / Providers / Claude Code sessions outside
+  Moguri / Watch Claude Code sessions started outside Moguri**. Moguri then
+  runs `claude agents --json --all` to list them. The status line under the
+  switch says what runs and whether the hook is installed.
+- **The hook.** Live activity, approvals and notes need one `http` hook in
+  your Claude Code settings. **Review and install the hook…** shows the file,
+  the events, the loopback port and the exact diff before anything is
+  written. If the file changes before you confirm, nothing is written and the
+  new change is shown. **Remove the hook…** shows its diff the same way and
+  removes only what Moguri wrote. Turning the switch off removes the hook
+  first, after the same confirmation.
+- **Sidebar.** An **External sessions** group lists each session with its
+  kind and state, and **Needs your answer** when a permission request waits.
+- **The session view** shows status, folder, recent activity and, on request,
+  the end of Claude Code's own transcript (never stored by Moguri). Moguri
+  watches these sessions but does not own them: no budget, cap or Moguri
+  approval rule applies.
+- **Permission requests.** A card shows the tool and a preview with **Allow
+  this call** and **Deny**, and counts down to the moment Claude Code asks in
+  its own terminal instead (25 seconds by default). Only you answer:
+  Autopilot, Kupo and approval rules never do. The same card is at the top of
+  the Inbox.
+- **Notes.** **Queue note** leaves a note Claude reads when the session next
+  stops or takes a prompt. **Withdraw** takes it back.
+- **Prompt and stop** work for Claude Code background sessions. Where
+  something is not possible, the button is disabled and its tooltip gives the
+  SDK's reason.
+- **Take over** starts a new Moguri chat on the Claude Agent harness from a
+  copy of the conversation. The Claude Code session keeps its history.
+
 ## Kupo modes, evidence and context
 
 Selecting automatic Kupo exposes **Balanced**, **Savings**, **Performance** and

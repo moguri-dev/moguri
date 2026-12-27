@@ -343,6 +343,8 @@ export const ASK_MOGURI_SETTINGS: readonly AskSetting[] = [
     direct<{ enabled: boolean; source: string | null }>()("source"), { item: "the model's id", link: "Enabled models and sources" }),
   choice("providers", "Chat naming model", S, { from: "`automatic`, or a model id", list: (state) => [{ value: "automatic", label: "Automatic (chat's Env)" }, ...routable(state).map((model) => ({ value: model.id, label: model.name }))] },
     { read: ({ document }) => document.chatTitles?.modelId ?? "automatic", write: ({ document }, value: string) => ({ ...document, chatTitles: { ...TITLES, ...document.chatTitles, modelId: value === "automatic" ? null : value } }) }),
+  choice("providers", "Review model", S, { from: "`none`, or a model id", list: (state) => [{ value: "none", label: "None: a review asks you to choose first" }, ...routable(state).map((model) => ({ value: model.id, label: model.name }))] },
+    { read: ({ document }) => document.review?.model ?? "none", write: ({ document }, value: string) => ({ ...document, review: { model: value === "none" ? null : value } }) }),
   toggle("providers", "Summarize new chat topics automatically", S, profile("chatTitles", "enabled", true, TITLES)),
   toggle("providers", "Rename the chat when the topic changes", S, { read: ({ document }) => { problem(document.chatTitles?.enabled === false, "Turn on \"Summarize new chat topics automatically\" first."); return document.chatTitles?.refresh !== false; },
     write: profile("chatTitles", "refresh", true, TITLES).write }),
