@@ -17,7 +17,7 @@ const pages = ["My work", "Dependencies", "Overview", "Usage & cost", "Tools & M
 type Page = typeof pages[number];
 const DAY = 86_400_000, day = (time: number) => new Date(time).toISOString().slice(0, 10);
 
-export function Dashboard({ sdk, snapshot, openSession, initialItemId, initialFilters, initialRoundupFilters, onDirty }: { sdk: MoguriSdk; snapshot: Snapshot; openSession: (id: string) => Promise<void>; initialItemId?: string | null; initialFilters?: MyWorkFilters; initialRoundupFilters?: RoundupFilters; onDirty?: (dirty: boolean) => void }) {
+export function Dashboard({ sdk, snapshot, openSession, initialItemId, initialFilters, initialRoundupFilters, chooseReviewModel, onDirty }: { sdk: MoguriSdk; snapshot: Snapshot; openSession: (id: string) => Promise<void>; initialItemId?: string | null; initialFilters?: MyWorkFilters; initialRoundupFilters?: RoundupFilters; chooseReviewModel?: () => void; onDirty?: (dirty: boolean) => void }) {
   const { status } = useMoguri(sdk), connected = status === "connected" && snapshot.profileId === sdk.profileId;
   const [page, setPage] = useState<Page>("My work"), [range, setRange] = useState<BudgetRange>({ kind: "days", days: 7 }), [projectId, setProjectId] = useState("");
   const [custom, setCustom] = useState(() => ({ from: day(Date.now() - 364 * DAY), to: day(Date.now()) }));
@@ -66,7 +66,7 @@ export function Dashboard({ sdk, snapshot, openSession, initialItemId, initialFi
         <header className="dashboard-page-heading"><h2>Usage</h2><LoadStatus query={overview} connected={connected} label="Usage" /></header>
         {data && <WorkSummary data={data} openUsage={() => setPage("Usage & cost")} />}
       </section>
-      <MyWorkInbox sdk={sdk} snapshot={snapshot} connected={connected} openSession={openSession} projectId={projectId} initialItemId={roundupItem ?? initialItemId} initialFilters={initialFilters} onDirty={onDirty} />
+      <MyWorkInbox sdk={sdk} snapshot={snapshot} connected={connected} openSession={openSession} projectId={projectId} initialItemId={roundupItem ?? initialItemId} initialFilters={initialFilters} chooseReviewModel={chooseReviewModel} onDirty={onDirty} />
       {data && <ProjectWork snapshot={snapshot} data={data} {...navigation} />}
     </>}
     {page === "Live" && <AnalyticsView sdk={sdk} connected={connected} openSession={navigate} />}

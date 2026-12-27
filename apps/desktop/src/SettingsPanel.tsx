@@ -638,7 +638,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
               <option value={draft.review.model} disabled>Configured review model unavailable</option>}
             <ModelChoices snapshot={snapshot} models={reviewModels(snapshot.provider.models)} />
           </select></label>
-          <p className="fine-print">{REVIEW_AGENT_SCOPE} It runs only when you start it from a chat's Code change and confirm its cost. Agent harnesses and Kupo cannot review, and no other model stands in for a missing one.</p>
+          <p className="fine-print">{REVIEW_AGENT_SCOPE} It runs only when you start it, from a chat's Code change or on a pull request, and confirm its cost. Agent harnesses and Kupo cannot review, and no other model stands in for a missing one.</p>
         </>}</>;
       case "accessibility": return <>{<><SettingsHelp label="More about this setting" target={<h2>Keyboard shortcuts</h2>}>Record a shortcut or type one, then Save. Shortcuts that clash with editing or system keys are rejected; enter none to turn an optional shortcut off.</SettingsHelp><p>Shortcuts never interrupt typing, and a focused terminal keeps its own keys.</p>
 

@@ -1417,8 +1417,49 @@ Protocol 142 (SDK D126). In a Local project chat, **Code change** has a
 - **Large changes.** A change over the limit lists its files with sizes; pick
   the ones to show and review.
 
-Group, Remote and Sandbox chats have no Review section. Notes on the pull
-request's own diff and posting notes to GitHub are not built.
+Group, Remote and Sandbox chats have no Review section. A pull request without
+a chat has its own review, below. Posting notes to GitHub is not built.
+
+### Reviews of a pull request without a chat
+
+Protocol 146 (SDK D131). Open the review of a pull request of a Local project
+from one of these places:
+
+- **Kanban / GitHub PRs:** select a pull request, then **Review without a chat**.
+- **A Kanban card:** **Review PR #N** beside its pull request, and for each
+  pull request of a linked GitHub issue, unless it is closed or merged.
+- **Kanban / Reviewed pull requests:** every pull request of the project with
+  a review or notes, also after it was closed or merged.
+- **Dashboard / My work / GitHub:** select a pull request, then **Review
+  without a chat**. One found through several projects has one button for each.
+
+What it shows and does:
+
+- **The pull request.** Open, draft, closed or merged; its head branch and
+  commit, base branch and fork. A failed GitHub read is shown with its reason.
+  Only an open pull request, drafts included, can be reviewed.
+- **Review this pull request** first shows the files, the linked work items it
+  is checked against, the ones that are not read and why, the sizes, the model,
+  the number of requests and the estimated cost. No model is called before
+  **Start review**. If the pull request moved meanwhile, nothing runs and
+  **Preview again** reads it anew. The run counts against the profile's and the
+  global budget. The review agent never sees the pull request's title,
+  description or comments.
+- **Large pull requests** list their files with sizes. Pick files within the
+  limit, then **Show the chosen files**; **Choose other files** goes back. A
+  file GitHub shows no text diff for is named and not reviewed.
+- **Runs.** A running review goes on when you close its panel; **Stop review**
+  ends it. The last run shows its result or error, earlier ones are folded
+  below it, and one made on another head says so.
+- **Notes** are the findings. **Resolve**, **Reopen** and **Remove** them. They
+  become Outdated when the pull request's head changes. They cannot be written
+  or edited by hand here.
+- **Send N open notes to a chat** sends them as one prompt to a chat of the
+  project that is on the pull request's branch or linked to it. With several,
+  choose one. Without one, the reason is shown and the notes stay readable. One
+  prompt carries at most 50 notes, the oldest first.
+
+Nothing is posted to GitHub.
 
 ## Claude Code sessions started outside Moguri
 

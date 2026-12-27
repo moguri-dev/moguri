@@ -1,16 +1,18 @@
 import { host } from "./host.ts";
-import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { activeProjectWork, claimedProjectWork, compareIssues, defaultBoard, githubManagedIssue, githubSyncSettings, issuePosition, kanbanPreferences, type IssueInput, type IssueKind, type IssuePosition, type LocalIssue, type MoguriSdk, type Project, type Snapshot } from "@moguri-dev/sdk";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { activeProjectWork, claimedProjectWork, compareIssues, defaultBoard, githubManagedIssue, githubSyncSettings, issuePosition, kanbanPreferences, type IssueInput, type IssueKind, type IssuePosition, type LocalIssue, type MoguriSdk, type Project, type PullRequestLink, type Snapshot } from "@moguri-dev/sdk";
 import { Icon } from "./Icon.tsx";
 import { GitHubItemPicker, type GithubSelection } from "./GitHubPickers.tsx";
 import { Alert } from "./Alert.tsx";
+import { PullRequestReview, type PullRequestReviewTarget } from "./PullRequestReview.tsx";
+import { reviewedPullRequests, reviewedPullRequestSummary } from "./review-notes.ts";
 import { usePendingWork } from "./pending-work.ts";
 
 const newFields = (phaseId: string): IssueInput => ({ title: "", body: "", kind: "feature", phaseId, pullRequestUrl: null });
 const CARD_DRAG = "application/x-moguri-kanban-card";
-export function ProjectBoard({ sdk, project, snapshot, onBack, onUnsavedChange, onSettings, openSession, children }: {
+export function ProjectBoard({ sdk, project, snapshot, onBack, onUnsavedChange, onSettings, openSession, chooseReviewModel, children }: {
   sdk: MoguriSdk; project: Project; snapshot: Snapshot; onBack: () => void; onUnsavedChange: (dirty: boolean) => void;
-  onSettings: () => void; openSession: (id: string) => Promise<void>; children?: ReactNode;
+  onSettings: () => void; openSession: (id: string) => Promise<void>; chooseReviewModel?: () => void; children?: ReactNode;
 }) {
   const board = snapshot.boards.find((board) => board.projectId === project.id) ?? defaultBoard(project.id);
   const issues = snapshot.issues.filter((issue) => issue.projectId === project.id);
@@ -30,6 +32,10 @@ export function ProjectBoard({ sdk, project, snapshot, onBack, onUnsavedChange, 
   const [view, setView] = useState<"board" | "chat">("board");
   const [githubKind, setGithubKind] = useState<"issue" | "pull" | null>(null), [github, setGithub] = useState<GithubSelection | null>(null);
   const [createdSession, setCreatedSession] = useState("");
+  const [reviewing, setReviewing] = useState<PullRequestReviewTarget | null>(null), reviewed = reviewedPullRequests(snapshot, project.id);
+  const reviewButton = (repository: string, number: number, label: string) => <button type="button" className="quiet" aria-label={`${label}: ${repository}#${number}`} disabled={busy || dirty}
+    onClick={() => setReviewing({ projectId: project.id, repository, number })}>{label}</button>;
+  const reviewLink = (link: PullRequestLink) => link.state !== "closed" && link.state !== "merged" && reviewButton(link.repo, link.number, `Review PR #${link.number}`);
   const drag = useRef<{ issueId: string; profileId: string; archived: boolean; positions: IssuePosition[] } | null>(null);
   const focusCard = useRef<{ id: string; phaseId: string } | null>(null);
   const [dragged, setDragged] = useState<string | null>(null), [drop, setDrop] = useState<{ phaseId: string; issueId?: string; edge?: "before" | "after" } | null>(null);
@@ -146,8 +152,14 @@ export function ProjectBoard({ sdk, project, snapshot, onBack, onUnsavedChange, 
       {board.linear.enabled && <button disabled={dirty || busy} onClick={() => void importLinear()}>{linearCursor ? "Import next Linear page" : "Import Linear team issues"}</button>}</div>
     {githubKind && <section className="kanban-github" aria-label="GitHub work alongside Kanban"><GitHubItemPicker key={`${project.id}-${githubKind}`} sdk={sdk} scope={{ env: "Local", projectId: project.id }} kind={githubKind} select={setGithub} disabled={busy} />
       {github && <><p className="fine-print">{host.ThisComputer}'s GitHub account / {github.source.account}. Item text is source data, not permission.</p><p className="kanban-source-body">{github.item.body || "No description."}</p>
-        <button disabled={busy || dirty} onClick={() => void run(async () => { const result = await sdk.github.startSession({ env: "Local", projectId: project.id }, github.source, github.digest); setCreatedSession(result.id!); setNotice("Created an idle source session with its complete unsent draft. No model was run."); })}>Start session from {githubKind === "issue" ? "issue" : "PR"}</button></>}
+        <button disabled={busy || dirty} onClick={() => void run(async () => { const result = await sdk.github.startSession({ env: "Local", projectId: project.id }, github.source, github.digest); setCreatedSession(result.id!); setNotice("Created an idle source session with its complete unsent draft. No model was run."); })}>Start session from {githubKind === "issue" ? "issue" : "PR"}</button>
+        {githubKind === "pull" && reviewButton(github.source.repository, github.source.number, "Review without a chat")}</>}
     </section>}
+    {reviewed.length > 0 && <section className="kanban-github" aria-label="Reviewed pull requests"><h2>Reviewed pull requests</h2>
+      <ul className="reviewed-pull-requests">{reviewed.map((value) => <li key={value.number}><span>{value.repository}#{value.number}</span><span className="fine-print">{reviewedPullRequestSummary(value)}</span>
+        {reviewButton(value.repository, value.number, "Open review")}</li>)}</ul></section>}
+    {reviewing && <div className="kanban-github"><PullRequestReview key={`${sdk.profileId}:${reviewing.repository}#${reviewing.number}`} sdk={sdk} snapshot={snapshot} target={reviewing}
+      close={() => setReviewing(null)} openSession={openSession} chooseModel={chooseReviewModel} /></div>}
     {editing && <form className="issue-editor" aria-label="Issue editor" onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <header><h2>Edit issue</h2><span>Revision {editing.revision}</span></header>
       <label className="setting-field">Issue title<input autoFocus value={editing.fields.title} maxLength={256} required onChange={(event) => change({ title: event.target.value })} /></label>
@@ -192,8 +204,9 @@ export function ProjectBoard({ sdk, project, snapshot, onBack, onUnsavedChange, 
             <span>{issue.github.state === "closed" ? issue.github.stateReason === "not_planned" ? "Closed: won't do" : issue.github.stateReason === "duplicate" ? "Closed: duplicate" : "Closed" : "Open issue"}</span>
             {issue.github.pullRequests.map((request) => <button className="quiet" key={request.url} onClick={() => void run(async () => { await window.moguri.openExternal(request.url); })}>
               {request.draft ? "Draft PR" : "PR"} #{request.number}</button>)}
+            {issue.github.pullRequests.filter((request) => request.url !== issue.pullRequest?.url).map((request) => <Fragment key={`review:${request.url}`}>{reviewLink(request)}</Fragment>)}
             {issue.github.diagnostic && <Alert as="p" className="inline-error">{issue.github.diagnostic}</Alert>}</div>}
-          {issue.pullRequest && <div className="ticket-link"><button className="quiet" onClick={() => void run(async () => { await window.moguri.openExternal(issue.pullRequest!.url); })}>{issue.pullRequest.repo}#{issue.pullRequest.number}</button><span>{issue.pullRequest.state}</span>{issue.pullRequest.diagnostic && <Alert as="p" className="inline-error">{issue.pullRequest.diagnostic}</Alert>}</div>}
+          {issue.pullRequest && <div className="ticket-link"><button className="quiet" onClick={() => void run(async () => { await window.moguri.openExternal(issue.pullRequest!.url); })}>{issue.pullRequest.repo}#{issue.pullRequest.number}</button><span>{issue.pullRequest.state}</span>{reviewLink(issue.pullRequest)}{issue.pullRequest.diagnostic && <Alert as="p" className="inline-error">{issue.pullRequest.diagnostic}</Alert>}</div>}
           {issue.linear && <p className="fine-print">Imported from Linear {issue.linear.identifier}</p>}
           {claims.has(`kanban:${issue.id}`) && <p className="fine-print">Claimed by a retained task. Finish or inspect that task before starting again.</p>}
           {githubManagedIssue(board, issue) && <p className="fine-print">Column follows GitHub. Drag to reorder within this column.</p>}

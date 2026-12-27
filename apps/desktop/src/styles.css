@@ -2514,6 +2514,12 @@ summary:hover { color: var(--text); }
 .review-requirements li[data-requirement="missing"] strong { color: var(--status-failed); }
 .review-run { padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); font-size: var(--font-size-sm); }
 .review-run p { margin: 0 0 var(--space-1); }
+.review-earlier > summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--muted); }
+.review-earlier > .review-run { margin-top: var(--space-1); }
+.pull-request-review > .panel-toolbar > h2 { flex: 1; min-width: 0; margin: 0; font-size: var(--font-size-md); overflow-wrap: anywhere; }
+.review-receiver { display: flex; align-items: center; gap: var(--space-1); font-size: var(--font-size-sm); }
+.reviewed-pull-requests { list-style: none; margin: 0; padding: 0; }
+.reviewed-pull-requests li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-1) 0; font-size: var(--font-size-sm); }
 .review-confirmation, .hook-consent { max-width: min(720px, calc(100vw - 24px)); }
 .review-confirmation .facts, .hook-consent .facts { margin: var(--space-3) 0; }
 .hook-consent .unified-diff { max-height: 40vh; border: 1px solid var(--line); border-radius: var(--radius-md); }

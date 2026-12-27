@@ -38,7 +38,8 @@ only what Moguri wrote. Turning the switch off removes the hook first. See
 `review.model` (protocol 142) names the model the review agent runs on. None by default, so the first
 review asks. Only hosted and local models are offered; agent harnesses and Kupo are refused, and a
 missing model is an error, never replaced. The review agent sees only the change, its changed files,
-the work item and the repository's rules. See
+the work item and the repository's rules. It reviews a chat's change or a
+[pull request without a chat](../setup.md#reviews-of-a-pull-request-without-a-chat). See
 [Review notes and the review agent](../setup.md#review-notes-and-the-review-agent).
 
 ## Enabled models and sources

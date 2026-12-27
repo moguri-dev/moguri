@@ -163,6 +163,8 @@ edits first. Chats a quit, restart or crash interrupted can be
 or automatically after every restart. [Review notes](setup.md#review-notes-and-the-review-agent) on the lines of a
 change reach the agent only when you send them, and an independent review agent
 that sees only the change and the work item can add its findings.
+[A pull request without a chat](setup.md#reviews-of-a-pull-request-without-a-chat) can be
+reviewed from the board or My Work too.
 [Claude Code sessions started outside Moguri](setup.md#claude-code-sessions-started-outside-moguri)
 can be listed, answered, steered and taken over. A chat a subscription limit stopped can
 [continue by itself when the limit resets](setup.md#chats-stopped-at-a-usage-limit). A profile can keep

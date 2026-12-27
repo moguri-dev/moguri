@@ -3334,8 +3334,8 @@ This entry fixes what the desktop app shows.
   leave when answered or expired.
 - **Not built.** Finished review runs are not in the Inbox (no `Attention`
   reason and no read state to hang them on; the run shows in the chat's
-  Review section). Notes on the pull request's own diff, and Take over with a
-  chosen project or model, are not built.
+  Review section). Take over with a chosen project or model is not built.
+  Notes on a pull request's own diff came with D104.
 - **Tests.** `tests/review-external.test.ts`,
   `tests/e2e/review-notes.spec.ts`, `tests/e2e/external-sessions.spec.ts`.
 
@@ -3421,3 +3421,37 @@ The desktop half of issue #176, on protocol 145 (SDK D130).
 - **Tests.** `tests/claude-installation.test.ts`,
   `tests/desktop-model-menu.test.ts`, and `tests/e2e/claude-model-list.spec.ts`
   with a generated `claude` whose version, list and updater change.
+
+## D104. Reviews of a pull request without a chat in the desktop app
+
+The desktop half of issue #127, on protocol 146 (SDK D131).
+
+- **One set of parts.** `review-parts.tsx` holds what both reviews share: the
+  `useReview` reads and actions, the cost confirmation, runs, notes, file picker
+  and diff. `ReviewPanel` (a chat's change) and `PullRequestReview` (a pull
+  request) only add their own header and actions. Wording and sorting without
+  React stay in `review-notes.ts`.
+- **Where it opens.** Where the app already lists a project's pull requests: the
+  board's GitHub PRs picker, a card's pull request links and a My Work item. It
+  opens in place. **Reviewed pull requests** on the board keeps a review
+  reachable after its pull request is closed and leaves those lists. The start
+  picker's **From code change** stays a way to start a chat, and Inbox pull
+  request items belong to a chat or open My Work.
+- **The number is the project's own.** The SDK takes a project and a number, but
+  a card can link a pull request of another repository. The panel compares the
+  repository the service answers with to the one that was chosen and offers
+  nothing when they differ.
+- **Notes come from reviews only.** The SDK has no add or edit for these notes,
+  so the panel has neither.
+- **Sending** passes the first 50 open notes, the most one message carries, and
+  the button says so when there are more. The chats offered are the ones the
+  service names; the panel reads them again when the project's chats, their
+  worktrees or their links change.
+- **Runs are sorted by start time here,** newest first, whatever order the
+  snapshot has. Before, a chat with several reviews showed the oldest one as
+  "Last review".
+- **A refused choice of files** keeps the picker, with the chosen size against
+  the limit, for a chat's change too.
+- **Choose a review model** opens **Settings / Providers**, where the setting is.
+- **Tests.** `tests/review-external.test.ts` and
+  `tests/e2e/pull-request-review.spec.ts` with a generated GitHub and reviewer.

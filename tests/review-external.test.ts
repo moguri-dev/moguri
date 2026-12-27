@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { ExternalApproval, ExternalHooksPreview, ExternalSession, ExternalStatus, ModelInfo, MoguriSdk, ReviewNote, ReviewPreview, Snapshot } from "@moguri-dev/sdk";
-import { ReviewConfirmation, ReviewNoteCard } from "../apps/desktop/src/ReviewPanel.tsx";
+import type { ExternalApproval, ExternalHooksPreview, ExternalSession, ExternalStatus, ModelInfo, MoguriSdk, ReviewDiffEntry, ReviewNote, ReviewPreview, ReviewPullRequestState, ReviewRun, Snapshot } from "@moguri-dev/sdk";
+import { ReviewConfirmation, ReviewNoteCard, ReviewRuns } from "../apps/desktop/src/review-parts.tsx";
 import { ExternalApprovalCard, ExternalSessionsGroup } from "../apps/desktop/src/ExternalSessions.tsx";
-import { groupReviewNotes, reviewModels, reviewNoteAuthor, reviewPreviewFacts, reviewStartLabel, rowAnchor, REVIEW_AGENT_SCOPE } from "../apps/desktop/src/review-notes.ts";
+import { groupReviewNotes, newestReviewRuns, pickedReviewFiles, pullRequestReviewBlock, pullRequestReviewFacts, PULL_REQUEST_REVIEW_SCOPE, reviewedPullRequests, reviewedPullRequestSummary, sendableReviewNotes, reviewModels, reviewNoteAuthor, reviewPreviewFacts, reviewStartLabel, rowAnchor, REVIEW_AGENT_SCOPE } from "../apps/desktop/src/review-notes.ts";
 import { approvalCountdown, approvalSecondsLeft, externalStatusText, hookChangeSummary, waitingExternal } from "../apps/desktop/src/external-sessions.ts";
 
 const note = (id: string, state: ReviewNote["state"], createdAt: string, author: ReviewNote["author"] = { kind: "user" }): ReviewNote => ({
@@ -52,6 +52,69 @@ test("the review confirmation states what is sent, the cost, and what the review
     "Model: generated-model", "Requests: 2 (the first lets the reviewer pick the files it needs in full)", "Estimated cost: Unknown: this model has no known price",
     "Work item: None linked, so no requirement is checked", "Files left out: src/generated-large.ts", "Repository rules: Cut at 32 KiB"]);
   assert.match(REVIEW_AGENT_SCOPE, /sees only the change.*never sees this chat/);
+});
+
+const HEAD = "a".repeat(40);
+const pullTarget = (number: number, headSha = HEAD) => ({ kind: "pull-request" as const, repository: "generated-owner/fixture", number, headSha });
+const run = (id: string, startedAt: string, patch: Partial<ReviewRun> = {}): ReviewRun => ({ id, sessionId: null, projectId: "generated-project", target: pullTarget(11), status: "finished", modelId: "generated-model", providerId: null,
+  inputDigest: "0".repeat(64), inputBytes: { diff: 1, files: 1, workItem: 0, rules: 0, total: 2 }, truncation: { omittedFiles: [], workItemBytes: null, rulesBytes: null }, result: null, findings: 0, dropped: 0, noteIds: [], usage: null,
+  error: null, startedAt, finishedAt: startedAt, ...patch });
+const pullNote = (id: string, state: ReviewNote["state"], number = 11): ReviewNote => ({ ...note(id, state, "2026-01-01"), sessionId: null, projectId: "generated-project", target: pullTarget(number) });
+const pullState = (patch: Partial<ReviewPullRequestState> = {}): ReviewPullRequestState => ({ repository: "generated-owner/fixture", number: 11, state: "open", draft: false, headSha: HEAD, headRef: "generated-feature", baseRef: "main", fork: null,
+  diagnostic: null, send: { sessionIds: [], reason: "Generated reason." }, ...patch });
+const file = (path: string, bytes: number, included = true): ReviewDiffEntry => ({ path, status: "modified", bytes, binary: false, untracked: false, included });
+
+test("a project lists its reviewed pull requests, never those of a chat or another project", () => {
+  const reviewRuns = [run("old", "2026-01-01"), run("new", "2026-01-03", { status: "failed" }), run("twelve", "2026-01-02", { target: pullTarget(12), status: "running" }), run("other", "2026-01-04", { projectId: "generated-other", target: pullTarget(13) }),
+    run("chat", "2026-01-05", { sessionId: "generated-session", projectId: undefined, target: pullTarget(14) })];
+  const listed = reviewedPullRequests({ reviewRuns, reviewNotes: [pullNote("a", "open"), pullNote("b", "outdated"), pullNote("c", "resolved", 15), note("chat", "open", "2026-01-09")] }, "generated-project");
+  assert.deepEqual(listed.map((value) => [value.number, reviewedPullRequestSummary(value)]), [[11, "review failed, 1 open note, 1 outdated"], [12, "review running, 0 open notes"], [15, "0 open notes"]]);
+  assert.deepEqual(reviewedPullRequests({}, "generated-project"), []);
+});
+
+test("the newest ended run is the last review and one made on another head says so", () => {
+  const runs = [run("older", "2026-01-01", { target: pullTarget(11, "b".repeat(40)) }), run("newest", "2026-01-03", { status: "running" }), run("middle", "2026-01-02", { status: "stopped" })];
+  assert.deepEqual(newestReviewRuns(runs).map((value) => value.id), ["newest", "middle", "older"]);
+  const html = renderToStaticMarkup(createElement(ReviewRuns, { runs, headSha: HEAD }));
+  assert.match(html, /aria-label="Last review" data-run-status="stopped"/); assert.match(html, /Earlier reviews \(1\)/);
+  assert.equal(html.match(/not on the current head/g)?.length, 1); assert.match(html, /Made on bbbbbbbb/);
+  assert.equal(renderToStaticMarkup(createElement(ReviewRuns, { runs: [] })), "");
+});
+
+test("one message carries at most the notes the service takes, oldest first, and the button says so", () => {
+  assert.deepEqual(sendableReviewNotes([]), { ids: [], label: "Send no open notes" });
+  assert.deepEqual(sendableReviewNotes([pullNote("a", "open"), pullNote("b", "sent"), pullNote("c", "outdated")]), { ids: ["a"], label: "Send 1 open note" });
+  const many = sendableReviewNotes(Array.from({ length: 62 }, (_, index) => pullNote(String(index).padStart(3, "0"), "open")));
+  assert.deepEqual([many.ids.length, many.ids[0], many.label], [50, "000", "Send the first 50 of 62 open notes"]);
+});
+
+test("a pull request's state, head and fork are named, and only an open one can be reviewed", () => {
+  assert.deepEqual(pullRequestReviewFacts(pullState({ draft: true, fork: "generated-stranger/fixture" })).map((fact) => `${fact.label}: ${fact.value}`),
+    ["State: Draft", "Head: generated-feature at aaaaaaaa", "Base: main", "Fork: generated-stranger/fixture"]);
+  assert.equal(pullRequestReviewFacts(pullState({ fork: "deleted" })).at(-1)!.value, "The fork it came from no longer exists");
+  assert.equal(pullRequestReviewBlock(pullState()), null);
+  assert.match(pullRequestReviewBlock(pullState({ state: "merged", draft: true }))!, /is merged, so it is not reviewed/);
+  assert.match(pullRequestReviewBlock(pullState({ state: "unknown" }))!, /could not be read/); assert.match(pullRequestReviewBlock(null)!, /not read yet/);
+});
+
+test("the pull request confirmation names its files, work items, what is skipped and what is not reviewed", () => {
+  const value = preview({ target: pullTarget(11), pullRequest: pullState(), workItems: [{ kind: "issue", title: "Generated totals", url: null }, { kind: "card", title: "Generated card", url: null }], skippedWorkItems: ["generated-stranger/private#3: it belongs to another owner, so it is not read."],
+    truncation: { omittedFiles: [], workItemBytes: null, rulesBytes: null, unseenFiles: ["generated.png"] } });
+  const facts = Object.fromEntries(reviewPreviewFacts(value, null, [file("generated.ts", 10), file("generated-large.ts", 10, false)]).map((fact) => [fact.label, fact.value]));
+  assert.equal(facts["Checked against"], "Generated totals (issue); Generated card (Kanban card)"); assert.match(facts["Linked but not read"]!, /another owner/);
+  assert.equal(facts.Files, "1 of 2 changed: generated.ts"); assert.equal(facts["Not reviewed"], "GitHub shows no text diff for generated.png");
+  const html = renderToStaticMarkup(createElement(ReviewConfirmation, { preview: value, modelName: null, scope: PULL_REQUEST_REVIEW_SCOPE, budget: "the profile's and the global budget", busy: false, error: "Generated: the head moved.", start: () => {}, again: () => {}, close: () => {} }));
+  assert.match(html, /<h2>Review pull request #11<\/h2>/); assert.match(html, /never sees the pull request&#x27;s title/); assert.match(html, /Generated: the head moved\./); assert.match(html, />Preview again<\/button>/);
+  assert.doesNotMatch(html, /this chat/);
+  const card = renderToStaticMarkup(createElement(ReviewNoteCard, { note: pullNote("a", "open"), located: true, busy: false, act: { resolve: () => {}, remove: () => {} } }));
+  assert.doesNotMatch(card, />Edit</); assert.match(card, />Resolve<\/button>.*>Remove</);
+});
+
+test("picked files are measured against the limit before they are read", () => {
+  const files = [file("a.ts", 300 * 1024), file("b.ts", 300 * 1024)];
+  assert.deepEqual(pickedReviewFiles(files, new Set()), { label: "0 chosen, 0 B of 512 KiB", allowed: false });
+  assert.deepEqual(pickedReviewFiles(files, new Set(["a.ts"])), { label: "1 chosen, 300 KiB of 512 KiB", allowed: true });
+  assert.equal(pickedReviewFiles(files, new Set(["a.ts", "b.ts"])).allowed, false);
 });
 
 const approval = (id: string, status: ExternalApproval["status"], expiresAt: string): ExternalApproval => ({ id, externalSessionId: "generated-external", tool: "Bash", preview: "generated command",

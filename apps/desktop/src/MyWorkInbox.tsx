@@ -3,6 +3,7 @@ import type { MoguriSdk, MyWorkEntry, MyWorkFilters, MyWorkResponse, MyWorkSourc
 import { useLiveQuery } from "@moguri-dev/sdk/react";
 import { Alert } from "./Alert.tsx";
 import { LoadStatus } from "./DashboardLoad.tsx";
+import { PullRequestReview, type PullRequestReviewTarget } from "./PullRequestReview.tsx";
 import { dayTime } from "./times.tsx";
 
 type Followup = Extract<MyWorkResponse, { type: "my_work.followup" }>;
@@ -12,15 +13,16 @@ const PAGE = 30;
 const at = (time: string | null) => time ? dayTime(time) : "not checked";
 const short = (head: string | null) => head?.slice(0, 12) ?? "unknown commit";
 
-export function MyWorkInbox({ sdk, snapshot, connected, openSession, initialItemId, initialFilters, projectId, onDirty }: {
+export function MyWorkInbox({ sdk, snapshot, connected, openSession, initialItemId, initialFilters, projectId, chooseReviewModel, onDirty }: {
   sdk: MoguriSdk; snapshot: Snapshot; connected: boolean; openSession: (id: string) => Promise<void>;
-  initialItemId?: string | null; initialFilters?: MyWorkFilters; projectId?: string; onDirty?: (dirty: boolean) => void;
+  initialItemId?: string | null; initialFilters?: MyWorkFilters; projectId?: string; chooseReviewModel?: () => void; onDirty?: (dirty: boolean) => void;
 }) {
   const [filters, setFilters] = useState<MyWorkFilters>({}), [offset, setOffset] = useState(0);
   const [error, setError] = useState(""), [notice, setNotice] = useState(""), [busy, setBusy] = useState(false);
   const [configurationProject, setConfigurationProject] = useState(""), [workspace, setWorkspace] = useState("");
   const [preview, setPreview] = useState<MyWorkSourcePreview | null>(null), [followup, setFollowup] = useState<{ sourceId: string; value: Followup } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(initialItemId ?? null), [sourceId, setSourceId] = useState("");
+  const [reviewing, setReviewing] = useState<PullRequestReviewTarget | null>(null);
   const [original, setOriginal] = useState<Extract<MyWorkResponse, { type: "my_work.read" }> | null>(null);
   const [moreFilters, setMoreFilters] = useState(false), moreId = useId();
   const heading = useRef<HTMLHeadingElement>(null), focused = useRef<string | null>(null);
@@ -62,6 +64,8 @@ export function MyWorkInbox({ sdk, snapshot, connected, openSession, initialItem
   const currentSourceId = sourceId || (selected?.associations.length === 1 ? selected.associations[0]!.source.id : "");
   const related = selected?.associations.flatMap((association) => association.sessionIds.map((id) => ({ id, sourceId: association.source.id })))
     .filter((value, index, all) => all.findIndex((other) => other.id === value.id) === index) ?? [];
+  // The review belongs to the PR in one project, so a PR found through several projects offers each.
+  const reviewProjects = snapshot.projects.filter((project) => selected?.associations.some((association) => association.source.binding.projectId === project.id));
   const enabled = sources.filter((source) => source.enabled), checked = data?.sources.flatMap((state) => state.observedAt ?? []).sort().at(-1) ?? null;
   const outdated = data?.sources.filter((state) => state.source.enabled && state.freshness !== "fresh" || state.diagnostic) ?? [];
   const extraFilters = [filters.repository, filters.accountId, filters.state && filters.state !== "open", filters.freshness].filter(Boolean).length;
@@ -161,7 +165,9 @@ export function MyWorkInbox({ sdk, snapshot, connected, openSession, initialItem
           const target = await sdk.myWork.navigate(selected.id, sourceId);
           if (!target.navigation.sessionIds.includes(id)) throw new Error("This session is no longer linked to the PR.");
           await openSession(id);
-        })}>Open session {snapshot.sessions.find((session) => session.id === id)?.title ?? id}</button>)}</div>
+        })}>Open session {snapshot.sessions.find((session) => session.id === id)?.title ?? id}</button>)}
+        {reviewProjects.map((project) => <button key={project.id} type="button" disabled={!connected || busy} onClick={() => setReviewing({ projectId: project.id, repository: selected.repository, number: selected.number })}>
+          Review without a chat{reviewProjects.length > 1 ? ` in ${project.name}` : ""}</button>)}</div>
       <h4>Review requests</h4>
       {selected.pull.requests === null ? <p>Not checked yet.</p> : selected.pull.requests.length ? <ul>{selected.pull.requests.map((request) =>
         <li key={`${request.kind}:${request.login}`}>{request.kind}: {request.login}{request.kind === "team" || request.kind === "enterprise-team" ? " (you may not be a member)" : ""}</li>)}</ul> : <p>None when last checked.</p>}
@@ -207,5 +213,7 @@ export function MyWorkInbox({ sdk, snapshot, connected, openSession, initialItem
           })}>Create session</button><button type="button" disabled={busy} onClick={() => setFollowup(null)}>Cancel</button>
         </div></section>}
     </section>}
+    {reviewing && <PullRequestReview key={`${reviewing.projectId}:${reviewing.repository}#${reviewing.number}`} sdk={sdk} snapshot={snapshot} target={reviewing} close={() => setReviewing(null)}
+      openSession={openSession} chooseModel={chooseReviewModel} />}
   </section>;
 }
