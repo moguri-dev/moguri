@@ -13,7 +13,7 @@ const failure = (error: unknown, fallback: string) => error instanceof Error ? e
 /** The watcher, listener and hook as the service sees them, read again when the snapshot's external part changes. */
 function useExternalStatus(sdk: MoguriSdk, snapshot: Snapshot): { status: ExternalStatus | null; error: string } {
   const [status, setStatus] = useState<ExternalStatus | null>(null), [error, setError] = useState("");
-  const enabled = externalSessionsEnabled(snapshot.settings.values), hooks = snapshot.external?.hooks?.revision ?? 0, watch = snapshot.external?.watch?.status ?? "";
+  const enabled = externalSessionsEnabled(snapshot.settings.values), record = snapshot.external?.hooks, hooks = record ? `${record.revision}:${record.installed}:${record.at}` : "", watch = snapshot.external?.watch?.status ?? "";
   useEffect(() => {
     let current = true;
     sdk.external.status().then((value) => { if (current) { setStatus(value); setError(""); } })
