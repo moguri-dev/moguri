@@ -172,6 +172,9 @@ test("native session dragging reorders only at drop, and keyboard reordering use
     const page = await app.firstWindow(), firstRow = page.locator(".session-link").filter({ hasText: "Generated first" }), thirdRow = page.locator(".session-link").filter({ hasText: "Generated third" });
     await thirdRow.dragTo(firstRow, { targetPosition: { x: 40, y: 3 } });
     await expect.poll(() => fixture.service.controller.snapshot().sessions.slice().sort(compareSessionOrder).map((session) => session.id)).toEqual([third, fixture.sessionId, second]);
+    // The service can commit before this window's save settles; a move during it is refused.
+    await expect(page.locator(".session-row .session-link")).toHaveText(["Generated third", "Generated first", "Generated second"]);
+    await expect(page.locator(".session-row").filter({ hasText: "Generated first" })).toHaveAttribute("draggable", "true");
     await firstRow.press("Alt+ArrowDown");
     await expect.poll(() => fixture.service.controller.snapshot().sessions.slice().sort(compareSessionOrder).map((session) => session.id)).toEqual([third, second, fixture.sessionId]);
     await page.reload();
