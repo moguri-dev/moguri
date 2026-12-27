@@ -1,6 +1,6 @@
 {
   "name": "moguri",
-  "version": "0.36.8",
+  "version": "0.36.9",
   "private": true,
   "license": "MIT",
   "description": "A local-first AI coding workspace for terminal and desktop",
