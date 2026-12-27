@@ -39,6 +39,7 @@ import { VideoSettings, WorktreeSettings } from "./WorkspaceSettings.tsx";
 import { UpdateSettings } from "./UpdateSettings.tsx";
 import { REVIEW_AGENT_SCOPE, reviewModels } from "./review-notes.ts";
 import { ExternalSessionsSettings } from "./ExternalSessions.tsx";
+import { HarnessAccountsSettings } from "./HarnessAccounts.tsx";
 import { AboutSettings } from "./AboutSettings.tsx";
 import { SETTINGS_GROUPS, searchSettings, settingsGroupOf, type SettingsGroup, type SettingsTab } from "./settings-catalog.ts";
 import { SandboxSetupPanel } from "./SandboxSetupPanel.tsx";
@@ -601,6 +602,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
               </ProviderCard>;
             })}
           </div>
+          <HarnessAccountsSettings key={`accounts:${sdk.profileId}`} sdk={sdk} snapshot={snapshot} disabled={dirty || saving} />
           <h3>Local models</h3>
           <div className="provider-list">
             <ProviderCard label="Local model servers" logo={null} fallback="House" name="Local model servers"

@@ -38,7 +38,7 @@ export const SECTION_SETTINGS: Record<SettingsTab, readonly string[]> = {
   ],
   providers: [
     "Claude Agent transport", "Chat naming model", "Summarize new chat topics automatically", "Rename the chat when the topic changes", "Accounts",
-    "Agent harnesses", "Local models", "Chat names", "Review agent", "Review model", "Claude Code sessions outside Moguri", "Watch Claude Code sessions started outside Moguri", "AWS Region", "Azure resource endpoint", "Azure deployments", "Search model availability",
+    "Agent harnesses", "Agent accounts", "Local models", "Chat names", "Review agent", "Review model", "Claude Code sessions outside Moguri", "Watch Claude Code sessions started outside Moguri", "AWS Region", "Azure resource endpoint", "Azure deployments", "Search model availability",
     "Availability", "Enabled models and sources",
   ],
   localModels: ["Local model credential endpoint", "API key", "Endpoint credentials", "Local model endpoints"],

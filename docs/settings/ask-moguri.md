@@ -74,7 +74,7 @@ A group title. Its settings have their own addresses.
 | General | You; Profiles; Application; OpenTelemetry export |
 | Repositories | Clone from URLs; Workspace folders; After adding |
 | Project | User guidance overrides; Repository; New-session defaults; Folder access; Sandbox; Remote SSH workspace; Scripts; Run and cleanup; Preview port and Porto; Repository instructions and MCP; Project Kanban; Optional Linear team; Tour prompt for this repository; Isolated worktrees |
-| Providers | Agent harnesses; Local models; Chat names; Review agent; Claude Code sessions outside Moguri |
+| Providers | Agent harnesses; Agent accounts; Local models; Chat names; Review agent; Claude Code sessions outside Moguri |
 | Local models | Endpoint credentials |
 | Kupo routing | Automatic context compaction; Complete policy; Decision model; Model and provider; Preferences; Workflows |
 | GitHub | After each request; Git pushes; Branch names; Pull request automation; PR tour |

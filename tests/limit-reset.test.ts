@@ -12,7 +12,7 @@ const limited = (id: string, limit: Partial<Limit> = {}): Session => ({ id, titl
   interruption: { cause: "limit", turnId: "generated-turn", queuedItemIds: [], at: "2099-01-02T10:00:00.000Z", limit: { harness: "claude-agent", resetsAt: RESET, resumeAt: RESET, ...limit } } }) as unknown as Session;
 const restarted = { id: "restarted", title: "Generated restarted", messages: [], kind: "agent", interruption: { cause: "restart", turnId: "generated-turn", queuedItemIds: [], at: "2099-01-02T10:00:00.000Z" } } as unknown as Session;
 const settings = (continueAfterLimit?: boolean) => ({ interactions: { continueAfterLimit } }) as Snapshot["settings"]["values"];
-const snapshotOf = (sessions: Session[], continueAfterLimit?: boolean) => ({ sessions, settings: { values: settings(continueAfterLimit) } }) as unknown as Snapshot;
+const snapshotOf = (sessions: Session[], continueAfterLimit?: boolean) => ({ sessions, settings: { values: settings(continueAfterLimit) }, provider: { models: [] } }) as unknown as Snapshot;
 const notice = (session: Session, snapshot: Snapshot) => renderToStaticMarkup(createElement(InterruptedNotice, { sdk: {} as MoguriSdk, snapshot, session, run: async () => {} }));
 
 test("a chat's own choice wins over the setting, and a limit without a resume time can only be continued by the user", () => {

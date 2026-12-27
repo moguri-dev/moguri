@@ -1353,6 +1353,9 @@ on that turn (protocol 141, SDK D125).
   interrupted work?**. Chats that cannot continue by themselves are listed with
   the reason.
 - **Continue now** and **Dismiss** work as for any interrupted chat.
+- **Continue on another account or model** lists what else the chat can run
+  on, with the reason for each one that cannot be used. See
+  [Several accounts of one agent](#several-accounts-of-one-agent).
 - **New work at reset:** scheduling a prompt in a chat whose agent is blocked
   offers **When the usage limit resets** as its time. It is an ordinary
   scheduled prompt: it is listed, survives a restart and can be cancelled like
@@ -1428,6 +1431,36 @@ Protocol 143 (SDK D127). Off by default.
   SDK's reason.
 - **Take over** starts a new Moguri chat on the Claude Agent harness from a
   copy of the conversation. The Claude Code session keeps its history.
+
+## Several accounts of one agent
+
+Protocol 144 (SDK D128). **Settings / Providers / Agent accounts** lists the
+accounts of each enabled agent harness in this profile.
+
+- **The default account** is the agent's own usual sign-in. Moguri never
+  moves or removes it; you can rename it.
+- **Add an account.** Type a name and choose **Add account**. Moguri creates
+  an empty folder for it and shows the command to run in your own terminal,
+  for example `CLAUDE_CONFIG_DIR='…' claude auth login`. Moguri does not
+  start the sign-in and never reads the account's credentials. Choose
+  **Refresh accounts** after signing in.
+- **Use this account** makes it the account new turns of that agent use. A
+  running turn keeps the account it started with. An account that is not
+  signed in cannot be selected, and the row says so.
+- **Rename** and **Remove…**. Removing deletes only the folder Moguri created,
+  after a confirmation. Select another account first to remove the selected
+  one.
+- **Usage.** Each account shows its own plan usage, where the values come
+  from, and when and how they were read. Claude Code reports limits only
+  during a turn, so an account that has not run one shows none.
+- **One account only.** Antigravity CLI, Gemini CLI and GitHub Copilot keep
+  one account; the reason is shown under the agent's name. At most 8 accounts
+  per agent.
+- **At a usage limit**, the notice in the chat lists the other accounts and
+  models. Each one that can be used has its own button; each one that cannot
+  shows why. Nothing is switched for you: an account you pick becomes the
+  selected account, a model you pick changes that chat only. **Continue at
+  reset** and **Continue all** stay on the account and model the chat has.
 
 ## Kupo modes, evidence and context
 

@@ -3280,7 +3280,8 @@ desktop app shows.
 
 ## D100. Review notes, the review agent and external Claude Code sessions in the desktop app
 
-SDK 0.36.14 (protocol 143; SDK D126 and D127) adds the data and the rules.
+SDK 0.36.16 carries protocols 142 and 143 (SDK D126 and D127), which add the
+data and the rules.
 This entry fixes what the desktop app shows.
 
 - **Review section.** `ReviewPanel` sits in **Code change** of a Local project
@@ -3324,3 +3325,39 @@ This entry fixes what the desktop app shows.
   chosen project or model, are not built.
 - **Tests.** `tests/review-external.test.ts`,
   `tests/e2e/review-notes.spec.ts`, `tests/e2e/external-sessions.spec.ts`.
+
+## D101. Agent accounts and the offer at a usage limit in the desktop app
+
+SDK 0.36.16 (protocol 144, SDK D128) keeps several accounts per agent harness
+and their usage. This entry fixes what the desktop app shows.
+
+- **Where.** **Settings / Providers / Agent accounts**, under the harness
+  cards. One group per harness in `snapshot.harnessAccounts`, with the name
+  the SDK gives it. The app keeps no copy: every row is read from the
+  snapshot and `accountUsageRows`.
+- **A row** shows the name with the plan the agent reported, **Default** and
+  **Selected** marks, the sign-in state with its time, the SDK's diagnostic,
+  and the account's own usage with its source and when and how it was read
+  (during a turn or on a refresh).
+- **Add.** A name creates the account (`harness.account.add`). The row then
+  shows the SDK's sign-in command with the variable set to the account's
+  folder, in the host's shell syntax, and the sentence that Moguri does not
+  start it. There is no button that runs it.
+- **Select, rename, remove.** **Use this account** is disabled, with the
+  reason beside it, until a managed account is signed in. Rename works on
+  every account, the default included. **Remove…** asks in a dialog and
+  sends the account ID as its own confirmation; it is disabled for the
+  selected account. The default account has no remove button and says why.
+- **Single-account harnesses** show "One account only." and the SDK's reason,
+  and no add, select or remove.
+- **At a limit.** The limit notice in the chat lists `limitAlternatives`:
+  every other account with its usage, and the models. An offered account has
+  its own **Continue on …** button; offered models are one dropdown with
+  **Continue with this model**; everything not offered is listed with the
+  SDK's reason. The app sends `session.limit.switch` only from those buttons
+  and selects nothing by itself.
+- **Not built.** The offer is not in the restart dialog, plan usage in the
+  toolbar still shows the selected account only, and there is no copy button
+  for the sign-in command.
+- **Tests.** `tests/harness-accounts.test.ts`,
+  `tests/e2e/harness-accounts.spec.ts`.

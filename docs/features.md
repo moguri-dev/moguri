@@ -162,7 +162,9 @@ change reach the agent only when you send them, and an independent review agent
 that sees only the change and the work item can add its findings.
 [Claude Code sessions started outside Moguri](setup.md#claude-code-sessions-started-outside-moguri)
 can be listed, answered, steered and taken over. A chat a subscription limit stopped can
-[continue by itself when the limit resets](setup.md#chats-stopped-at-a-usage-limit).
+[continue by itself when the limit resets](setup.md#chats-stopped-at-a-usage-limit). A profile can keep
+[several accounts of one agent](setup.md#several-accounts-of-one-agent), each with its own usage; at a
+limit the chat lists the other accounts and models, and you pick.
 
 A chat can wait for a pull request's or commit's checks, a workflow run, a
 release or a time. Moguri does the waiting, also across a restart, and resumes

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { describeInterruption, interruptedSessions, sessionTitle, type MoguriSdk, type Session, type Snapshot } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
+import { LimitAlternativesOffer } from "./HarnessAccounts.tsx";
 import { describeContinueAll, limitChatsToContinue, limitResetChoice } from "./limit-reset.ts";
 import { upcomingTime } from "./times.tsx";
 
@@ -86,6 +87,7 @@ export function InterruptedNotice({ sdk, snapshot, session, run }: { sdk: Moguri
         <label className="check-setting"><input type="checkbox" role="switch" checked={limit.automatic} disabled={busy}
           onChange={(event) => act(() => sdk.sessions.setContinueAtReset(session.id, event.target.checked))} />Continue automatically at <time dateTime={limit.resumeAt}>{upcomingTime(limit.resumeAt)}</time></label> :
         <p className="fine-print">{limit.refusal ?? "This limit gave no reset time, so only you can continue it."}</p>)}
+      {limit && <LimitAlternativesOffer sdk={sdk} snapshot={snapshot} session={session} busy={busy} act={act} />}
       {outcome?.notice && <p className="fine-print">{outcome.notice}</p>}
       {outcome?.skipped && <Alert as="p" className="inline-error" role="alert">{outcome.skipped}</Alert>}</div>
     <div className="interrupted-work-actions">

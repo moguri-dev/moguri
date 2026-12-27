@@ -17,6 +17,14 @@ this page keeps the full detail.
   refresh. It reads the same sign-in status as **Refresh available models** and never signs in.
 - Until the profile's provider inventory loads, no default models are substituted.
 
+## Agent accounts
+
+Protocol 144. Each enabled harness lists its accounts: the default one (the agent's own sign-in, never
+moved or removed) and up to seven added ones. Adding creates an empty folder and shows the sign-in
+command to run yourself; Moguri starts no sign-in and reads no credential. Selecting applies to new
+turns. Every account shows its own usage with source and freshness. Harnesses with one account give
+the reason. See [Several accounts of one agent](../setup.md#several-accounts-of-one-agent).
+
 ## Claude Code sessions outside Moguri
 
 Off by default (`externalSessions.enabled`, protocol 143). On, Moguri lists the Claude Code sessions on

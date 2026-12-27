@@ -2582,3 +2582,24 @@ summary:hover { color: var(--text); }
 .composer-offer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); }
 .composer-offer button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .terminal-pending-run code { overflow-wrap: anywhere; }
+.harness-accounts { max-width: 850px; margin-bottom: var(--space-3); }
+.harness-accounts > header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.harness-account-group { margin-top: var(--space-3); }
+.harness-account-group h4 { margin: 0 0 var(--space-1); font-size: var(--font-size-sm); }
+.harness-account-group > ul, .limit-alternatives ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.harness-account { padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.harness-account[data-account-active] { border-color: var(--accent); }
+.harness-account-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
+.harness-account-tag { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--font-size-xs); color: var(--muted); }
+.harness-account-tag[data-selected] { background: var(--selected); color: var(--selection-text); }
+.harness-account p { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
+.harness-account-sign-in { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-2); }
+.harness-account-sign-in code { padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--subtle); font: var(--font-size-xs)/1.6 var(--font-mono); overflow-wrap: anywhere; user-select: all; }
+.harness-account .button-row, .harness-account-form { margin-top: var(--space-2); }
+.harness-account-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.harness-account-form input { flex: 1 1 200px; min-width: 0; }
+.harness-account-remove { max-width: min(560px, calc(100vw - 24px)); }
+.limit-alternatives { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.limit-alternatives li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.limit-alternatives .button-row, .limit-alternatives details { margin-top: var(--space-2); }
+.limit-alternatives select { flex: 1 1 200px; min-width: 0; }
