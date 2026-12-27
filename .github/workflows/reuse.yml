@@ -1,0 +1,37 @@
+name: Reuse a passed branch run
+# Tells a workflow on main whether it already passed on a branch, in the last day, on exactly the same files.
+on:
+  workflow_call:
+    inputs:
+      workflow:
+        description: File name of the calling workflow.
+        type: string
+        required: true
+    outputs:
+      verified:
+        description: '"true" when the suites need not be repeated.'
+        value: ${{ jobs.check.outputs.verified }}
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Without an answer, the caller runs everything.
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      verified: ${{ steps.check.outputs.verified }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/passed-run.mjs
+          sparse-checkout-cone-mode: false
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW: ${{ inputs.workflow }}
+        run: node scripts/passed-run.mjs --workflow "$WORKFLOW" --commit "$GITHUB_SHA"

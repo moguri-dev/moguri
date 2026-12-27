@@ -26,12 +26,14 @@ jobs:
       contents: write
       pull-requests: write
       packages: read
+      actions: read
     outputs:
       release: ${{ steps.plan.outputs.release }}
       version: ${{ steps.plan.outputs.version }}
       tag: ${{ steps.plan.outputs.tag }}
       commit: ${{ steps.plan.outputs.commit }}
       tree: ${{ steps.plan.outputs.tree }}
+      tested: ${{ steps.plan.outputs.tested }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -93,8 +95,9 @@ jobs:
           compression-level: 0
           retention-days: 3
 
-  # The only macOS job of a release. Nothing is packaged unless the unit tests and the whole hidden Electron suite, the
-  # same one CI runs, passed on the release commit.
+  # The only macOS job of a release. Nothing is packaged unless the unit tests and the whole hidden Electron suite passed on
+  # the release commit: here, or in the branch's CI run of the last day when the release differs from it in nothing but its
+  # own version (needs.plan.outputs.tested links that run).
   package:
     name: Validate, package and attest (macOS arm64)
     needs: [plan, image]
@@ -119,23 +122,26 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.commit }}
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version-file: .node-version
-          cache: npm
-          registry-url: https://npm.pkg.github.com
-          scope: "@moguri-dev"
+      - uses: ./.github/actions/setup-node
       - run: npm ci --no-fund --no-progress
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm audit --audit-level=moderate
       - run: npm run typecheck
       - run: npm run build
-      - run: npm exec -- playwright install chromium
-      - run: npm test
+      - name: Say where these files were tested
+        if: needs.plan.outputs.tested != ''
+        env:
+          TESTED: ${{ needs.plan.outputs.tested }}
+        run: echo "::notice::The unit and end-to-end tests already passed on these files in $TESTED; only the version differs, if anything."
+      - if: needs.plan.outputs.tested == ''
+        run: npm exec -- playwright install chromium
+      - if: needs.plan.outputs.tested == ''
+        run: npm test
         env:
           NODE_OPTIONS: --test-reporter=tap
-      - run: npm run test:e2e
+      - if: needs.plan.outputs.tested == ''
+        run: npm run test:e2e
         env:
           MOGURI_TEST_WINDOW: hidden
           # Prints each hidden app's stderr (close refusals, browser-host reports) so runner-only failures can be diagnosed.
@@ -196,12 +202,7 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version-file: .node-version
-          cache: npm
-          registry-url: https://npm.pkg.github.com
-          scope: "@moguri-dev"
+      - uses: ./.github/actions/setup-node
       # Only the release helpers' own dependencies; package scripts never run here.
       - run: npm ci --ignore-scripts --no-fund --no-progress
         env:

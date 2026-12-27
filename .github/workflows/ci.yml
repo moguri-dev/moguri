@@ -14,42 +14,23 @@ concurrency:
   group: ci-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || 'latest' }}
   cancel-in-progress: true
 jobs:
-  # A main commit whose exact tree already passed this workflow on a branch (a squash or fast-forward merge of an up-to-date
-  # pull request) is not tested again: hosted macOS arm64 runners are scarce. Any other main commit runs everything.
+  # A merge gives main exactly the files its branch just passed with; they are not tested twice.
   reuse:
     name: Reuse a verified branch tree
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/reuse.yml
     permissions:
       contents: read
       actions: read
       pull-requests: read
-    outputs:
-      verified: ${{ steps.check.outputs.verified }}
-    steps:
-      - id: check
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-        run: |
-          tree="$(gh api "repos/$REPO/git/commits/$SHA" --jq .tree.sha)"
-          for head in "$SHA" $(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[].head.sha'); do
-            [ "$(gh api "repos/$REPO/git/commits/$head" --jq .tree.sha)" = "$tree" ] || continue
-            run="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$head&status=success&per_page=100" \
-              --jq '[.workflow_runs[] | select(.head_branch != "main")][0].html_url // empty')"
-            if [ -n "$run" ]; then
-              echo "::notice::Tree $tree already passed CI on a branch ($run); the suites are not repeated on main."
-              echo "verified=true" >> "$GITHUB_OUTPUT"; exit 0
-            fi
-          done
-          echo "No successful branch run verified tree $tree; running everything."
+    with:
+      workflow: ci.yml
+
   # Audit and types are the same on every runner, so they run here only, with the unit tests on Linux.
   verify:
     name: Verify (ubuntu-latest)
     needs: reuse
-    if: needs.reuse.outputs.verified != 'true'
+    if: ${{ !cancelled() && needs.reuse.outputs.verified != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -61,13 +42,7 @@ jobs:
       MOGURI_SKIP_LATENCY_BUDGETS: "1"
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version-file: .node-version
-          cache: npm
-          # @moguri-dev/sdk is public on GitHub Packages, which still needs a token; the workflow token can read public packages.
-          registry-url: https://npm.pkg.github.com
-          scope: "@moguri-dev"
+      - uses: ./.github/actions/setup-node
       - run: npm ci --no-fund --no-progress
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -91,7 +66,7 @@ jobs:
   macos:
     name: Unit and end-to-end tests (macos-15)
     needs: reuse
-    if: needs.reuse.outputs.verified != 'true'
+    if: ${{ !cancelled() && needs.reuse.outputs.verified != 'true' }}
     runs-on: macos-15
     timeout-minutes: 120
     env:
@@ -102,12 +77,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version-file: .node-version
-          cache: npm
-          registry-url: https://npm.pkg.github.com
-          scope: "@moguri-dev"
+      - uses: ./.github/actions/setup-node
       - run: npm ci --no-fund --no-progress
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
