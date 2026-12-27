@@ -43,7 +43,7 @@ export const SECTION_SETTINGS: Record<SettingsTab, readonly string[]> = {
   ],
   localModels: ["Local model credential endpoint", "API key", "Endpoint credentials", "Local model endpoints"],
   kupo: [
-    "Enable automatic Kupo", "Allow hosted or network routing data", "Enable automatic Kupo compaction", "Enable kupo Single", "kupo classifier",
+    "Enable automatic Kupo", "Allow hosted or network routing data", "Enable automatic Kupo compaction", "Enable kupo Single", "Model and provider", "kupo classifier",
     "Classifier confidence threshold", "Automatic context compaction", "Model capabilities", "Complete policy", "Approved solvers",
     "Saved-policy availability", "Enable Cascade", "Enable Critique", "First AI lab", "Second AI lab", "Enable Council", "Council size",
     "Decision model", "Kupo decision model", "Use every enabled model", "Preferences", "Workflows", "Models", "Model profile JSON", "Lineage draft model", "Lineage critic model",

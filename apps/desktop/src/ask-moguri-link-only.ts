@@ -23,7 +23,7 @@ export const LINK_ONLY: Partial<Record<SettingsTab, Partial<Record<LinkOnlyReaso
     input: ["Branch for missing defaults", "Managed worktree branch", "Managed worktree base", "Workspace reviewed for removal"], review: ["Remote name", "New remote URL", "Change remote URL"] },
   providers: { title: ["Agent harnesses", "Local models", "Chat names"], action: ["Accounts"], filter: ["Search model availability"], input: ["AWS Region", "Azure resource endpoint", "Azure deployments"] },
   localModels: { title: ["Endpoint credentials"], filter: ["Local model credential endpoint"] },
-  kupo: { title: ["Automatic context compaction", "Complete policy", "Decision model", "Preferences", "Workflows"], facts: ["Model capabilities", "Saved-policy availability"], covered: ["First AI lab", "Second AI lab"],
+  kupo: { title: ["Automatic context compaction", "Complete policy", "Decision model", "Model and provider", "Preferences", "Workflows"], facts: ["Model capabilities", "Saved-policy availability"], covered: ["First AI lab", "Second AI lab"],
     review: ["Model profile JSON", "Lineage draft model", "Lineage critic model", "Reviewed draft lineage", "Reviewed critic lineage", "Lineage source kind", "Lineage source URL", "Lineage source text", "Lineage review expiry",
       "Lineage review limitations", "Reviewed exact lineage source", "Independent model pair"] },
   decisions: { facts: ["Saved-policy readiness"] },
