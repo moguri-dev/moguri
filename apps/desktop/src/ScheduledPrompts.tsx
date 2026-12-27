@@ -1,6 +1,6 @@
 import { host } from "./host.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { scheduleLocalChoices, scheduleLocalTime, sessionLifecycle, sessionTitle, TOOL_SUGGESTION_INTERVALS, type DraftEditor, type MoguriSdk, type ScheduledPrompt, type Session, type Snapshot, type ToolSuggestionAutomation } from "@moguri-dev/sdk";
+import { limitResetFor, scheduleLocalChoices, scheduleLocalTime, sessionLifecycle, sessionTitle, TOOL_SUGGESTION_INTERVALS, type DraftEditor, type MoguriSdk, type ScheduledPrompt, type Session, type Snapshot, type ToolSuggestionAutomation } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { Icon } from "./Icon.tsx";
 import { dayTime } from "./times.tsx";
@@ -12,7 +12,9 @@ export function SchedulePromptDialog({ sdk, session, editor, initial, close }: {
 }) {
   const dialog = useRef<HTMLDialogElement>(null), pending = useRef(false);
   const [phase, setPhase] = useState(initial), [remember, setRemember] = useState(false);
-  const [delay, setDelay] = useState("5"), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  /** New work can start when the limit that blocks this chat's agent resets (D125); it reuses the scheduled-prompt list. */
+  const [reset] = useState(() => { const snapshot = sdk.getState().snapshot; return snapshot ? limitResetFor(snapshot, session) : null; });
+  const [delay, setDelay] = useState(reset ? "reset" : "5"), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [original] = useState(() => ({ profileId: sdk.profileId, text: editor.getState().text, attachments: JSON.stringify(editor.getState().attachments) }));
   const [zone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   const [local, setLocal] = useState(() => scheduleLocalTime(Date.now() + 30 * 60_000, zone).localTime);
@@ -40,7 +42,8 @@ export function SchedulePromptDialog({ sdk, session, editor, initial, close }: {
       if (choice === "send") { await editor.send("queue", false); close(); }
       else if (phase === "ask") setPhase("schedule");
       else {
-        const timing = delay === "custom" ? custom.choices[occurrence] : { kind: "delay" as const, minutes: Number(delay), timeZone: zone };
+        const timing = delay === "custom" ? custom.choices[occurrence] : delay === "reset" && reset ? { kind: "at" as const, at: reset, timeZone: zone, ...scheduleLocalTime(Date.parse(reset), zone) } :
+          { kind: "delay" as const, minutes: Number(delay), timeZone: zone };
         if (!timing) throw new Error(custom.error || "Choose the exact local time and UTC offset.");
         await editor.submit((revision) => sdk.scheduledPrompts.create(session.id, timing, revision)); close();
       }
@@ -58,8 +61,8 @@ export function SchedulePromptDialog({ sdk, session, editor, initial, close }: {
     <p>{phase === "ask" ? "Send this prompt now instead of scheduling it?" : "The prompt stays unsent until its scheduled time. Current model, workspace, permissions and budgets still apply."}</p>
     <pre className="scheduled-draft-preview">{original.text || `${session.draft.attachments.length} attached items`}</pre>
     {phase === "ask" ? <label className="check-setting"><input type="checkbox" checked={remember} disabled={busy} onChange={(event) => setRemember(event.target.checked)} />Don't ask me again</label> :
-      <><label className="setting-field">Send in<select value={delay} disabled={busy} onChange={(event) => setDelay(event.target.value)}>
-        {[5, 10, 30, 60].map((minutes) => <option value={minutes} key={minutes}>{minutes} minutes</option>)}<option value="custom">Custom date and time</option>
+      <><label className="setting-field">Send in<select aria-label="Send in" value={delay} disabled={busy} onChange={(event) => setDelay(event.target.value)}>
+        {[5, 10, 30, 60].map((minutes) => <option value={minutes} key={minutes}>{minutes} minutes</option>)}{reset && <option value="reset">When the usage limit resets ({dayTime(reset)})</option>}<option value="custom">Custom date and time</option>
       </select></label>
       {delay === "custom" && <><label className="setting-field">Local date and time<input type="datetime-local" value={local} disabled={busy} onChange={(event) => { setLocal(event.target.value); setOccurrence(0); }} /></label>
         {custom.choices.length > 1 && <label className="setting-field">Clock occurrence<select value={occurrence} disabled={busy} onChange={(event) => setOccurrence(Number(event.target.value))}>

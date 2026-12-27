@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ModelOption } from "./SelectSearch.tsx";
+import { ModelChoices } from "./ModelChoices.tsx";
 import {
   activeAutomationRun, autonomyLabel, autonomyValues, envLabel, envValues, describeAutomationSchedule, describeAutomationStep, outcomeLabel, scheduleLocalChoices, scheduleLocalTime,
   type Automation, type AutomationDefinition, type AutomationRun, type AutomationSchedule, type AutomationStep, type Controls, type MoguriSdk, type Snapshot,
@@ -182,7 +182,7 @@ function AutomationDialog({ sdk, snapshot, automation, close }: { sdk: MoguriSdk
       <fieldset className="automation-controls"><legend>Runs with</legend>
         <label className="setting-field">Model<select value={modelId} disabled={busy} onChange={(event) => setModelId(event.target.value)}>
           {!automation && <option value="">{defaultLabel}</option>}
-          {snapshot.provider.models.map((model) => <ModelOption key={model.id} model={model} />)}</select></label>
+          <ModelChoices snapshot={snapshot} models={snapshot.provider.models} /></select></label>
         <label className="setting-field">Env<select value={env} disabled={busy} onChange={(event) => setEnv(event.target.value as Controls["env"] | "")}>
           {!automation && <option value="">{defaultLabel}</option>}{envValues.map((value) => <option key={value} value={value}>{envLabel(value)}</option>)}</select></label>
         <label className="setting-field">Autonomy<select value={autonomy} disabled={busy} onChange={(event) => setAutonomy(event.target.value as Controls["autonomy"] | "")}>

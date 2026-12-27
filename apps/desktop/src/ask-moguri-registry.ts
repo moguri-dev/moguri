@@ -460,6 +460,7 @@ export const ASK_MOGURI_SETTINGS: readonly AskSetting[] = [
   toggle("interactions", "Ask before importing a repository a chat wrote code in", S, profile("interactions", "confirmRepositoryImport", true), { protect: off("A repository a chat wrote code in is added as a project without asking you.") }),
   toggle("interactions", "Allow Sandbox model retries from the saved workspace snapshot", S, profile("interactions", "nativeRetryRestaging", false), { protect: on("Moguri retries a failed Sandbox model call by itself from the saved copy of your files. Each retry can be billed.") }),
   toggle("interactions", "Send the next queued prompt when a turn finishes", S, profile("interactions", "autoSendQueue", true)),
+  toggle("interactions", "Continue a chat when its usage limit resets", S, profile("interactions", "continueAfterLimit", true)),
   choice("worktrees", "Where sessions work", S, choices(["home", "Worktrees in your Moguri folder"], ["repository", "Worktrees inside the repository"], ["direct", "Work directly in the repository"]), workspace("mode", "home"),
     { protect: to("direct", "Agents work directly in your own checkout, where they can change your uncommitted work.") }),
   text("worktrees", "Worktrees folder", S, { max: 4096, accepts: words.absolute, empty: "the default folder", check: absolute }, workspace("worktreesFolder", "")),

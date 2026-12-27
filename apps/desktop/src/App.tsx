@@ -854,7 +854,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     <HomeWriterReview key={`${client.profileId}:${session.id}`} sdk={client} session={session} snapshot={snapshot} chooseSession={chooseSession} />
     {activeWorkspace?.status === "creating" && <p className="fine-print" role="status">Preparing the isolated worktree. Queued prompts wait for its actual root; the original checkout is not used.</p>}
     {groupPreparation && <p className="fine-print" role="status">Preparing worktrees for this prompt: {groupPreparation}.</p>}
-    <InterruptedNotice sdk={client} session={session} run={run} />
+    <InterruptedNotice sdk={client} snapshot={snapshot} session={session} run={run} />
     {session.toolRecovery?.turnId === session.turnId && <Alert as="p" tone="warning" role="status">The agent is continuing read-only recovery. An original tool still has unconfirmed effects or cleanup; further writes remain fenced.</Alert>}
     {continuedWork && <section className="continuation-status" role="status" aria-label="Project work status">
       <div><strong>{continuedWork.source.title}</strong><p>{continuedWork.status} / one delegated {autonomyLabel(continuedWork.controls.autonomy)} task to its PR; this chat's controls are unchanged.</p>

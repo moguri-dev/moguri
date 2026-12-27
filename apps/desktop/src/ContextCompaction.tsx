@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ModelOption } from "./SelectSearch.tsx";
+import { ModelChoices } from "./ModelChoices.tsx";
 import type { CompactionPreview, CompactionResponse, ContextCompaction, MoguriSdk, Session, Snapshot } from "@moguri-dev/sdk";
 import { envLabel, isAgentHarnessModel } from "@moguri-dev/sdk";
 import { Icon } from "./Icon.tsx";
@@ -66,7 +66,7 @@ export function ContextCompactionReview({ sdk, session, snapshot, close }: { sdk
       <div className="context-fields">
         <label>Compactor model<select aria-label="Compactor model" value={modelId} disabled={disabled} onChange={(event) => { setModelId(event.target.value); setPreview(null); }}>
           <option value="">Choose a real model</option>{modelId && !models.some((model) => model.id === modelId) && <option value={modelId} disabled>Saved model unavailable</option>}
-          {models.map((model) => <ModelOption key={model.id} model={model} />)}
+          <ModelChoices snapshot={snapshot} models={models} />
         </select></label>
         <label>Keep recent turns<input aria-label="Keep recent turns" type="number" min={1} max={20} step={1} value={keep} disabled={disabled} onChange={(event) => { setKeep(event.target.value); setPreview(null); }} /></label>
       </div>

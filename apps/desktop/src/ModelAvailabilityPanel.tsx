@@ -3,10 +3,11 @@ import { AGENT_HARNESSES, agentHarnessProduct, fuzzyMatch, type AgentHarness, ty
 import { SettingsHelp, SettingsInput } from "./SettingsFields.tsx";
 import { Alert } from "./Alert.tsx";
 import { ProviderLogo, providerLogoId } from "./ProviderLogo.tsx";
+import { Icon } from "./Icon.tsx";
 import { GroupedModelList, modelPriceText } from "./GroupedModelList.tsx";
 import { recheckAgentSignIn } from "./agent-sign-in.ts";
 
-type AvailabilityChange = { kind: "provider" | "model"; id: string; enabled: boolean } | { kind: "source"; apiModelId: string; modelId: string } | { kind: "refresh" };
+type AvailabilityChange = { kind: "provider" | "model"; id: string; enabled: boolean } | { kind: "star"; id: string } | { kind: "refresh" };
 export function ModelAvailabilityPanel({ sdk, snapshot, disabled, onBusy }: {
   sdk: MoguriSdk; snapshot: Snapshot; disabled: boolean; onBusy: (busy: boolean) => void;
 }) {
@@ -16,14 +17,14 @@ export function ModelAvailabilityPanel({ sdk, snapshot, disabled, onBusy }: {
   useEffect(() => { recheckAgentSignIn(sdk, "providers settings opened"); }, [sdk]);
   const run = async (next: AvailabilityChange, action: () => Promise<unknown>) => {
     if (pending.current) return;
-    pending.current = true; setChange(next); if (next.kind !== "refresh") onBusy(true); setError("");
+    pending.current = true; setChange(next); if (next.kind !== "refresh" && next.kind !== "star") onBusy(true); setError("");
     try { await action(); }
     catch (error) { setError(error instanceof Error ? error.message : "The change couldn't be confirmed. Check the current setting before retrying."); }
-    finally { pending.current = false; setChange(null); if (next.kind !== "refresh") onBusy(false); }
+    finally { pending.current = false; setChange(null); if (next.kind !== "refresh" && next.kind !== "star") onBusy(false); }
   };
   if (!catalogue) return <p role="status">Loading providers...</p>;
   const providerName = (id?: string) => catalogue.providers.find((provider) => provider.id === id)?.name ?? id ?? "Unknown provider";
-  const entries = new Map(catalogue.models.map((model) => [model.apiModelId, model] as const));
+  const entries = new Map(catalogue.models.map((model) => [model.apiModelId, model] as const)), favorites = snapshot.settings.values.favoriteModels ?? [];
   const models = catalogue.models.filter((model) => fuzzyMatch(search, `${model.name} ${model.apiModelId} ${model.offerings.map((entry) => providerName(entry.model.providerId)).join(" ")}`));
   return <section className="model-availability" aria-label="Provider and model availability">
     <div className="provider-section-header">
@@ -41,34 +42,35 @@ export function ModelAvailabilityPanel({ sdk, snapshot, disabled, onBusy }: {
         checked={change?.kind === "provider" && change.id === provider.id ? change.enabled : provider.enabled} disabled={disabled || busy}
         onChange={(event) => { const enabled = event.target.checked; void run({ kind: "provider", id: provider.id, enabled }, () => sdk.models.setProviderEnabled(provider.id, enabled, snapshot.settings.revision)); }} /><span className="sr-only">Enable {provider.name}</span></label>
     </div>)}</div>
-    <SettingsHelp label="About selectable models" target={<h3>Enabled models and sources</h3>}>Only enabled models appear in model pickers, /model and routing. When several providers offer the same model ID, choose which one to use.</SettingsHelp>
+    <SettingsHelp label="About selectable models" target={<h3>Enabled models and sources</h3>}>Only enabled models appear in model pickers, /model and routing. A model several providers offer is listed under each of them and can be chosen, starred and turned off per provider. Kupo settings choose the provider Kupo prefers.</SettingsHelp>
     <label className="setting-field">Search models<SettingsInput type="search" aria-label="Search model availability" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Model, ID or provider" /></label>
     <p className="fine-print">{catalogue.models.filter((model) => model.diagnostic === null).length} selectable / {catalogue.models.length} known model{catalogue.models.length === 1 ? "" : "s"}.</p>
     <p className="fine-print" role="status" aria-label="Model availability saving">{change?.kind === "refresh" ? "Refreshing available models..." : busy ? "Saving availability..." : "Changes save automatically."}</p>
     <GroupedModelList label="Models by provider" query={search} priceInRow emptyText="No models yet. Sign in or configure a provider."
-      items={models.map((model) => {
-        // One row per model, under the provider that serves it: the chosen source, else the first available offering.
-        const offering = model.offerings.find((entry) => entry.model.id === model.sourceModelId) ?? model.offerings.find((entry) => entry.available) ?? model.offerings[0]!;
-        return { key: model.apiModelId, model: { ...offering.model, name: model.name }, provider: catalogue.providers.find((provider) => provider.id === offering.model.providerId) ?? null,
-          price: snapshot.modelPrices?.[offering.model.id] ?? null };
-      })}
-      row={(item) => { const model = entries.get(item.key)!; return <div className="model-availability-row" role="group" aria-label={`Model ${model.apiModelId}`}>
-      <div><strong>{model.name}</strong><code>{model.apiModelId}</code>{model.diagnostic && <small>{model.diagnostic}</small>}</div>
-      <span className="model-price">{modelPriceText(item.price)}</span>
-      {model.offerings.length > 1 || model.sourceModelId && !model.offerings.some((entry) => entry.model.id === model.sourceModelId) ?
-        <label className="setting-field model-source-choice"><span className="sr-only">Provider for {model.apiModelId}</span><select aria-label={`Provider for ${model.apiModelId}`}
-          value={change?.kind === "source" && change.apiModelId === model.apiModelId ? change.modelId : model.sourceModelId ?? ""} disabled={disabled || busy}
-          onChange={(event) => { const modelId = event.target.value; void run({ kind: "source", apiModelId: model.apiModelId, modelId }, () => sdk.models.selectSource(model.apiModelId, modelId, snapshot.settings.revision)); }}>
-          <option value="" disabled>Choose one provider</option>
-          {model.sourceModelId && !model.offerings.some((entry) => entry.model.id === model.sourceModelId) && <option value={model.sourceModelId} disabled>Saved source unavailable</option>}
-          {model.offerings.map((entry) => <option key={entry.model.id} value={entry.model.id} disabled={!entry.available || !catalogue.providers.find((provider) => provider.id === entry.model.providerId)?.enabled}>
-            {providerName(entry.model.providerId)} / {entry.available ? entry.model.environments?.join(", ") ?? "Local" : "not ready"}
-          </option>)}
-        </select></label> : null}
-      <label className="check-setting"><SettingsInput type="checkbox" aria-label={`Enable model ${model.apiModelId}`}
-        checked={change?.kind === "model" && change.id === model.apiModelId ? change.enabled : model.enabled} disabled={disabled || busy}
-        onChange={(event) => { const enabled = event.target.checked; void run({ kind: "model", id: model.apiModelId, enabled }, () => sdk.models.setEnabled(model.apiModelId, enabled, snapshot.settings.revision)); }} /><span className="sr-only">Enable {model.name}</span></label>
-    </div>; }} />
+      items={models.flatMap((model) => model.offerings.map((offering) => ({ key: offering.model.id, model: { ...offering.model, name: model.name },
+        provider: catalogue.providers.find((provider) => provider.id === offering.model.providerId) ?? null, price: snapshot.modelPrices?.[offering.model.id] ?? null })))}
+      row={(item) => {
+        // One row per offering, under its own provider: the same model from two providers is two rows, each selectable by itself (D125).
+        const model = entries.get(item.model.apiModelId ?? item.key) ?? catalogue.models.find((entry) => entry.offerings.some((offering) => offering.model.id === item.key))!;
+        const offering = model.offerings.find((entry) => entry.model.id === item.key)!, shared = model.offerings.length > 1, from = providerName(offering.model.providerId);
+        const name = shared ? `${model.apiModelId} from ${from}` : model.apiModelId, on = model.enabled && !offering.disabled, starred = favorites.includes(item.key);
+        const selectable = snapshot.provider.models.some((entry) => entry.id === item.key);
+        return <div className="model-availability-row" role="group" aria-label={`Model ${name}`}>
+          <div><strong>{model.name}</strong><code>{model.apiModelId}</code>
+            {shared && <small>{model.sourceModelId === item.key ? "Preferred provider for this model" : `Also offered by ${model.offerings.filter((entry) => entry.model.id !== item.key).map((entry) => providerName(entry.model.providerId)).join(", ")}`}</small>}
+            {model.diagnostic ? <small>{model.diagnostic}</small> : shared && !selectable && <small>{offering.disabled ? "This provider's offering is off in this profile." : !offering.available ? "This provider does not offer it right now." : "Its provider is disabled."}</small>}</div>
+          <span className="model-price">{modelPriceText(item.price)}</span>
+          <button type="button" className="icon-button model-star" aria-pressed={starred} aria-label={`${starred ? "Unstar" : "Star"} ${name}`} title={starred ? "Remove from Starred" : "Add to Starred"}
+            disabled={disabled || busy || !starred && !selectable} onClick={() => void run({ kind: "star", id: item.key }, () => sdk.models.setFavorite(item.key, !starred, snapshot.settings.revision))}><Icon name="Star" /></button>
+          <label className="check-setting"><SettingsInput type="checkbox" aria-label={`Enable model ${name}`}
+            checked={change?.kind === "model" && change.id === item.key ? change.enabled : on} disabled={disabled || busy}
+            onChange={(event) => { const enabled = event.target.checked; void run({ kind: "model", id: item.key, enabled }, async () => {
+              if (!shared) return sdk.models.setEnabled(model.apiModelId, enabled, snapshot.settings.revision);
+              // Turning one provider's offering on also turns the model itself back on; turning it off leaves the other providers alone.
+              if (enabled && !model.enabled) await sdk.models.setEnabled(model.apiModelId, true, snapshot.settings.revision);
+              if (!enabled || offering.disabled) await sdk.models.setOfferingEnabled(item.key, enabled, sdk.settings.get()?.revision);
+            }); }} /><span className="sr-only">Enable {model.name}{shared ? ` from ${from}` : ""}</span></label>
+        </div>; }} />
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
   </section>;
 }

@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ModelInfo, ModelProvider, MoguriSdk, Snapshot } from "@moguri-dev/sdk";
-import { modelMenuGroups, readCollapsedProviders, saveCollapsedProviders } from "../apps/desktop/src/model-menu-groups.ts";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { modelGroups, modelMenuGroups, readCollapsedProviders, saveCollapsedProviders, STARRED_GROUP_ID } from "../apps/desktop/src/model-menu-groups.ts";
+import { ModelChoices } from "../apps/desktop/src/ModelChoices.tsx";
+import { KupoProviderChoices } from "../apps/desktop/src/KupoProviderChoices.tsx";
+import { UltracodeControl } from "../apps/desktop/src/UltracodeControl.tsx";
 import { searchModelIds, setSearchableModels } from "../apps/desktop/src/model-search.ts";
 import { matchingChoices } from "../apps/desktop/src/SelectSearch.tsx";
 import { AGENT_SIGN_IN_RECHECK_MS, recheckAgentSignIn, signedOutAgentHarnesses } from "../apps/desktop/src/agent-sign-in.ts";
@@ -62,6 +67,52 @@ test("searchable model selects match the option text or the shared model search,
     assert.deepEqual(values("generated absent"), []);
   } finally { setSearchableModels(null); }
   assert.deepEqual(values("workshop"), [], "cleared with the snapshot");
+});
+
+test("starred models form the first group and stay under their provider; the same model from two providers is two entries", () => {
+  const snapshot = snapshotOf([provider("generated-local", "Generated workshop", "local"), provider("generated-other", "Generated other", "local")]);
+  const kupo = model("kupo", undefined, { name: "Kupo", synthetic: true });
+  const models = [model("local.generated-local.shared", "generated-local", { name: "Generated shared", apiModelId: "shared" }), kupo,
+    model("local.generated-other.shared", "generated-other", { name: "Generated shared", apiModelId: "shared" }), model("a", "generated-local", { name: "Generated small" })];
+  const shape = (query = "") => { const found = modelMenuGroups(snapshot, models, query); return { pinned: found.pinned.map((entry) => entry.id), groups: found.groups.map((group) => [group.kind, group.name, group.models.map((entry) => entry.id)]) }; };
+  const providers = [["provider", "Generated workshop", ["local.generated-local.shared", "a"]], ["provider", "Generated other", ["local.generated-other.shared"]]];
+  assert.deepEqual(shape(), { pinned: ["kupo"], groups: providers }, "no stars, no Starred group");
+  snapshot.settings = { values: { favoriteModels: ["local.generated-other.shared", "generated-removed", "kupo"] } } as Snapshot["settings"];
+  assert.deepEqual(shape(), { pinned: ["kupo"], groups: [["starred", "Starred", ["local.generated-other.shared"]], ...providers] }, "one provider's offering is starred; a stale ID shows nothing");
+  assert.deepEqual(shape("small"), { pinned: [], groups: [["provider", "Generated workshop", ["a"]]] }, "a search drops an empty Starred group");
+  assert.deepEqual(shape("other"), { pinned: [], groups: [["starred", "Starred", ["local.generated-other.shared"]], ["provider", "Generated other", ["local.generated-other.shared"]]] });
+  assert.deepEqual(modelGroups(snapshot, models).map((group) => group.id), [STARRED_GROUP_ID, "generated-local", "generated-other"]);
+});
+
+test("model dropdowns list Kupo, then Starred, then each provider's models, and name a shared model once per provider", () => {
+  const snapshot = snapshotOf([provider("generated-local", "Generated workshop", "local"), provider("generated-other", "Generated other", "local")]);
+  snapshot.settings = { values: { favoriteModels: ["b"] } } as Snapshot["settings"];
+  const models = [model("a", "generated-local", { name: "Generated shared" }), model("kupo", undefined, { name: "Kupo", synthetic: true }), model("b", "generated-other", { name: "Generated shared" })];
+  const html = renderToStaticMarkup(createElement("select", null, createElement(ModelChoices, { snapshot, models, disabled: (entry: ModelInfo) => entry.id === "a", label: (entry: ModelInfo) => `${entry.name} / ${entry.id}` })));
+  assert.equal(html, '<select><option value="kupo" data-model-id="kupo">Kupo / kupo</option>' +
+    '<optgroup label="Starred" data-model-group="starred"><option value="b" data-model-id="b">Generated shared / b</option></optgroup>' +
+    '<optgroup label="Generated workshop" data-model-group="provider"><option value="a" data-model-id="a" disabled="">Generated shared / a</option></optgroup>' +
+    '<optgroup label="Generated other" data-model-group="provider"><option value="b" data-model-id="b">Generated shared / b</option></optgroup></select>');
+});
+
+test("Kupo settings offer a provider choice only for models two or more providers offer", () => {
+  const choices = [{ apiModelId: "shared", name: "Generated shared", preferredModelId: "b", offerings: [
+    { modelId: "a", providerId: "generated-local", providerName: "Generated workshop", preferred: false }, { modelId: "b", providerId: "generated-other", providerName: "Generated other", preferred: true }] }];
+  const render = (list: typeof choices) => renderToStaticMarkup(createElement(KupoProviderChoices,
+    { sdk: { models: { providerChoices: () => list } } as unknown as MoguriSdk, snapshot: { settings: { revision: 1 } } as Snapshot, disabled: false }));
+  assert.equal(render([]), "");
+  const html = render(choices);
+  assert.match(html, /aria-label="Kupo model providers"/);
+  assert.match(html, /<select aria-label="Kupo provider for shared"><option value="a" data-model-id="a">Generated workshop<\/option><option value="b" data-model-id="b" selected="">Generated other<\/option><\/select>/);
+});
+
+test("the Ultracode switch shows only for models that accept it and reflects the chat's control", () => {
+  const render = (ultracode: boolean | undefined, on: boolean) => renderToStaticMarkup(createElement(UltracodeControl, { model: { ultracode }, on, disabled: false, change: () => {} }));
+  assert.equal(render(undefined, true), ""); assert.equal(render(false, true), "");
+  assert.equal(renderToStaticMarkup(createElement(UltracodeControl, { model: undefined, on: false, disabled: false, change: () => {} })), "");
+  assert.match(render(true, false), /<input type="checkbox" role="switch" aria-label="Ultracode"\/>Ultracode/);
+  assert.match(render(true, true), /<input type="checkbox" role="switch" aria-label="Ultracode" checked=""\/>/);
+  assert.match(render(true, true), /reaches your plan limit sooner, and needs Claude Code 2\.1\.284 or later/);
 });
 
 test("collapsed model providers are remembered per profile and unreadable storage never blocks the menu", () => {
