@@ -65,9 +65,11 @@ user's consent to run their installed executable. Discovery then:
    are discarded. Exit 1 or `none` means not signed in.
 
 Probes start no session, MCP server, hook or model call. They have a 10-second
-deadline and kill their own process group on timeout. Sonnet, Opus and Haiku
-aliases (`claude-agent.sonnet` and so on) become selectable only after a
-successful probe against the current settings.
+deadline and kill their own process group on timeout. Models become selectable
+only after a successful probe against the current settings: the family aliases
+(`claude-agent.sonnet` and so on), which follow the latest version, and the exact
+versions Claude Code itself reports. Without a readable list only the aliases are
+offered. Updates and the desktop's screens for both are in [D103](decisions.md).
 
 ## Turn lifecycle
 

@@ -10,7 +10,7 @@ import { dayTime } from "./times.tsx";
 function LastUpdate({ installation: { version, update: { last, running } } }: { installation: ClaudeInstallation }) {
   if (!last || running) return null;
   if (last.outcome === "failed") {
-    return <Alert as="p" className="inline-error" role="alert" dismissKey={last.at}>{`${last.automatic ? "The automatic update" : "The update"} of Claude Code failed. ${last.error ?? ""} Claude Code ${version} stays in use.`}</Alert>;
+    return <Alert as="p" className="inline-error" role="alert" dismissKey={last.at}>{`${last.automatic ? "The automatic update" : "The update"} of Claude Code failed, so Claude Code ${version} stays in use. ${last.error ?? ""}`.trim()}</Alert>;
   }
   return <p className="fine-print" role="status">{last.outcome === "updated" ? `Updated from ${last.from} to ${last.to}` : `Claude Code ${last.to} was already current`}{last.automatic ? " automatically" : ""}, {dayTime(last.at)}.</p>;
 }

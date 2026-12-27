@@ -3392,3 +3392,32 @@ and their usage. This entry fixes what the desktop app shows.
   and cannot save it back.
 - **Tests.** `tests/e2e/artifacts.spec.ts`, `settings-preferences.spec.ts`,
   `session-workspace.spec.ts` and the packaged-app check.
+
+## D103. Claude Code's own model list and its updates in the desktop app
+
+The desktop half of issue #176, on protocol 145 (SDK D130).
+
+- **More models.** Every picker splits a provider's models with the SDK's
+  `splitOlderModels`, for Claude Agent and the Anthropic API alike. The part is
+  closed by default. A search opens it, and a chosen older version stays visible
+  while it is closed. Unchecking **Use every enabled model** for Kupo starts from the
+  latest versions only, and the choice preset at a usage limit is never an older one.
+- **The Claude Agent card.** Installed and newest version, state, the update
+  button with the command it runs, progress and the last result all come from
+  `installation` in the snapshot, so other clients' updates show too. When
+  `update.available` is false the card shows the SDK's reason and command, and no
+  button. `claude_update_unlisted` opens a dialog; only its button sends
+  `confirmNoSessions`. Other refusals show inline.
+- **Automatic updates** are off by default. Ask Moguri confirms turning them on,
+  because Moguri then runs a program by itself.
+- **The outdated notice** is one quiet line in the composer's Model menu when
+  Claude Agent models are listed. There is no banner or notification.
+- **A pinned version that is gone.** Send is off for a model that is not in the
+  catalogue, so the service's `claude_agent_model` refusal would never be seen.
+  `goneClaudeModel` says the same words above the prompt and opens the Model menu;
+  the e2e test compares them with the service's error. The chat keeps its choice
+  until the user picks another. Automations and personas keep a missing model as
+  "Saved unavailable model".
+- **Tests.** `tests/claude-installation.test.ts`,
+  `tests/desktop-model-menu.test.ts`, and `tests/e2e/claude-model-list.spec.ts`
+  with a generated `claude` whose version, list and updater change.

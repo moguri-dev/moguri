@@ -105,6 +105,16 @@ Both transports (Claude Agent SDK and the Claude Code stream-json protocol) laun
 Moguri never runs a Claude binary bundled with the SDK. Changing the switch, transport or executable
 rechecks its version and sign-in automatically; a new sign-in is picked up when you return to Moguri.
 
+The models are the ones your Claude Code reports, with exact versions; older ones are under **More
+models**. If that list cannot be read, only the model families are offered and a warning says why.
+
+- **Installed version**, **Newest version** and **State** say whether your Claude Code is outdated.
+- **Update Claude Code** runs the update command of your own install, shown beside the button. When
+  Moguri cannot run it, the card shows the reason and the command to copy. A failed update shows its
+  error and leaves the installed version in use.
+- **Update Claude Code automatically** is off by default. When on, Moguri runs the same update by itself
+  while no Claude session is running.
+
 ## Codex Agent
 
 Runs your own installed Codex CLI through `codex app-server` with your own `codex login` (ChatGPT or API

@@ -40,7 +40,7 @@ test("progress, a failure with the updater's own words, a result and an unreadab
   const running = panel(installation({}, { running: true }));
   assert.match(running, /aria-busy="true"/); assert.match(running, /Updating Claude Code with claude update/); assert.doesNotMatch(running, /Update Claude Code<\/button>/);
   const last = { from: "9.0.1", to: "9.0.1", at: "2026-01-05T12:00:00.000Z", automatic: false };
-  assert.match(panel(installation({}, { last: { ...last, outcome: "failed", error: "Generated: no permission." } })), /role="alert".*The update of Claude Code failed\. Generated: no permission\. Claude Code 9\.0\.1 stays in use\./);
+  assert.match(panel(installation({}, { last: { ...last, outcome: "failed", error: "Generated: no permission." } })), /role="alert".*The update of Claude Code failed, so Claude Code 9\.0\.1 stays in use\. Generated: no permission\./);
   assert.match(panel(installation({}, { last: { ...last, outcome: "failed", error: "Generated.", automatic: true } })), /The automatic update of Claude Code failed/);
   assert.match(panel(installation({ version: "9.0.2", outdated: false }, { last: { ...last, to: "9.0.2", outcome: "updated", error: null } })), /Updated from 9\.0\.1 to 9\.0\.2/);
   assert.match(panel(installation({ models: "aliases", modelsDiagnostic: "Generated: only the model families are offered." })), /data-alert-tone="warning".*only the model families are offered/);

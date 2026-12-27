@@ -25,8 +25,29 @@ tool call and records the conversation. See the
    the executable and sign-in after each change, and again when you return to
    the app after signing in, so **Refresh available models** is only a manual
    fallback.
-4. Choose **Claude Agent / Sonnet**, **Opus** or **Haiku** in the composer's Model
-   control, in a project or a Home-bound chat.
+4. Choose a **Claude Agent** model in the composer's Model control, in a project or a
+   Home-bound chat. The list is the one your installed Claude Code reports, with exact
+   versions. The latest of each family (Opus, Sonnet and so on) comes first and moves to a
+   newer version by itself. An older version under **More models** stays exactly what you chose.
+
+If the version a chat uses is no longer offered, the chat says so and waits for you to
+choose another; Moguri never switches it. If Claude Code's list cannot be read, only the model
+families are offered, and the card says why.
+
+### Keep Claude Code up to date
+
+The Claude Agent card in **Settings / Model providers** shows the installed version, the
+newest one and whether yours is outdated.
+
+- **Update Claude Code** runs the update command of your own install, shown beside the
+  button. Close your Claude Code sessions first. If Claude Code cannot list its running sessions,
+  Moguri asks you to confirm that all of them are closed.
+- New models appear when the update has finished, without a restart. A failed update shows
+  the updater's error, and the version you had stays in use.
+- When Moguri cannot run the update, the card gives the reason and the command to run
+  in your own terminal.
+- **Update Claude Code automatically** is off by default. When on, Moguri runs the same
+  update by itself while no Claude session is running.
 
 Limits in this release: Local only, Unlimited budget with no profile or global
 cap, ordinary single-root chats, text, pasted text and images, Queue or Interrupt delivery
