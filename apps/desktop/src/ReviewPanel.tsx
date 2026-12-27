@@ -154,7 +154,7 @@ export function ReviewPanel({ sdk, session, snapshot, openSettings }: { sdk: Mog
         onClick={() => void act(() => sdk.review.fromPullRequest(session.id, "threads"), "Notes were made from the pull request's unresolved review threads.")}>Notes from review threads</button>
     </div>
     {running && <p role="status">A review is running on {modelName(running.modelId) ?? running.modelId}. It sees only the change and the work item.</p>}
-    <p className="fine-print" role="status" aria-label="Review status">{status}</p>
+    {status && <p className="fine-print" role="status" aria-label="Review status">{status}</p>}
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
     {!running && last && <RunResult run={last} />}
     <section className="review-notes-list" aria-label="Notes panel">
@@ -163,8 +163,8 @@ export function ReviewPanel({ sdk, session, snapshot, openSettings }: { sdk: Mog
       {groupReviewNotes(notes).map((group) => <details key={group.state} open={group.state !== "resolved"}><summary>{group.label} ({group.notes.length})</summary>
         {group.notes.map((note) => <ReviewNoteCard key={note.id} note={note} located busy={busy} act={noteActions} />)}</details>)}
     </section>
-    {loading && !diff && <p className="fine-print" role="status">Reading the change…</p>}
-    {unread && <p className="fine-print" role="status" aria-label="Review change unavailable">The change could not be read for review: {unread}</p>}
+    {loading && !diff && <p className="fine-print">Reading the change…</p>}
+    {unread && <p className="fine-print">The change could not be read for review: {unread}</p>}
     {diff?.overLimit && <section aria-label="Choose files to review">
       <p role="status">This change is too large to show or review at once. Choose the files to include.</p>
       <ul className="review-file-picker">{diff.files.map((file) => <li key={file.path}><label className="check-setting"><input type="checkbox" checked={picked.has(file.path)} disabled={file.binary}
@@ -172,7 +172,7 @@ export function ReviewPanel({ sdk, session, snapshot, openSettings }: { sdk: Mog
         {file.path} <span className="fine-print">{Math.ceil(file.bytes / 1024)} KiB{file.binary ? ", binary" : ""}</span></label></li>)}</ul>
       <button type="button" disabled={loading || !picked.size} onClick={() => { const chosen = [...picked]; setPaths(chosen); void load(chosen); }}>Show the chosen files</button>
     </section>}
-    {diff && !diff.overLimit && !diff.diff && <p className="panel-empty-text" role="status">No change against {diff.baseRef}.</p>}
+    {diff && !diff.overLimit && !diff.diff && <p className="panel-empty-text">No change against {diff.baseRef}.</p>}
     {views.length > 0 && <div className="review-diff" role="region" aria-label="Change with review notes">
       <label className="check-setting"><input type="checkbox" checked={showResolved} onChange={(event) => setShowResolved(event.target.checked)} />Show resolved notes on their lines</label>
       {views.map((view) => <details key={view.file.path} className="file-diff" open={views.length <= 5}>
