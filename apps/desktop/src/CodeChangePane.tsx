@@ -15,7 +15,7 @@ import { ReviewPanel } from "./ReviewPanel.tsx";
 interface CodeChangeProps {
   sdk: MoguriSdk; session: Session; snapshot: Snapshot; onDirty: (dirty: boolean) => void; chooseSession: (id: string) => Promise<void>;
   /** The workspace changes of the chat, or of one repository of a group chat. */
-  changes: (repository?: string) => ReactNode; openSettings?: () => void;
+  changes: (repository?: string) => ReactNode; openSettings?: () => void; chooseReviewModel?: () => void;
 }
 export function CodeChangePane(props: CodeChangeProps) {
   return props.session.repositories && props.session.controls.env === "Local" ? <GroupCodeChange {...props} /> : <RepositoryCodeChange {...props} />;
@@ -36,11 +36,11 @@ function GroupCodeChange(props: CodeChangeProps) {
   </>;
 }
 
-function RepositoryCodeChange({ sdk, session, snapshot, onDirty, chooseSession, changes: readChanges, openSettings, repository }: CodeChangeProps & { repository?: string }) {
+function RepositoryCodeChange({ sdk, session, snapshot, onDirty, chooseSession, changes: readChanges, openSettings, chooseReviewModel, repository }: CodeChangeProps & { repository?: string }) {
   const urls = repository ? repositoryPullRequests(session, repository).map((link) => link.url) : session.repositories ? [] : sessionPullRequestUrls(session, snapshot);
   const changes = readChanges(repository), name = session.repositories?.find((value) => value.projectId === repository)?.name;
   // Reviews read one Local project checkout (D126); group, Remote and Sandbox chats have none.
-  const review = !session.repositories && session.controls.env === "Local" && session.projectId ? <ReviewPanel key={`${sdk.profileId}:${session.id}`} sdk={sdk} session={session} snapshot={snapshot} openSettings={openSettings} /> : null;
+  const review = !session.repositories && session.controls.env === "Local" && session.projectId ? <ReviewPanel key={`${sdk.profileId}:${session.id}`} sdk={sdk} session={session} snapshot={snapshot} chooseModel={chooseReviewModel} /> : null;
   const linkable = !session.repositories || Boolean(sessionGithubScope(session, repository)), [selected, setSelected] = useState<string | null>(urls[0] ?? null);
   const [linking, setLinking] = useState(false);
   // The PR view's own reads by URL. The newest of these and the polled observations is the one state every part of this pane shows.

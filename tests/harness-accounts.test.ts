@@ -85,19 +85,22 @@ test("at a limit every other account and model is listed, with a button when off
       { kind: "account", harness: "claude-agent", accountId: "acct-0a1b2c3d", label: "Generated work (pro)", offered: true, reason: null, usage: usage({ readBy: "refresh" }), checkedAt: "2026-01-05T11:45:00.000Z" },
       { kind: "account", harness: "claude-agent", accountId: "acct-1a1b2c3d", label: "Generated spare", offered: false, reason: "Not signed in.", usage: null, checkedAt: null }],
     models: [
+      { kind: "model", modelId: "generated-hosted-old", name: "Generated hosted old", offered: true, reason: null },
       { kind: "model", modelId: "generated-hosted", name: "Generated hosted", offered: true, reason: null },
       { kind: "model", modelId: "claude-agent.generated", name: "Generated agent model", offered: false, reason: "It runs on the account that reached the limit." }] };
-  const html = renderToStaticMarkup(createElement(LimitAlternativesList, { alternatives, now: NOW, busy: false, pick: () => assert.fail("Nothing may be picked while rendering.") }));
+  const offered = [{ id: "generated-hosted-old", name: "Generated hosted old", providerId: "generated", older: true }, { id: "generated-hosted", name: "Generated hosted", providerId: "generated" }, { id: "claude-agent.generated", name: "Generated agent model" }];
+  const snapshot = { provider: { models: offered, catalogue: { providers: [{ id: "generated", name: "Generated API" }], models: [] } }, modelPrices: {} } as unknown as Snapshot;
+  const html = renderToStaticMarkup(createElement(LimitAlternativesList, { snapshot, alternatives, now: NOW, busy: false, pick: () => assert.fail("Nothing may be picked while rendering.") }));
   assert.match(html, /Nothing is switched for you/);
   assert.match(html, /Default \(max\)<\/strong>.*Not offered: This account reached the limit\./);
   assert.match(html, /<button type="button">Continue on Generated work \(pro\)<\/button>/);
   assert.match(html, /Generated work \(pro\)<\/strong> <span class="fine-print">[^<]*42%[^<]*Read [^<]* on a refresh\./);
   assert.match(html, /Generated spare<\/strong>.*Not offered: Not signed in\./);
   assert.equal(html.match(/<button type="button">Continue on /g)?.length, 1);
-  assert.match(html, /<option value="generated-hosted" selected="">Generated hosted<\/option>/);
+  assert.match(html, /<optgroup label="Generated API" data-model-group="provider"><option value="generated-hosted" data-model-id="generated-hosted" selected="">Generated hosted<\/option><\/optgroup><optgroup label="Generated API \/ More models" data-model-group="older"><option value="generated-hosted-old"/, "the preset choice is never an older version");
   assert.match(html, /Continue with this model/);
   assert.match(html, /1 model is not offered<\/summary>.*Generated agent model<\/span>.*It runs on the account that reached the limit\./);
-  const none = renderToStaticMarkup(createElement(LimitAlternativesList, { alternatives: { ...alternatives, accounts: [], accountsNote: "Generated: this agent keeps one account.", models: [] }, now: NOW, busy: false, pick: () => {} }));
+  const none = renderToStaticMarkup(createElement(LimitAlternativesList, { snapshot, alternatives: { ...alternatives, accounts: [], accountsNote: "Generated: this agent keeps one account.", models: [] }, now: NOW, busy: false, pick: () => {} }));
   assert.match(none, /Generated: this agent keeps one account\./);
   assert.match(none, /No other model can be offered\./);
   assert.doesNotMatch(none, /<button/);

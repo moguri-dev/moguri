@@ -147,7 +147,9 @@ function PersonaDialog({ sdk, snapshot, persona, preset, close }: { sdk: MoguriS
       <label className="setting-field">Where it can be tagged<select value={projectId} disabled={busy} onChange={(event) => setProjectId(event.target.value)}>
         <option value="">Every project and chat</option>{snapshot.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
       <label className="setting-field">Model<select value={modelId} disabled={busy} onChange={(event) => setModelId(event.target.value)}>
-        <option value="">The tagging chat's model</option><ModelChoices snapshot={snapshot} models={snapshot.provider.models} /></select></label>
+        <option value="">The tagging chat's model</option>
+        {modelId && !snapshot.provider.models.some((model) => model.id === modelId) && <option value={modelId}>Saved unavailable model: {modelId}</option>}
+        <ModelChoices snapshot={snapshot} models={snapshot.provider.models} /></select></label>
       <label className="setting-field">Tools<select value={access} disabled={busy} onChange={(event) => setAccess(event.target.value as PersonaDefinition["access"])}>
         <option value="read-only">Read-only (investigate and recommend)</option><option value="agent">Writable agent (changes need approval)</option></select></label>
       <SkillPicker sdk={sdk} snapshot={snapshot} value={skills} change={setSkills} disabled={busy} />

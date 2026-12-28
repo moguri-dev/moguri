@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { modelLab, type ModelInfo, type ModelLab, type ModelPrice, type ModelProvider, type Snapshot } from "@moguri-dev/sdk";
+import { modelLab, splitOlderModels, type ModelInfo, type ModelLab, type ModelPrice, type ModelProvider, type Snapshot } from "@moguri-dev/sdk";
 import { Icon } from "./Icon.tsx";
 import { ProviderLogo, providerLogoId } from "./ProviderLogo.tsx";
+
+/** The name of the part that holds a provider's older model versions in every picker (D130). */
+export const MORE_MODELS = "More models";
+const OLDER_KEY = ":older";
 
 /** One model row in a grouped list: the same model may appear under each provider that offers it. */
 export interface GroupedModelItem { key: string; model: ModelInfo; provider: Pick<ModelProvider, "id" | "name" | "scope"> | null; price: ModelPrice | null }
@@ -44,14 +48,22 @@ function FilterMenu({ label, options, selected, onChange }: {
   </div>;
 }
 
+/** The "More models" part of one group's rows (D130). While it is closed it still shows the older versions `chosen` names. */
+function groupedRows(items: GroupedModelItem[], chosen: (item: GroupedModelItem) => boolean) {
+  const { latest, older } = splitOlderModels(items.map((item) => ({ item, older: item.model.older })));
+  return { latest: latest.map((entry) => entry.item), older: older.map((entry) => entry.item), kept: older.map((entry) => entry.item).filter(chosen) };
+}
+
 /**
  * Model lists grouped by provider, then by AI lab when a provider offers several labs. Every group starts collapsed unless
- * `defaultOpen`; a search or filter opens the groups that match. Order by price puts free models first, then priced, then unknown.
+ * `defaultOpen`, and the "More models" part with a group's older versions always does; a search or filter opens the groups that match. Order by price puts free models first, then priced, then unknown.
  */
-export function GroupedModelList({ label, items, row, query = "", defaultOpen = false, emptyText = "No models.", priceInRow = false }: {
+export function GroupedModelList({ label, items, row, query = "", defaultOpen = false, emptyText = "No models.", priceInRow = false, chosen = () => false }: {
   label: string; items: GroupedModelItem[]; row: (item: GroupedModelItem) => ReactNode; query?: string; defaultOpen?: boolean; emptyText?: string;
   /** The row renders `modelPriceText` itself, for example before its own switch. */
   priceInRow?: boolean;
+  /** Rows that hold a saved choice. An older version among them stays visible while "More models" is closed. */
+  chosen?: (item: GroupedModelItem) => boolean;
 }) {
   const rendered = (item: GroupedModelItem) => <div key={item.key} className="model-group-row" data-price-in-row={priceInRow || undefined}>{row(item)}
     {!priceInRow && <span className="model-price">{modelPriceText(item.price)}</span>}</div>;
@@ -65,7 +77,7 @@ export function GroupedModelList({ label, items, row, query = "", defaultOpen = 
     .map(([id, name]) => ({ id, name, count: items.filter((item) => lab(item).id === id).length })).sort((a, b) => a.name.localeCompare(b.name));
   const visible = items.filter((item) => (!providers.length || providers.includes(providerKey(item))) && (!labs.length || labs.includes(lab(item).id)));
   const filtering = Boolean(query.trim()) || providers.length > 0 || labs.length > 0;
-  const expanded = (key: string) => open[key] ?? (defaultOpen || filtering);
+  const expanded = (key: string) => open[key] ?? (defaultOpen && !key.endsWith(OLDER_KEY) || filtering);
   const toggle = (key: string) => setOpen((current) => ({ ...current, [key]: !expanded(key) }));
   // A row that moves to another provider (for example after choosing its source) stays visible: its new groups open.
   const placement = useRef(new Map<string, string>());
@@ -84,6 +96,12 @@ export function GroupedModelList({ label, items, row, query = "", defaultOpen = 
     <button type="button" className={`model-group-toggle ${depth}`} aria-expanded={expanded(key)} onClick={() => toggle(key)}>
       <Icon name={expanded(key) ? "Down" : "ChevronRight"} />{title}<small>{count}</small>
     </button>;
+  const rows = (key: string, name: string, list: GroupedModelItem[]) => {
+    const { latest, older, kept } = groupedRows(sorted(list), chosen), olderKey = `${key}${OLDER_KEY}`;
+    return <div className="model-group-rows">{latest.map(rendered)}
+      {older.length > 0 && <div className="model-older-group" role="group" aria-label={`${name} older models`}>
+        {header(olderKey, <span>{MORE_MODELS}</span>, older.length, "lab")}{(expanded(olderKey) ? older : kept).map(rendered)}</div>}</div>;
+  };
   return <div className="grouped-model-list" role="group" aria-label={label}>
     <div className="model-list-toolbar">
       <button type="button" className="model-price-order" aria-pressed={priceOrder} onClick={() => setPriceOrder(!priceOrder)}
@@ -98,12 +116,12 @@ export function GroupedModelList({ label, items, row, query = "", defaultOpen = 
         {header(groupKey, <><ProviderLogo logo={provider ? providerLogoId(provider) : null} fallback="House" /><strong>{group.name}</strong></>, group.items.length, "provider")}
         {expanded(groupKey) && (labGroups.length > 1 ? labGroups.map((id) => labOptions.find((option) => option.id === id)!)
           .sort((a, b) => a.name.localeCompare(b.name)).map((labOption) => {
-            const labKey = `${groupKey}:lab:${labOption.id}`, labItems = sorted(group.items.filter((item) => lab(item).id === labOption.id));
+            const labKey = `${groupKey}:lab:${labOption.id}`, labItems = group.items.filter((item) => lab(item).id === labOption.id);
             return <div className="model-lab-group" key={labOption.id} role="group" aria-label={`${group.name} ${labOption.name} models`}>
               {header(labKey, <span>{labOption.name}</span>, labItems.length, "lab")}
-              {expanded(labKey) && <div className="model-group-rows">{labItems.map(rendered)}</div>}
+              {expanded(labKey) && rows(labKey, `${group.name} ${labOption.name}`, labItems)}
             </div>;
-          }) : <div className="model-group-rows">{sorted(group.items).map(rendered)}</div>)}
+          }) : rows(groupKey, group.name, group.items))}
       </section>;
     })}
     {!groups.length && <p className="fine-print">{filtering ? "No models match these filters." : emptyText}</p>}

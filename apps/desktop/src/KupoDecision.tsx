@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { envLabel, type AutomaticKupoSettings, type KupoDecisionModel, type MoguriSdk, type RoutingDecision, type Snapshot } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
+import { MORE_MODELS } from "./GroupedModelList.tsx";
 import { SettingsHelp } from "./SettingsFields.tsx";
 
 export const decisionLatency = (latencyMs: number): string => `${(latencyMs / 1000).toFixed(2)} s`;
@@ -8,19 +9,22 @@ export const decisionLatency = (latencyMs: number): string => `${(latencyMs / 10
 const choiceLabel = (model: KupoDecisionModel) => [model.name, model.warning ? `${model.location}, usually slower` : model.location,
   model.environments.length ? model.environments.map(envLabel).join(", ") : "unavailable"].join(" / ");
 
-/** The picker itself (D115). `choices` is null until the service has answered; the saved choice and Automatic stay offered either way. */
-export function KupoDecisionModelField({ selectedId, choices, error, disabled, save, retry }: {
-  selectedId: string | null; choices: KupoDecisionModel[] | null; error: string; disabled: boolean; save: (modelId: string | null) => void; retry: () => void;
+/** The picker itself (D115). `choices` is null until the service has answered; the saved choice and Automatic stay offered either way. `olderIds` are the older model versions, listed last under "More models". */
+export function KupoDecisionModelField({ selectedId, choices, olderIds = [], error, disabled, save, retry }: {
+  selectedId: string | null; choices: KupoDecisionModel[] | null; olderIds?: readonly string[]; error: string; disabled: boolean; save: (modelId: string | null) => void; retry: () => void;
 }) {
   const selected = choices?.find((model) => model.modelId === selectedId), blocked = choices?.filter((model) => !model.environments.length) ?? [];
   const notice = selected ? selected.environments.length ? null : selected.reason :
     selectedId && choices ? `The saved decision model ${selectedId} is not available in this profile. Choose another one or Automatic.` : null;
+  const older = choices?.filter((model) => olderIds.includes(model.modelId)) ?? [];
+  const option = (model: KupoDecisionModel) => <option key={model.modelId} value={model.modelId} data-model-id={model.modelId} disabled={!model.environments.length} title={model.reason ?? undefined}>{choiceLabel(model)}</option>;
   return <>
     <SettingsHelp label="About the decision model" target={<h3>Decision model</h3>}>This model picks the workflow and models for each request. It doesn't answer the task unless it is also in Kupo's pool. If it can't decide, the turn stops; no other model replaces it.</SettingsHelp>
     <label className="setting-field">Model that decides<select aria-label="Kupo decision model" value={selectedId ?? ""} disabled={disabled} onChange={(event) => save(event.target.value || null)}>
       <option value="">Automatic (Kupo picks from its own pool)</option>
       {selectedId && !selected && <option value={selectedId} disabled>{choices ? `Saved unavailable model: ${selectedId}` : selectedId}</option>}
-      {choices?.map((model) => <option key={model.modelId} value={model.modelId} data-model-id={model.modelId} disabled={!model.environments.length} title={model.reason ?? undefined}>{choiceLabel(model)}</option>)}
+      {choices?.filter((model) => !older.includes(model)).map(option)}
+      {older.length > 0 && <optgroup label={MORE_MODELS} data-model-group="older">{older.map(option)}</optgroup>}
     </select></label>
     {!choices && !error && <p className="fine-print" role="status">Reading decision models...</p>}
     {error && <><Alert as="p" className="inline-error" role="alert">{`Decision models could not be read: ${error} Your saved choice is unchanged.`}</Alert>
@@ -51,6 +55,7 @@ export function KupoDecisionModelPicker({ sdk, snapshot, policy, disabled, save 
     return () => { current = false; };
   }, [sdk, scope, attempt]);
   return <KupoDecisionModelField selectedId={policy.decisionModelId ?? null} choices={choices} error={error} disabled={disabled}
+    olderIds={snapshot.provider.models.filter((model) => model.older).map((model) => model.id)}
     save={(decisionModelId) => save({ decisionModelId })} retry={() => setAttempt((value) => value + 1)} />;
 }
 

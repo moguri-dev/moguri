@@ -55,7 +55,9 @@ test("CI attention names the original PR and stays unread when opening the conve
   const review = await f.sdk.github.previewCi(f.scope, source, { timeoutMs: 30_000, pollMs: 50 });
   const started = await f.sdk.github.execute(review, review.document.confirmations, true);
   expect((await f.sdk.github.wait(started.id!, { timeoutMs: 40_000 })).operation.status).toBe("completed");
-  const attention = f.sdk.getState().snapshot!.attention.find((entry) => entry.reason === "ci")!;
+  const ciAttention = () => f.sdk.getState().snapshot!.attention.find((entry) => entry.reason === "ci");
+  await expect.poll(ciAttention).toBeTruthy();
+  const attention = ciAttention()!;
   const app = await electron.launch({ executablePath: require("electron"), args: ["."],
     env: { ...process.env, MOGURI_STATE_DIR: f.stateDir, MOGURI_TEST_WINDOW: "hidden" } });
   try {

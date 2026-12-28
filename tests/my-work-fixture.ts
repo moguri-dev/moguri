@@ -75,6 +75,8 @@ export async function myWorkFixture(options: {
       } else data = paginate(repo.pulls.filter((pull) => path.includes("state=open") ? pull.state === "open" : true).map(pull));
     }
     else if (path === `repos/${repo.repository}/pulls/${selected?.number}`) data = pull(selected!);
+    else if (new RegExp(`^repos/${repo.repository}/pulls/\\d+/files\\?`).test(path)) data = page === 1 ? [{ filename: "generated.ts", status: "modified", additions: 1, deletions: 1,
+      patch: "@@ -1 +1 @@\n-old generated line\n+new generated line", blob_url: `https://github.com/${repo.repository}/blob/generated-feature/generated.ts` }] : [];
     else if (path === "graphql") {
       if (!selected) return "HTTP/2.0 404 Not Found\r\n\r\n{}";
       const requests = fields.query!.includes("reviewRequests("), offset = fields.after ? Number(fields.after.replace("generated-cursor-", "")) : 0;

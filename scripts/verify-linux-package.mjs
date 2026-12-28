@@ -104,7 +104,12 @@ async function inside() {
     const unsandboxed = running.filter((entry) => entry.args.some((argument) => argument === "--no-sandbox" || argument === "--disable-setuid-sandbox"));
     assert.equal(unsandboxed.length, 0, `The packaged app runs without the Chromium sandbox: ${JSON.stringify(unsandboxed)}`);
     const renderer = running.find(isRenderer);
-    assert.match(readFileSync(`/proc/${renderer.pid}/status`, "utf8"), /^Seccomp:\s+2$/m, "The renderer runs without the Chromium sandbox's system call filter.");
+    // Chromium turns the filter on while the renderer starts, shortly after the process appears.
+    await until("The renderer's system call filter", 15, () => {
+      alive();
+      assert.match(readFileSync(`/proc/${renderer.pid}/status`, "utf8"), /^Seccomp:\s+2$/m, "The renderer runs without the Chromium sandbox's system call filter.");
+      return true;
+    });
     console.log(`Sandbox: ${running.length} processes from ${root}, none with the sandbox turned off, and the renderer's system calls are filtered.`);
     if (!local) {
       // The pinned SDK cannot start its service on Linux yet, so the app stops at its start error. Its dialog blocks a quiet quit.

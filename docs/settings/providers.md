@@ -38,7 +38,8 @@ only what Moguri wrote. Turning the switch off removes the hook first. See
 `review.model` (protocol 142) names the model the review agent runs on. None by default, so the first
 review asks. Only hosted and local models are offered; agent harnesses and Kupo are refused, and a
 missing model is an error, never replaced. The review agent sees only the change, its changed files,
-the work item and the repository's rules. See
+the work item and the repository's rules. It reviews a chat's change or a
+[pull request without a chat](../setup.md#reviews-of-a-pull-request-without-a-chat). See
 [Review notes and the review agent](../setup.md#review-notes-and-the-review-agent).
 
 ## Enabled models and sources
@@ -104,6 +105,16 @@ budget, text and pasted text.
 Both transports (Claude Agent SDK and the Claude Code stream-json protocol) launch the same executable.
 Moguri never runs a Claude binary bundled with the SDK. Changing the switch, transport or executable
 rechecks its version and sign-in automatically; a new sign-in is picked up when you return to Moguri.
+
+The models are the ones your Claude Code reports, with exact versions; older ones are under **More
+models**. If that list cannot be read, only the model families are offered and a warning says why.
+
+- **Installed version**, **Newest version** and **State** say whether your Claude Code is outdated.
+- **Update Claude Code** runs the update command of your own install, shown beside the button. When
+  Moguri cannot run it, the card shows the reason and the command to copy. A failed update shows its
+  error and leaves the installed version in use.
+- **Update Claude Code automatically** is off by default. When on, Moguri runs the same update by itself
+  while no Claude session is running.
 
 ## Codex Agent
 

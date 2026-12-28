@@ -406,6 +406,14 @@ group first, then every model under its provider, a starred model in both.
 `ModelChoices` renders the same groups as `optgroup`s in every model dropdown,
 with Kupo first.
 
+**Older versions (protocol 145, SDK D130).** `splitOlderModels` splits each
+provider group by `ModelInfo.older`: `ModelMenuGroup.models` holds the latest of
+each family and `older` the rest. The composer menu and `GroupedModelList` show
+`older` as a closed **More models** part that a search opens; while it is
+closed, a chosen older version stays visible. Dropdowns cannot nest groups, so
+they get a second `optgroup`, "Claude Agent / More models". A starred older
+version is in **Starred** like any other. See [D103](decisions.md).
+
 A model two enabled providers offer is one model per provider, each with its
 own ID, row, star and switch. **Settings / Providers** lists it under each
 provider: the switch of a shared model turns that provider's offering off

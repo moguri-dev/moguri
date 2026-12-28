@@ -77,7 +77,10 @@ test("project colors work from keyboard and two-finger context menus without a s
     await page.keyboard.press("Enter");
     await expect.poll(() => fixture.service.controller.snapshot().projectConfigurations[0]?.color).toBe("#3b82f6");
     await expect(project).toBeFocused();
-    await project.click({ button: "right" }); await menu.getByRole("menuitemradio", { name: "Red", exact: true }).focus(); await page.keyboard.press("ArrowLeft");
+    await project.click({ button: "right" });
+    // The colors stay disabled, so they cannot take focus, until the previous choice is saved.
+    await expect(menu.getByRole("menuitemradio", { name: "Custom project color", exact: true })).toBeEnabled();
+    await menu.getByRole("menuitemradio", { name: "Red", exact: true }).focus(); await page.keyboard.press("ArrowLeft");
     await expect(menu.getByRole("menuitemradio", { name: "Custom project color", exact: true })).toBeFocused();
     await page.keyboard.press("ArrowLeft");
     await expect(menu.getByRole("menuitemradio", { name: "Violet", exact: true })).toBeFocused();

@@ -3334,8 +3334,8 @@ This entry fixes what the desktop app shows.
   leave when answered or expired.
 - **Not built.** Finished review runs are not in the Inbox (no `Attention`
   reason and no read state to hang them on; the run shows in the chat's
-  Review section). Notes on the pull request's own diff, and Take over with a
-  chosen project or model, are not built.
+  Review section). Take over with a chosen project or model is not built.
+  Notes on a pull request's own diff came with D104.
 - **Tests.** `tests/review-external.test.ts`,
   `tests/e2e/review-notes.spec.ts`, `tests/e2e/external-sessions.spec.ts`.
 
@@ -3392,3 +3392,66 @@ and their usage. This entry fixes what the desktop app shows.
   and cannot save it back.
 - **Tests.** `tests/e2e/artifacts.spec.ts`, `settings-preferences.spec.ts`,
   `session-workspace.spec.ts` and the packaged-app check.
+
+## D103. Claude Code's own model list and its updates in the desktop app
+
+The desktop half of issue #176, on protocol 145 (SDK D130).
+
+- **More models.** Every picker splits a provider's models with the SDK's
+  `splitOlderModels`, for Claude Agent and the Anthropic API alike. The part is
+  closed by default. A search opens it, and a chosen older version stays visible
+  while it is closed. Unchecking **Use every enabled model** for Kupo starts from the
+  latest versions only, and the choice preset at a usage limit is never an older one.
+- **The Claude Agent card.** Installed and newest version, state, the update
+  button with the command it runs, progress and the last result all come from
+  `installation` in the snapshot, so other clients' updates show too. When
+  `update.available` is false the card shows the SDK's reason and command, and no
+  button. `claude_update_unlisted` opens a dialog; only its button sends
+  `confirmNoSessions`. Other refusals show inline.
+- **Automatic updates** are off by default. Ask Moguri confirms turning them on,
+  because Moguri then runs a program by itself.
+- **The outdated notice** is one quiet line in the composer's Model menu when
+  Claude Agent models are listed. There is no banner or notification.
+- **A pinned version that is gone.** Send is off for a model that is not in the
+  catalogue, so the service's `claude_agent_model` refusal would never be seen.
+  `goneClaudeModel` says the same words above the prompt and opens the Model menu;
+  the e2e test compares them with the service's error. The chat keeps its choice
+  until the user picks another. Automations and personas keep a missing model as
+  "Saved unavailable model".
+- **Tests.** `tests/claude-installation.test.ts`,
+  `tests/desktop-model-menu.test.ts`, and `tests/e2e/claude-model-list.spec.ts`
+  with a generated `claude` whose version, list and updater change.
+
+## D104. Reviews of a pull request without a chat in the desktop app
+
+The desktop half of issue #127, on protocol 146 (SDK D131).
+
+- **One set of parts.** `review-parts.tsx` holds what both reviews share: the
+  `useReview` reads and actions, the cost confirmation, runs, notes, file picker
+  and diff. `ReviewPanel` (a chat's change) and `PullRequestReview` (a pull
+  request) only add their own header and actions. Wording and sorting without
+  React stay in `review-notes.ts`.
+- **Where it opens.** Where the app already lists a project's pull requests: the
+  board's GitHub PRs picker, a card's pull request links and a My Work item. It
+  opens in place. **Reviewed pull requests** on the board keeps a review
+  reachable after its pull request is closed and leaves those lists. The start
+  picker's **From code change** stays a way to start a chat, and Inbox pull
+  request items belong to a chat or open My Work.
+- **The number is the project's own.** The SDK takes a project and a number, but
+  a card can link a pull request of another repository. The panel compares the
+  repository the service answers with to the one that was chosen and offers
+  nothing when they differ.
+- **Notes come from reviews only.** The SDK has no add or edit for these notes,
+  so the panel has neither.
+- **Sending** passes the first 50 open notes, the most one message carries, and
+  the button says so when there are more. The chats offered are the ones the
+  service names; the panel reads them again when the project's chats, their
+  worktrees or their links change.
+- **Runs are sorted by start time here,** newest first, whatever order the
+  snapshot has. Before, a chat with several reviews showed the oldest one as
+  "Last review".
+- **A refused choice of files** keeps the picker, with the chosen size against
+  the limit, for a chat's change too.
+- **Choose a review model** opens **Settings / Providers**, where the setting is.
+- **Tests.** `tests/review-external.test.ts` and
+  `tests/e2e/pull-request-review.spec.ts` with a generated GitHub and reviewer.

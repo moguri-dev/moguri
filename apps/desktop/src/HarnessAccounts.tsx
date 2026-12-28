@@ -4,6 +4,7 @@ import { DEFAULT_PLAN_WARNING_PERCENT, MAX_HARNESS_ACCOUNTS, accountUsageRows, h
 import { Alert } from "./Alert.tsx";
 import { ACCOUNT_SIGN_IN_RULE, DEFAULT_ACCOUNT_RULE, LIMIT_SWITCH_RULE, SIGN_IN_LABELS, alternativeUsage, removeRefusal, selectRefusal, signInCommandLine, usageRowFreshness } from "./harness-accounts.ts";
 import { hostIs } from "./host.ts";
+import { ModelChoices } from "./ModelChoices.tsx";
 import { ModalDialog } from "./ModalDialog.tsx";
 import { dayTime } from "./times.tsx";
 
@@ -89,11 +90,12 @@ export function HarnessAccountsSettings({ sdk, snapshot, disabled }: { sdk: Mogu
   </section>;
 }
 
-export function LimitAlternativesList({ alternatives, now, busy, pick }: {
-  alternatives: LimitAlternatives; now: number; busy: boolean; pick: (alternative: { kind: "account"; accountId: string } | { kind: "model"; modelId: string }) => void;
+export function LimitAlternativesList({ snapshot, alternatives, now, busy, pick }: {
+  snapshot: Snapshot; alternatives: LimitAlternatives; now: number; busy: boolean; pick: (alternative: { kind: "account"; accountId: string } | { kind: "model"; modelId: string }) => void;
 }) {
-  const offeredModels = alternatives.models.filter((model) => model.offered), refusedModels = alternatives.models.filter((model) => !model.offered);
-  const [modelId, setModelId] = useState(""), chosen = offeredModels.find((model) => model.modelId === modelId) ?? offeredModels[0];
+  const offered = new Set(alternatives.models.filter((model) => model.offered).map((model) => model.modelId)), offeredModels = snapshot.provider.models.filter((model) => offered.has(model.id));
+  const refusedModels = alternatives.models.filter((model) => !model.offered);
+  const [modelId, setModelId] = useState(""), chosen = offeredModels.find((model) => model.id === modelId) ?? offeredModels.find((model) => !model.older) ?? offeredModels[0];
   return <div className="limit-alternatives" role="group" aria-label="Continue on another account or model">
     <strong>Continue on another account or model</strong>
     <p className="fine-print">{LIMIT_SWITCH_RULE}</p>
@@ -103,9 +105,9 @@ export function LimitAlternativesList({ alternatives, now, busy, pick }: {
         <span className="fine-print">Not offered: {account.reason ?? "no reason was given"}</span>}
     </li>)}</ul>}
     {alternatives.accountsNote && <p className="fine-print">{alternatives.accountsNote}</p>}
-    {chosen && <div className="button-row"><select aria-label="Other model" value={chosen.modelId} disabled={busy} onChange={(event) => setModelId(event.target.value)}>
-      {offeredModels.map((model) => <option key={model.modelId} value={model.modelId}>{model.name}</option>)}</select>
-      <button type="button" disabled={busy} onClick={() => pick({ kind: "model", modelId: chosen.modelId })}>Continue with this model</button></div>}
+    {chosen && <div className="button-row"><select aria-label="Other model" value={chosen.id} disabled={busy} onChange={(event) => setModelId(event.target.value)}>
+      <ModelChoices snapshot={snapshot} models={offeredModels} /></select>
+      <button type="button" disabled={busy} onClick={() => pick({ kind: "model", modelId: chosen.id })}>Continue with this model</button></div>}
     {!chosen && <p className="fine-print">No other model can be offered.</p>}
     {refusedModels.length > 0 && <details><summary>{refusedModels.length === 1 ? "1 model is not offered" : `${refusedModels.length} models are not offered`}</summary>
       <ul aria-label="Models not offered">{refusedModels.map((model) => <li key={model.modelId}><span>{model.name}</span> <span className="fine-print">{model.reason ?? "no reason was given"}</span></li>)}</ul></details>}
@@ -118,5 +120,5 @@ export function LimitAlternativesOffer({ sdk, snapshot, session, busy, act }: {
 }) {
   const now = Date.now(), alternatives = limitAlternatives(snapshot, session, now);
   if (!alternatives) return null;
-  return <LimitAlternativesList alternatives={alternatives} now={now} busy={busy} pick={(alternative) => act(() => sdk.sessions.switchLimit(session.id, alternative))} />;
+  return <LimitAlternativesList snapshot={snapshot} alternatives={alternatives} now={now} busy={busy} pick={(alternative) => act(() => sdk.sessions.switchLimit(session.id, alternative))} />;
 }

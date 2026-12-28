@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { defaultKupoWorkflows, kupoModes, kupoPriceCategory, modelLab, type AutomaticKupoSettings, type KupoWorkflowSettings, type ModelInfo, type MoguriSdk, type Snapshot } from "@moguri-dev/sdk";
+import { defaultKupoWorkflows, kupoModes, kupoPriceCategory, modelLab, splitOlderModels, type AutomaticKupoSettings, type KupoWorkflowSettings, type ModelInfo, type MoguriSdk, type Snapshot } from "@moguri-dev/sdk";
 import { GroupedModelList, modelListItems } from "./GroupedModelList.tsx";
 import { KupoDecisionModelPicker } from "./KupoDecision.tsx";
 import { SettingsHelp, SettingsInput } from "./SettingsFields.tsx";
@@ -45,7 +45,7 @@ export function KupoWorkflowSettings({ sdk, snapshot, policy, models, disabled, 
         <span><strong>Cascade</strong><small>A cheaper class drafts; Kupo escalates to a pricier class only if a check finds the draft lacking.</small></span></label>
       {workflows.cascade.enabled && <details><summary>Model classes</summary>
         <p className="fine-print">Classes come from a reviewed profile, local models (economy) or the published output price: up to $5 per million tokens is economy, $20 or more frontier. Override a class or leave a model out of Cascade.</p>
-        <GroupedModelList label="Cascade model classes" items={items} emptyText="No enabled models." row={(item) => {
+        <GroupedModelList label="Cascade model classes" items={items} chosen={(item) => workflows.cascade.classes?.[item.model.id] !== undefined} emptyText="No enabled models." row={(item) => {
           const found = detected(item.model), chosen = workflows.cascade.classes?.[item.model.id];
           return <label className="setting-field kupo-class-row"><span>{item.model.name}<small>{found.category ? `${classNames[found.category]} (${found.basis})` : `Unclassed (${found.basis})`}</small></span>
             <select aria-label={`Cascade class for ${item.model.name}`} value={chosen ?? ""} disabled={disabled} onChange={(event) => {
@@ -96,8 +96,8 @@ export function KupoWorkflowSettings({ sdk, snapshot, policy, models, disabled, 
 
     <SettingsHelp label="About the Kupo model pool" target={<h3>Models</h3>}>Kupo rechecks every model's Env, context and output limits before each call.</SettingsHelp>
     <label className="check-setting"><SettingsInput type="checkbox" aria-label="Use every enabled model" checked={!pooled} disabled={disabled}
-      onChange={(event) => save({ approvedModelIds: event.target.checked ? [] : models.map((model) => model.id) })} />Use every enabled model, including ones you add later</label>
-    {pooled && <GroupedModelList label="Kupo models" items={items} emptyText="No enabled models." row={(item) =>
+      onChange={(event) => save({ approvedModelIds: event.target.checked ? [] : splitOlderModels(models).latest.map((model) => model.id) })} />Use every enabled model, including ones you add later</label>
+    {pooled && <GroupedModelList label="Kupo models" items={items} chosen={(item) => policy.approvedModelIds.includes(item.model.id)} emptyText="No enabled models." row={(item) =>
       <label className="check-setting"><SettingsInput type="checkbox" aria-label={`Kupo can use ${item.model.name}`} checked={policy.approvedModelIds.includes(item.model.id)}
         disabled={disabled || policy.approvedModelIds.length === 1 && policy.approvedModelIds.includes(item.model.id)}
         onChange={(event) => save({ approvedModelIds: event.target.checked ? [...policy.approvedModelIds, item.model.id] : policy.approvedModelIds.filter((id) => id !== item.model.id) })} /><span>{item.model.name}<small className="path">{item.model.id}</small></span></label>} />}
