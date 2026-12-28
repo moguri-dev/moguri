@@ -62,6 +62,9 @@ this page keeps the full detail.
 - Automatic checks run at app startup and every four hours, and successful checks download and stage
   (verify) the update. Previous label: "Automatically check and stage updates at app startup and every four
   hours".
+- A download that waits for its restart does not stop these checks. When a newer version comes out, it
+  replaces the waiting download, so an app that is several versions behind goes straight to the latest one.
+  **Restart now** and **Install update** also look once more before they install.
 - The switch works the same on macOS and Linux. On Windows it is off and disabled, because Moguri does not update itself there. An app installed with Homebrew updates itself too.
 - Checks read the public Moguri GitHub Releases (`moguri-dev/moguri`, formerly `mbianchidev/moguri`)
   without a token. They contact only

@@ -46,7 +46,9 @@ next release. The workflow uses only the workflow token with per-job permissions
    packaged, drafted, tagged or published unless all of it passed. Then
    `node scripts/package.mjs --worker-archive ... --worker-receipt ... --worker-digest "$DIGEST"`,
    which assembles the bundled Sandbox distribution without Apple `container`,
-   then `npm run verify:update`. The image is downloaded outside the checkout,
+   then `npm run verify:update` and `npm run verify:sandbox`. The second one
+   fails the release when the app does not carry exactly the SendBox release and
+   worker image that the pinned SDK reviewed. The image is downloaded outside the checkout,
    and the app takes only the root files listed in `scripts/package-files.mjs`.
    Packaging fails when the ZIP is larger than the 1 GiB that installed apps
    accept as an update. The tree must stay clean. Assets are staged
@@ -157,7 +159,7 @@ These apply to `scripts/release.sh`; hosted releases need none of them.
 4. **Validate and package.** Runs `npm ci`, `npm audit --audit-level=moderate`,
    `npm run typecheck`, `npm run build`, `npm test`,
    hidden `npm run test:e2e`, `node scripts/package.mjs` and
-   `npm run verify:update`. Validation must leave the tree clean. This mirrors
+   `npm run verify:update` and `npm run verify:sandbox`. Validation must leave the tree clean. This mirrors
    [CI](../.github/workflows/ci.yml), which skips `release/**` branches, but
    always enforces the product latency budgets that CI only reports
    (`MOGURI_SKIP_LATENCY_BUDGETS` is cleared for these runs).
