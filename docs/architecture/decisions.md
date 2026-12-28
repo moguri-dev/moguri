@@ -3455,3 +3455,20 @@ The desktop half of issue #127, on protocol 146 (SDK D131).
 - **Choose a review model** opens **Settings / Providers**, where the setting is.
 - **Tests.** `tests/review-external.test.ts` and
   `tests/e2e/pull-request-review.spec.ts` with a generated GitHub and reviewer.
+
+## D105. Ended reviews in the desktop Inbox
+
+The desktop half of protocol 147 (SDK D132), which raises `review-run` when a
+review finishes, fails or is interrupted.
+
+- **A pull request's review opens in the Inbox itself,** with the same
+  `PullRequestReview` as the board and My Work (D104). A chat's review opens that
+  chat's **Code change** pane, where its notes are sent from.
+- **An open review keeps its place.** A newer review of the same change settles
+  the entry; the Inbox then does not move on while its panel is open.
+- **Opening a chat does not read it.** The chat does not show the review, so like
+  CI and ready pull requests it is read in the Inbox.
+- **The banner is silent** and opens the Inbox entry. It names the pull request
+  only when notification previews are on.
+- **Tests.** `tests/notification-sounds.test.ts` and
+  `tests/e2e/pull-request-review.spec.ts`.

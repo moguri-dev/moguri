@@ -129,7 +129,7 @@ work is not complete.
 
 Protocol99 adds a [session Inbox and explicit skill-load indicators](architecture/session-inbox.md).
 Protocol139 makes Inbox the place to skim: unread first, reply or answer in place and
-move to the next entry, snooze, mark unread, and pull requests ready to merge. Its
+move to the next entry, snooze, mark unread, pull requests ready to merge and code reviews that ended. Its
 **Drafts** and **Scheduled** tabs check, send, delay or discard unsent text of every chat.
 Inbox follows Dashboard, opens the owning conversation and supports independent
 notification deletion without answering or approving. Successful source loads
