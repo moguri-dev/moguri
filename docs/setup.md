@@ -888,9 +888,9 @@ automations and declarative workflows (protocol 115, see
 CLI in; check it with `gh auth status`. This is separate from Copilot provider
 login and SendBox's public GitHub `/meta` lookup. The native host process
 intentionally receives only its qualified `PATH` and `HOME`, not `GH_TOKEN`,
-provider credentials or arbitrary ambient secrets. The current SendBox 0.2.7
+provider credentials or arbitrary ambient secrets. The current SendBox
 `run` interface exposes no login switch, so signing the CLI in does not
-authenticate that metadata path. SendBox 0.2.7 makes at most about one
+authenticate that metadata path. SendBox makes at most about one
 anonymous `/meta` request per hour per machine: its host revalidates one shared
 cache (`~/.sendbox/run/github-meta.json`) with ETag and seeds each guest, and
 guests never contact GitHub Meta. Do not work around the quota by putting a
@@ -2656,7 +2656,7 @@ Historical source qualifications below are not relabeled as this integrated run.
 ## Managed SendBox
 
 On supported Apple-silicon macOS with Apple Containerization available, the app
-includes reviewed SendBox **0.2.7**, a versioned no-script installer, and a compatible
+includes reviewed SendBox **0.2.10**, a versioned no-script installer, and a compatible
 digest-pinned Linux image containing Moguri's worker, Node 26.15.1 and native
 dependencies. You do not run a build, container command or SHA command to use it.
 The installer also carries the pinned public Apple init image used by the
@@ -2678,11 +2678,11 @@ Choose **Sandbox** in the composer's Env menu. On first use, Moguri opens
 Review the actual runtime and workspace/network policy, acknowledge it, then
 choose **Enable SendBox**. No configuration editor, paths, build or manual
 workspace preparation is required. An already configured exact root-owned
-0.2.7 installation can be reused. SendBox 0.2.7 is the only supported release
+0.2.10 installation can be reused. SendBox 0.2.10 is the only supported release
 and the minimum Moguri accepts. A saved older selection still loads with its
 encrypted history, but native execution blocks it. Settings > Sandbox (and
 `/sandbox setup` without a version) then states that the saved release is no
-longer supported and opens the bundled 0.2.7 review instead; the saved
+longer supported and opens the bundled 0.2.10 review instead; the saved
 selection changes only when you enable that review. An explicitly requested
 older version is still refused. It is never silently upgraded, accepted as
 current evidence or replaced by a Local fallback.
@@ -2730,17 +2730,17 @@ additional wildcard is added automatically by Moguri. Per the owner's explicit
 choice, the default GitHub grant includes the disclosed Meta delegation.
 Selected-provider credentials and tool approvals remain separate.
 
-Factory defaults select 0.2.7, and update preparation accepts only 0.2.7 or
+Factory defaults select 0.2.10, and update preparation accepts only 0.2.10 or
 newer. Using the bundle still requires exact review and personal OS
-installation approval. The reviewed 0.2.7 archive/installer is not by itself a
+installation approval. The reviewed 0.2.10 archive/installer is not by itself a
 physical matrix pass. See
-[the current release review](architecture/managed-sandbox.md#reviewed-027-distribution-2026-11-15)
+[the current release review](architecture/managed-sandbox.md#reviewed-0210-distribution-2026-12-28)
 and the [native combination record](architecture/milestone-combination-matrix.md).
 
 **Check public SendBox releases** checks at startup and every four hours when
 enabled. **Check SendBox updates now** uses the same fixed public repository with
 no Copilot, CLI or private updater token. The configured version stays selected.
-Choose another eligible version (0.2.7 or newer), prepare its signed release
+Choose another eligible version (0.2.10 or newer), prepare its signed release
 for review, then approve separately before installation/activation. Unknown digests, changed trust
 roots, cancelled authorization and interrupted operations remain explicit; old
 versions and active work are not deleted or replayed.
@@ -2784,11 +2784,11 @@ then use its printed directory and matching image receipt:
 node --import tsx scripts/qualify-sandbox.mjs \
   --distribution /absolute/path/to/current/distribution \
   --workload /absolute/path/to/current/distribution/image.json \
-  --archive .native/sendbox-distribution/0.2.7/sendbox-0.2.7-macos-arm64.tar.gz
+  --archive .native/sendbox-distribution/0.2.10/sendbox-0.2.10-macos-arm64.tar.gz
 ```
 
 Use the pinned Node 26.15.1 runtime. The harness requires an already approved
-exact installation at `/opt/moguri/sendbox/0.2.7` and running Apple
+exact installation at `/opt/moguri/sendbox/0.2.10` and running Apple
 Containerization on Apple-silicon macOS. An explicitly reviewed alternative
 canonical installation root can be supplied with `--installation-root`.
 It never installs components, approves macOS dialogs, forwards personal

@@ -1678,17 +1678,17 @@ starts a model or silently selects a provider, Env or new runtime version.
 
 `sandbox.setup.check()` observes the fixed public SendBox release feed;
 `sandbox.setup.prepare(version)` downloads and verifies that exact eligible
-archive (0.2.7 or newer) and prepares a no-script package for a separate review.
-The app bundles 0.2.7 and a current-protocol worker OCI archive with Linux
+archive (0.2.10 or newer) and prepares a no-script package for a separate review.
+The app bundles 0.2.10 and a current-protocol worker OCI archive with Linux
 Node/native dependencies.
 Source/Node embeddings may pass `platform.sandbox.distribution` explicitly.
 An accepted retained distribution is reused only with its original digest;
 there is no app-directory scan or mutable image pull.
 Factory defaults do not rewrite an explicitly retained older version. Releases
-older than 0.2.7 are unsupported: such a saved selection still loads but is
+older than 0.2.10 are unsupported: such a saved selection still loads but is
 blocked before native execution. `sandbox.setup.status()` says so in its
 diagnostic and `sandbox.setup.review()` without a version reviews the bundled
-release, disclosing the replacement; `review("0.2.6")` is refused. Nothing
+release, disclosing the replacement; `review("0.2.7")` is refused. Nothing
 changes until that review is applied, and there is no Local fallback. A changed
 bundled vendor or any of its exact pins invalidates the producer cache even when
 the worker payload is identical; actual artifact hashes are still reverified.
