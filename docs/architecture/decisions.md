@@ -3496,3 +3496,6 @@ The desktop half of SDK D134.
   installed.
 - **`verify:sandbox`** runs `scripts/verify-sandbox-package.mjs` on the packaged
   app in the release job, before anything is attested, tagged or published.
+- **The worker image is a folder** in the app, one file per layer (SDK D135), so
+  the updater reuses the layers that did not change. Packaging and
+  `verify:sandbox` read that layout only.

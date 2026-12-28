@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { constants } from "node:fs";
-import { access, chmod, copyFile, cp, lstat, mkdir, rm, writeFile } from "node:fs/promises";
+import { access, chmod, copyFile, cp, lstat, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { parseArgs } from "node:util";
@@ -59,8 +59,11 @@ for (const name of ["service.mjs", "update-installer.mjs"]) {
 }
 const nativeRoot = join(app, "Contents", "Resources", "moguri-native"); await mkdir(nativeRoot);
 for (const path of ["manifest.json", native.distribution.vendor.installer.path, native.distribution.worker.archive.path, "SendBox.LICENSE", "AppleContainerization.LICENSE"]) {
-  await copyFile(join(native.root, path), join(nativeRoot, path));
-  await chmod(join(nativeRoot, path), 0o644);
+  await cp(join(native.root, path), join(nativeRoot, path), { recursive: true });
+}
+// The worker image is a folder with one file per layer, so an update downloads only the layers that changed.
+for (const entry of [".", ...await readdir(nativeRoot, { recursive: true })]) {
+  const path = join(nativeRoot, entry); await chmod(path, (await lstat(path)).isDirectory() ? 0o755 : 0o644);
 }
 // D86: the phone gateway serves this static mobile client from Contents/Resources/moguri-phone.
 const phoneRoot = join(app, "Contents", "Resources", "moguri-phone");
