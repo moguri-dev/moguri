@@ -394,7 +394,7 @@ qualification gates; old passing package/image receipts cannot qualify it.
 - Preserve the same typed commands, events, budgets, Git policies, and cancellation semantics across all envs. In Sandbox, terminals and agent file/tool operations stay within the approved guest workspace and brokers. Remote is off-machine execution, not an assertion of SendBox controls or protection of unrelated data on that remote host.
 
 **Managed desktop setup direction.** The owner now requires bundled SendBox
-0.2.7 and a compatible pinned Linux worker/runtime/dependency image, reviewed
+(0.2.10, D106) and a compatible pinned Linux worker/runtime/dependency image, reviewed
 in-app setup and public-release update checks, automatic private workspaces
 without per-turn text previews, and selected-provider endpoint/CNAME resolution.
 [Managed Sandbox](managed-sandbox.md) records the prerequisite measurements,
@@ -416,12 +416,12 @@ and activation still requires the user's network-policy acknowledgement.
 Actual guest qualification remains separate from authenticated
 artifact/package verification.
 
-SendBox 0.2.7 is the only pinned release and the minimum supported one. The
-[default release pin](managed-sandbox.md#default-sendbox-027) keeps a saved
+SendBox 0.2.10 is the only pinned release and the minimum supported one. The
+[default release pin](managed-sandbox.md#default-sendbox-release) keeps a saved
 older selection and its signed history readable but blocks it before native
-execution until the user explicitly reviews the bundled 0.2.7 setup; it is
-never silently upgraded and never falls back to Local. Current physical
-qualification is recorded in the
+execution until the user explicitly reviews the bundled 0.2.10 setup; it is
+never silently upgraded and never falls back to Local. The last physical
+qualification, on 0.2.7, is recorded in the
 [native combination record](milestone-combination-matrix.md); earlier
 releases' receipts are not current evidence.
 
@@ -3455,3 +3455,31 @@ The desktop half of issue #127, on protocol 146 (SDK D131).
 - **Choose a review model** opens **Settings / Providers**, where the setting is.
 - **Tests.** `tests/review-external.test.ts` and
   `tests/e2e/pull-request-review.spec.ts` with a generated GitHub and reviewer.
+
+## D105. Ended reviews in the desktop Inbox
+
+The desktop half of protocol 147 (SDK D132), which raises `review-run` when a
+review finishes, fails or is interrupted.
+
+- **A pull request's review opens in the Inbox itself,** with the same
+  `PullRequestReview` as the board and My Work (D104). A chat's review opens that
+  chat's **Code change** pane, where its notes are sent from.
+- **An open review keeps its place.** A newer review of the same change settles
+  the entry; the Inbox then does not move on while its panel is open.
+- **Opening a chat does not read it.** The chat does not show the review, so like
+  CI and ready pull requests it is read in the Inbox.
+- **The banner is silent** and opens the Inbox entry. It names the pull request
+  only when notification previews are on.
+- **Tests.** `tests/notification-sounds.test.ts` and
+  `tests/e2e/pull-request-review.spec.ts`.
+
+## D106. SendBox 0.2.10
+
+The desktop half of SDK D133.
+
+- **Bundle.** The app carries SendBox 0.2.10 and accepts nothing older. A saved
+  0.2.7 selection is blocked until the user enables the bundled setup, which asks
+  for administrator approval once.
+- **Package check.** `scripts/verify-sandbox-package.mjs` compares the built app
+  with the SDK's `PINNED_SENDBOX`.
+- **Open.** Qualification on a real guest needs the user to approve the installer.

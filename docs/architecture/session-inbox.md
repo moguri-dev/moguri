@@ -49,14 +49,18 @@ client when to redraw. Order, labels and snooze times come from the SDK
 (`compareAttentionTriage`, `attentionTriageLabels`, `attentionSnoozeChoices`).
 
 Reading an entry in the desktop Inbox acknowledges it. A chat acknowledges its
-entries only while it is on screen, never `ci`, `my-work`, `pr-ready` or snoozed
-ones. Replies go through the chat's one draft editor, with its revision checks and
+entries only while it is on screen, never `ci`, `my-work`, `pr-ready`,
+`review-run` or snoozed ones. Replies go through the chat's one draft editor, with its revision checks and
 recovery. The next entry opens after the service accepted the reply, answer,
 approval, snooze or deletion; a failed one stays open with its error.
 
 `pr-ready` is raised by the service from a session's own pull request observation,
 once per head commit, and settles when the pull request is merged, closed, detached
 or no longer mergeable. It grants nothing: merging keeps its own review.
+
+`review-run` (protocol 147, D105) is raised when a code review finishes, fails or is
+interrupted, for a chat's change and for a pull request without a chat. A review the
+user stopped raises none, and the next review of the same change settles it.
 
 **Drafts** and **Scheduled** are views, not new records. Drafts reads
 `session.draft` of active agent and Kupo chats and edits it through the chat's one

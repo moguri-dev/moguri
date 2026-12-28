@@ -170,6 +170,43 @@ test("a pull request over the limit asks for files, a moved head is refused with
   } finally { await app.close(); await f.close(); }
 });
 
+test("an ended review waits in the Inbox, opens there, and gives way to the next review of the same pull request", async () => {
+  test.setTimeout(ciTime(120_000));
+  const f = await reviewFixture([REPLY, "Generated text that is not a review."]); await f.setModel();
+  const review = async () => {
+    const count = f.runs().length, pull = f.sdk.review.pullRequest;
+    await pull.start(f.projectId, PULL, await pull.preview(f.projectId, PULL));
+    await expect.poll(() => f.runs().filter((run) => run.status !== "running").length, { timeout: ciTime(30_000) }).toBe(count + 1);
+  };
+  await review();
+  const app = await launch(f.stateDir);
+  try {
+    const page = await app.firstWindow(), errors: string[] = []; page.on("pageerror", (error) => errors.push(error.message));
+    await waitForWorkspace(page);
+    await page.getByRole("navigation", { name: "Profile resources", exact: true }).getByRole("button", { name: "Inbox", exact: true }).click();
+    const inbox = page.getByRole("region", { name: "Inbox notifications", exact: true }), detail = inbox.getByRole("group", { name: "Selected notification", exact: true });
+    const unread = inbox.getByRole("region", { name: "Unread", exact: true });
+    await expect(unread.locator(".attention-title")).toHaveText([NAME]);
+    await unread.getByRole("button", { name: NAME, exact: true }).click();
+    await expect(detail.getByRole("heading", { name: NAME, exact: true })).toBeVisible();
+    await expect(detail).toContainText(`The review of ${NAME} finished with 1 note.`); await expect(detail).toContainText("one defect and one missing requirement");
+    const open = detail.getByRole("button", { name: "Open the review", exact: true }), panel = detail.getByRole("region", { name: `Review of ${NAME}`, exact: true });
+    await open.click();
+    await expect(panel.getByRole("heading", { name: `Review of ${NAME}`, exact: true })).toBeFocused();
+    await expect(panel.getByRole("heading", { name: "Notes (1)", exact: true })).toBeVisible();
+
+    // The next review replaces the entry; what is being read stays until the user moves on.
+    await review();
+    await expect(unread.locator(".attention-triage")).toHaveText(["Failure"]);
+    await expect(panel).toBeVisible(); await expect(detail).toContainText("A newer review of this change replaced this entry.");
+    await panel.getByRole("button", { name: "Close review", exact: true }).click();
+    await expect(panel).toHaveCount(0);
+    await unread.getByRole("button", { name: NAME, exact: true }).click();
+    await expect(detail).toContainText(`The review of ${NAME} failed.`);
+    expect(f.writes()).toEqual({ issues: 0, pulls: 0 }); expect(errors).toEqual([]);
+  } finally { await app.close(); await f.close(); }
+});
+
 test("My Work opens the review of a pull request, and an unread GitHub is shown as its reason", async () => {
   const f = await myWorkFixture(); await f.configure(f.first);
   const refreshed = await f.sdk.myWork.refresh(); await f.sdk.myWork.wait(refreshed.id!);

@@ -252,7 +252,7 @@ It is built from zero: Moguri owns its domain model, event store, protocol, loca
 > protocol versions are unchanged.
 
 > Protocol 52 adds [app-managed Sandbox](architecture/managed-sandbox.md):
-> bundled SendBox (now pinned to 0.2.7, the minimum supported release) plus
+> bundled SendBox (now pinned to 0.2.10, the minimum supported release) plus
 > compatible Linux worker/runtime dependencies, exact in-app setup/update
 > review, automatic private workspaces and scoped selected-provider DNS aliases.
 > A saved older selection is blocked until the user explicitly reviews the

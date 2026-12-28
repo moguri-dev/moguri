@@ -250,7 +250,7 @@ test("composer controls stay usable during a turn and queue their exact slash co
     const page = await app.firstWindow(), composer = page.getByRole("form", { name: "Message composer" });
     await expect(page.getByLabel("Prompt", { exact: true })).toBeEnabled();
     await fixture.send("Generated running prompt.");
-    await expect.poll(() => Boolean(fixture.session().turnId)).toBe(true);
+    await expect(composer.getByRole("button", { name: "Stop turn", exact: true })).toBeVisible();
     await composer.getByRole("button", { name: "Autonomy level", exact: true }).click();
     const autonomy = page.getByRole("dialog", { name: "Autonomy level", exact: true });
     await autonomy.getByRole("button", { name: /^Guided/ }).click();

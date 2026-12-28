@@ -14,8 +14,8 @@ export const attentionRows = (entries: readonly Attention[]): Attention[] => ent
   entries.findIndex((other) => other.reason === "script-review" && other.sessionId === entry.sessionId) === index);
 export const unreadAttention = (snapshot: Snapshot, now = Date.now()): boolean =>
   snapshot.attention.some((entry) => entry.active && !entry.acknowledged && !attentionSnoozed(entry, now));
-/** Opening a chat reads what it shows. CI, GitHub work and ready pull requests are read in the Inbox, and a snoozed entry waits for its time. */
-export const readByOpeningChat = (entry: Attention): boolean => !entry.deleted && !entry.acknowledged && !attentionSnoozed(entry) && !["ci", "my-work", "pr-ready"].includes(entry.reason);
+/** Opening a chat reads what it shows. CI, GitHub work, ready pull requests and ended reviews are read in the Inbox, and a snoozed entry waits for its time. */
+export const readByOpeningChat = (entry: Attention): boolean => !entry.deleted && !entry.acknowledged && !attentionSnoozed(entry) && !["ci", "my-work", "pr-ready", "review-run"].includes(entry.reason);
 export const triageIcons: Record<AttentionTriage, string> = {
   question: "Question", approval: "Hand", "possible-question": "Comment", failure: "Attention", "pr-ready": "PRMerged", review: "ReadOnly", update: "Waiting",
 };

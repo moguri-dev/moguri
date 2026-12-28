@@ -7,6 +7,7 @@ import { ApprovalCard } from "./ApprovalCard.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
 import { ScriptReviewsPanel } from "./ScriptReviewsPanel.tsx";
 import { InboxReply, LatestResponse } from "./InboxReply.tsx";
+import { PullRequestReview } from "./PullRequestReview.tsx";
 import { SnoozeMenu } from "./TimeMenu.tsx";
 import { attentionGroup, attentionRows, failure, nextUnread, triageIcons, useAfterRender, useInboxKeys } from "./inbox.ts";
 import { dayTime, upcomingTime } from "./times.tsx";
@@ -27,7 +28,7 @@ export function useAttentionWake(entries: readonly Attention[] | undefined): voi
 }
 
 export type InboxActions = {
-  chooseSession: (id: string) => Promise<void>; openPullRequest: (sessionId: string) => void; chooseWork?: (id: string) => void; openTools?: () => void; openAutomations?: () => void;
+  chooseSession: (id: string) => Promise<void>; openPullRequest: (sessionId: string) => void; chooseWork?: (id: string) => void; openTools?: () => void; openAutomations?: () => void; chooseReviewModel?: () => void;
 };
 export function AttentionPanel({ sdk, snapshot, editorFor, busy, onDirty, ...actions }: {
   sdk: MoguriSdk; snapshot: Snapshot; editorFor: (session: Session) => DraftEditor; busy: boolean; onDirty: (dirty: boolean) => void;
@@ -35,7 +36,7 @@ export function AttentionPanel({ sdk, snapshot, editorFor, busy, onDirty, ...act
   const [error, setError] = useState(""), [filters, setFilters] = useState<AttentionFilters>({}), [deleting, setDeleting] = useState<string | null>(null);
   // The entry as it was when it was opened: it stays readable after it was settled, until the user moves on.
   const [selected, setSelected] = useState<Attention | null>(null), [snoozing, setSnoozing] = useState<string | null>(null), [done, setDone] = useState(false);
-  const container = useRef<HTMLElement>(null), heading = useRef<HTMLHeadingElement>(null), owner = useRef(sdk), questionDirty = useRef(false), replying = useRef(false); owner.current = sdk;
+  const container = useRef<HTMLElement>(null), heading = useRef<HTMLHeadingElement>(null), owner = useRef(sdk), questionDirty = useRef(false), replying = useRef(false), reviewOpen = useRef(false); owner.current = sdk;
   const afterRender = useAfterRender();
   useAttentionWake(snapshot.attention);
   const compare = compareAttentionTriage(snapshot), active = inboxAttention(snapshot.attention), snoozedCount = snoozedAttention(snapshot.attention).length;
@@ -56,7 +57,7 @@ export function AttentionPanel({ sdk, snapshot, editorFor, busy, onDirty, ...act
   const markUnread = (entry: Attention) => inBatches(group(entry).map((other) => other.id), sdk.attention.unacknowledge, "It was not marked unread. Refresh Inbox.");
   const select = (entry: Attention | null, focus: "reply" | "detail" | null = "detail") => {
     if (questionDirty.current && entry?.id !== selected?.id) { setError("Send or clear your custom answer first. It has not been sent."); return; }
-    replying.current = false; setSelected(entry); setDone(entry === null); setSnoozing(null);
+    replying.current = false; reviewOpen.current = false; setSelected(entry); setDone(entry === null); setSnoozing(null);
     // Reading is what opening an entry means here; it never answers, approves or resumes anything.
     if (entry && !attentionSnoozed(entry) && group(entry).some((other) => !other.acknowledged)) void markRead(entry);
     if (focus) afterRender(() => {
@@ -67,10 +68,10 @@ export function AttentionPanel({ sdk, snapshot, editorFor, busy, onDirty, ...act
   };
   const upNext = shown ? nextUnread(unread, shown, snapshot) : unread[0] ?? null;
   const advance = () => select(upNext, replying.current ? "reply" : "detail");
-  // Answered, approved, snoozed, deleted or replied to: the entry is dealt with, so the next one comes up. Unsent text keeps its place.
+  // Answered, approved, snoozed, deleted or replied to: the entry is dealt with, so the next one comes up. Unsent text and an open review keep their place.
   const draftText = shown?.sessionId ? snapshot.sessions.find((session) => session.id === shown.sessionId)?.draft.text : "";
   const settled = selected !== null && !pending && !attentionSnoozed(selected);
-  useEffect(() => { if (settled && !draftText?.trim()) { questionDirty.current = false; advance(); } }, [settled, draftText]);
+  useEffect(() => { if (settled && !draftText?.trim() && !reviewOpen.current) { questionDirty.current = false; advance(); } }, [settled, draftText]);
   const snooze = async (entry: Attention, until: string | null) => {
     const ids = group(entry).map((other) => other.id);
     await inBatches(ids, (part) => sdk.attention.snooze(part, until), "It was not snoozed. Refresh Inbox.");
@@ -100,7 +101,7 @@ export function AttentionPanel({ sdk, snapshot, editorFor, busy, onDirty, ...act
     const session = snapshot.sessions.find((session) => session.id === entry.sessionId), entries = group(entry), ids = entries.map((other) => other.id);
     const work = entry.myWork ? snapshot.myWorkRefreshes.find((refresh) => refresh.id === entry.myWork?.refreshId)?.attention.find((value) => value.itemId === entry.messageId) : undefined;
     const triage = attentionTriage(entry, snapshot), isRead = entries.every((other) => other.acknowledged), asleep = attentionSnoozed(entry);
-    const title = entry.reason === "tool-suggestion" ? `Suggested tool: ${entry.messageId}` : entry.automation && !session ? `Automation: ${entry.automation.name}` : work ? `${work.repository}#${work.number}` : session?.title ?? "Session removed";
+    const title = entry.reason === "tool-suggestion" ? `Suggested tool: ${entry.messageId}` : entry.automation && !session ? `Automation: ${entry.automation.name}` : work ? `${work.repository}#${work.number}` : session?.title ?? reviewedPullRequest(entry) ?? "Session removed";
     return <article className={`attention-item ${isRead ? "read" : "unread"}`} data-triage={triage} data-attention-id={entry.id} aria-current={shown?.id === entry.id ? "true" : undefined}
       key={entry.reason === "script-review" ? `scripts:${entry.sessionId}` : entry.id}><Icon name={triageIcons[triage]} />
       <div className="attention-summary">
@@ -125,6 +126,7 @@ export function AttentionPanel({ sdk, snapshot, editorFor, busy, onDirty, ...act
     </article>;
   };
   const session = shown ? snapshot.sessions.find((session) => session.id === shown.sessionId) : undefined;
+  const projectId = session?.projectId ?? (shown?.reason === "review-run" ? shown.projectId : null);
   const unreadRows = attentionRows(unread), readRows = attentionRows(read), snoozedRows = attentionRows(snoozed);
   return <section ref={container} className={`inbox-panel${shown ? " reading" : ""}`} aria-label="Inbox notifications">
     <div className="inbox-list">
@@ -154,8 +156,8 @@ export function AttentionPanel({ sdk, snapshot, editorFor, busy, onDirty, ...act
       {shown ? <>
         <header>
           <p className="attention-meta" data-triage={attentionTriage(shown, snapshot)}><span className="attention-triage">{attentionTriageLabels[attentionTriage(shown, snapshot)]}</span>
-            {session?.projectId && <span>{snapshot.projects.find((project) => project.id === session.projectId)?.name}</span>}<time dateTime={shown.createdAt}>{dayTime(shown.createdAt)}</time></p>
-          <h3>{session?.title ?? attentionTypeLabels[shown.reason]}</h3>
+            {projectId && <span>{snapshot.projects.find((project) => project.id === projectId)?.name}</span>}<time dateTime={shown.createdAt}>{dayTime(shown.createdAt)}</time></p>
+          <h3>{session?.title ?? reviewedPullRequest(shown) ?? attentionTypeLabels[shown.reason]}</h3>
           <div className="button-row">
             {session && <button type="button" onClick={() => void actions.chooseSession(session.id)}>Open chat</button>}
             {pending && <><SnoozeMenu label="Snooze" text="Snooze" open={snoozing === "detail"} setOpen={(open) => setSnoozing(open ? "detail" : null)} onSnooze={(until) => void snooze(shown, until)} />
@@ -163,9 +165,9 @@ export function AttentionPanel({ sdk, snapshot, editorFor, busy, onDirty, ...act
             <button type="button" className="inbox-next" disabled={!upNext} onClick={() => select(upNext)}>Next<Icon name="ChevronRight" /></button>
           </div>
         </header>
-        {!pending && <p className="fine-print" role="status">{attentionSnoozed(shown) ? "This is snoozed." : "This was settled. Your unsent reply is kept in the chat."}</p>}
+        {!pending && <p className="fine-print" role="status">{attentionSnoozed(shown) ? "This is snoozed." : shown.reason === "review-run" ? "A newer review of this change replaced this entry." : "This was settled. Your unsent reply is kept in the chat."}</p>}
         <InboxDetail key={shown.id} sdk={sdk} snapshot={snapshot} entry={shown} session={session} editor={session && editorFor(session)} busy={busy} setError={setError} actions={actions}
-          onDirty={(dirty) => { questionDirty.current = dirty; onDirty(dirty); }} onReplying={(sending) => { replying.current = sending; }} onReplied={() => select(upNext, "reply")} />
+          onDirty={(dirty) => { questionDirty.current = dirty; onDirty(dirty); }} onReplying={(sending) => { replying.current = sending; }} onReviewing={(open) => { reviewOpen.current = open; }} onReplied={() => select(upNext, "reply")} />
       </> : <div className="inbox-idle"><Icon name={done && !unread.length ? "CheckPassed" : "Inbox"} />
         <p>{done && !unread.length ? "That was the last one. You're all caught up." : unread.length ? `${unreadRows.length} unread. Open one to read and answer it here.` : "Nothing unread."}</p>
         {unread.length > 0 && <button type="button" className="primary" onClick={() => select(unread[0]!)}>Start with the first</button>}
@@ -174,10 +176,14 @@ export function AttentionPanel({ sdk, snapshot, editorFor, busy, onDirty, ...act
   </section>;
 }
 
-function InboxDetail({ sdk, snapshot, entry, session, editor, busy, setError, onDirty, onReplying, onReplied, actions }: {
+const reviewedPullRequest = ({ review }: Attention): string | undefined => review?.pullRequest ? `${review.pullRequest.repository}#${review.pullRequest.number}` : undefined;
+
+function InboxDetail({ sdk, snapshot, entry, session, editor, busy, setError, onDirty, onReplying, onReviewing, onReplied, actions }: {
   sdk: MoguriSdk; snapshot: Snapshot; entry: Attention; session?: Session; editor?: DraftEditor; busy: boolean; setError: (message: string) => void;
-  onDirty: (dirty: boolean) => void; onReplying: (sending: boolean) => void; onReplied: () => void; actions: InboxActions;
+  onDirty: (dirty: boolean) => void; onReplying: (sending: boolean) => void; onReviewing: (open: boolean) => void; onReplied: () => void; actions: InboxActions;
 }) {
+  const [reviewShown, setReviewShown] = useState(false), openReview = useRef<HTMLButtonElement>(null), reviewed = entry.review?.pullRequest;
+  const showReview = (open: boolean) => { setReviewShown(open); onReviewing(open); if (!open) requestAnimationFrame(() => openReview.current?.focus()); };
   const question = session ? snapshot.questions.find((question) => question.id === session.pendingQuestionId && question.status === "open") : undefined;
   const reviewing = snapshot.decisions.find((record) => record.sessionId === session?.id && record.turnId === session?.turnId && activeDecision(record))?.source;
   const open = (url: string) => void window.moguri.openExternal(url).catch((error: unknown) => setError(failure(error, "The link could not be opened.")));
@@ -192,6 +198,9 @@ function InboxDetail({ sdk, snapshot, entry, session, editor, busy, setError, on
       <div className="button-row">
         {entry.pullRequest && <><button type="button" className="primary" disabled={!session} onClick={() => session && actions.openPullRequest(session.id)}>Review and merge</button>
           <button type="button" onClick={() => open(entry.pullRequest!.url)}>Open on GitHub</button></>}
+        {entry.review && <>{session ? <button type="button" className="primary" onClick={() => actions.openPullRequest(session.id)}>Open the review</button> :
+          reviewed && entry.projectId && !reviewShown && <button ref={openReview} type="button" className="primary" onClick={() => showReview(true)}>Open the review</button>}
+          {reviewed && <button type="button" onClick={() => open(`https://github.com/${reviewed.repository}/pull/${reviewed.number}`)}>Open on GitHub</button>}</>}
         {watch && <button type="button" onClick={() => open(`https://github.com/${watch.repository}/pull/${watch.number}`)}>Open original PR</button>}
         {entry.myWork && <button type="button" disabled={!actions.chooseWork} onClick={() => entry.messageId && actions.chooseWork?.(entry.messageId)}>Open in GitHub work</button>}
         {entry.reason === "tool-suggestion" && <button type="button" disabled={!actions.openTools} onClick={actions.openTools}>Review the tool</button>}
@@ -199,6 +208,8 @@ function InboxDetail({ sdk, snapshot, entry, session, editor, busy, setError, on
       </div>
       {session && <LatestResponse session={session} snapshot={snapshot} messageId={entry.source === "heuristic" ? entry.messageId : null} open={open} />}
     </div>
+    {reviewShown && reviewed && entry.projectId && <PullRequestReview sdk={sdk} snapshot={snapshot} target={{ projectId: entry.projectId, ...reviewed }} close={() => showReview(false)}
+      openSession={actions.chooseSession} chooseModel={actions.chooseReviewModel} />}
     {session && question && <QuestionCard key={question.batch?.id ?? question.id} sdk={sdk} question={question} questions={snapshot.questions} onDirty={onDirty} decisionPending={reviewing?.kind === "question" && reviewing.questionId === question.id} />}
     {session?.pendingApproval && <ApprovalCard sdk={sdk} session={session} snapshot={snapshot} busy={busy} run={run} reviewing={reviewing?.kind === "tool" && reviewing.approvalId === session.pendingApproval.id} />}
     {session && editor && !question && !session.pendingApproval && session.status !== "archived" && <InboxReply sdk={sdk} session={session} editor={editor} onReplying={onReplying} onReplied={onReplied} setError={setError} />}

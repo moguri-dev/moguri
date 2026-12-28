@@ -85,8 +85,8 @@ test("an unsupported saved SendBox release opens the bundled review without chan
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await openSettingsSection(page, "Sandbox");
     const panel = page.getByRole("region", { name: "Managed SendBox setup", exact: true });
-    await expect(panel).toContainText("Saved SendBox 0.2.0 is no longer supported. Review the bundled 0.2.7 setup to replace it");
-    await expect(panel.getByLabel("SendBox version to review", { exact: true })).toHaveValue("0.2.7");
+    await expect(panel).toContainText("Saved SendBox 0.2.0 is no longer supported. Review the bundled 0.2.10 setup to replace it");
+    await expect(panel.getByLabel("SendBox version to review", { exact: true })).toHaveValue("0.2.10");
     await expect(panel.getByRole("button", { name: "Keep current configured version", exact: true })).toHaveCount(0);
     await panel.getByRole("button", { name: "Review bundled setup", exact: true }).click();
     await expect(panel.getByRole("region", { name: "Exact managed Sandbox review", exact: true })).toContainText("nothing changes until you enable");

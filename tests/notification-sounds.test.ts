@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { EventStore } from "@moguri-dev/sdk/testing";
-import { defaultSettings, factoryControls, projectEvents, PROTOCOL_VERSION, type Attention, type Snapshot } from "@moguri-dev/sdk/testing";
+import { defaultSettings, factoryControls, projectEvents, PROTOCOL_VERSION, type Attention, type Snapshot, type StoredEvent } from "@moguri-dev/sdk/testing";
 import { AttentionNotifier, notificationToneAllowed } from "../apps/desktop/src/notifications.ts";
 
 test("completion sounds follow actual terminal work once, independently from desktop banners and startup replay", () => {
@@ -115,4 +115,26 @@ test("failed, stopped and partial turns never play completion audio; focus, disa
       sounds.length = 0; observe(); assert.equal(sounds.length, 0);
     } finally { store.close(); }
   }
+});
+
+test("an ended review shows one silent banner that opens its Inbox entry and names it only with previews on", () => {
+  const store = new EventStore(":memory:");
+  try {
+    const attention: Attention = { id: "generated-review-attention", sessionId: null, projectId: "generated-project", kind: "done", reason: "review-run", source: "state", acknowledged: false, active: true,
+      messageId: "generated-run", createdAt: new Date().toISOString(), review: { runId: "generated-run", status: "finished", pullRequest: { repository: "generated-owner/fixture", number: 11 }, notes: 2 } };
+    store.commit([{ profile_id: "default", session_id: "generated-session", event_type: "session.created", payload: { title: "Generated other chat", controls: factoryControls() } }]);
+    // The service checks an entry against its run; the banner only needs the entry.
+    const stored = store.events(), events = [{ ...stored[0]!, session_id: null, event_type: "attention.raised", payload: { attention } } as StoredEvent];
+    const snapshot: Snapshot = { ...projectEvents(stored), attention: [attention], sessionTelemetry: {}, protocolVersion: PROTOCOL_VERSION, seq: events.at(-1)!.seq, profileId: "default",
+      provider: { status: "disconnected", models: [], login: null, diagnostic: null }, capabilities: [] };
+    const show = (previewContent: boolean) => {
+      snapshot.settings.values.notifications = { ...snapshot.settings.values.notifications, os: true, previewContent };
+      const banners: { id: string; inbox?: true; body: string }[] = [], sounds: string[] = [];
+      new AttentionNotifier(0).observe(snapshot, events, false, ({ id, inbox, body }) => banners.push({ id, inbox, body }), (sound) => sounds.push(sound.kind));
+      assert.deepEqual(sounds, []);
+      return banners;
+    };
+    assert.deepEqual(show(false), [{ id: attention.id, inbox: true, body: "A code review finished." }]);
+    assert.deepEqual(show(true), [{ id: attention.id, inbox: true, body: "The review of generated-owner/fixture#11 finished with 2 notes." }]);
+  } finally { store.close(); }
 });

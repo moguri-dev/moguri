@@ -3,7 +3,7 @@ import { createServer, type ServerResponse } from "node:http";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { githubCopilotProvider } from "@earendil-works/pi-ai/providers/github-copilot";
+import { generatedCopilotModel } from "./fixtures/generated-model.ts";
 import type { PreparedModel, ProviderAdapter } from "@moguri-dev/sdk/testing";
 import { startService } from "@moguri-dev/sdk/testing";
 import { envelope } from "@moguri-dev/sdk/testing";
@@ -107,7 +107,7 @@ export interface GeneratedProviderOptions {
   mcpCall?: { serverId: string; tool: string; arguments: Record<string, unknown>; schemaDigest: string };
 }
 export async function fixtureProvider(options: GeneratedProviderOptions = {}) {
-  const base = githubCopilotProvider().getModels().find((model) => model.api === "openai-completions")!;
+  const base = generatedCopilotModel;
   const apiModelId = options.modelId ?? base.id;
   const requests: Record<string, unknown>[] = [];
   const held = new Set<ServerResponse>();

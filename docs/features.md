@@ -129,7 +129,7 @@ work is not complete.
 
 Protocol99 adds a [session Inbox and explicit skill-load indicators](architecture/session-inbox.md).
 Protocol139 makes Inbox the place to skim: unread first, reply or answer in place and
-move to the next entry, snooze, mark unread, and pull requests ready to merge. Its
+move to the next entry, snooze, mark unread, pull requests ready to merge and code reviews that ended. Its
 **Drafts** and **Scheduled** tabs check, send, delay or discard unsent text of every chat.
 Inbox follows Dashboard, opens the owning conversation and supports independent
 notification deletion without answering or approving. Successful source loads
@@ -275,9 +275,9 @@ Require Sandbox** (qualified SendBox) or `moguri containment require-sandbox
 qualification blocks new work; selecting this policy does not silently change
 an existing session's Env, qualify an old workload or choose a model.
 
-The macOS app bundles **SendBox 0.2.7 and a compatible pinned Linux worker,
+The macOS app bundles **SendBox 0.2.10 and a compatible pinned Linux worker,
 Node runtime and native dependencies**. [Managed setup](architecture/managed-sandbox.md)
-replaces developer commands with one explicit in-app review. SendBox 0.2.7 is
+replaces developer commands with one explicit in-app review. SendBox 0.2.10 is
 the minimum supported release; a saved older selection is blocked until you
 explicitly review the bundled setup, never silently upgraded or replaced by
 Local. Private workspaces and selected-provider DNS aliases are automatic.
@@ -285,7 +285,8 @@ Setup review discloses the broader GitHub Meta network delegation (the SendBox
 host caches Meta ranges and seeds each guest; guests never contact Meta).
 Public runtime updates stay separate from activation and tool permissions.
 The [native combination record](architecture/milestone-combination-matrix.md)
-tracks current physical evidence separately from historical runs and the
+still describes 0.2.7; 0.2.10 is not yet qualified on a real guest. It
+tracks physical evidence separately from historical runs and the
 remaining milestone gates.
 
 Explicitly configured **local OpenAI-compatible models** now share the same
