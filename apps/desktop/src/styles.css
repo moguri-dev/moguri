@@ -440,6 +440,9 @@ kbd { font: var(--font-size-2xs) var(--font-mono); padding: var(--space-0) var(-
 .nav-show-more { width: 100%; min-height: 28px; padding: var(--space-1) var(--space-3); text-align: left; font-size: var(--font-size-xs); }
 .session-link { display: flex; align-items: center; gap: var(--space-2); width: 100%; text-align: left; padding: var(--space-2-5); margin: var(--space-0) 0; border-color: transparent; background: transparent; }
 .session-link.selected { background: var(--selected); color: var(--selection-text); }
+.session-link .provider-logo { width: 14px; height: 14px; border: 0; background: none; color: inherit; opacity: .75; }
+.session-link .provider-logo svg { width: 14px; height: 14px; }
+.session-provider { display: inline-grid; width: 14px; height: 14px; flex-shrink: 0; }
 .session-link-text { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; flex: 1; }
 .session-link-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-sm); font-weight: 400; }
 .session-link[data-unread="true"] .session-link-text > span { font-weight: 550; }
@@ -1187,6 +1190,7 @@ summary:hover { color: var(--text); }
 .queue-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 .queue-delivery { color: var(--muted); font-size: var(--font-size-2xs); }
 .queue-actions { display: flex; align-items: center; gap: var(--space-1); margin-inline-start: auto; opacity: 0; pointer-events: none; }
+.queue > .queued-prompt .queue-actions { opacity: 1; pointer-events: auto; }
 .queue .reorder-item { align-items: flex-start; padding: 0 0 var(--space-2); border: 0; }
 .queue .reorder-handle { margin-top: var(--space-3); opacity: 0; pointer-events: none; }
 .queue .reorder-item:hover .queue-actions, .queue .reorder-item:focus-within .queue-actions,
@@ -2524,19 +2528,15 @@ summary:hover { color: var(--text); }
 .review-confirmation, .hook-consent { max-width: min(720px, calc(100vw - 24px)); }
 .review-confirmation .facts, .hook-consent .facts { margin: var(--space-3) 0; }
 .hook-consent .unified-diff { max-height: 40vh; border: 1px solid var(--line); border-radius: var(--radius-md); }
-.external-session { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-.external-session-body { flex: 1; min-height: 0; overflow: auto; padding: var(--space-6) clamp(20px, 4vw, 64px); display: flex; flex-direction: column; gap: var(--space-3); }
-.external-session-body h2 { margin: var(--space-3) 0 var(--space-1); font-size: var(--font-size-md); }
-.external-session-body .approval, .external-inbox .approval { margin-inline: 0; }
-.external-session-body textarea { width: 100%; font: inherit; font-size: var(--font-size-sm); }
-.external-session-body section > .fine-print { margin: 0 0 var(--space-2); }
+.external-inbox .approval { margin-inline: 0; }
+.external-line { flex-shrink: 0; margin: 0 var(--space-6) var(--space-2); }
+.external-links { list-style: none; margin: 0 0 var(--space-3); padding: 0; }
+.external-links button { display: inline-flex; align-items: center; gap: var(--space-1-5); }
+.session-header > .provider-logo { width: 28px; height: 28px; }
+.session-header > .provider-logo svg { width: 15px; height: 15px; }
 .external-preview { margin: var(--space-2) 0; padding: var(--space-2) var(--space-3); background: var(--subtle); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: var(--font-size-xs); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow: auto; }
-.external-notes { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--font-size-sm); }
-.external-notes li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .external-activity { margin: 0 0 var(--space-2); padding-left: var(--space-5); font-size: var(--font-size-sm); display: flex; flex-direction: column; gap: var(--space-1); }
 .external-activity time { color: var(--muted); font-size: var(--font-size-xs); }
-.external-transcript { margin-top: var(--space-2); max-height: 50vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); font-size: var(--font-size-sm); }
-.external-transcript p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .external-inbox { margin-bottom: var(--space-4); }
 .external-inbox h2 { margin: 0 0 var(--space-2); font-size: var(--font-size-md); }
 .external-sessions .project-name { cursor: default; }

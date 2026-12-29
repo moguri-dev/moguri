@@ -3483,3 +3483,24 @@ The desktop half of SDK D133.
 - **Package check.** `scripts/verify-sandbox-package.mjs` compares the built app
   with the SDK's `PINNED_SENDBOX`.
 - **Open.** Qualification on a real guest needs the user to approve the installer.
+
+## D108. External sessions read as chats, and chats show their provider
+
+**Decision, 2026-12-29, requested by the project owner.**
+
+An external Claude Code session had its own page with forms and a plain-text
+transcript. It now uses the chat: the same header, transcript, activity rows,
+turn information, message box and right sidebar (SDK D136, protocol 148).
+
+- **One feed.** `ExternalChatFeed` reads the transcript every three seconds
+  while something shows it. The chat and its panels share it, and only turns
+  that changed are drawn again.
+- **Panels.** Insights, Code change, Files and Plan are filled from the
+  transcript and the session's folder, read-only. Terminal, Browser, Side chat
+  and Work item belong to a Moguri session and are left out. Taking the session
+  over gives them.
+- **One message box.** A working session gets a note, because a prompt to it can
+  continue in a copy. An idle background session gets a prompt.
+- **Logos.** Every chat in the sidebar shows the mark of the provider of its
+  model. External sessions show Anthropic's. A chat without a known provider
+  shows none.

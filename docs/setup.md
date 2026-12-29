@@ -1476,22 +1476,30 @@ Protocol 143 (SDK D127). Off by default.
   new change is shown. **Remove the hook…** shows its diff the same way and
   removes only what Moguri wrote. Turning the switch off removes the hook
   first, after the same confirmation.
-- **Sidebar.** An **External sessions** group lists each session with its
-  kind and state, and **Needs your answer** when a permission request waits.
-- **The session view** shows status, folder, recent activity and, on request,
-  the end of Claude Code's own transcript (never stored by Moguri). Moguri
-  watches these sessions but does not own them: no budget, cap or Moguri
-  approval rule applies.
+- **Sidebar.** An **External sessions** group lists each session with the
+  Anthropic logo, its kind and state, and **Needs your answer** when a permission request waits.
+- **The chat.** A session opens like any other chat: prompts, answers,
+  thoughts, tool calls with their arguments and results, and each turn's model
+  and tokens. It follows the session while it is open, and **Show earlier
+  messages** goes back further. It is read from Claude Code's own transcript,
+  also without the hook, and never stored by Moguri. Images are counted but not
+  shown, and long tool results are shortened. Moguri watches these sessions but
+  does not own them: no budget, cap or Moguri approval rule applies.
+- **The right sidebar** has **Insights** (status, folder, branch, model, tokens
+  and recent activity), **Code change** (the folder's Git state and the linked
+  pull requests), **Files** and **Plan** (Claude's task list). All are
+  read-only. Terminal, Browser, Side chat and Work item need a Moguri chat:
+  take the session over to get them.
 - **Permission requests.** A card shows the tool and a preview with **Allow
   this call** and **Deny**, and counts down to the moment Claude Code asks in
   its own terminal instead (25 seconds by default). Only you answer:
   Autopilot, Kupo and approval rules never do. The same card is at the top of
   the Inbox.
-- **Notes.** **Queue note** leaves a note Claude reads when the session next
-  stops or takes a prompt. **Withdraw** takes it back.
-- **Prompt and stop** work for Claude Code background sessions. Where
-  something is not possible, the button is disabled and its tooltip gives the
-  SDK's reason.
+- **The message box** queues a note, which Claude reads when the session next
+  stops or takes a prompt. Queued notes are listed above it with **Withdraw**.
+  An idle background session gets your message as a new prompt instead.
+- **Stop** works for Claude Code background sessions. Where something is not
+  possible, the button is disabled and its tooltip gives the SDK's reason.
 - **Take over** starts a new Moguri chat on the Claude Agent harness from a
   copy of the conversation. The Claude Code session keeps its history.
 
