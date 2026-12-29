@@ -39,30 +39,34 @@ test("CI is failing before pending before passing, only for open pull requests, 
   assert.equal(pullRequestMark(link(1, { state: "closed", checks })).ci, null);
 });
 
-test("a session's PRs share one mark that is merged only when every PR merged", () => {
-  const state = (links: PullRequestLink[], total = links.length) => sessionPullRequestMark(links, total, "Generated label");
-  assert.equal(state([link(1, { state: "merged" }), link(2, { draft: true }), link(3)]).state, "open");
-  assert.equal(state([link(1, { state: "closed" }), link(2, { draft: true })]).state, "draft");
-  assert.deepEqual([state([link(1, { state: "merged" }), link(2, { state: "merged" })]).state, state([link(1, { state: "merged" })]).icon], ["merged", "PRMerged"]);
-  const closed = state([link(1, { state: "merged" }), link(2, { state: "closed" })]);
-  assert.deepEqual([closed.state, closed.icon, closed.verified, closed.label], ["closed", "PRClosed", true, "Generated label"]);
-  assert.equal(state([link(1, { state: "closed" })]).icon, "PRClosed");
-  const unread = state([link(1, { state: "merged" })], 2);
-  assert.deepEqual([unread.state, unread.verified, unread.label], ["unknown", false, "Generated label: Not observed yet."]);
-  assert.deepEqual([state([]).state, state([], 1).verified], ["unknown", false]);
+test("a session's mark is its latest pull request's, with all of them named", () => {
+  const several = (links: PullRequestLink[], urls = links.map((value) => value.url)) => sessionPullRequestMark(links, urls, "Generated summary");
+  const checks = { total: 2, failed: 1, running: 0, truncated: false };
+  const merged = several([link(1, { checks }), link(2, { state: "merged" })]);
+  assert.deepEqual([merged.state, merged.icon, merged.ci], ["merged", "PRMerged", null]);
+  assert.equal(merged.label, "2 pull requests, latest #2: merged pull request. Generated summary");
+  assert.deepEqual([several([link(1, { state: "merged" }), link(2)]).state, several([link(1), link(2, { state: "closed" })]).icon], ["open", "PRClosed"]);
+  assert.equal(several([link(1, { state: "merged" }), link(2, { draft: true, checks })]).ci, "failing");
+  // The order of the links decides, not the order in which their states were read.
+  assert.equal(several([link(2, { state: "merged" }), link(1)], [link(1).url, link(2).url]).state, "merged");
+  const unread = several([link(1, { state: "merged" })], [link(1).url, link(2).url]);
+  assert.deepEqual([unread.state, unread.verified, unread.label], ["unknown", false, "2 pull requests, latest #2: pull request, not verified: Not observed yet. Generated summary"]);
 });
 
-test("an unverified session mark keeps the last known icon and says why once", () => {
-  const diagnostic = "Generated rate limit.";
-  const kept = sessionPullRequestMark([link(1, { draft: true, diagnostic })], 1, `Attached pull request status is not verified: ${diagnostic}`);
+test("one pull request keeps the session's own wording and says once why it is not verified", () => {
+  const diagnostic = "Generated rate limit.", one = (value: PullRequestLink, label: string) => sessionPullRequestMark([value], [value.url], label);
+  assert.deepEqual([one(link(1, { state: "merged" }), "Attached pull request merged").label, one(link(1, { state: "closed" }), "x").icon], ["Attached pull request merged", "PRClosed"]);
+  const kept = one(link(1, { draft: true, diagnostic }), `Attached pull request status is not verified: ${diagnostic}`);
   assert.deepEqual([kept.state, kept.icon, kept.verified, kept.reason], ["draft", "PRDraft", false, diagnostic]);
   assert.equal(kept.label, `Attached pull request status is not verified: ${diagnostic}`);
-  const several = sessionPullRequestMark([link(1, { state: "merged" }), link(2, { state: "closed", diagnostic })], 2, "Not every pull request's status is verified");
-  assert.deepEqual([several.state, several.label], ["closed", `Not every pull request's status is verified: ${diagnostic}`]);
-  const failing = { total: 2, failed: 1, running: 0, truncated: false }, running = { total: 2, failed: 0, running: 1, truncated: false };
-  const ci = sessionPullRequestMark([link(1, { checks: running }), link(2, { checks: failing }), link(3, { state: "merged", checks: failing })], 3, "Generated label");
-  assert.deepEqual([ci.ci, ci.ciLabel], ["failing", "CI failing on the open pull requests"]);
-  assert.equal(sessionPullRequestMark([link(1, { checks: running }), link(2)], 2, "Generated label").ciLabel, "CI pending: 1 of 2 checks still running");
+  assert.deepEqual([sessionPullRequestMark([], [], "x").state, sessionPullRequestMark([], [link(1).url], "x").verified], ["unknown", false]);
+});
+
+test("a newer read keeps the CI state of the same head only", () => {
+  const checks = { total: 2, failed: 0, running: 0, truncated: false }, headSha = "a".repeat(40), checkedAt = "2026-01-01T00:09:00.000Z";
+  const polled = link(1, { headSha, checks });
+  assert.deepEqual(newestPullRequests([polled], [link(1, { headSha, checkedAt })])[0]!.checks, checks);
+  assert.equal(newestPullRequests([polled], [link(1, { headSha: "b".repeat(40), checkedAt })])[0]!.checks, undefined);
 });
 
 test("the newest read by checkedAt is the one state, whichever side it came from", () => {

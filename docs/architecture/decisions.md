@@ -3522,3 +3522,21 @@ turn information, message box and right sidebar (SDK D136, protocol 148).
   sessions too. A chat without a known provider shows none.
 - **Jump buttons.** The round buttons over a transcript have no tooltip. Their
   arrow says enough, and assistive technology still gets their name.
+
+## D109. The sidebar's PR icon follows the Code change panel and shows the latest PR
+
+**Decision, 2026-12-29, requested by the project owner.** This changes two parts
+of D98.
+
+- **Shared reads.** The PR view's own read of a pull request used to stay in the
+  Code change panel. The sidebar only saw the service's polled observation, which
+  lags and stops when a project's PR refresh is off, so a merged PR could stay
+  green there. Both now take the newer of the two. The read is kept in memory per
+  profile and is not written to the service.
+- **Latest PR.** With several PRs the icon and its CI mark are those of the PR
+  linked last, with the number of linked PRs beside it. The label names that PR
+  and sums up the others. The row counts as finished only when every PR is.
+- **CI.** The PR view's read carries no check summary, so it keeps the observed
+  one while the head commit is the same.
+- **Tests.** `tests/pr-marks.test.ts`, `tests/pull-request-reads.test.ts`,
+  `tests/e2e/pr-view.spec.ts`.
