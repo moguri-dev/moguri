@@ -1,3 +1,4 @@
+import { readGuide, saveGuide, type GuideState } from "./guide.ts";
 import {
   BoardConfigSchema, SettingsSchema, ProjectSettingsSchema, defaultBoard, defaultProjectConfiguration, githubSyncSettings, kanbanPreferences,
   type BoardConfig, type BudgetLimit, type KupoDecisionModel, type ModelCatalogueEntry, type OtlpInput, type PhoneGatewaySettings, type Project, type ProjectSettings,
@@ -147,6 +148,11 @@ export const folderSyncScope: SettingScope<SwitchDocument> = {
   live: true,
   read: (context) => { const folder = folderOf(context); return { document: { on: folder.sync }, revision: folder.revision }; },
   save: (context, next, current) => context.sdk.projects.folders.configure(folderOf(context).id, next.on, current.revision),
+};
+export const guideScope: SettingScope<Pick<GuideState, "level" | "hints">> = {
+  live: true,
+  read: ({ sdk }) => { const { level, hints } = readGuide(sdk.profileId); return { document: { level: level ?? "ide", hints }, revision: 0 }; },
+  save: async ({ sdk }, next) => saveGuide(sdk.profileId, next),
 };
 export const autoRemoveScope: SettingScope<SwitchDocument> = {
   live: true,

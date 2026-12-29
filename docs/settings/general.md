@@ -27,6 +27,32 @@ this page keeps the full detail.
   inside Moguri into the new profile's own keychain slots, so each can be removed or rotated on its own;
   they never pass through the window. The other profile is never changed.
 
+## Tour and hints
+
+- Getting started ends with a question about your experience with coding agents. The answer picks one of
+  three guided tours. The lowest level assumes you have used an AI assistant in an editor.
+
+  | Answer | The tour |
+  | --- | --- |
+  | AI in my editor | The shortest. Shows the main parts of the app, one idea at a time. |
+  | A coding agent in the terminal | Shows each part with what you know it as, such as `/model` or `git diff`. |
+  | A desktop app for coding agents | Shows what Moguri does differently and where the usual features are. |
+
+- Every tour ends with the same four steps, which you do yourself in the app: connect a model provider,
+  start a free chat, add a project and start a chat in it. **Next** opens once the step is really done; a
+  step you did before counts. A chat counts as started when you send its first prompt.
+- The tour never blocks the app. **Leave tour**, or Escape while the tour card has the focus, closes it
+  and keeps your place, also after a restart. **Continue the tour** here resumes it. **Take the tour**
+  starts it again at any time, and so does **Take the guided tour** in the command list. If no chat is
+  open, the tour opens an Ask Moguri chat so it can show the message box. That makes no model call.
+- **Show hints while I work** is on by default. A hint is one line above the chat, picked from what is
+  happening, such as a failed chat or a waiting approval. Each hint shows once, at most one every 10
+  minutes, never during the tour or in Settings. **Turn off hints** on any hint turns this switch off.
+- The level, your place in the tour and the hints you have seen are desktop preferences of this profile on
+  this computer (`localStorage`). They are not in `~/.moguri/settings.json` and do not sync. Nothing
+  about them is sent anywhere.
+- Hidden test windows show neither, unless `MOGURI_TEST_ONBOARDING=1` or a level is already saved.
+
 ## Application
 
 - Application preferences belong to the encrypted store as a whole (not to one profile) and apply across

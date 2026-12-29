@@ -70,7 +70,9 @@ test("the sidebar profile creates a profile with a swatch or custom accent, open
     await setup.getByRole("button", { name: "Review", exact: true }).click();
     await setup.getByRole("button", { name: "Import", exact: true }).click();
     await expect(setup.getByText("Imported 1 from Default")).toHaveCount(3);
-    await setup.getByRole("button", { name: "Finish", exact: true }).click();
+    await setup.getByRole("radio", { name: /A coding agent in the terminal/ }).click();
+    await setup.getByRole("button", { name: "Continue", exact: true }).click();
+    await setup.getByRole("button", { name: "Finish without the tour", exact: true }).click();
     await expect(setup).toHaveCount(0);
 
     const target = await fixture.service.profiles.control(created.id), values = target.snapshot().settings.values;

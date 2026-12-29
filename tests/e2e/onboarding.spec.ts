@@ -39,8 +39,13 @@ test("Getting started opens until finished, saves each answer as it goes and res
     await setup.getByRole("button", { name: "Change accent color" }).click();
     await expect(setup.getByRole("radiogroup", { name: "Accent color" })).toBeVisible();
     for (let step = 0; step < 3; step++) await setup.getByRole("button", { name: "Continue" }).click();
+    const levels = setup.getByRole("radiogroup", { name: "Experience with coding agents" });
+    await expect(setup.getByRole("button", { name: "Continue" })).toBeDisabled();
+    await levels.getByRole("radio", { name: /AI in my editor/ }).click();
+    await setup.getByRole("button", { name: "Continue" }).click();
     expect(values().onboarding).toBeUndefined();
-    await setup.getByRole("button", { name: "Finish" }).click();
+    await setup.getByRole("button", { name: "Finish without the tour" }).click();
+    await expect(page.getByRole("dialog", { name: /Ask Moguri/ })).toHaveCount(0);
     await expect(setup).toHaveCount(0);
     await expect.poll(() => values().onboarding?.completedAt).toBeTruthy();
     const finished = values().onboarding!.completedAt;

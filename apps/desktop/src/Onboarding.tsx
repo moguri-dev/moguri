@@ -2,12 +2,13 @@ import { host, hostIs } from "./host.ts";
 import { useEffect, useState, type FormEvent } from "react";
 import { appearanceColors, themePalettes, DEFAULT_SESSION_LIFECYCLE, type ApplicationConfiguration, type ApplicationPreferences, type MoguriSdk, type Profile, type Snapshot, type ThemeMode, type UserSettings } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
+import { GUIDE_LEVELS, saveGuide, type GuideLevel } from "./guide.ts";
 import { ImportStep, type ImportKind } from "./OnboardingImports.tsx";
 
 type ApplicationToggle = Exclude<keyof ApplicationPreferences, "instructionsSource">;
 
-type Step = "name" | "accent" | "theme" | "preferences" | "source" | ImportKind | "done";
-const steps: Step[] = ["name", "accent", "theme", "preferences", "source", "models", "repositories", "skills", "done"];
+type Step = "name" | "accent" | "theme" | "preferences" | "source" | ImportKind | "experience" | "done";
+const steps: Step[] = ["name", "accent", "theme", "preferences", "source", "models", "repositories", "skills", "experience", "done"];
 const importSteps: { kind: ImportKind; line: (source: string) => string; label: string }[] = [
   { kind: "models", line: (source) => `Models from ${source}: copy API keys, endpoints and model choices, or skip and connect fresh later.`, label: "Models" },
   { kind: "repositories", line: (source) => `Repositories from ${source}: add any of them here at the same folders.`, label: "Repositories" },
@@ -22,16 +23,17 @@ const completed = (current: UserSettings): UserSettings => ({ ...current, onboar
  * Getting started (D54): a short conversational setup for the optional name Moguri uses to address the user, an accent palette,
  * the theme and a few behaviors. Choices save as they change, like Settings; the name saves on Continue. With another ready profile,
  * optional reviewed steps copy its model keys, repositories and skill sources (D76). Finishing or skipping records
- * `onboarding.completedAt`; Settings / General can run it again.
+ * `onboarding.completedAt`; Settings / General can run it again. The answer about experience picks the guided tour (D110).
  */
-export function Onboarding({ sdk, snapshot, onClose, openProviders }: {
-  sdk: MoguriSdk; snapshot: Snapshot; onClose: () => void; openProviders: () => void;
+export function Onboarding({ sdk, snapshot, onClose, openProviders, startTour }: {
+  sdk: MoguriSdk; snapshot: Snapshot; onClose: () => void; openProviders: () => void; startTour: (level: GuideLevel) => void;
 }) {
   const values = snapshot.settings.values;
   const [step, setStep] = useState<Step>("name");
   const [name, setName] = useState(values.user?.name ?? "");
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [application, setApplication] = useState<ApplicationConfiguration | null>(null);
+  const [level, setLevel] = useState<GuideLevel | null>(null);
   const [others, setOthers] = useState<Profile[]>([]), [source, setSource] = useState(""), [imported, setImported] = useState<Partial<Record<ImportKind, string>>>({});
   useEffect(() => {
     let current = true;
@@ -139,8 +141,8 @@ export function Onboarding({ sdk, snapshot, onClose, openProviders }: {
           {appToggles.map((toggle) => <li key={toggle.id}><label className="check-setting"><input type="checkbox" role="switch" checked={application?.values[toggle.id] ?? true}
             disabled={busy || !application} onChange={(event) => preference(toggle.id, event.target.checked)} /><span>{toggle.label}<small>{toggle.hint}</small></span></label></li>)}
         </ul>
-        <div className="button-row"><button type="button" className="primary" disabled={busy} onClick={() => setStep(others.length ? "source" : "done")}>Continue</button></div>
-      </div> : reached(others.length ? "source" : "done") && answer("Preferences", "Saved", "preferences")}
+        <div className="button-row"><button type="button" className="primary" disabled={busy} onClick={() => setStep(others.length ? "source" : "experience")}>Continue</button></div>
+      </div> : reached(others.length ? "source" : "experience") && answer("Preferences", "Saved", "preferences")}
 
       {others.length > 0 && reached("source") && <p className="onboarding-line">This profile starts empty, like a separate Moguri. Want to bring things over from another profile? Nothing is copied unless you choose it and confirm.</p>}
       {step === "source" ? <div className="onboarding-card">
@@ -149,19 +151,29 @@ export function Onboarding({ sdk, snapshot, onClose, openProviders }: {
             {profile.color && <span className="status-dot" style={{ backgroundColor: profile.color }} aria-hidden="true" />}{profile.name}</button>)}
         </div>
         <div className="button-row"><button type="button" className="primary" disabled={busy || !sourceProfile} onClick={() => setStep("models")}>Continue</button>
-          <button type="button" disabled={busy} onClick={() => { setSource(""); setStep("done"); }}>Start fresh</button></div>
+          <button type="button" disabled={busy} onClick={() => { setSource(""); setStep("experience"); }}>Start fresh</button></div>
       </div> : others.length > 0 && reached("models") && <div className="onboarding-answer"><span>Copy from</span>{sourceProfile ? <strong>{sourceProfile.name}</strong> : <em>Start fresh</em>}</div>}
 
       {sourceProfile && importSteps.map(({ kind, line, label }, index) => reached(kind) && <div key={kind} className="onboarding-import">
         <p className="onboarding-line">{line(sourceProfile.name)}</p>
         {step === kind ? <ImportStep sdk={sdk} kind={kind} sourceId={sourceProfile.id} sourceName={sourceProfile.name}
-          done={(result) => { setImported((current) => ({ ...current, [kind]: result })); setStep(importSteps[index + 1]?.kind ?? "done"); }} /> :
+          done={(result) => { setImported((current) => ({ ...current, [kind]: result })); setStep(importSteps[index + 1]?.kind ?? "experience"); }} /> :
           <div className="onboarding-answer"><span>{label}</span><strong>{imported[kind] ?? "Skipped"}</strong></div>}
       </div>)}
 
+      {reached("experience") && <p className="onboarding-line">What's the most you've done with AI for coding? Your answer picks the tour that fits you.</p>}
+      {step === "experience" ? <div className="onboarding-card">
+        <div className="onboarding-levels" role="radiogroup" aria-label="Experience with coding agents">
+          {GUIDE_LEVELS.map((entry) => <button key={entry.id} type="button" role="radio" aria-checked={level === entry.id} disabled={busy} onClick={() => setLevel(entry.id)}>
+            <strong>{entry.label}</strong><small>{entry.detail}</small></button>)}
+        </div>
+        <div className="button-row"><button type="button" className="primary" disabled={busy || !level} onClick={() => { saveGuide(sdk.profileId, { level }); setStep("done"); }}>Continue</button></div>
+      </div> : reached("done") && answer("Experience", GUIDE_LEVELS.find((entry) => entry.id === level)?.label ?? null, "experience")}
+
       {step === "done" && <>
-        <p className="onboarding-line">You're all set{addressed ? `, ${addressed}` : ""}. Connect a model provider if you haven't yet, then start a chat.</p>
-        <div className="button-row"><button type="button" className="primary" disabled={busy} onClick={() => finish(onClose)}>Finish</button>
+        <p className="onboarding-line">You're all set{addressed ? `, ${addressed}` : ""}. The tour takes a few minutes: it shows you around, then helps you connect a model provider, start a chat and add a project.</p>
+        <div className="button-row"><button type="button" className="primary" disabled={busy || !level} onClick={() => finish(() => startTour(level!))}>Start the tour</button>
+          <button type="button" disabled={busy} onClick={() => finish(onClose)}>Finish without the tour</button>
           <button type="button" disabled={busy} onClick={() => finish(openProviders)}>Open model providers</button></div>
       </>}
       {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
