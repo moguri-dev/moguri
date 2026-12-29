@@ -96,7 +96,7 @@ if (args[0] === "agents") process.stdout.write(JSON.stringify([{ kind: "backgrou
     await row.click();
     await expect(page.locator(".session-link.selected")).toHaveCount(1);
     const view = page.getByRole("main"), chat = view.getByRole("log", { name: "Transcript of Generated external work", exact: true });
-    await expect(row.locator('[data-provider-logo="anthropic"]')).toBeVisible();
+    await expect(row.locator('[data-provider-logo="claude"]')).toBeVisible();
     await expect(view.getByRole("heading", { name: "Generated external work", exact: true })).toBeVisible();
     await expect(view).toContainText("Moguri watches this session but does not own it: no budget, cap or Moguri approval rule applies to it.");
 

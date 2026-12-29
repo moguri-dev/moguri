@@ -1,7 +1,7 @@
 import { host } from "./host.ts";
 import { setSearchableModels } from "./model-search.ts";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { isAskMoguriSession, moguriReportDraft, activeDecision, automaticApprovalsEnabled, kupoModeLabel, outcomeLabel, sessionStatusLabel, sentPromptText, sessionShortId, activeProjectWork, appearanceColors, continueWorkInput, conversationNavigation, sessionIndicatorColors, sessionPullRequestUrl, themeVariable, shortcutMatches, DraftEditor, isRecord, sessionTitle as title, type ActivityEntry, type ContinueWorkReview, type ConversationNavigationEntry, type PublicMessage, type MoguriSdk, type Command, type Project, type Session, type Snapshot, type StoredEvent, type SessionPanel, type SlashResult, type ArtifactEditorRequest } from "@moguri-dev/sdk";
+import { ExternalChatFeed, isAskMoguriSession, moguriReportDraft, activeDecision, automaticApprovalsEnabled, kupoModeLabel, outcomeLabel, sessionStatusLabel, sentPromptText, sessionShortId, activeProjectWork, appearanceColors, continueWorkInput, conversationNavigation, sessionIndicatorColors, sessionPullRequestUrl, themeVariable, shortcutMatches, DraftEditor, isRecord, sessionTitle as title, type ActivityEntry, type ContinueWorkReview, type ConversationNavigationEntry, type PublicMessage, type MoguriSdk, type Command, type Project, type Session, type Snapshot, type StoredEvent, type SessionPanel, type SlashResult, type ArtifactEditorRequest } from "@moguri-dev/sdk";
 import { useMoguri, useSessionActivity } from "@moguri-dev/sdk/react";
 import { HISTORY_PAGE, useRecentStart } from "./recent-messages.ts";
 import mascot from "../../../assets/moguri.svg";
@@ -54,7 +54,7 @@ import { Alert } from "./Alert.tsx";
 import { UpdateReadyPrompt } from "./UpdateReadyPrompt.tsx";
 import { ExternalApprovalsInbox, ExternalSessionsGroup } from "./ExternalSessions.tsx";
 import { ExternalChatView, ExternalPanel } from "./ExternalChat.tsx";
-import { EXTERNAL_PANELS, ExternalChatFeed } from "./external-chat.ts";
+import { EXTERNAL_PANELS } from "./external-chat.ts";
 import { TimelineJumps, useFollowScroll } from "./FollowScroll.tsx";
 import { waitingExternal } from "./external-sessions.ts";
 import { WhatsNewPrompt } from "./WhatsNew.tsx";
@@ -293,7 +293,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     if ((window.moguri.automaticOnboarding || created) && !snapshot.settings.values.onboarding) setOnboardingOpen(true);
   }, [snapshot, client.profileId]);
   const session = snapshot?.sessions.find((session) => session.id === selectedId);
-  const externalFeed = useMemo(() => externalId ? new ExternalChatFeed(client, externalId) : null, [client, externalId]);
+  const externalFeed = useMemo(() => externalId ? new ExternalChatFeed(externalId, (page) => client.external.chat(externalId, page)) : null, [client, externalId]);
   const sessionPanels = externalId ? EXTERNAL_PANELS : availablePanels(session), shownPanel = sessionPanels.includes(panel) ? panel : "Insights";
   // A Run request lives only while its chat's Terminal stays shown; hiding it or leaving the chat discards it unrun.
   useEffect(() => {

@@ -74,7 +74,7 @@ export function ExternalSessionsGroup({ snapshot, selectedId, open }: { snapshot
     {sessions.map((session) => <div className="session-row" key={session.id}>
       <button type="button" className={`session-link ${selectedId === session.id ? "selected" : ""}`.trim()} data-external-session-id={session.id} aria-current={selectedId === session.id ? "page" : undefined} data-external-state={session.state} onClick={() => open(session.id)}>
         <span className="status-dot session-status-dot" data-session-state={waiting.has(session.id) || session.state === "waiting" ? "approval" : session.state === "working" ? "running" : session.state === "failed" ? "failed" : "idle"} aria-hidden="true" />
-        <ProviderLogo logo="anthropic" />
+        <ProviderLogo logo="claude" />
         <span className="session-link-text"><span>{externalTitle(session)}</span>
           <small className="session-location">{externalKindLabel(session)}, {externalStateLabel(session.state).toLowerCase()}</small>
           {waiting.has(session.id) && <small title="A permission request waits for your answer">Needs your answer</small>}</span>

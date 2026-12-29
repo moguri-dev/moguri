@@ -1477,7 +1477,7 @@ Protocol 143 (SDK D127). Off by default.
   removes only what Moguri wrote. Turning the switch off removes the hook
   first, after the same confirmation.
 - **Sidebar.** An **External sessions** group lists each session with the
-  Anthropic logo, its kind and state, and **Needs your answer** when a permission request waits.
+  orange Claude logo, its kind and state, and **Needs your answer** when a permission request waits.
 - **The chat.** A session opens like any other chat: prompts, answers,
   thoughts, tool calls with their arguments and results, and each turn's model
   and tokens. It follows the session while it is open, and **Show earlier

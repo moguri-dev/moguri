@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "./Icon.tsx";
-import { Tooltip } from "./Tooltip.tsx";
 
 /** Keeps a chat's transcript at its end until the reader scrolls up. `chat` names the chat; `end` changes when something new arrives. */
 export function useFollowScroll(chat: string, end: string) {
@@ -46,10 +45,8 @@ export function useFollowScroll(chat: string, end: string) {
 /** The buttons over a transcript that go to its first prompt and its end. */
 export function TimelineJumps({ first, away, unseen, toFirst, toEnd }: { first: boolean; away: boolean; unseen: boolean; toFirst: () => void; toEnd: () => void }) {
   return <>
-    {first && <Tooltip content="Go to first prompt"><button type="button" className="timeline-jump timeline-jump-start"
-      aria-label="Go to first prompt" onClick={toFirst}><Icon name="ArrowUp" /></button></Tooltip>}
-    {away && <Tooltip content={unseen ? "Go to new messages" : "Go to latest message"}><button type="button" className="timeline-jump timeline-jump-end" data-unseen={unseen || undefined}
-      aria-label={unseen ? "Go to new messages" : "Go to latest message"} onClick={toEnd}>
-      <Icon name="ArrowDown" />{unseen && <span>New messages</span>}</button></Tooltip>}
+    {first && <button type="button" className="timeline-jump timeline-jump-start" aria-label="Go to first prompt" onClick={toFirst}><Icon name="ArrowUp" /></button>}
+    {away && <button type="button" className="timeline-jump timeline-jump-end" data-unseen={unseen || undefined}
+      aria-label={unseen ? "Go to new messages" : "Go to latest message"} onClick={toEnd}><Icon name="ArrowDown" />{unseen && <span>New messages</span>}</button>}
   </>;
 }

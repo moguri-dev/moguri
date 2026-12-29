@@ -3502,5 +3502,7 @@ turn information, message box and right sidebar (SDK D136, protocol 148).
 - **One message box.** A working session gets a note, because a prompt to it can
   continue in a copy. An idle background session gets a prompt.
 - **Logos.** Every chat in the sidebar shows the mark of the provider of its
-  model. External sessions show Anthropic's. A chat without a known provider
-  shows none.
+  model, and everything that runs Claude shows the orange Claude mark, external
+  sessions too. A chat without a known provider shows none.
+- **Jump buttons.** The round buttons over a transcript have no tooltip. Their
+  arrow says enough, and assistive technology still gets their name.

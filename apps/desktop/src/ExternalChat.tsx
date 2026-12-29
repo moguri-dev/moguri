@@ -1,6 +1,6 @@
 import { Fragment, lazy, memo, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { EXTERNAL_UNMETERED_NOTICE, externalApprovalStatusLabel, externalKindLabel, externalStateLabel, externalStatusLine,
-  type ExternalActionAvailability, type ExternalActivity, type ExternalChatTurn, type ExternalSession, type MoguriSdk, type SessionPanel, type Snapshot } from "@moguri-dev/sdk";
+  type ExternalActionAvailability, type ExternalActivity, type ExternalChatFeed, type ExternalChatTurn, type ExternalSession, type MoguriSdk, type SessionPanel, type Snapshot } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { ActivityRow, CurrentActivity, TurnActions } from "./ChatActivity.tsx";
 import { chatSubmission } from "./ChatComposer.tsx";
@@ -13,7 +13,7 @@ import { ProviderLogo } from "./ProviderLogo.tsx";
 import { ChangesView, FilesView } from "./SessionPanels.tsx";
 import { StatusBadge } from "./StatusBadge.tsx";
 import { Tooltip } from "./Tooltip.tsx";
-import { externalActivity, externalNavigation, externalResponse, externalTurnInfo, externalUsage, type ExternalChatFeed } from "./external-chat.ts";
+import { externalActivity, externalNavigation, externalResponse, externalTurnInfo, externalUsage } from "./external-chat.ts";
 import { externalTitle } from "./external-sessions.ts";
 import { dayTime, MessageTime } from "./times.tsx";
 const RichMessage = lazy(() => import("./RichMessage.tsx"));
@@ -73,7 +73,7 @@ export function ExternalChatView({ sdk, snapshot, feed, toggleNavigation, choose
   return <>
     <header className="session-header" data-external-session-id={id}>
       <button className="icon-button nav-toggle" aria-label="Toggle projects" onClick={toggleNavigation}><Icon name="Files" /></button>
-      <ProviderLogo logo="anthropic" />
+      <ProviderLogo logo="claude" />
       <div className="session-heading"><h1 tabIndex={-1}>{name}</h1><span>{session ? `${externalKindLabel(session)}, ${externalStateLabel(session.state).toLowerCase()}` : "No longer listed"}</span></div>
       <div className="session-header-actions">
         <button type="button" disabled={busy || !can("adopt").available} title={can("adopt").reason ?? "Starts a Moguri chat from a copy of this conversation. The Claude Code session keeps its own history."}
