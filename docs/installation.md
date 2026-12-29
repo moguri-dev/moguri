@@ -269,7 +269,7 @@ On Linux the `.deb` already provides `moguri`; see
 - **In the app:** by default Moguri checks the upstream GitHub releases at
   startup and every four hours, verifies the ZIP against the release's
   integrity manifest and stages it. You review and confirm the install and
-  restart. Public releases need no token. To raise GitHub's rate limit, save a
+  restart. However many versions behind, it goes straight to the latest one. Public releases need no token. To raise GitHub's rate limit, save a
   read-only token under **Settings >
   General > GitHub updates**; see
   [General settings](settings/general.md#github-updates). Turn off

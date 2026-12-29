@@ -15,6 +15,7 @@
     "test:matrix": "node --import tsx --test --test-concurrency=1 tests/matrix/*.test.ts",
     "generate:covering": "node --import tsx scripts/generate-milestone-covering-array.mjs",
     "test:e2e": "playwright test",
+    "verify:sandbox": "node scripts/verify-sandbox-package.mjs",
     "verify:update": "node --import tsx scripts/verify-update-package.mjs",
     "spike": "node scripts/spikes.mjs",
     "spike:sessions": "node scripts/session-spikes.mjs",
@@ -27,8 +28,8 @@
     "package:windows": "npm run build && node scripts/package-windows.mjs"
   },
   "dependencies": {
-    "@moguri-dev/sdk": "0.37.0",
-    "@moguri-dev/tui": "0.37.0",
+    "@moguri-dev/sdk": "0.37.1",
+    "@moguri-dev/tui": "0.37.1",
     "@pierre/diffs": "1.6.4",
     "@types/node": "26.6.5",
     "ghostty-web": "0.4.0",

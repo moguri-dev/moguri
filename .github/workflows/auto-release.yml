@@ -154,6 +154,8 @@ jobs:
       - name: Package with the prebuilt worker image
         run: node scripts/package.mjs --worker-archive "$RUNNER_TEMP/worker-image/worker.oci.tar" --worker-receipt "$RUNNER_TEMP/worker-image/image.json" --worker-digest "$DIGEST"
       - run: npm run verify:update
+      # The packaged app must carry exactly the SendBox release and worker image the pinned SDK reviewed, and its service must find them.
+      - run: npm run verify:sandbox
       - name: Stage the release assets
         run: |
           test -z "$(git status --porcelain)" || { git status --short; echo "::error::Validation changed tracked files. Nothing was released."; exit 1; }
