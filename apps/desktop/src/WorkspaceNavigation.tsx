@@ -1,6 +1,6 @@
 import { lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { cancelledByApp } from "./cancelled.ts";
-import { ClientError, runningSessionNames, runningSessions, sessionShortId, compareSessionPrompts, compareSessions, compareSessionPriority, defaultBoard, defaultProjectConfiguration, fuzzyMatch, kanbanPreferences, sessionIndicator, sessionPullRequestStates, sessionLocalFolder, matchesSessionStatuses, sessionOrderScope, sessionProjectFolder, sessionTitle, type SessionNavigationStatus, type SessionPromptOrder, type MoguriSdk, type NavigationFolder, type Project, type ProjectConfiguration, type Session, type Snapshot, type ProjectArtifactChoice, type ProjectArtifactPreview } from "@moguri-dev/sdk";
+import { ClientError, runningSessionNames, runningSessions, sessionShortId, compareSessionPrompts, compareSessions, compareSessionPriority, defaultBoard, defaultProjectConfiguration, fuzzyMatch, kanbanPreferences, sessionIndicator, sessionPullRequestStates, sessionPullRequestUrls, sessionLocalFolder, matchesSessionStatuses, sessionOrderScope, sessionProjectFolder, sessionTitle, type SessionNavigationStatus, type SessionPromptOrder, type MoguriSdk, type NavigationFolder, type Project, type ProjectConfiguration, type Session, type Snapshot, type ProjectArtifactChoice, type ProjectArtifactPreview } from "@moguri-dev/sdk";
 import type { ArtifactMaterialization, BulkSessionAction } from "@moguri-dev/sdk";
 import { ArtifactRepositoryCopy } from "./ArtifactRepositoryCopy.tsx";
 import { Icon } from "./Icon.tsx";
@@ -21,6 +21,7 @@ import { usePullRequestPrefetch } from "./pull-request-cache.ts";
 import { useMissingProjects } from "./missing-projects.ts";
 import { PullRequestMark } from "./PullRequestMark.tsx";
 import { sessionPullRequestMark, type PrMark } from "./pr-marks.ts";
+import { usePullRequestReads, withPullRequestReads } from "./pull-request-reads.ts";
 import { modelProvider } from "./GroupedModelList.tsx";
 import { SessionProvider } from "./ProviderLogo.tsx";
 const RichMessage = lazy(() => import("./RichMessage.tsx"));
@@ -135,7 +136,7 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
   const matches = searchResults?.visible ?? null;
   const [menu, setMenu] = useState<NavigationMenu | null>(null);
   const [foldersMenu, setFoldersMenu] = useState<NavigationMenu | null>(null), [startMenu, setStartMenu] = useState<NavigationMenu | null>(null);
-  const refreshPullRequests = usePullRequestPrefetch(sdk, snapshot);
+  const refreshPullRequests = usePullRequestPrefetch(sdk, snapshot), pullReads = usePullRequestReads(sdk.profileId);
   const projectsMenuButton = useRef<HTMLButtonElement>(null), removedFolderFocus = useRef<{ id: string; profileId: string } | null>(null);
   const [savedCollapse] = useState(() => readCollapsedNavigation(localStorage, sdk.profileId));
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(savedCollapse.folders);
@@ -472,8 +473,9 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
     await sdk.issues.configure(project.id, { ...current, kanban: { ...kanbanPreferences(current), visible: !kanbanPreferences(current).visible } }, current.revision);
   });
   const renderSession = (session: Session, depth: number, location?: string) => {
-    const indicator = sessionIndicator(session, snapshot), mark = sessionPullRequestMark(sessionPullRequestStates(session, snapshot), indicator.prCount, indicator.prLabel);
-    // Finished PRs give the row its state: purple only when every one merged, otherwise closed.
+    const read = withPullRequestReads(session, snapshot, pullReads), indicator = sessionIndicator(read.session, read.snapshot);
+    const mark = sessionPullRequestMark(sessionPullRequestStates(read.session, read.snapshot), sessionPullRequestUrls(session, snapshot), indicator.prLabel);
+    // Once every PR is finished the row takes the state of the latest one.
     const rowState = indicator.kind === "merged" && mark.state === "closed" ? "closed" : indicator.kind;
     const unread = unreadSession(session, snapshot);
     const selecting = selection?.projectId === session.projectId, selected = selecting ? selection.ids.includes(session.id) : session.id === selectedId;
@@ -818,12 +820,12 @@ function SessionIndicators({ indicator, mark }: { indicator: ReturnType<typeof s
     running: "Progress", question: "Question", approval: "Waiting", completed: "Check",
     failed: "Close", partial: "Issue", stopped: "Waiting", queued: "Clock",
   };
-  const name = names[indicator.kind], several = indicator.prCount > 1 ? `${indicator.prCount} associated pull requests. ` : "";
+  const name = names[indicator.kind];
   const count = indicator.prCount > 1 && <span className="pr-count" aria-hidden="true">{indicator.prCount}</span>;
   return <span className="session-indicators">
     {name && <span className="session-mark" data-session-state={indicator.kind} role="img" aria-label={indicator.label} title={indicator.label}><Icon name={name} /></span>}
-    {indicator.kind === "merged" ? <PullRequestMark mark={mark} label={`${several}${indicator.label}`} className="session-mark session-pr-icon">{count}</PullRequestMark> :
-      indicator.prUrl && <PullRequestMark mark={mark} label={`${several}${mark.label}`} className="session-pr-icon">{count}</PullRequestMark>}
+    {indicator.kind === "merged" ? <PullRequestMark mark={mark} className="session-mark session-pr-icon">{count}</PullRequestMark> :
+      indicator.prUrl && <PullRequestMark mark={mark} className="session-pr-icon">{count}</PullRequestMark>}
   </span>;
 }
 function InlineSessionRename({ sdk, id, original, source, titleRevision, close }: { sdk: MoguriSdk; id: string; original: string; source: Session["titleSource"]; titleRevision: Session["titleRevision"]; close: () => void }) {

@@ -380,7 +380,7 @@ A linked pull request opens as a full view: an editable description with reviewe
 agent **Tour**, review activity, GitHub Actions checks that open their workflow runs, and commits. Its Draft / Ready control works for
 you and for the agent ([D64](architecture/decisions.md#d64-pull-request-view-draft-state-and-guided-tours)).
 Diff lines take inline review comments that post to GitHub and show under Reviews. A session's pull requests stay linked once
-associated; switch between them with the PR tabs, and one sidebar mark covers all of them: open, draft, merged or closed, each with its own icon, a warning when the
+associated; switch between them with the PR tabs, and the sidebar mark shows the latest one, with their number beside it: open, draft, merged or closed, each with its own icon, a warning when the
 last read failed and a small CI icon (passing, failing or pending) when checks were read
 ([D65](architecture/decisions.md#d65-inline-review-comments-fixed-pr-associations-and-one-session-pr-mark),
 [D98](architecture/decisions.md#d98-pull-request-marks-say-what-github-last-reported-and-the-pr-view-reads-only-when-needed)).

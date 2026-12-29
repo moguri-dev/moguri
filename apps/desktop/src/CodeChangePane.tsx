@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { repositoryPullRequests, sessionPullRequestStates, sessionPullRequestUrls, type MoguriSdk, type PullRequestLink, type Session, type Snapshot } from "@moguri-dev/sdk";
 import { PullRequestMark } from "./PullRequestMark.tsx";
 import { newestPullRequests, pullRequestMark } from "./pr-marks.ts";
+import { recordPullRequestRead, usePullRequestReads } from "./pull-request-reads.ts";
 import { SessionGitHub } from "./SessionGitHub.tsx";
 import { LinkedPullRequest } from "./PullRequestView.tsx";
 import { PullRequestActions } from "./PullRequestActions.tsx";
@@ -43,9 +44,9 @@ function RepositoryCodeChange({ sdk, session, snapshot, onDirty, chooseSession, 
   const review = !session.repositories && session.controls.env === "Local" && session.projectId ? <ReviewPanel key={`${sdk.profileId}:${session.id}`} sdk={sdk} session={session} snapshot={snapshot} chooseModel={chooseReviewModel} /> : null;
   const linkable = !session.repositories || Boolean(sessionGithubScope(session, repository)), [selected, setSelected] = useState<string | null>(urls[0] ?? null);
   const [linking, setLinking] = useState(false);
-  // The PR view's own reads by URL. The newest of these and the polled observations is the one state every part of this pane shows.
-  const known = useRef(urls.length), [viewed, setViewed] = useState<Record<string, PullRequestLink>>({});
-  const polled = sessionPullRequestStates(session, snapshot), states = newestPullRequests(polled, Object.values(viewed));
+  // The PR view's own reads by URL. The newest of these and the polled observations is the one state this pane and the sidebar show.
+  const known = useRef(urls.length), viewed = usePullRequestReads(sdk.profileId);
+  const polled = sessionPullRequestStates(session, snapshot), states = newestPullRequests(polled, urls.flatMap((url) => viewed.get(url) ?? []));
   const [editing, setEditing] = useState(false), [opening, setOpening] = useState(false), dirty = editing || opening, [detached, setDetached] = useState<{ number: string } | null>(null);
   useEffect(() => { onDirty(dirty); return () => onDirty(false); }, [dirty, onDirty]);
   const linked = selected && urls.includes(selected) ? selected : urls[0] ?? null, shown = useRef(linked);
@@ -72,7 +73,7 @@ function RepositoryCodeChange({ sdk, session, snapshot, onDirty, chooseSession, 
     <DetachPullRequest key={`detach:${actual}`} sdk={sdk} session={session} snapshot={snapshot} url={actual} editing={dirty} done={setDetached} />
     {detachedNote}
     <LinkedPullRequest key={`${sdk.profileId}:${actual}`} sdk={sdk} session={session} snapshot={snapshot} url={actual} onDirty={setEditing} openSettings={openSettings} repository={repository}
-      observation={polled.find((link) => link.url === actual) ?? null} observed={(link) => setViewed((values) => ({ ...values, [link.url]: link }))} />
+      observation={polled.find((link) => link.url === actual) ?? null} observed={(link) => recordPullRequestRead(sdk.profileId, link)} />
     <details className="code-change-workspace" open><summary>Current {name ?? "workspace"} changes</summary>{changes}</details>
     {review}
     <div className="code-change-follow-up">

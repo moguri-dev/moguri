@@ -40,7 +40,10 @@ test("a linked PR opens as tabs: reviewed edits, draft state, files with an agen
   try {
     const page = await app.firstWindow(), errors: string[] = []; page.on("pageerror", (error) => errors.push(error.message));
     const navigation = page.getByRole("navigation", { name: "Projects and sessions" });
-    await expect(navigation.getByRole("button", { name: f.session().title, exact: true }).locator(".pr-count")).toHaveText("2");
+    // The sidebar shows the latest linked PR's state with the number of linked PRs beside it.
+    const sidebarMark = navigation.getByRole("button", { name: f.session().title, exact: true }).locator(".session-pr-icon");
+    await expect(sidebarMark.locator(".pr-count")).toHaveText("2");
+    await expect(sidebarMark).toHaveAttribute("data-pr-state", "draft");
     // Hidden windows never open a browser; record the requested URL instead (after startup registered the real handler).
     await app.evaluate(({ ipcMain }) => {
       const opened: string[] = []; (globalThis as { opened?: string[] }).opened = opened;
@@ -197,6 +200,9 @@ test("a linked PR opens as tabs: reviewed edits, draft state, files with an agen
     await expect(merged.locator(".pr-state-badge")).toContainText("Merged");
     // The switcher follows the view's newer read, and a merged PR has its own mark.
     await expect(switcher.getByRole("tab", { name: "Pull request #12, merged pull request", exact: true }).getByRole("img", { name: "Merged pull request", exact: true })).toHaveAttribute("data-pr-state", "merged");
+    // So does the chat's icon in the sidebar, at once.
+    await expect(sidebarMark).toHaveAttribute("data-pr-state", "merged"); await expect(sidebarMark.locator('[data-icon="PRMerged"]')).toHaveCount(1);
+    await expect(sidebarMark).toHaveAccessibleName(/^2 pull requests, latest #12: merged pull request\./); await expect(sidebarMark.locator(".pr-count")).toHaveText("2");
     await expect(merged.getByRole("button", { name: "Revert", exact: true })).toBeVisible();
     await expect(merged.getByRole("button", { name: "Delete branch", exact: true })).toHaveCount(0);
     await switcher.getByRole("tab", { name: /^Pull request #11,/ }).click();

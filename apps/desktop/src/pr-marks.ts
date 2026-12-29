@@ -48,23 +48,16 @@ export function pullRequestMark(link: PullRequestLink | null | undefined): PrMar
   return mark(state, link.diagnostic ?? (state === "unknown" ? NOT_OBSERVED : null), link.checks);
 }
 
-const CI_ORDER: readonly PrCiState[] = ["failing", "pending", "passing"];
 /**
- * One mark for all of a session's PRs (`total` counts the linked ones, read or not): open when any is open and ready, draft when the
- * open ones are drafts, merged only when every PR is merged, closed when all are finished and at least one was closed unmerged.
- * `label` is the session's own wording for the group.
+ * One mark for all of a session's PRs: the state and CI of the latest one, the last of `urls` (the linked PRs in the order they were linked).
+ * `summary` is the session's own wording for the group; with several PRs the label names the latest first.
  */
-export function sessionPullRequestMark(links: readonly PullRequestLink[], total: number, label: string): PrMark {
-  const marks = links.map(pullRequestMark), states = marks.map((value) => value.state);
-  const missing = Math.max(0, total - links.length);
-  const state: PrMarkState = states.includes("open") ? "open" : states.includes("draft") ? "draft" : missing || !states.length || states.includes("unknown") ? "unknown" :
-    states.includes("closed") ? "closed" : "merged";
-  const reason = marks.find((value) => value.reason)?.reason ?? (missing ? NOT_OBSERVED : null);
-  const worst = CI_ORDER.find((ci) => marks.some((value) => value.ci === ci)) ?? null;
-  const ciLabel = worst && (marks.filter((value) => value.ci).length > 1 ? `CI ${worst} on the open pull requests` : marks.find((value) => value.ci === worst)!.ciLabel);
+export function sessionPullRequestMark(links: readonly PullRequestLink[], urls: readonly string[], summary: string): PrMark {
+  const latest = urls.at(-1), value = pullRequestMark(links.find((link) => link.url === latest));
   // The session's wording already names an unverified state and, for one PR, its reason.
-  const named = !reason || label.includes(reason) ? label : `${label}: ${reason}`;
-  return { state, icon: ICONS[state], label: named, verified: !reason, reason, ci: worst, ciLabel };
+  if (urls.length < 2) return { ...value, label: !value.reason || summary.includes(value.reason) ? summary : `${summary}: ${value.reason}` };
+  const number = /\/pull\/(\d+)/.exec(latest!)?.[1] ?? "?", label = value.label.charAt(0).toLowerCase() + value.label.slice(1);
+  return { ...value, label: `${urls.length} pull requests, latest #${number}: ${label.replace(/\.$/, "")}. ${summary}` };
 }
 
 const at = (link: Pick<PullRequestLink, "checkedAt"> | null | undefined) => { const value = Date.parse(link?.checkedAt ?? ""); return Number.isFinite(value) ? value : -Infinity; };
@@ -74,10 +67,16 @@ export function newestPullRequest(first: PullRequestLink | null | undefined, sec
   return at(second) > at(first) ? second : first;
 }
 
+/** The newer of a polled observation and the PR view's own read. That read has no checks, so it keeps the observed ones of the same head. */
+export function newerRead(polled: PullRequestLink | null | undefined, viewed: PullRequestLink | null | undefined): PullRequestLink | null {
+  const newest = newestPullRequest(polled, viewed);
+  return newest && newest !== polled && !newest.checks && polled?.checks && polled.headSha && polled.headSha === newest.headSha ? { ...newest, checks: polled.checks } : newest;
+}
+
 /** Each linked URL's newest read from the polled observations and the PR view's own reads. */
 export function newestPullRequests(polled: readonly PullRequestLink[], viewed: readonly PullRequestLink[]): PullRequestLink[] {
   const urls = [...new Set([...polled, ...viewed].map((link) => link.url))];
-  return urls.map((url) => newestPullRequest(polled.find((link) => link.url === url), viewed.find((link) => link.url === url))!);
+  return urls.map((url) => newerRead(polled.find((link) => link.url === url), viewed.find((link) => link.url === url))!);
 }
 
 /** The PR view's own read as a link, so it compares with polled observations. Null when GitHub's answer has no usable state. */
