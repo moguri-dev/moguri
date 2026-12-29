@@ -3499,3 +3499,26 @@ The desktop half of SDK D134.
 - **The worker image is a folder** in the app, one file per layer (SDK D135), so
   the updater reuses the layers that did not change. Packaging and
   `verify:sandbox` read that layout only.
+
+## D108. External sessions read as chats, and chats show their provider
+
+**Decision, 2026-12-29, requested by the project owner.**
+
+An external Claude Code session had its own page with forms and a plain-text
+transcript. It now uses the chat: the same header, transcript, activity rows,
+turn information, message box and right sidebar (SDK D136, protocol 148).
+
+- **One feed.** `ExternalChatFeed` reads the transcript every three seconds
+  while something shows it. The chat and its panels share it, and only turns
+  that changed are drawn again.
+- **Panels.** Insights, Code change, Files and Plan are filled from the
+  transcript and the session's folder, read-only. Terminal, Browser, Side chat
+  and Work item belong to a Moguri session and are left out. Taking the session
+  over gives them.
+- **One message box.** A working session gets a note, because a prompt to it can
+  continue in a copy. An idle background session gets a prompt.
+- **Logos.** Every chat in the sidebar shows the mark of the provider of its
+  model, and everything that runs Claude shows the orange Claude mark, external
+  sessions too. A chat without a known provider shows none.
+- **Jump buttons.** The round buttons over a transcript have no tooltip. Their
+  arrow says enough, and assistive technology still gets their name.

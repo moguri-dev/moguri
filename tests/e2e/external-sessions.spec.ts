@@ -1,7 +1,8 @@
 import { _electron as electron, expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { appendFile, chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
@@ -18,10 +19,27 @@ const NATIVE_ID = "0d1f6f3a-7c1e-4b55-9d0a-5f3b2a9c4e10";
 const freePort = () => new Promise<number>((resolve, reject) => { const server = createServer(); server.once("error", reject);
   server.listen(0, "127.0.0.1", () => { const address = server.address(); server.close(() => typeof address === "object" && address ? resolve(address.port) : reject(new Error("No free port."))); }); });
 
-test("external Claude Code sessions: hook consent shows the exact change, the sidebar lists them, a permission request is answered, a note is queued and withdrawn, and turning off removes the hook", async () => {
+const at = (second: number) => new Date(Date.UTC(2030, 0, 1, 10, 0, second)).toISOString();
+const said = (uuid: string, text: string, second: number) => ({ type: "user", uuid, timestamp: at(second), message: { role: "user", content: text } });
+const answered = (uuid: string, content: unknown[], second: number) => ({ type: "assistant", uuid, timestamp: at(second), gitBranch: "feat/generated", message: { id: `msg-${uuid}`, role: "assistant", model: "claude-generated-1", content,
+  usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 } } });
+const jsonl = (entries: unknown[]) => entries.map((entry) => `${JSON.stringify(entry)}\n`).join("");
+
+test("external Claude Code sessions: hook consent shows the exact change, the sidebar lists them, the transcript reads as a chat with its side panels, a permission request is answered, a note is queued and withdrawn, and turning off removes the hook", async () => {
   test.setTimeout(ciTime(120_000));
-  const scratch = await mkdtemp(join(tmpdir(), "moguri-generated-external-")), home = join(scratch, "home"), cwd = join(scratch, "generated-work"), claude = join(scratch, "claude"), calls = join(scratch, "calls.log");
-  await mkdir(join(home, ".claude"), { recursive: true }); await mkdir(cwd);
+  const scratch = await realpath(await mkdtemp(join(tmpdir(), "moguri-generated-external-"))), home = join(scratch, "home"), cwd = join(scratch, "generated-work"), claude = join(scratch, "claude"), calls = join(scratch, "calls.log");
+  const transcripts = join(home, ".claude", "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-")), transcript = join(transcripts, `${NATIVE_ID}.jsonl`);
+  await mkdir(transcripts, { recursive: true }); await mkdir(cwd);
+  execFileSync("git", ["init", "--quiet", "--initial-branch=main", cwd]); await writeFile(join(cwd, "parser.ts"), "export const generated = true;\n");
+  await writeFile(transcript, jsonl([
+    said("u1", "Fix the **generated** parser", 1),
+    answered("a1", [{ type: "thinking", thinking: "Generated thought" }, { type: "text", text: "Reading the parser:\n\n- one\n- two" }, { type: "tool_use", id: "c1", name: "Read", input: { file_path: join(cwd, "parser.ts") } }], 2),
+    { ...said("r1", "", 3), message: { role: "user", content: [{ type: "tool_result", tool_use_id: "c1", content: "export const generated = true;" }] } },
+    answered("a2", [{ type: "tool_use", id: "c2", name: "TodoWrite", input: { todos: [{ content: "Generated first task", status: "completed" }, { content: "Generated second task", status: "in_progress" }] } }], 4),
+    { type: "pr-link", timestamp: at(4), prUrl: "https://github.com/generated-owner/fixture/pull/7" },
+    said("u2", "And the docs", 5),
+    answered("a3", [{ type: "tool_use", id: "c3", name: "Bash", input: { command: "npm run generated-docs" } }], 6),
+  ]));
   // The user's own settings: they must survive the install and the removal untouched.
   await writeFile(join(home, ".claude", "settings.json"), `${JSON.stringify({ model: "generated-own-setting" }, null, 2)}\n`);
   // A stand-in for the Claude Code CLI: it lists one background session and accepts a stop.
@@ -76,19 +94,57 @@ if (args[0] === "agents") process.stdout.write(JSON.stringify([{ kind: "backgrou
     const row = group.getByRole("button", { name: /Generated external work/ });
     await expect(row).toContainText("working");
     await row.click();
-    const view = page.getByRole("region", { name: "External session Generated external work", exact: true });
+    await expect(page.locator(".session-link.selected")).toHaveCount(1);
+    const view = page.getByRole("main"), chat = view.getByRole("log", { name: "Transcript of Generated external work", exact: true });
+    await expect(row.locator('[data-provider-logo="claude"]')).toBeVisible();
+    await expect(view.getByRole("heading", { name: "Generated external work", exact: true })).toBeVisible();
     await expect(view).toContainText("Moguri watches this session but does not own it: no budget, cap or Moguri approval rule applies to it.");
-    await expect(view).toContainText(cwd);
+
+    // The transcript reads as a chat: Markdown, thoughts, tool calls with their result, and what runs now.
+    await expect(chat.getByRole("article", { name: "User prompt", exact: true })).toHaveCount(2);
+    await expect(chat.locator(".message.user strong").getByText("generated", { exact: true })).toBeVisible();
+    await expect(chat.locator(".message.assistant li")).toHaveCount(2);
+    const read = chat.locator('[data-activity-id="c1"]');
+    await expect(read).toContainText("Read file"); await expect(read).toContainText("parser.ts");
+    await read.locator("summary").click();
+    await expect(read.getByRole("region", { name: "Operation result", exact: true })).toContainText("export const generated = true;");
+    await chat.locator('[data-kind="thought"] summary').click();
+    await expect(chat.locator('[data-kind="thought"]')).toContainText("Generated thought");
+    await expect(chat.locator(".current-activity")).toContainText("npm run generated-docs");
+    await chat.getByRole("button", { name: "Turn information", exact: true }).click();
+    await expect(chat.getByRole("region", { name: "Turn information", exact: true })).toContainText("claude-generated-1");
+    // It follows the session.
+    await appendFile(transcript, jsonl([{ ...said("r3", "", 7), message: { role: "user", content: [{ type: "tool_result", tool_use_id: "c3", content: "generated", is_error: true }] } }, answered("a4", [{ type: "text", text: "The generated docs failed." }], 8)]));
+    await expect(chat).toContainText("The generated docs failed.", { timeout: ciTime(15_000) });
+    await expect(chat.locator('[data-activity-id="c3"]')).toContainText("Failed");
+
+    // The right sidebar shows what this session has.
+    const rail = page.getByRole("navigation", { name: "Sidebar panels", exact: true }), sidebar = page.getByRole("complementary", { name: "Session sidebar", exact: true });
+    await expect(rail.getByRole("button")).toHaveCount(4);
+    const panel = async (name: string) => { const button = rail.getByRole("button", { name, exact: true }); if (await button.getAttribute("aria-pressed") !== "true") await button.click(); };
+    await panel("Insights");
+    await expect(sidebar).toContainText(cwd); await expect(sidebar).toContainText("feat/generated"); await expect(sidebar).toContainText("claude-generated-1");
+    await panel("Plan");
+    await expect(sidebar.getByRole("checkbox", { name: "Generated first task", exact: true })).toBeChecked();
+    await expect(sidebar.getByRole("checkbox", { name: "Generated second task", exact: true })).not.toBeChecked();
+    await panel("Files");
+    await sidebar.getByRole("button", { name: "parser.ts", exact: true }).click();
+    await expect(sidebar).toContainText("export const generated = true;");
+    await panel("Code change");
+    await expect(sidebar.getByRole("region", { name: "Changed files", exact: true })).toContainText("parser.ts");
+    await expect(sidebar.getByRole("button", { name: "generated-owner/fixture#7", exact: true })).toBeVisible();
+    await expect(chat).toBeVisible();
+
     // Take over needs an idle session: disabled with the SDK's reason while it works.
     const takeOver = view.getByRole("button", { name: "Take over into a Moguri chat", exact: true });
     await expect(takeOver).toBeDisabled(); await expect(takeOver).toHaveAttribute("title", /.+/);
 
-    // A note is queued and withdrawn.
-    await view.getByLabel("Note for Claude", { exact: true }).fill("Generated note for Claude.");
+    // A message to a working session is a note: queued and withdrawn.
+    await view.getByRole("textbox", { name: "Message to Claude Code", exact: true }).fill("Generated note for Claude.");
     await view.getByRole("button", { name: "Queue note", exact: true }).click();
-    const queued = view.getByRole("list", { name: "Queued notes", exact: true });
+    const queued = view.getByRole("region", { name: "Queued notes", exact: true });
     await expect(queued).toContainText("Generated note for Claude.");
-    await queued.getByRole("button", { name: "Withdraw", exact: true }).click();
+    await queued.getByRole("button", { name: "Withdraw queued note 1", exact: true }).click();
     await expect(queued).toHaveCount(0);
 
     // A permission request waits for the user's own answer and is written to the one hook call that asked.

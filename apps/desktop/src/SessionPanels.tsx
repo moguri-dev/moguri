@@ -45,71 +45,85 @@ export function HomeWriterReview({ sdk, session, snapshot, chooseSession }: { sd
 type WorkspaceChanges = { branch: string; status: string; diff: string };
 const workspaceChanges = new RecentCache<WorkspaceChanges>(30);
 
-export function ChangesPanel({ sdk, session, repository = "" }: { sdk: MoguriSdk; session: Session; repository?: string }) {
-  const generation = useRef(0);
-  const cacheKey = JSON.stringify([sdk.profileId, session.id, session.workspaceId, repository]);
-  const [data, setData] = useState<WorkspaceChanges | null>(() => workspaceChanges.get(cacheKey) ?? null);
+/** Where a changes view reads from: a chat's bound workspace or an external session's folder. */
+export interface ChangesSource { key: string; read: () => Promise<WorkspaceChanges>; live: boolean; projectId: string | null; blocked?: boolean; unavailable?: string | null; loading: string }
+export function ChangesView({ source, label, footer }: { source: ChangesSource; label: string; footer?: ReactNode }) {
+  const generation = useRef(0), current = useRef(source); current.current = source;
+  const [data, setData] = useState<WorkspaceChanges | null>(() => workspaceChanges.get(source.key) ?? null);
   const [error, setError] = useState<PanelFailure | null>(null), [loading, setLoading] = useState(false);
-  const read = async () => { const next = await sdk.workspaces.git(session.id, true, repository || undefined); workspaceChanges.set(cacheKey, next); return next; };
+  const read = async () => { const { key, read } = current.current, next = await read(); workspaceChanges.set(key, next); return next; };
   const refresh = async () => {
-    if (session.repositories && !repository || !session.projectId && !session.repositories) return;
-    const current = ++generation.current;
-    try { const next = await read(); if (generation.current === current) { setData(next); setError(null); } }
+    if (source.blocked || source.unavailable) return;
+    const turn = ++generation.current;
+    try { const next = await read(); if (generation.current === turn) { setData(next); setError(null); } }
     catch (error) { console.error("Live workspace change refresh failed; the last result stays shown:", error instanceof Error ? error.message : error); }
   };
   const load = async () => {
     setError(null);
-    // The last read for this exact session, workspace and repository shows at once and is replaced when the reread finishes.
-    const current = ++generation.current, cached = workspaceChanges.get(cacheKey) ?? null; setData(cached); setLoading(!cached);
-    if (session.repositories && !repository) { setLoading(false); return; }
-    if (!session.projectId && !session.repositories) { setError({ message: "Select a project to inspect file changes.", code: null }); setLoading(false); return; }
-    try { const data = await read(); if (generation.current === current) setData(data); }
-    catch (error) { workspaceChanges.delete(cacheKey); if (generation.current === current) { setData(null); setError(panelFailure(error, "Git status could not be read.")); } }
-    finally { if (generation.current === current) setLoading(false); }
+    // The last read for this exact source shows at once and is replaced when the reread finishes.
+    const turn = ++generation.current, cached = workspaceChanges.get(source.key) ?? null; setData(cached); setLoading(!cached);
+    if (source.blocked) { setLoading(false); return; }
+    if (source.unavailable) { setError({ message: source.unavailable, code: null }); setLoading(false); return; }
+    try { const data = await read(); if (generation.current === turn) setData(data); }
+    catch (error) { workspaceChanges.delete(source.key); if (generation.current === turn) { setData(null); setError(panelFailure(error, "Git status could not be read.")); } }
+    finally { if (generation.current === turn) setLoading(false); }
   };
-  useEffect(() => { void load(); return () => { generation.current++; }; }, [session.id, session.workspaceId, session.turnId, repository]);
+  useEffect(() => { void load(); return () => { generation.current++; }; }, [source.key, source.live]);
   // While a turn runs, follow the files it is changing instead of waiting for the turn to end.
   useEffect(() => {
-    if (!session.turnId) return;
+    if (!source.live) return;
     const timer = setInterval(() => { if (!document.hidden) void refresh(); }, 5000);
     return () => clearInterval(timer);
-  }, [session.id, session.turnId, repository]);
-  return <section className="changes-panel" aria-label="Bound workspace changes" aria-busy={loading}><header className="panel-toolbar"><strong>{data?.branch ?? "File changes"}</strong><button className="icon-button" title="Refresh diff" aria-label="Refresh diff" disabled={loading || Boolean(session.repositories && !repository)} onClick={() => void load()}><Icon name="Refresh" /></button></header>
-    {loading && <p className="fine-print" role="status">Loading changes from the bound workspace...</p>}
-    <PanelError failure={error} projectId={session.projectId} />
+  }, [source.key, source.live]);
+  return <section className="changes-panel" aria-label={label} aria-busy={loading}><header className="panel-toolbar"><strong>{data?.branch ?? "File changes"}</strong><button className="icon-button" title="Refresh diff" aria-label="Refresh diff" disabled={loading || source.blocked} onClick={() => void load()}><Icon name="Refresh" /></button></header>
+    {loading && <p className="fine-print" role="status">{source.loading}</p>}
+    <PanelError failure={error} projectId={source.projectId} />
     {data && <>{data.status ? <pre className="git-status" tabIndex={0} role="region" aria-label="Changed files">{data.status}</pre> : <p className="panel-empty-text" role="status">Working tree is clean.</p>}
       {data.diff ? <FileDiffs text={data.diff} label="Tracked changes" /> : data.status && <p className="panel-empty-text">No tracked diff. Untracked files are listed above.</p>}</>}
-    {session.controls.env === "Remote" && <p className="fine-print">Read-only Git state from the approved SSH workspace. No Local checkout was used.</p>}
+    {footer}
   </section>;
 }
-export function FilesPanel({ sdk, session }: { sdk: MoguriSdk; session: Session }) {
-  const [repository, setRepository] = useSessionRepository(session), [listed, setListed] = useState(repository);
+export function ChangesPanel({ sdk, session, repository = "" }: { sdk: MoguriSdk; session: Session; repository?: string }) {
+  return <ChangesView label="Bound workspace changes" source={{ key: JSON.stringify([sdk.profileId, session.id, session.workspaceId, repository]), read: () => sdk.workspaces.git(session.id, true, repository || undefined), live: Boolean(session.turnId),
+    projectId: session.projectId, blocked: Boolean(session.repositories && !repository), unavailable: !session.projectId && !session.repositories ? "Select a project to inspect file changes." : null, loading: "Loading changes from the bound workspace..." }}
+    footer={session.controls.env === "Remote" && <p className="fine-print">Read-only Git state from the approved SSH workspace. No Local checkout was used.</p>} />;
+}
+/** Where a file browser reads from: a chat's bound workspace or an external session's folder. */
+export interface FilesSource { key: string; list: (path: string) => Promise<{ entries: string[] }>; read: (path: string) => Promise<{ path: string; text: string }>; projectId: string | null; blocked?: boolean; loading: string }
+export function FilesView({ source, label, picker, note }: { source: FilesSource; label: string; picker?: ReactNode; note: ReactNode }) {
+  const [listed, setListed] = useState(source.key), current = useRef(source); current.current = source;
   const [path, setPath] = useState("."), [entries, setEntries] = useState<string[]>([]), [file, setFile] = useState<{ path: string; text: string } | null>(null);
   const [loading, setLoading] = useState(false), [error, setError] = useState<PanelFailure | null>(null), generation = useRef(0);
   // The Terminal's picker can change the repository while this panel is open.
-  if (listed !== repository) { setListed(repository); setFile(null); setEntries([]); setPath("."); }
+  if (listed !== source.key) { setListed(source.key); setFile(null); setEntries([]); setPath("."); }
   useEffect(() => {
-    const current = ++generation.current; setLoading(true); setError(null); setFile(null);
-    if (session.repositories && !repository) { setEntries([]); setLoading(false); return; }
-    void sdk.workspaces.files(session.id, path, repository || undefined).then((result) => { if (generation.current === current) setEntries(result.entries); })
-      .catch((error: unknown) => { if (generation.current === current) { setEntries([]); setError(panelFailure(error, "Directory could not be read from the bound root.")); } })
-      .finally(() => { if (generation.current === current) setLoading(false); });
+    const turn = ++generation.current; setLoading(true); setError(null); setFile(null);
+    if (source.blocked) { setEntries([]); setLoading(false); return; }
+    void current.current.list(path).then((result) => { if (generation.current === turn) setEntries(result.entries); })
+      .catch((error: unknown) => { if (generation.current === turn) { setEntries([]); setError(panelFailure(error, "Directory could not be read from the bound root.")); } })
+      .finally(() => { if (generation.current === turn) setLoading(false); });
     return () => { generation.current++; };
-  }, [session.id, session.workspaceId, session.sandboxWorkspaceId, session.controls.env, path, repository]);
+  }, [source.key, source.blocked, path]);
   const open = (entry: string) => {
     if (entry.endsWith("/")) { setPath(entry.slice(0, -1)); return; }
-    const current = ++generation.current; setLoading(true); setError(null);
-    void sdk.workspaces.file(session.id, entry, repository || undefined).then((result) => { if (generation.current === current) setFile(result); })
-      .catch((error: unknown) => { if (generation.current === current) setError(panelFailure(error, "File could not be read.")); })
-      .finally(() => { if (generation.current === current) setLoading(false); });
+    const turn = ++generation.current; setLoading(true); setError(null);
+    void source.read(entry).then((result) => { if (generation.current === turn) setFile(result); })
+      .catch((error: unknown) => { if (generation.current === turn) setError(panelFailure(error, "File could not be read.")); })
+      .finally(() => { if (generation.current === turn) setLoading(false); });
   };
-  return <section className="files-panel" aria-label="Bound workspace files"><RepositoryPicker session={session} value={repository}
-    change={setRepository} label="Files" /><header className="panel-toolbar">
+  return <section className="files-panel" aria-label={label}>{picker}<header className="panel-toolbar">
     <button className="icon-button" aria-label={file ? "Back to folder" : "Parent folder"} title={file ? "Back" : "Parent folder"} disabled={!file && path === "."} onClick={() => { generation.current++; if (file) setFile(null); else setPath(path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "."); }}><Icon name="Back" /></button><strong title={file?.path ?? path}>{file?.path ?? (path === "." ? "Workspace root" : path)}</strong></header>
-    {loading && <p role="status">Loading from the bound workspace...</p>}<PanelError failure={error} projectId={session.projectId} />
+    {loading && <p role="status">{source.loading}</p>}<PanelError failure={error} projectId={source.projectId} />
     {file ? <Suspense fallback={<pre className="workspace-file-content" tabIndex={0}>{file.text}</pre>}><CodeView path={file.path} text={file.text} label={`File ${file.path}`} /></Suspense> : <div className="workspace-file-list">{entries.map((entry) => <button key={entry} onClick={() => open(entry)} disabled={loading}><Icon name={entry.endsWith("/") ? "Files" : "Plan"} /><span>{entry.slice(path === "." ? 0 : path.length + 1)}</span></button>)}{!loading && !error && !entries.length && <p className="fine-print">No allowed files in this directory.</p>}</div>}
-    <p className="fine-print">Read-only {session.controls.env === "Remote" ? "SSH workspace" : session.controls.env === "Sandbox" ? "private native stage, not the Local source" : session.homeRoot ? "Home" : "workspace"} view. Protected paths, symlinks and denied folders stay excluded; this is not an attachment or agent permission.</p>
+    <p className="fine-print">{note}</p>
   </section>;
+}
+export function FilesPanel({ sdk, session }: { sdk: MoguriSdk; session: Session }) {
+  const [repository, setRepository] = useSessionRepository(session);
+  return <FilesView label="Bound workspace files" picker={<RepositoryPicker session={session} value={repository} change={setRepository} label="Files" />}
+    source={{ key: JSON.stringify([session.id, session.workspaceId, session.sandboxWorkspaceId, session.controls.env, repository]), list: (path) => sdk.workspaces.files(session.id, path, repository || undefined),
+      read: (path) => sdk.workspaces.file(session.id, path, repository || undefined), projectId: session.projectId, blocked: Boolean(session.repositories && !repository), loading: "Loading from the bound workspace..." }}
+    note={<>Read-only {session.controls.env === "Remote" ? "SSH workspace" : session.controls.env === "Sandbox" ? "private native stage, not the Local source" : session.homeRoot ? "Home" : "workspace"} view. Protected paths, symlinks and denied folders stay excluded; this is not an attachment or agent permission.</>} />;
 }
 interface PlanPanelProps { sdk: MoguriSdk; session: Session; snapshot: Snapshot; workspaceScope: string; onDirty: (dirty: boolean) => void; modal?: (open: boolean) => void; openKanban?: (projectId: string) => void }
 export function PlanPanel(props: PlanPanelProps) {

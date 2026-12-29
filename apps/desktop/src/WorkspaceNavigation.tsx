@@ -21,6 +21,8 @@ import { usePullRequestPrefetch } from "./pull-request-cache.ts";
 import { useMissingProjects } from "./missing-projects.ts";
 import { PullRequestMark } from "./PullRequestMark.tsx";
 import { sessionPullRequestMark, type PrMark } from "./pr-marks.ts";
+import { modelProvider } from "./GroupedModelList.tsx";
+import { SessionProvider } from "./ProviderLogo.tsx";
 const RichMessage = lazy(() => import("./RichMessage.tsx"));
 
 type EditKind = "attach" | "group" | "new-group" | "folder" | "new-folder" | "merge-projects" | "color" | "folder-color" | "pr" | "work" | "relocate" | "remove-project";
@@ -114,6 +116,7 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
     const escape = (event: KeyboardEvent) => { if (!event.defaultPrevented && event.key === "Escape" && !bulkBusy) { setSelection(null); setBulkRequest(null); } };
     window.addEventListener("keydown", escape); return () => window.removeEventListener("keydown", escape);
   }, [selection, bulkBusy]);
+  const chatProviders = useMemo(() => new Map(current.provider.models.map((model) => [model.id, modelProvider(current, model)])), [current.provider.models, current.provider.catalogue]);
   const searchResults = useMemo(() => {
     if (!search.trim() && !statusFilters.length) return null;
     const values = new Map(snapshot.sessions.map((session) => [session.id, session]));
@@ -512,7 +515,7 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
         if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
         event.preventDefault(); const bounds = event.currentTarget.getBoundingClientRect(); openMenu("session", session.id, event.currentTarget, bounds.right, bounds.top);
       }}>
-      <span className="status-dot session-status-dot" data-session-state={rowState} title={indicator.label} aria-hidden="true" /><span className="session-link-text"><span>{sessionTitle(session, 60, "New chat")}</span>
+      <span className="status-dot session-status-dot" data-session-state={rowState} title={indicator.label} aria-hidden="true" /><SessionProvider provider={chatProviders.get(session.controls.modelId ?? "")} /><span className="session-link-text"><span>{sessionTitle(session, 60, "New chat")}</span>
         {location && <small className="session-location">{location}</small>}
         {session.status === "waiting_input" && <small title="Needs attention">Needs attention</small>}</span><SessionIndicators indicator={indicator} mark={mark} />{session.orchestrator && <span className="session-mark" role="img" aria-label="Group orchestrator" title="Orchestrates its project group"><Icon name="Agent" /></span>}{session.pinned && <Icon name="Pin" />}{session.queue.length > 0 && <span className="queue-count">{session.queue.length}</span>}
     </button>}

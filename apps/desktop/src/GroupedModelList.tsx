@@ -22,14 +22,15 @@ const byPrice = (a: GroupedModelItem, b: GroupedModelItem) => {
 const byName = (a: GroupedModelItem, b: GroupedModelItem) => a.model.name.localeCompare(b.model.name) || a.model.id.localeCompare(b.model.id);
 const providerKey = (item: GroupedModelItem) => item.provider?.id ?? "unknown";
 
+/** The provider that offers a model, null when none is known. */
+export function modelProvider(snapshot: Snapshot, model: ModelInfo): GroupedModelItem["provider"] {
+  const providers = snapshot.provider.catalogue?.providers ?? [];
+  return providers.find((entry) => entry.id === model.providerId) ??
+    (model.source === "copilot" || !model.providerId && !model.source ? providers.find((entry) => entry.scope === "copilot") ?? { id: "github-copilot", name: "GitHub Copilot", scope: "copilot" as const } : null);
+}
 /** Exact offered prices and providers for model lists, from the shared snapshot (D59). */
 export function modelListItems(snapshot: Snapshot, models: ModelInfo[]): GroupedModelItem[] {
-  const providers = snapshot.provider.catalogue?.providers ?? [];
-  return models.map((model) => {
-    const provider = providers.find((entry) => entry.id === model.providerId) ??
-      (model.source === "copilot" || !model.providerId && !model.source ? providers.find((entry) => entry.scope === "copilot") ?? { id: "github-copilot", name: "GitHub Copilot", scope: "copilot" as const } : null);
-    return { key: model.id, model, provider, price: snapshot.modelPrices?.[model.id] ?? null };
-  });
+  return models.map((model) => ({ key: model.id, model, provider: modelProvider(snapshot, model), price: snapshot.modelPrices?.[model.id] ?? null }));
 }
 
 function FilterMenu({ label, options, selected, onChange }: {

@@ -68,7 +68,9 @@ function localPage(text: string, offset: number): ActivityContent {
   while (end < bytes.length && (bytes[end]! & 0xc0) === 0x80) end--;
   return { text: new TextDecoder().decode(bytes.slice(start, end)), bytes: bytes.length, offset: start, nextOffset: end < bytes.length ? end : null };
 }
-export function ActivityRow({ sdk, entry, version }: { sdk: MoguriSdk; entry: ActivityEntry; version: number }) {
+/** Arguments and result the caller already holds, for a call that is not in this profile's activity. */
+export interface LocalActivity { arguments: string; output: string | null; clipped: boolean }
+export function ActivityRow({ sdk, entry, version, local }: { sdk: MoguriSdk; entry: ActivityEntry; version: number; local?: LocalActivity }) {
   const [open, setOpen] = useState(false), [argumentOffset, setArgumentOffset] = useState(0), [outputOffset, setOutputOffset] = useState(0);
   const [state, setState] = useState<{ key: string; arguments: Read | null; output: Read | null; error: string | null; loading: boolean }>({ key: "", arguments: null, output: null, error: null, loading: false });
   const key = JSON.stringify([sdk.profileId, entry.sessionId, entry.id, entry.status, version, argumentOffset, outputOffset]);
@@ -76,8 +78,8 @@ export function ActivityRow({ sdk, entry, version }: { sdk: MoguriSdk; entry: Ac
   const live = useElapsed(entry.startedAt, open && active(entry));
   const sourceMessage = entry.messageId ? sdk.getState().snapshot?.sessions.find((session) => session.id === entry.sessionId)?.messages.find((message) => message.id === entry.messageId) : undefined;
   const sourceCall = entry.source === "tool" && sourceMessage?.role === "tool" ? sourceMessage.toolCalls?.find((call) => call.id === sourceMessage.id) : undefined;
-  const localArgumentsText = entry.hasArguments && sourceMessage?.role === "tool" && sourceCall ? JSON.stringify(sourceCall.arguments, null, 2) : null;
-  const sourceOutput = entry.source === "model" && sourceMessage?.role === "assistant" ? sourceMessage.reasoning ?? sourceMessage.text :
+  const localArgumentsText = local ? local.arguments : entry.hasArguments && sourceMessage?.role === "tool" && sourceCall ? JSON.stringify(sourceCall.arguments, null, 2) : null;
+  const sourceOutput = local ? local.output : entry.source === "model" && sourceMessage?.role === "assistant" ? sourceMessage.reasoning ?? sourceMessage.text :
     entry.source === "tool" && sourceMessage?.role === "tool" ? sourceMessage.text : null;
   const sourceOutputBytes = sourceOutput === null ? null : new TextEncoder().encode(sourceOutput).byteLength;
   const localOutputText = entry.hasOutput && sourceOutput !== null ? sourceOutput : null;
@@ -134,6 +136,7 @@ export function ActivityRow({ sdk, entry, version }: { sdk: MoguriSdk; entry: Ac
       {localOutput && renderPart(localOutput, "output", outputMatchesRetained ? undefined : "Conversation result")}
       {current && !localOutput && renderPart(state.output, "output")}
       {localOutput && !outputMatchesRetained && <p className="fine-print">Showing the exact tool result saved in this conversation. Separate retained source bytes are not fetched automatically.</p>}
+      {local?.clipped && <p className="fine-print">Shortened. The whole call is in Claude Code's own transcript.</p>}
       {!observed.hasOutput && <p className="fine-print">{running ? "No result has been observed yet." : "No readable result is retained for this operation."}</p>}
       {["partial", "unconfirmed"].includes(observed.status) && <Alert as="p" className="settings-warning" role="alert">This original operation remains partial or unconfirmed. The agent may continue inspecting retained output; genuinely uncertain effects or cleanup keep further writes fenced. A later response does not turn this operation into successful work.</Alert>}
       {observed.hasOutput && observed.outputBasis === "retained-tail" && <p className="fine-print">Bounded captured output tail, not complete process output. No final result has been retained.</p>}
@@ -156,8 +159,10 @@ export function CurrentActivity({ entries, hasMore = false, generating = false }
     {(running.length > 1 || hasMore) && <small>{running.length}{hasMore ? "+" : ""} concurrent</small>}<time role="timer" aria-live="off" aria-label="Elapsed operation time">{activityDuration(elapsed)}</time>
   </div>;
 }
-export function TurnActions({ sdk, sessionId, turnId, info, canCopy, decision }: {
+export function TurnActions({ sdk, sessionId, turnId, info, canCopy, copyText, decision }: {
   sdk: MoguriSdk; sessionId: string; turnId: string; info: TurnInfo | undefined; canCopy: boolean;
+  /** The response, for a turn that is not in this profile's store. */
+  copyText?: string;
   /** Kupo's finished routing decision for this turn (D115). */
   decision?: RoutingDecision | undefined;
 }) {
@@ -176,7 +181,7 @@ export function TurnActions({ sdk, sessionId, turnId, info, canCopy, decision }:
   }, [open]);
   const harness = harnessUsage(info?.estimate);
   return <>{decision?.warnings.map((warning) => <p className="fine-print turn-decision" key={warning.code}>{warning.message}</p>)}<footer className="turn-actions" aria-label="Response actions">
-    <CopyButton label="Copy response" disabled={!canCopy} source={`${sdk.profileId}:${sessionId}:${turnId}`} text={() => sdk.activity.response(sessionId, turnId)} />
+    <CopyButton label="Copy response" disabled={!canCopy} source={`${sdk.profileId}:${sessionId}:${turnId}`} text={copyText ?? (() => sdk.activity.response(sessionId, turnId))} />
     <button ref={button} className="icon-button" type="button" title="Turn information" aria-label="Turn information" aria-controls={open ? panelId : undefined} aria-expanded={open} onClick={() => setOpen((value) => !value)}><Icon name="Info" /></button>
   </footer>
     {open && <section ref={panel} id={panelId} tabIndex={-1} className="turn-info" aria-label="Turn information" onKeyDown={(event) => {
