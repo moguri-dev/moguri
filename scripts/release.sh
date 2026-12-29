@@ -63,7 +63,7 @@ A normal run:
      @moguri-dev/tui, so the app never ships an outdated moguri command.
   3. Commits "release: VERSION" and runs the same checks as CI: npm ci, npm
      audit, typecheck, build, npm test and test:e2e. It then packages
-     the DMG and ZIP and verifies them with verify:update.
+     the DMG and ZIP and verifies them with verify:update and verify:sandbox.
   4. Pushes release/vVERSION, opens a ready PR, watches any PR checks and
      merges it (squash, exact head) without admin bypass.
   5. Waits for the main CI run on the merge commit to pass.
@@ -395,6 +395,7 @@ validate_and_package() {
   check_container_dns
   run_in "$dir" "Packaging the macOS app" node scripts/package.mjs
   run_in "$dir" "Verifying the update ZIP and DMG" npm run verify:update
+  run_in "$dir" "Verifying the bundled Sandbox" npm run verify:sandbox
   [ -z "$(git -C "$dir" status --porcelain)" ] || { git -C "$dir" status --short >&2; die "Validation changed tracked or unignored files. Nothing was published."; }
   local tree build
   tree="$(git -C "$dir" rev-parse 'HEAD^{tree}')"
@@ -475,7 +476,7 @@ open_pr() {
   local body
   body="Release bump for Moguri $VERSION, created by \`scripts/release.sh\`.
 
-Local validation on macOS arm64 passed for this exact tree: \`npm ci\`, \`npm audit --audit-level=moderate\`, \`npm run typecheck\`, \`npm run build\`, \`npm test\`, \`npm run test:e2e\`, packaging and \`npm run verify:update\`.
+Local validation on macOS arm64 passed for this exact tree: \`npm ci\`, \`npm audit --audit-level=moderate\`, \`npm run typecheck\`, \`npm run build\`, \`npm test\`, \`npm run test:e2e\`, packaging, \`npm run verify:update\` and \`npm run verify:sandbox\`.
 
 After merge, the script waits for main CI on the merge commit, uploads a draft release built from it, pushes the annotated \`$TAG\` tag and watches the Release workflow, which verifies and publishes the draft."
   if ! PR_URL="$(gh pr create --repo "$REPOSITORY" --base "$BASE_BRANCH" --head "$BRANCH" --title "release: $VERSION" --body "$body")"; then

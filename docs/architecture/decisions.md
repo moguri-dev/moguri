@@ -3484,6 +3484,22 @@ The desktop half of SDK D133.
   with the SDK's `PINNED_SENDBOX`.
 - **Open.** Qualification on a real guest needs the user to approve the installer.
 
+## D107. One restart to the latest version, and a SendBox check in every release
+
+The desktop half of SDK D134.
+
+- **Restart now checks first.** So does **Install update** in Settings. When a
+  newer version came out since the download, that one is downloaded and offered
+  instead. Moguri does not restart by itself after that download: the user
+  confirmed a restart now, not one some minutes later.
+- **Offline installs still work.** If the check fails, the verified download is
+  installed.
+- **`verify:sandbox`** runs `scripts/verify-sandbox-package.mjs` on the packaged
+  app in the release job, before anything is attested, tagged or published.
+- **The worker image is a folder** in the app, one file per layer (SDK D135), so
+  the updater reuses the layers that did not change. Packaging and
+  `verify:sandbox` read that layout only.
+
 ## D108. External sessions read as chats, and chats show their provider
 
 **Decision, 2026-12-29, requested by the project owner.**

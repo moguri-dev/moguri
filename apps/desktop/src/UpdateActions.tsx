@@ -3,6 +3,7 @@ import type { MoguriSdk, UpdateInstallReview, UpdateProgress, UpdateStatus } fro
 import { Alert } from "./Alert.tsx";
 import { hostIs } from "./host.ts";
 import { ManualUpdateDetails } from "./ManualUpdate.tsx";
+import { newestUpdate } from "./newest-update.ts";
 import { SettingsHelp } from "./SettingsFields.tsx";
 
 const RELEASES_URL = "https://github.com/moguri-dev/moguri/releases";
@@ -38,7 +39,7 @@ export function updateProgressText(progress: UpdateProgress): string {
 
 /**
  * Check for updates, then install the verified download and restart, as separate explicit steps (D85).
- * "Install update" re-verifies the staged download and shows what will change; "Restart to install" replaces the app.
+ * "Install update" looks for a version that came out since, re-verifies the staged download and shows what will change; "Restart to install" replaces the app.
  */
 export function UpdateActions({ sdk, disabled, prepareMaintenance, onBusy }: {
   sdk: MoguriSdk; disabled: boolean; prepareMaintenance: () => Promise<void>; onBusy?: (busy: boolean) => void;
@@ -80,7 +81,10 @@ export function UpdateActions({ sdk, disabled, prepareMaintenance, onBusy }: {
       {operation && ["checking", "downloading"].includes(operation.status) && <button type="button" disabled={busy} aria-label="Cancel original update"
         onClick={() => void run(async () => { await sdk.application.updates.cancel(operation.id); await refresh(); })}>Cancel</button>}
       {ready && status?.installable && !review && <button type="button" className="primary" disabled={disabled || busy} aria-label="Install update"
-        onClick={() => void run(async () => { setReview((await sdk.application.updates.installPreview(operation.id)).review); })}>Install update</button>}
+        onClick={() => void run(async () => {
+          const newest = await newestUpdate(sdk, operation.release!.manifest.version); setStatus(newest.status);
+          if (newest.kind === "install") setReview((await sdk.application.updates.installPreview(newest.id)).review);
+        })}>Install update</button>}
     </div>
     {status && !status.enabled && <p className="fine-print">Update checks are off for this build.</p>}
     {status?.manual && !owned && <ManualUpdateDetails manual={status.manual} />}

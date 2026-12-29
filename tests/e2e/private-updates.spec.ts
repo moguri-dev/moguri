@@ -1,5 +1,6 @@
 import { _electron as electron, expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
+import { realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { startService } from "@moguri-dev/sdk/testing";
@@ -42,5 +43,25 @@ test("the automatic-check flag saves, and an explicit hidden check stages a publ
     await page.keyboard.press("Escape");
     expect(values.size).toBe(0); expect(feed.requests.every((request) => request.authorization === null)).toBe(true);
     expect(fixture.requests.length).toBe(0); expect(failures).toEqual([]);
+  } finally { await app.close(); sdk.disconnect(); await service.close(); await fixture.close(); }
+});
+
+test("Restart now goes straight to a version that came out after the waiting download", async () => {
+  const fixture = await setupFixture(); await fixture.service.close();
+  const [installed, waiting, latest] = await Promise.all([["Applications", "0.30.0-alpha.1"], ["waiting", "0.31.0"], ["latest", "0.34.0"]].map(([folder, version]) => generatedApplication(join(fixture.directory, folder!), version)));
+  let feed = generatedUpdateFeed(waiting!, "public");
+  const service = await startService({ stateDir: join(fixture.directory, "state"), provider: fixture.provider, retentionKey: fixture.retentionKey,
+    updates: { version: "0.30.0-alpha.1", arch: "arm64", installationRoot: await realpath(installed!.root), fetch: (input, init) => feed.fetcher(input, init), vault: { read: async () => null, write: async () => {}, remove: async () => {} }, quarantine: async () => {} } });
+  const sdk = await new MoguriSdk(service.connection).ready(), operation = async () => (await sdk.application.updates.status()).update.operation;
+  await sdk.application.updates.check(); await expect.poll(async () => (await operation())?.status).toBe("ready");
+  const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
+    env: { ...process.env, MOGURI_STATE_DIR: join(fixture.directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
+  try {
+    const page = await app.firstWindow(), prompt = (version: string) => page.getByRole("region", { name: `Moguri ${version} is ready.`, exact: false });
+    await expect(prompt("0.31.0")).toBeVisible(); feed = generatedUpdateFeed(latest!, "public");
+    await prompt("0.31.0").getByRole("button", { name: "Restart now", exact: true }).click();
+    await expect(prompt("0.34.0").getByRole("button", { name: "Restart now", exact: true })).toBeEnabled();
+    await expect(prompt("0.31.0")).toHaveCount(0);
+    expect(await operation()).toMatchObject({ status: "ready", installation: null, release: { manifest: { version: "0.34.0" } } });
   } finally { await app.close(); sdk.disconnect(); await service.close(); await fixture.close(); }
 });

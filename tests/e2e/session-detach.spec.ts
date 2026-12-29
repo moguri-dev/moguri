@@ -80,6 +80,8 @@ test("remembered detachment applies to drag and keyboard actions, survives reloa
     await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toHaveCount(1);
     await page.getByRole("button", { name: "Back to session", exact: true }).click();
     await sdk.sessions.organize(child.id!, { parentSessionId: fixture.sessionId });
+    // The row moves under its parent first: a menu opened before that has no Detach.
+    await expect(row(page, "Generated remembered child")).toHaveCSS("padding-inline-start", "10px");
     await link(page, "Generated remembered child").focus(); await page.keyboard.press("Shift+F10");
     await page.getByRole("menu").getByRole("menuitem", { name: "Detach", exact: true }).click();
     await expect(review(page)).toBeVisible(); await page.keyboard.press("Escape");

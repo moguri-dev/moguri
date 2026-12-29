@@ -1,6 +1,6 @@
 {
   "name": "moguri",
-  "version": "0.37.0",
+  "version": "0.37.1",
   "private": true,
   "license": "MIT",
   "description": "A local-first AI coding workspace for terminal and desktop",
@@ -15,6 +15,7 @@
     "test:matrix": "node --import tsx --test --test-concurrency=1 tests/matrix/*.test.ts",
     "generate:covering": "node --import tsx scripts/generate-milestone-covering-array.mjs",
     "test:e2e": "playwright test",
+    "verify:sandbox": "node scripts/verify-sandbox-package.mjs",
     "verify:update": "node --import tsx scripts/verify-update-package.mjs",
     "spike": "node scripts/spikes.mjs",
     "spike:sessions": "node scripts/session-spikes.mjs",
