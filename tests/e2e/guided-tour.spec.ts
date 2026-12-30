@@ -179,7 +179,7 @@ test("hints appear one at a time after the tour and turn off from the hint or Se
     await seed(page, finished);
     await expect(hint).toHaveAttribute("data-hint", "ask");
     await shot(page, "hint");
-    await hint.getByRole("button", { name: "Got it" }).click();
+    await hint.getByRole("button", { name: "Dismiss hint" }).click();
     await expect(hint).toHaveCount(0);
     await page.reload(); await waitForWorkspace(page);
     await expect(page.getByLabel("Prompt", { exact: true })).toBeVisible();

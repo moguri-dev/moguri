@@ -28,7 +28,7 @@ export function ManualUpdateDetails({ manual, onDismiss }: { manual: ManualUpdat
 
 /** Shown in the app window until this version is installed or dismissed. A newer version is shown again. */
 export function ManualUpdateBanner({ manual, onDismiss }: { manual: ManualUpdate; onDismiss: () => void }) {
-  return <section className="update-ready update-manual" aria-labelledby="update-manual-title">
+  return <section className="update-ready update-manual app-banner" aria-labelledby="update-manual-title">
     <p id="update-manual-title"><strong>Moguri {manual.version} is available.</strong></p>
     <ManualUpdateDetails manual={manual} onDismiss={onDismiss} />
   </section>;

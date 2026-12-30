@@ -57,9 +57,9 @@ export function WhatsNewPrompt({ storage = globalThis.localStorage }: { storage?
   }, [storage]);
   const { notes, retry } = useReleaseNotes(version);
   if (!version) return null;
-  return <section className="whats-new" aria-label="What's new">
+  return <section className="whats-new app-banner" aria-label="What's new">
     <header><strong>Moguri was updated to {version}</strong>
-      <button type="button" className="quiet" aria-label="Dismiss what's new" onClick={() => setVersion(null)}>Dismiss</button></header>
+      <button type="button" aria-label="Dismiss what's new" onClick={() => setVersion(null)}>Dismiss</button></header>
     <NotesBody version={version} notes={notes} retry={retry} />
     <p className="fine-print">Find this again in Settings, About.</p>
   </section>;

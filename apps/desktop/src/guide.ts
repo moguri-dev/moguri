@@ -189,30 +189,30 @@ export function tourMoment(step: TourStep, snapshot: Snapshot, session: Session 
 export const tourIndex = (steps: readonly TourStep[], id: string): number => Math.max(0, steps.findIndex((step) => step.id === id));
 
 export type HintAction = "tour" | "ask" | "commands" | "inbox" | "automations" | "capabilities" | "budgets" | "guardrails" | "side-chat" | "code-change";
-export interface Hint { id: string; text: string; action?: { label: string; open: HintAction } }
+export interface Hint { id: string; title: string; text: string; action?: { label: string; open: HintAction } }
 interface HintContext { snapshot: Snapshot; session: Session | undefined; guide: GuideState; keys: { commands: string; hold: string } }
 export const HINT_INTERVAL_MS = 10 * 60_000;
 
-interface HintRule { id: string; when: (context: HintContext) => boolean; text: (context: HintContext) => string; action?: Hint["action"] }
+interface HintRule { id: string; title: string; when: (context: HintContext) => boolean; text: (context: HintContext) => string; action?: Hint["action"] }
 const chats = ({ snapshot }: HintContext) => snapshot.sessions.filter(ownChat).length;
 const inProject = ({ session }: HintContext) => Boolean(session?.projectId && started(session));
 const askAction = { label: "Ask Moguri", open: "ask" } as const;
 /** In order of relevance: what fits this moment first, then what fits how much the workspace has been used. */
 const rules: HintRule[] = [
-  { id: "failed", when: ({ session }) => session?.status === "failed", action: askAction, text: () => "When a chat fails and the reason isn't clear, Ask Moguri can read the diagnostics and explain it." },
-  { id: "approvals", when: ({ session }) => Boolean(session?.pendingApproval), action: { label: "Open Guardrails", open: "guardrails" },
+  { id: "failed", title: "Not sure what went wrong?", when: ({ session }) => session?.status === "failed", action: askAction, text: () => "When a chat fails and the reason isn't clear, Ask Moguri can read the diagnostics and explain it." },
+  { id: "approvals", title: "Fewer approvals", when: ({ session }) => Boolean(session?.pendingApproval), action: { label: "Open Guardrails", open: "guardrails" },
     text: () => "Approving the same thing often? Allow exact commands in Guardrails, or change this chat's autonomy level in the message box." },
-  { id: "hold", when: ({ session }) => Boolean(session?.turnId), text: ({ keys }) => `The agent is busy, but you can line up the next prompt: write it and press ${keys.hold}.` },
-  { id: "resume-tour", when: ({ guide }) => guide.tour?.status === "left", action: { label: "Continue the tour", open: "tour" }, text: () => "You left the tour halfway. It continues where you stopped." },
-  { id: "take-tour", when: ({ guide }) => !guide.tour, action: { label: "Take the tour", open: "tour" }, text: () => "Moguri has a short tour that matches your experience with coding agents." },
-  { id: "ask", when: () => true, action: askAction, text: () => "Have a doubt about Moguri? Ask Moguri knows its docs and code, and can check your setup." },
-  { id: "review", when: (context) => inProject(context) && !context.session!.turnId, action: { label: "Open Code change", open: "code-change" }, text: () => "Code change shows this chat's edits next to the conversation, and its pull request once there is one." },
-  { id: "side-chat", when: inProject, action: { label: "Open Side chat", open: "side-chat" }, text: () => "Want to ask something without disturbing the agent? A side chat knows this conversation and never edits files." },
-  { id: "commands", when: (context) => chats(context) >= 2, action: { label: "Show commands", open: "commands" }, text: ({ keys }) => `${keys.commands} opens the command list, a quick way to get around.` },
-  { id: "inbox", when: (context) => chats(context) >= 3, action: { label: "Open Inbox", open: "inbox" }, text: () => "With several chats going, answer them from the Inbox. After each reply it moves to the next." },
-  { id: "capabilities", when: (context) => chats(context) >= 3, action: { label: "Open Capabilities", open: "capabilities" }, text: () => "Do you repeat the same instructions? Save them as a skill and type / to use it." },
-  { id: "budgets", when: (context) => chats(context) >= 4, action: { label: "Open Budgets", open: "budgets" }, text: () => "You can cap what a chat spends, in tokens or dollars." },
-  { id: "automations", when: (context) => chats(context) >= 5, action: { label: "Open Automations", open: "automations" }, text: () => "A prompt you send every day can run on a schedule." },
+  { id: "hold", title: "Line up the next prompt", when: ({ session }) => Boolean(session?.turnId), text: ({ keys }) => `The agent is busy, but you can line up the next prompt: write it and press ${keys.hold}.` },
+  { id: "resume-tour", title: "Your tour is waiting", when: ({ guide }) => guide.tour?.status === "left", action: { label: "Continue the tour", open: "tour" }, text: () => "You left the tour halfway. It continues where you stopped." },
+  { id: "take-tour", title: "New here?", when: ({ guide }) => !guide.tour, action: { label: "Take the tour", open: "tour" }, text: () => "Moguri has a short tour that matches your experience with coding agents." },
+  { id: "ask", title: "Have a doubt about Moguri?", when: () => true, action: askAction, text: () => "Ask Moguri knows its docs and code, and can check your setup." },
+  { id: "review", title: "See what changed", when: (context) => inProject(context) && !context.session!.turnId, action: { label: "Open Code change", open: "code-change" }, text: () => "Code change shows this chat's edits next to the conversation, and its pull request once there is one." },
+  { id: "side-chat", title: "Ask on the side", when: inProject, action: { label: "Open Side chat", open: "side-chat" }, text: () => "Want to ask something without disturbing the agent? A side chat knows this conversation and never edits files." },
+  { id: "commands", title: "Get around faster", when: (context) => chats(context) >= 2, action: { label: "Show commands", open: "commands" }, text: ({ keys }) => `${keys.commands} opens the command list, a quick way to get around.` },
+  { id: "inbox", title: "Answer from one place", when: (context) => chats(context) >= 3, action: { label: "Open Inbox", open: "inbox" }, text: () => "With several chats going, answer them from the Inbox. After each reply it moves to the next." },
+  { id: "capabilities", title: "Stop repeating yourself", when: (context) => chats(context) >= 3, action: { label: "Open Capabilities", open: "capabilities" }, text: () => "Do you repeat the same instructions? Save them as a skill and type / to use it." },
+  { id: "budgets", title: "Keep spending in check", when: (context) => chats(context) >= 4, action: { label: "Open Budgets", open: "budgets" }, text: () => "You can cap what a chat spends, in tokens or dollars." },
+  { id: "automations", title: "Put it on a schedule", when: (context) => chats(context) >= 5, action: { label: "Open Automations", open: "automations" }, text: () => "A prompt you send every day can run on a schedule." },
 ];
 
 /** The next hint, or null. Hints are spaced out and each is shown once; the running tour keeps them quiet. */
@@ -222,5 +222,5 @@ export function nextHint(context: HintContext, now: number): Hint | null {
   // A clock set back never silences hints for longer than one interval.
   if (now >= guide.lastHintAt && now - guide.lastHintAt < HINT_INTERVAL_MS) return null;
   const rule = rules.find((entry) => !guide.seen.includes(entry.id) && entry.when(context));
-  return rule ? { id: rule.id, text: rule.text(context), action: rule.action } : null;
+  return rule ? { id: rule.id, title: rule.title, text: rule.text(context), action: rule.action } : null;
 }
