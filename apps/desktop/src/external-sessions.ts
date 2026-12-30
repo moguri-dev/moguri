@@ -20,7 +20,7 @@ export function externalStatusText(status: ExternalStatus): string {
   if (!status.enabled) return "Off. No process is started and nothing listens.";
   const watch = !status.executable ? "Claude Code was not found on this computer." : status.watch?.status === "ok" ? "Listing Claude Code sessions." :
     status.watch ? `Listing sessions is ${status.watch.status}${status.watch.diagnostic ? `: ${status.watch.diagnostic}` : "."}` : "Waiting for the first listing.";
-  const hook = !status.hooks?.installed ? "The hook is not installed, so there is no live activity, approval or note." :
+  const hook = !status.hooks?.installed ? "The hook is not installed, so there is no live activity and no way to answer or send a message." :
     status.listener.state === "listening" ? `The hook is installed and Moguri listens on port ${status.listener.port}.` :
     `The hook is installed but the listener is ${status.listener.state}${status.listener.diagnostic ? `: ${status.listener.diagnostic}` : "."}`;
   return `${watch} ${hook}`;
@@ -29,6 +29,6 @@ export function externalStatusText(status: ExternalStatus): string {
 export function hookChangeSummary(preview: ExternalHooksPreview): string {
   if (!preview.changes) return preview.action === "install" ? "Your Claude Code settings already hold this hook. Nothing would be written." : "Your Claude Code settings hold no Moguri hook. Nothing would be written.";
   return preview.action === "install" ?
-    `Moguri adds one http hook for ${preview.events.length} Claude Code events to ${preview.settingsPath}. It calls Moguri on this computer only (port ${preview.port}).` :
+    `Moguri adds one http hook for ${preview.events.length} Claude Code events to ${preview.settingsPath}. It calls Moguri on this computer only (port ${preview.port}).${preview.diff.includes("asyncRewake") ? " After each stop a small command also waits there, so a message from Moguri can wake the session." : ""}` :
     `Moguri removes only the hook it wrote from ${preview.settingsPath}. Everything else in the file stays.`;
 }

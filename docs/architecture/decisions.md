@@ -3515,8 +3515,13 @@ turn information, message box and right sidebar (SDK D136, protocol 148).
   transcript and the session's folder, read-only. Terminal, Browser, Side chat
   and Work item belong to a Moguri session and are left out. Taking the session
   over gives them.
-- **One message box.** A working session gets a note, because a prompt to it can
-  continue in a copy. An idle background session gets a prompt.
+- **One message box.** A working session gets the message through the hook,
+  because a prompt to it can continue in a copy. An idle one in a terminal is
+  woken by it (SDK D138). An idle background session, and one that has ended,
+  gets a prompt.
+- **A hook that is behind.** When a new Moguri would write more into the hook
+  than is installed, Settings and the chat say so and show the diff again.
+  Nothing is written without that confirmation.
 - **Logos.** Only external sessions carry a provider mark in the sidebar, the
   orange Claude one (owner, 2026-12-30). Moguri's own chats show none, whichever
   provider their model comes from.

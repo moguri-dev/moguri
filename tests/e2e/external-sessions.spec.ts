@@ -1,7 +1,7 @@
 import { _electron as electron, expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { appendFile, chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,7 +15,7 @@ const require = createRequire(import.meta.url);
 test.skip(!desktopHost, DESKTOP_HOST_REASON);
 test.skip(process.platform === "win32", "The generated Claude Code stand-in is a script with a shebang.");
 
-const NATIVE_ID = "0d1f6f3a-7c1e-4b55-9d0a-5f3b2a9c4e10";
+const NATIVE_ID = "0d1f6f3a-7c1e-4b55-9d0a-5f3b2a9c4e10", IDLE_ID = "1e2f7a4b-8d2f-4c66-8e1b-6a4c3b0d5f21";
 const freePort = () => new Promise<number>((resolve, reject) => { const server = createServer(); server.once("error", reject);
   server.listen(0, "127.0.0.1", () => { const address = server.address(); server.close(() => typeof address === "object" && address ? resolve(address.port) : reject(new Error("No free port."))); }); });
 
@@ -25,7 +25,7 @@ const answered = (uuid: string, content: unknown[], second: number) => ({ type: 
   usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 } } });
 const jsonl = (entries: unknown[]) => entries.map((entry) => `${JSON.stringify(entry)}\n`).join("");
 
-test("external Claude Code sessions: hook consent shows the exact change, the sidebar lists them, the transcript reads as a chat with its side panels, a permission request is answered, a note is queued and withdrawn, and turning off removes the hook", async () => {
+test("external Claude Code sessions: hook consent shows the exact change, the sidebar lists them, the transcript reads as a chat with its side panels, a permission request is answered, a message is sent and withdrawn, an idle session is woken, and turning off removes the hook", async () => {
   test.setTimeout(ciTime(120_000));
   const scratch = await realpath(await mkdtemp(join(tmpdir(), "moguri-generated-external-"))), home = join(scratch, "home"), cwd = join(scratch, "generated-work"), claude = join(scratch, "claude"), calls = join(scratch, "calls.log");
   const transcripts = join(home, ".claude", "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-")), transcript = join(transcripts, `${NATIVE_ID}.jsonl`);
@@ -46,7 +46,8 @@ test("external Claude Code sessions: hook consent shows the exact change, the si
   await writeFile(claude, `#!/usr/bin/env node
 const args = process.argv.slice(2);
 require("node:fs").appendFileSync(${JSON.stringify(calls)}, args.join(" ") + "\\n");
-if (args[0] === "agents") process.stdout.write(JSON.stringify([{ kind: "background", cwd: ${JSON.stringify(cwd)}, id: "gen12345", sessionId: "${NATIVE_ID}", name: "Generated external work", state: "working", status: "busy", startedAt: 1790000000000 }]));
+if (args[0] === "agents") process.stdout.write(JSON.stringify([{ kind: "background", cwd: ${JSON.stringify(cwd)}, id: "gen12345", sessionId: "${NATIVE_ID}", name: "Generated external work", state: "working", status: "busy", startedAt: 1790000000000 },
+  { kind: "interactive", cwd: ${JSON.stringify(cwd)}, sessionId: "${IDLE_ID}", name: "Generated idle terminal", status: "idle", startedAt: 1790000000001 }]));
 `);
   await chmod(claude, 0o755);
   const port = await freePort();
@@ -139,13 +140,31 @@ if (args[0] === "agents") process.stdout.write(JSON.stringify([{ kind: "backgrou
     const takeOver = view.getByRole("button", { name: "Take over into a Moguri chat", exact: true });
     await expect(takeOver).toBeDisabled(); await expect(takeOver).toHaveAttribute("title", /.+/);
 
-    // A message to a working session is a note: queued and withdrawn.
+    // A message to a working session waits for its current step, and can be withdrawn.
     await view.getByRole("textbox", { name: "Message to Claude Code", exact: true }).fill("Generated note for Claude.");
-    await view.getByRole("button", { name: "Queue note", exact: true }).click();
-    const queued = view.getByRole("region", { name: "Queued notes", exact: true });
+    await view.getByRole("button", { name: "Send message", exact: true }).click();
+    const queued = view.getByRole("region", { name: "Waiting messages", exact: true });
     await expect(queued).toContainText("Generated note for Claude.");
-    await queued.getByRole("button", { name: "Withdraw queued note 1", exact: true }).click();
+    await queued.getByRole("button", { name: "Withdraw waiting message 1", exact: true }).click();
     await expect(queued).toHaveCount(0);
+
+    // An idle terminal session wakes with the message: the installed hook's own command hands it to Claude Code and exits with 2.
+    await group.getByRole("button", { name: /Generated idle terminal/ }).click();
+    await expect(view.getByRole("textbox", { name: "Message to Claude Code", exact: true })).toHaveAttribute("placeholder", "Send a message to wake this session");
+    await view.getByRole("textbox", { name: "Message to Claude Code", exact: true }).fill("Generated wake-up.");
+    await view.getByRole("button", { name: "Send message", exact: true }).click();
+    await expect(queued).toContainText("Generated wake-up.");
+    const wake = (JSON.parse(await settingsFile()) as { hooks: { Stop: { hooks: { type: string; command?: string }[] }[] } }).hooks.Stop.flatMap((entry) => entry.hooks).find((entry) => entry.type === "command")!;
+    const woken = await new Promise<{ code: number | null; stderr: string }>((resolve, reject) => {
+      const child = spawn("sh", ["-c", wake.command!], { env: { PATH: process.env.PATH }, stdio: ["pipe", "ignore", "pipe"], timeout: ciTime(20_000) });
+      let stderr = "";
+      child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString("utf8"); });
+      child.once("error", reject).once("close", (code) => resolve({ code, stderr }));
+      child.stdin.end(JSON.stringify({ hook_event_name: "Stop", session_id: IDLE_ID, cwd }));
+    });
+    expect(woken.code).toBe(2); expect(woken.stderr).toContain("Generated wake-up.");
+    await expect(queued).toHaveCount(0);
+    await group.getByRole("button", { name: /Generated external work/ }).click();
 
     // A permission request waits for the user's own answer and is written to the one hook call that asked.
     const asked = fetch(handler.url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: handler.headers.Authorization! },
