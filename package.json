@@ -29,7 +29,7 @@
   },
   "dependencies": {
     "@moguri-dev/sdk": "0.37.4",
-    "@moguri-dev/tui": "0.37.2",
+    "@moguri-dev/tui": "0.37.3",
     "@pierre/diffs": "1.6.4",
     "@types/node": "26.6.5",
     "ghostty-web": "0.4.0",

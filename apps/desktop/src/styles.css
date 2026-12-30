@@ -1509,7 +1509,7 @@ summary:hover { color: var(--text); }
 .onboarding-levels small { color: var(--muted); font-size: var(--font-size-sm); }
 /* D110: the tour points at the live interface, which stays usable under it. */
 .guide-ring { position: fixed; z-index: 79; pointer-events: none; border: 2px solid var(--accent); border-radius: var(--radius-lg); box-shadow: 0 0 0 200vmax var(--backdrop-soft); transition: top var(--duration-base) var(--ease-standard), left var(--duration-base) var(--ease-standard), width var(--duration-base) var(--ease-standard), height var(--duration-base) var(--ease-standard); }
-.guide-ring-button { box-shadow: none; background: var(--accent-soft, transparent); }
+.guide-ring-button { box-shadow: none; }
 .guide-card { position: fixed; z-index: 80; width: min(340px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: var(--space-4); border: 1px solid var(--control-line); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); box-shadow: var(--elevation-dialog); }
 .guide-card > header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); color: var(--muted); font-size: var(--font-size-sm); }
 .guide-card h2 { margin: var(--space-2) 0; font-size: var(--font-size-lg); line-height: var(--line-height-tight); }
