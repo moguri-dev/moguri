@@ -170,6 +170,7 @@ async function roundTrip(world: World, setting: AskSetting, sample: Sample) {
   if (loaded.revision !== applied.revision) await assert.rejects(async () => setting.scope.save(context(), loaded.document, loaded), "a save with an old revision is refused");
   const restored = undone(applied.document, loaded.document, plan.next);
   await setting.scope.save(context(), restored, await setting.scope.read(context()));
+  if (setting.scope === diskScope) await diskSettled(sdk);
   const final = await setting.scope.read(context());
   if (setting.scope === trustScope) { assert.match(setting.show(true, { document: loaded.document, context: context() }), /check\.sh  sha256=[a-f0-9]{64}/); assert.equal(setting.read({ document: final.document, context: context() }), false); return; }
   assert.ok(same(final.document, loaded.document), `undo puts everything back: ${JSON.stringify(final.document).slice(0, 400)}`);
