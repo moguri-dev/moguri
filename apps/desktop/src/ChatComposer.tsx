@@ -788,7 +788,7 @@ function ModelMenu({ sdk, session, snapshot, onConnect, onLocalModels, onRouting
   };
   const effortChoices: Array<ThinkingEffort | ""> = ["", ...thinkingLevels];
   return <>{isModelDiscoveryPending(snapshot.provider) ? <p role="status">Refreshing current model availability. Cached labels do not enable a model call.</p> :
-    snapshot.provider.status !== "connected" && <><p>Connect GitHub Copilot or configure a local model to use Kupo.</p><button type="button" onClick={onConnect}>Connect Copilot</button></>}
+    snapshot.provider.status !== "connected" && <><p>Connect a provider or configure a local model to use Kupo.</p><button type="button" onClick={onConnect}>Connect a provider</button></>}
     {cachedModels.length > 0 && <details><summary>Last known models and thinking efforts</summary>
       <p>Display only. Current model and effort controls below use live qualified options.</p>
       <ul>{cachedModels.map((model) => <li key={model.id}>{model.name}: {model.thinkingLevels.length ? model.thinkingLevels.map(effortLabel).join(", ") : "no declared thinking effort"}</li>)}</ul>

@@ -135,7 +135,8 @@ Checking..., Needs attention or Disabled) and its actions. See the
   `deployment-name=model` per line.
 
 Keys and sign-in tokens are stored in the OS keychain. **Sign out** on a
-provider's card deletes them. In the TUI use `/api-key PROVIDER`
+provider's card deletes them. In the TUI, **Ctrl+L** or `/connect` lists every
+provider to choose from. The direct commands are `/api-key PROVIDER`
 (`/api-key bedrock REGION`, `/api-key azure ENDPOINT DEPLOYMENT=MODEL...`),
 `/connect chatgpt|openrouter`, `/login-code PROVIDER`, `/cancel-login PROVIDER`
 and `/disconnect PROVIDER`. Hosted models run in the Local Env only.
@@ -6487,7 +6488,7 @@ are still unavailable, not mislabeled as human answers.
 | Shortcut | Action |
 | --- | --- |
 | Ctrl+O / Ctrl+N / Ctrl+P | Open project / new session / select session |
-| Ctrl+L / Ctrl+M | Copilot sign-in / model picker |
+| Ctrl+L / Ctrl+M | Connect a provider / model picker |
 | Cmd/Ctrl+Enter | Hold a prompt in the queue without starting work |
 | Shift+Cmd/Ctrl+Enter | Send now; settings editors still use Ctrl+Enter to save |
 | Ctrl+C | Save drafts and leave this TUI; the shared service and agents keep running |

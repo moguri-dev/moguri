@@ -72,8 +72,8 @@ npm run build
 npm start -- --project /absolute/path/to/project
 ```
 
-The terminal UI opens on that project. Press **Ctrl+L** to sign in to GitHub
-Copilot, **Ctrl+M** to choose a model and **Ctrl+K** for commands, then send a
+The terminal UI opens on that project. Press **Ctrl+L** to connect a
+provider, **Ctrl+M** to choose a model and **Ctrl+K** for commands, then send a
 prompt. Run `npm run desktop` in another terminal to open the same sessions in
 the desktop app. You complete each provider's sign-in yourself; Moguri does not
 read IDE login files.

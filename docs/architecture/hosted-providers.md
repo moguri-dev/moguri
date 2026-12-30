@@ -167,8 +167,9 @@ SDK slash client use `/connect chatgpt|openrouter`, `/api-key PROVIDER`,
 `/api-key bedrock REGION` or `/api-key azure ENDPOINT DEPLOYMENT=MODEL...` (TUI
 masked input for the key; `parseHostedKeyArgument` parses the rest),
 `/login-code chatgpt|openrouter` (TUI masked input),
-`/cancel-login PROVIDER` and `/disconnect PROVIDER`; `/connect` alone still signs
-in to Copilot. SDK clients pass Bedrock and Azure options as the fourth argument of
+`/cancel-login PROVIDER` and `/disconnect PROVIDER`. In the TUI, `/connect` alone
+lists every provider and `/connect copilot` signs in to Copilot; in other SDK
+slash clients `/connect` alone still signs in to Copilot. SDK clients pass Bedrock and Azure options as the fourth argument of
 `models.hosted.setKey`.
 
 ## Accounting

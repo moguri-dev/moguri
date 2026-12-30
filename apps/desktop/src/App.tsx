@@ -1061,7 +1061,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     {palette && <CommandPalette close={() => setPalette(false)} actions={[
       { name: "Take the guided tour", action: async () => openHint("tour") },
       { name: "Start a chat or project", action: async () => openStart() },
-      { name: "Connect GitHub Copilot", action: async () => openSettings("providers") },
+      { name: "Connect a model provider", action: async () => openSettings("providers") },
       { name: "Show Insights and event trace", action: async () => { if (canNavigate()) beforeHidingTerminal(() => { if (leaveSurface()) { setPanel("Insights"); setPanelOpen(true); } }); } },
       { name: "Settings and editable system prompt", action: async () => openSettings("systemPrompt") },
       { name: "Profiles: choose, create or rename", action: async () => openSettings("general") },
