@@ -1,4 +1,4 @@
-import { host } from "./host.ts";
+import { host, hostIs, shortcutText } from "./host.ts";
 import { setSearchableModels } from "./model-search.ts";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { ExternalChatFeed, isAskMoguriSession, moguriReportDraft, activeDecision, automaticApprovalsEnabled, kupoModeLabel, outcomeLabel, sessionStatusLabel, sentPromptText, sessionShortId, activeProjectWork, appearanceColors, continueWorkInput, conversationNavigation, sessionIndicatorColors, sessionPullRequestUrl, themeVariable, shortcutMatches, DraftEditor, isRecord, sessionTitle as title, type ActivityEntry, type ContinueWorkReview, type ConversationNavigationEntry, type PublicMessage, type MoguriSdk, type Command, type Project, type Session, type Snapshot, type StoredEvent, type SessionPanel, type SlashResult, type ArtifactEditorRequest } from "@moguri-dev/sdk";
@@ -74,6 +74,8 @@ import { CommandMessage } from "./CommandMessage.tsx";
 import { useAgentSignInRecheck } from "./agent-sign-in.ts";
 import { MoguriReportCard } from "./MoguriReport.tsx";
 import { PastPromptsDialog } from "./PastPrompts.tsx";
+import { type HintAction, type TourStep } from "./guide.ts";
+import { startTour, useGuide } from "./guide-state.ts";
 import { AskMoguriStarters } from "./AskMoguriStarters.tsx";
 import { InvalidProposalNote, McpServerProposalCard, SettingChangeCard } from "./AskMoguriProposals.tsx";
 import { answerParts, type McpServerProposal } from "./ask-moguri-proposals.ts";
@@ -81,6 +83,8 @@ import { SettingsLinkContext, type OpenSettingsLink, type SettingFocusRequest } 
 import { parseSettingsLink } from "./settings-links.ts";
 import { followClock, MessageTime } from "./times.tsx";
 const SettingsPanel = lazy(() => import("./SettingsPanel.tsx").then((module) => ({ default: module.SettingsPanel })));
+const GuideTour = lazy(() => import("./GuideTour.tsx").then((module) => ({ default: module.GuideTour })));
+const GuideHints = lazy(() => import("./GuideHints.tsx").then((module) => ({ default: module.GuideHints })));
 const Onboarding = lazy(() => import("./Onboarding.tsx").then((module) => ({ default: module.Onboarding })));
 const StartDialog = lazy(() => import("./StartDialog.tsx").then((module) => ({ default: module.StartDialog })));
 const RichMessage = lazy(() => import("./RichMessage.tsx"));
@@ -241,6 +245,8 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const [boardOpen, setBoardOpen] = useState(false);
   // Getting started (D54) opens once per profile until finished or skipped, and again whenever Settings restarts it.
   const [onboardingOpen, setOnboardingOpen] = useState(false), onboardingChecked = useRef<string | null>(null), onboardProfile = useRef<string | null>(null);
+  // The tour and its hints (D110). Hidden test windows stay quiet unless the test asks for them, like Getting started.
+  const guide = useGuide(client.profileId), tour = guide.tour?.status === "active" && guide.level && !onboardingOpen ? { level: guide.level, step: guide.tour.step } : null;
   const [settingsProjectId, setSettingsProjectId] = useState<string | null>(null);
   const [panelDirty, setPanelDirty] = useState(false);
   const panelDirtyRef = useRef(false);
@@ -860,6 +866,27 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     window.addEventListener("keydown", keyboard);
     return () => window.removeEventListener("keydown", keyboard);
   }, [nativeModal, terminalDismiss, composerMenuOpen, snapshot?.settings.values.shortcuts?.commands]);
+  const openAskMoguri = async () => { if (!canNavigate()) return; const result = await client.sessions.askMoguri(); await chooseSession(result.id!); };
+  const prepareTour = (step: TourStep) => {
+    setNavOpen(!step.view);
+    if (step.view === "providers") openSettings("providers");
+    else if (step.view === "chat" && !session) void run(openAskMoguri);
+    else if (step.view === "chat" && (settingsTab || boardOpen || globalView || externalId)) beforeHidingTerminal(() => { leaveSurface(); });
+  };
+  const openHint = (action: HintAction) => {
+    switch (action) {
+      case "tour": if (guide.level) startTour(client.profileId, guide.level); else openSettingsLink("#settings/general/experience-with-coding-agents"); break;
+      case "ask": void run(openAskMoguri); break;
+      case "commands": setPalette(true); break;
+      case "inbox": openGlobal("Attention"); break;
+      case "automations": openGlobal("Automations"); break;
+      case "capabilities": openSkills("Skills"); break;
+      case "budgets": openSettings("budgets"); break;
+      case "guardrails": openSettings("permissions"); break;
+      case "side-chat": void showPanel("Side chat"); break;
+      case "code-change": void showPanel("Code change"); break;
+    }
+  };
   const chatContent = session && snapshot ? <>
     <HomeWriterReview key={`${client.profileId}:${session.id}`} sdk={client} session={session} snapshot={snapshot} chooseSession={chooseSession} />
     {activeWorkspace?.status === "creating" && <p className="fine-print" role="status">Preparing the isolated worktree. Queued prompts wait for its actual root; the original checkout is not used.</p>}
@@ -931,7 +958,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
             catch (error) { setNotice(`The new profile was created. ${error instanceof Error ? error.message : "Switch to it from the sidebar."}`); }
           }} />}
         {snapshot && <PlanUsageButton sdk={client} snapshot={snapshot} />}
-        <Tooltip content="Ask Moguri"><button className="icon-button" aria-label="ask Moguri" onClick={() => void run(async () => { if (!canNavigate()) return; const result = await client.sessions.askMoguri(); await chooseSession(result.id!); })}><img className="ask-mascot" src={mascot} alt="" /></button></Tooltip>
+        <Tooltip content="Ask Moguri"><button className="icon-button" aria-label="ask Moguri" onClick={() => void run(openAskMoguri)}><img className="ask-mascot" src={mascot} alt="" /></button></Tooltip>
         <Tooltip content="Settings"><button className="icon-button" aria-label="Settings" aria-pressed={settingsTab !== null} onClick={() => { if (settingsTab) leaveSettings(); else openSettings("general"); }}><Icon name="Settings" /></button></Tooltip>
         </div>
         <SidebarDisk sdk={client} openSettings={() => openSettings("retention")} modal={setNativeModal} />
@@ -941,9 +968,11 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     <main className="main-pane" inert={panelExpanded} style={panelExpanded ? { display: "none" } : undefined}>
       <UpdateReadyPrompt sdk={client} prepareMaintenance={prepareRestart} />
       <WhatsNewPrompt />
+      {snapshot && !onboardingOpen && !settingsTab && (window.moguri.automaticOnboarding || guide.level) && <Suspense fallback={null}><GuideHints key={client.profileId} profileId={client.profileId} guide={guide} snapshot={snapshot} session={externalId ? undefined : session}
+        keys={{ commands: shortcutText(snapshot.settings.values.shortcuts?.commands ?? "Primary+KeyK"), hold: hostIs === "mac" ? "Cmd+Enter" : "Ctrl+Enter" }} open={openHint} /></Suspense>}
       {(notice || connectionError) && <Alert className={`notice ${notice?.info && !connectionError ? "info" : "error"}`} role={notice?.info && !connectionError ? "status" : "alert"} onDismiss={() => setNotice(null)}>{connectionError ?? notice?.text}</Alert>}
       {boardOpen && snapshot && project ? <Suspense fallback={<div className="loading-state" role="status">Loading project Kanban...</div>}><ProjectBoard key={project.id} sdk={client} project={project} snapshot={snapshot} onBack={leaveSurface} onUnsavedChange={reportSettingsUnsaved} onSettings={() => projectSettings(project.id)} openSession={chooseSession} chooseReviewModel={() => openSettings("providers")}>{chatContent}</ProjectBoard></Suspense> :
-      settingsTab && snapshot ? <Suspense fallback={<div className="loading-state" role="status">Loading shared SDK settings...</div>}><SettingsPanel sdk={client} snapshot={snapshot} restartOnboarding={() => { if (leaveSettings()) setOnboardingOpen(true); }} session={(session?.projectId ?? null) === (project?.id ?? null) ? session : undefined} project={project} configurationProjectId={settingsProjectId} selectConfigurationProject={setSettingsProjectId} initialTab={settingsTab} policyFocus={policyFocus} settingFocus={settingFocus} mcpProposal={mcpProposal} onMcpProposalHandled={() => setMcpProposal(null)} artifactRequest={artifactRequest} onArtifactRequestHandled={() => setArtifactRequest(null)} onBack={leaveSettings} onUnsavedChange={reportSettingsUnsaved} onSwitchProfile={async (id) => { await openProfile(id); }} openSession={(id) => { void chooseSession(id); }} prepareMaintenance={prepareMaintenance} openTerminal={() => { setTerminalIntent({ panel: "Terminal", sessionId: session?.id ?? null }); setSettingsTab(null); reportSettingsUnsaved(false); setPanel("Terminal"); setPanelOpen(true); }} /></Suspense> :
+      settingsTab && snapshot ? <Suspense fallback={<div className="loading-state" role="status">Loading shared SDK settings...</div>}><SettingsPanel sdk={client} snapshot={snapshot} restartOnboarding={() => { if (leaveSettings()) setOnboardingOpen(true); }} startTour={(level) => { if (leaveSettings()) startTour(client.profileId, level); }} session={(session?.projectId ?? null) === (project?.id ?? null) ? session : undefined} project={project} configurationProjectId={settingsProjectId} selectConfigurationProject={setSettingsProjectId} initialTab={settingsTab} policyFocus={policyFocus} settingFocus={settingFocus} mcpProposal={mcpProposal} onMcpProposalHandled={() => setMcpProposal(null)} artifactRequest={artifactRequest} onArtifactRequestHandled={() => setArtifactRequest(null)} onBack={leaveSettings} onUnsavedChange={reportSettingsUnsaved} onSwitchProfile={async (id) => { await openProfile(id); }} openSession={(id) => { void chooseSession(id); }} prepareMaintenance={prepareMaintenance} openTerminal={() => { setTerminalIntent({ panel: "Terminal", sessionId: session?.id ?? null }); setSettingsTab(null); reportSettingsUnsaved(false); setPanel("Terminal"); setPanelOpen(true); }} /></Suspense> :
       externalId && externalFeed && snapshot ? <ExternalChatView key={`${client.profileId}:${externalId}`} sdk={client} snapshot={snapshot} feed={externalFeed} toggleNavigation={() => setNavOpen((value) => !value)}
         chooseSession={chooseSession} openSettings={() => openSettings("providers")} modal={setNativeModal} /> :
       globalView && snapshot ? <section className="global-page" aria-label={`${globalLabel(globalView)} workspace`}>
@@ -957,7 +986,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
           <>{globalView === "Attention" && <ExternalApprovalsInbox sdk={client} snapshot={snapshot} open={openExternal} />}<ContextPanel key={`${client.profileId}-${globalView}`} panel={globalView} events={events} client={client} run={run} snapshot={snapshot} prUrl={null} sideId={null} selectSide={setSideSessionId} onDirty={reportPanelDirty} onSlash={handleSlash} editorFor={editorFor} chooseSession={chooseSession} openSettings={openSettings} openSkills={openSkills} openAutomations={() => openGlobal("Automations")} setupSandbox={() => openSettings("sendbox")} modal={setNativeModal} nativeAllowed={!palette && !nativeModal} initialWorkItemId={inboxItemId} initialWorkFilters={inboxFilters} initialRoundupFilters={roundupFilters} chooseWork={openInbox} busy={busy} openPullRequest={(id) => void chooseSession(id, undefined, "Code change")} /></>}
         </div>
       </section> : onboardingOpen && snapshot ? <Suspense fallback={<div className="loading-state" role="status">Loading Getting started...</div>}>
-        <Onboarding key={client.profileId} sdk={client} snapshot={snapshot} onClose={() => setOnboardingOpen(false)}
+        <Onboarding key={client.profileId} sdk={client} snapshot={snapshot} onClose={() => setOnboardingOpen(false)} startTour={(level) => { setOnboardingOpen(false); startTour(client.profileId, level); }}
           openProviders={() => { setOnboardingOpen(false); openSettings("providers"); }} /></Suspense> : <>
       <header className="session-header" data-session-id={session?.id}>
         <button className="icon-button nav-toggle" aria-label="Toggle projects" onClick={() => setNavOpen((value) => !value)}><Icon name="Files" /></button>
@@ -999,7 +1028,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       <div className={`context-content panel-${shownPanel.toLowerCase().replaceAll(" ", "-")}`}>
         {panelVisible && externalFeed && snapshot ? <ExternalPanel key={`${client.profileId}-${externalId}-${shownPanel}`} panel={shownPanel} sdk={client} snapshot={snapshot} feed={externalFeed} /> :
           panelVisible && <ContextPanel key={`${client.profileId}-${session?.id}-${shownPanel}`} panel={shownPanel} session={session} project={project} events={events} client={client} run={run} openKanban={(id) => void openKanban(id)} snapshot={snapshot} prUrl={connectedPr} sideId={sideSessionId} selectSide={setSideSessionId} onDirty={reportPanelDirty} onSlash={handleSlash} editorFor={editorFor} chooseSession={chooseSession} openSettings={openSettings} openSkills={openSkills} setupSandbox={() => openSettings("sendbox")} modal={setNativeModal} visible={panelVisible} terminalAutoStart={terminalIntent?.panel === shownPanel && terminalIntent.sessionId === session?.id && terminalIntent.ownership !== "agent"} terminalShowAgent={terminalIntent?.panel === shownPanel && terminalIntent.sessionId === session?.id && terminalIntent.ownership === "agent"} onTerminalOpeningHandled={() => terminalOpeningHandled(terminalIntent)}
-          terminalCommand={terminalCommand?.sessionId === session?.id ? terminalCommand : null} onTerminalCommandHandled={(id) => setTerminalCommand((pending) => pending?.id === id ? null : pending)} nativeAllowed={!palette && !nativeModal && !terminalDismiss && !composerMenuOpen && panelVisible} />}
+          terminalCommand={terminalCommand?.sessionId === session?.id ? terminalCommand : null} onTerminalCommandHandled={(id) => setTerminalCommand((pending) => pending?.id === id ? null : pending)} nativeAllowed={!palette && !nativeModal && !terminalDismiss && !composerMenuOpen && !tour && panelVisible} />}
       </div>
       <footer className="context-footer">{externalId ? "Read-only view of the external session" : "Bound to the main session"}</footer>
     </aside>
@@ -1027,7 +1056,10 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       openSession={chooseSession} modal={setNativeModal} close={() => setPastPrompts(null)} />}
     {snapshot && <InterruptedWorkPrompt key={client.profileId} sdk={client} snapshot={snapshot} open={(id) => void chooseSession(id)} modal={setNativeModal} />}
     {startOpen && snapshot && <Suspense fallback={<p className="sr-only" role="status">Opening Start...</p>}><StartDialog key={startMode} initialMode={startMode} sdk={client} snapshot={snapshot} start={startSession} close={closeStart} modal={setNativeModal} openRepositories={() => openSettings("repositories", undefined, closeStart)} /></Suspense>}
+    {tour && snapshot && <Suspense fallback={null}><GuideTour key={client.profileId} profileId={client.profileId} level={tour.level} stepId={tour.step} snapshot={snapshot} session={externalId || settingsTab || globalView || boardOpen ? undefined : session}
+      covered={palette || nativeModal || startOpen || Boolean(terminalDismiss)} prepare={prepareTour} askMoguri={() => void run(openAskMoguri)} /></Suspense>}
     {palette && <CommandPalette close={() => setPalette(false)} actions={[
+      { name: "Take the guided tour", action: async () => openHint("tour") },
       { name: "Start a chat or project", action: async () => openStart() },
       { name: "Connect GitHub Copilot", action: async () => openSettings("providers") },
       { name: "Show Insights and event trace", action: async () => { if (canNavigate()) beforeHidingTerminal(() => { if (leaveSurface()) { setPanel("Insights"); setPanelOpen(true); } }); } },

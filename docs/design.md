@@ -302,6 +302,16 @@ items, **Review** shows exactly what will be copied, **Import** applies it, and
 each step can be skipped. Imported steps collapse into a row with what was
 imported. Details: [D54 and D76](architecture/decisions.md).
 
+### Tour and hints
+
+The tour is one small card (340px) with an accent outline around the control it
+explains, over a soft dimming that takes no clicks. The card sits beside its
+target when it fits, otherwise in the bottom right corner. It shows the step
+count, Leave tour, Back and Next; a task step says in words whether it is done.
+Focus moves to the card's title on each step. A hint is a single bordered line
+above the chat with at most one action, Got it and Turn off hints. Details:
+[D110](architecture/decisions.md).
+
 ### Pull request view
 
 A linked PR fills Code change: a muted repository line with the Draft / Ready

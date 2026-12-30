@@ -1,3 +1,5 @@
+import { GuideSettings } from "./GuideSettings.tsx";
+import type { GuideLevel } from "./guide.ts";
 import { host, hostIs, shortcutText } from "./host.ts";
 import { ModelChoices } from "./ModelChoices.tsx";
 import { SettingsAction, SettingsCommitInput, SettingsInput, SettingsTextarea } from "./SettingsFields.tsx";
@@ -82,8 +84,8 @@ const GROUP_SLUGS = Object.fromEntries(SETTINGS_GROUPS.map((group) => [group.lab
 const harnessDefaults = (key: "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent") =>
   key === "claudeAgent" ? defaultClaudeAgentSettings() : key === "codexAgent" ? defaultCodexAgentSettings() : defaultAcpAgentSettings();
 type AutomaticSection = "review" | "git" | "scriptReview" | "compaction" | "appearance" | "memory" | "subagents" | "evolution" | "voice" | "retention" | "artifacts" | "notifications" | "kupo" | "permissions" | "lifecycle" | "shortcuts" | "sandboxManagement" | "budgets" | "toolPreferences" | "interactions" | "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent" | "chatTitles" | "wrapUp" | "prAutomation";
-export function SettingsPanel({ sdk, snapshot, session, project, configurationProjectId, selectConfigurationProject, restartOnboarding, initialTab = "general", policyFocus = null, settingFocus = null, mcpProposal = null, onMcpProposalHandled, artifactRequest = null, onArtifactRequestHandled = () => {}, onBack, onUnsavedChange, openTerminal, openSession, onSwitchProfile, prepareMaintenance }: {
-  sdk: MoguriSdk; snapshot: Snapshot; session?: Session; project?: Project; initialTab?: SettingsTab; onBack: () => void; restartOnboarding: () => void; onUnsavedChange: (unsaved: boolean) => void; openTerminal: () => void; openSession: (id: string) => void;
+export function SettingsPanel({ sdk, snapshot, session, project, configurationProjectId, selectConfigurationProject, restartOnboarding, startTour, initialTab = "general", policyFocus = null, settingFocus = null, mcpProposal = null, onMcpProposalHandled, artifactRequest = null, onArtifactRequestHandled = () => {}, onBack, onUnsavedChange, openTerminal, openSession, onSwitchProfile, prepareMaintenance }: {
+  sdk: MoguriSdk; snapshot: Snapshot; session?: Session; project?: Project; initialTab?: SettingsTab; onBack: () => void; restartOnboarding: () => void; startTour: (level: GuideLevel) => void; onUnsavedChange: (unsaved: boolean) => void; openTerminal: () => void; openSession: (id: string) => void;
   configurationProjectId: string | null; selectConfigurationProject: (id: string) => void;
   onSwitchProfile: (id: string) => Promise<void>;
   prepareMaintenance: () => Promise<void>;
@@ -543,6 +545,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
           <div className="setting-editor"><label className="setting-field">Your name<SettingsInput aria-label="Your name" value={draft.user?.name ?? ""} maxLength={80} placeholder="Optional"
             onChange={(event) => change("user", event.target.value.trim() ? { ...draft.user, name: event.target.value } : {})} /></label>{saveButton("user", "Save your name")}</div>
           <button type="button" disabled={saving || dirty || nestedDirty} onClick={restartOnboarding}>Restart Getting started</button>
+          <GuideSettings profileId={sdk.profileId} disabled={saving || dirty || nestedDirty} start={startTour} />
           <ApplicationSettings sdk={sdk} revision={snapshot.profileCatalogRevision ?? 0} onBusy={setApplicationBusy} />
           <SettingsFileSettings sdk={sdk} revision={snapshot.profileCatalogRevision ?? 0} onBusy={setSettingsFileBusy} />
           <OtlpSettings key={sdk.profileId} sdk={sdk} configuration={snapshot.telemetryExport} disabled={dirty || saving || otherNestedDirty || updateBusy || storageBusy} onDirty={setExportDirty} />

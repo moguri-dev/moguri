@@ -12,11 +12,12 @@ import {
   SettingProblem, choice, list, number, same, structured, text, toggle, type AskSetting, type Choice, type Lens, type SettingOptions, type SettingScope, type SettingState,
 } from "./ask-moguri-setting.ts";
 import {
-  applicationScope, autoRemoveScope, boardScope, decisionScope, diskScope, folderSyncScope, globalBudgetScope, isFolderChat, liveSnapshot, modelOf, modelScope, phaseHasIssues, phoneScope,
+  applicationScope, autoRemoveScope, boardScope, decisionScope, diskScope, folderSyncScope, globalBudgetScope, guideScope, isFolderChat, liveSnapshot, modelOf, modelScope, phaseHasIssues, phoneScope,
   policyScope, profileBudgetScope, profileScope, projectScope, providerScope, registryScope, settingsScope, skillScope, telemetryScope, trustScope, websiteScope,
   type AllowedSite, type Board, type BudgetDocument, type TrustDocument,
 } from "./ask-moguri-scopes.ts";
 import { EXPERIMENTS, readExperiments, writeExperiment, type Experiment } from "./experiments.ts";
+import { GUIDE_LEVELS, type GuideState } from "./guide.ts";
 import { localPath } from "./local-path.ts";
 import type { SettingsTab } from "./settings-catalog.ts";
 import { AGENT_HARNESSES } from "./settings-map.ts";
@@ -221,6 +222,8 @@ const experimentScope = (id: string): SettingScope<{ on: boolean }> => ({ live: 
 export const ASK_MOGURI_SETTINGS: readonly AskSetting[] = [
   // General
   text("general", "Your name", S, { max: 80, pattern: "^[^\\u0000-\\u001f\\u007f<>]*$", empty: "no name" }, { read: ({ document }) => document.user?.name ?? "", write: ({ document }, value: string) => ({ ...document, user: value ? { ...document.user, name: value } : {} }) }),
+  choice("general", "Experience with coding agents", guideScope, choices(...GUIDE_LEVELS.map(({ id, label }) => [id, label] as const)), direct<Pick<GuideState, "level" | "hints">>()("level")),
+  toggle("general", "Show hints while I work", guideScope, direct<Pick<GuideState, "level" | "hints">>()("hints")),
   toggle("general", "Show Moguri in the menu bar", applicationScope, application("menuBar")),
   toggle("general", "Keep agents running when the last window closes", applicationScope, application("keepServiceOnWindowClose", true)),
   toggle("general", "Check for and download updates automatically", applicationScope, application("automaticUpdates"), { protect: off("Moguri stops downloading updates, including security fixes. You have to check for them yourself.") }),

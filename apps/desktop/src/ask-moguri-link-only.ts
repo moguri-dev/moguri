@@ -15,7 +15,7 @@ export const LINK_ONLY_REASONS = {
 } as const;
 export type LinkOnlyReason = keyof typeof LINK_ONLY_REASONS;
 export const LINK_ONLY: Partial<Record<SettingsTab, Partial<Record<LinkOnlyReason, readonly string[]>>>> = {
-  general: { title: ["You", "Profiles", "Application", "OpenTelemetry export"], facts: ["GitHub updates"], action: ["Command line", "Settings file", "Active profile"], filter: ["Inspected profile directory"] },
+  general: { title: ["You", "Tour and hints", "Profiles", "Application", "OpenTelemetry export"], facts: ["GitHub updates"], action: ["Command line", "Settings file", "Active profile"], filter: ["Inspected profile directory"] },
   repositories: { title: ["Clone from URLs", "Workspace folders", "After adding"], facts: ["Import history", "Registered projects"], filter: ["Original import batch"],
     input: ["Repository URLs", "Import parent folder", "Workspace folder path", "Import once"], action: ["Missing project folders"] },
   project: { title: ["User guidance overrides", "Repository", "New-session defaults", "Folder access", "Sandbox", "Remote SSH workspace", "Scripts", "Run and cleanup", "Preview port and Porto", "Repository instructions and MCP",

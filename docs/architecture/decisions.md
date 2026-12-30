@@ -3540,3 +3540,30 @@ of D98.
   one while the head commit is the same.
 - **Tests.** `tests/pr-marks.test.ts`, `tests/pull-request-reads.test.ts`,
   `tests/e2e/pr-view.spec.ts`.
+
+## D110. A guided tour by experience, and hints
+
+**Decision, 2026-12-29, requested by the project owner.** Getting started (D54)
+now ends by asking how much the user has worked with coding agents, and offers
+a tour for that level: an AI assistant in an editor, an agent in the terminal, or
+another desktop app. The first is the least Moguri assumes.
+
+- **Same ending.** Every tour finishes with four tasks done in the real app:
+  connect a provider, start a free chat, add a project, start a chat in it. The
+  service snapshot decides when a task is done, never a click on the tour. An
+  Ask Moguri, side, subagent or archived chat does not count.
+- **It points, it does not block.** The card is a non-modal dialog and the outline
+  takes no clicks. The tour changes no setting and makes no model call. It can be
+  left at any step and continued, also after a restart.
+- **Ask Moguri** has its own step in every tour, is offered again at the end, and is
+  the first general hint.
+- **Hints** come from fixed rules over the snapshot, without a model. One at a time,
+  each once, at least 10 minutes apart, and off with one click. Existing users get
+  them too; their first offers the tour.
+- **Where it is stored.** Per profile in the desktop's `localStorage`, like the
+  experimental switches: it describes this window's interface, and the TUI and phone
+  have none of these controls. The shared settings schema does not change.
+- **Dependency.** `tar` is overridden to 8.2.3 for GHSA-2h56-6pjq-xv8m and
+  GHSA-qxp6-2fh7-hvwj, until an SDK release pins a fixed version.
+- **Tests.** `tests/desktop-guide.test.ts`, `tests/e2e/guided-tour.spec.ts`,
+  `tests/e2e/onboarding.spec.ts`, `tests/e2e/profile-onboarding.spec.ts`.
