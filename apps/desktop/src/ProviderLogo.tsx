@@ -71,14 +71,6 @@ export function ProviderLogo({ logo, fallback = "House" }: { logo: ProviderLogoI
   </span>;
 }
 
-/** The mark of the provider a chat uses, in the sidebar. A chat on Claude shows none: the Claude mark means an external
- * session. Without a mark its place stays empty, so titles line up. */
-export function SessionProvider({ provider }: { provider: Pick<ModelProvider, "id" | "name" | "scope"> | null | undefined }) {
-  const logo = provider ? providerLogoId(provider) : null;
-  if (!provider || logo === "anthropic" || logo === "claude-code") return <span className="session-provider" aria-hidden="true" />;
-  return <span className="session-provider" title={provider.name}><ProviderLogo logo={logo} fallback={provider.scope === "remote" ? "Globe" : "House"} /></span>;
-}
-
 export type ProviderStatus = "connected" | "disconnected" | "connecting" | "error" | "disabled";
 const statusLabels: Record<ProviderStatus, string> = {
   connected: "Connected", disconnected: "Not connected", connecting: "Checking...", error: "Needs attention", disabled: "Disabled",

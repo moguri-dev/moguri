@@ -116,6 +116,9 @@ test("a new user picks a level, takes the tour and does its last steps in the ap
     await shot(page, "do-project-chat-send");
     await send.click();
     await at("end");
+    // Only external sessions carry a provider logo (D108).
+    await expect(page.locator(".session-link").first()).toBeVisible();
+    await expect(page.locator(".session-link .provider-logo")).toHaveCount(0);
     expect(sessions().filter((session) => session.messages.some((message) => message.role === "user"))).toHaveLength(2);
     await shot(page, "end");
     await card(page).getByRole("button", { name: "Finish", exact: true }).click();

@@ -3500,7 +3500,7 @@ The desktop half of SDK D134.
   the updater reuses the layers that did not change. Packaging and
   `verify:sandbox` read that layout only.
 
-## D108. External sessions read as chats, and chats show their provider
+## D108. External sessions read as chats
 
 **Decision, 2026-12-29, requested by the project owner.**
 
@@ -3517,10 +3517,9 @@ turn information, message box and right sidebar (SDK D136, protocol 148).
   over gives them.
 - **One message box.** A working session gets a note, because a prompt to it can
   continue in a copy. An idle background session gets a prompt.
-- **Logos.** A chat in the sidebar shows the mark of the provider of its model.
-  The orange Claude mark is only for external sessions (owner, 2026-12-30): a
-  Moguri chat on Claude, through the Anthropic API or Claude Code, shows no mark,
-  and neither does a chat without a known provider.
+- **Logos.** Only external sessions carry a provider mark in the sidebar, the
+  orange Claude one (owner, 2026-12-30). Moguri's own chats show none, whichever
+  provider their model comes from.
 - **Jump buttons.** The round buttons over a transcript have no tooltip. Their
   arrow says enough, and assistive technology still gets their name.
 

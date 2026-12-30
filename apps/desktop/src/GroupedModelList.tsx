@@ -23,7 +23,7 @@ const byName = (a: GroupedModelItem, b: GroupedModelItem) => a.model.name.locale
 const providerKey = (item: GroupedModelItem) => item.provider?.id ?? "unknown";
 
 /** The provider that offers a model, null when none is known. */
-export function modelProvider(snapshot: Snapshot, model: ModelInfo): GroupedModelItem["provider"] {
+function modelProvider(snapshot: Snapshot, model: ModelInfo): GroupedModelItem["provider"] {
   const providers = snapshot.provider.catalogue?.providers ?? [];
   return providers.find((entry) => entry.id === model.providerId) ??
     (model.source === "copilot" || !model.providerId && !model.source ? providers.find((entry) => entry.scope === "copilot") ?? { id: "github-copilot", name: "GitHub Copilot", scope: "copilot" as const } : null);
