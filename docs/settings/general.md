@@ -39,8 +39,13 @@ this page keeps the full detail.
   | A desktop app for coding agents | Shows what Moguri does differently and where the usual features are. |
 
 - Every tour ends with the same four steps, which you do yourself in the app: connect a model provider,
-  start a free chat, add a project and start a chat in it. **Next** opens once the step is really done; a
-  step you did before counts. A chat counts as started when you send its first prompt.
+  start a free chat, add a project and start a chat in it. The tour moves on by itself when you've done a
+  step, and **Skip this step** moves on without it. A step you did before waits for **Next**.
+- In the two chat steps the tour writes a first prompt into the empty message box and points at the send
+  button. It never sends it and never replaces text you wrote. If the chat has no usable model, the tour
+  points at the model picker first.
+- **I'll import one later** in the project step also skips the chat in that project. If you do add a
+  project, the tour points at it in the sidebar and at the **+** that starts a session in it.
 - The tour never blocks the app. **Leave tour**, or Escape while the tour card has the focus, closes it
   and keeps your place, also after a restart. **Continue the tour** here resumes it. **Take the tour**
   starts it again at any time, and so does **Take the guided tour** in the command list. If no chat is

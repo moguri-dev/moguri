@@ -434,7 +434,7 @@ kbd { font: var(--font-size-2xs) var(--font-mono); padding: var(--space-0) var(-
 .project-row:not(.drop-inside):hover { background: var(--hover); border-radius: var(--radius-sm); }
 .project-row > .project-name:hover:not(:disabled), .project-row > .project-new-session:not(:hover) { background: transparent; }
 .project-row > .project-new-session { color: var(--muted); opacity: 0; pointer-events: none; transition: opacity var(--duration-fast) var(--ease-standard); }
-.project-row:hover > .project-new-session, .project-row:focus-within > .project-new-session, .project-new-session[aria-busy="true"] { opacity: 1; pointer-events: auto; }
+.project-row:hover > .project-new-session, .project-row:focus-within > .project-new-session, .project-group[data-tour] > .project-row > .project-new-session, .project-new-session[aria-busy="true"] { opacity: 1; pointer-events: auto; }
 @media (hover: none) { .project-row > .icon-button.project-new-session { opacity: 1; pointer-events: auto; width: 44px; min-width: 44px; height: 44px; min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .project-row > .project-new-session { transition: none; } }
 .nav-show-more { width: 100%; min-height: 28px; padding: var(--space-1) var(--space-3); text-align: left; font-size: var(--font-size-xs); }
@@ -1509,6 +1509,7 @@ summary:hover { color: var(--text); }
 .onboarding-levels small { color: var(--muted); font-size: var(--font-size-sm); }
 /* D110: the tour points at the live interface, which stays usable under it. */
 .guide-ring { position: fixed; z-index: 79; pointer-events: none; border: 2px solid var(--accent); border-radius: var(--radius-lg); box-shadow: 0 0 0 200vmax var(--backdrop-soft); transition: top var(--duration-base) var(--ease-standard), left var(--duration-base) var(--ease-standard), width var(--duration-base) var(--ease-standard), height var(--duration-base) var(--ease-standard); }
+.guide-ring-button { box-shadow: none; background: var(--accent-soft, transparent); }
 .guide-card { position: fixed; z-index: 80; width: min(340px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: var(--space-4); border: 1px solid var(--control-line); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); box-shadow: var(--elevation-dialog); }
 .guide-card > header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); color: var(--muted); font-size: var(--font-size-sm); }
 .guide-card h2 { margin: var(--space-2) 0; font-size: var(--font-size-lg); line-height: var(--line-height-tight); }
@@ -2040,6 +2041,7 @@ summary:hover { color: var(--text); }
 .start-dialog > .start-option { margin-top: var(--space-5); }
 .start-dialog footer button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1-5); }
 .start-dialog footer { flex-wrap: wrap; }
+.start-tour { margin: var(--space-3) 0 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--accent); border-radius: var(--radius-md); font-size: var(--font-size-sm); }
 .start-projects { max-height: 34dvh; overflow: auto; }
 .start-option { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); width: 100%; text-align: left; border-color: transparent; background: transparent; }
 .start-option > span { display: flex; flex-direction: column; gap: var(--space-1); flex: 1; min-width: 0; }

@@ -74,7 +74,7 @@ import { CommandMessage } from "./CommandMessage.tsx";
 import { useAgentSignInRecheck } from "./agent-sign-in.ts";
 import { MoguriReportCard } from "./MoguriReport.tsx";
 import { PastPromptsDialog } from "./PastPrompts.tsx";
-import { type HintAction, type TourStep } from "./guide.ts";
+import { tourProject, tourSteps, type HintAction, type TourStep } from "./guide.ts";
 import { startTour, useGuide } from "./guide-state.ts";
 import { AskMoguriStarters } from "./AskMoguriStarters.tsx";
 import { InvalidProposalNote, McpServerProposalCard, SettingChangeCard } from "./AskMoguriProposals.tsx";
@@ -246,7 +246,8 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   // Getting started (D54) opens once per profile until finished or skipped, and again whenever Settings restarts it.
   const [onboardingOpen, setOnboardingOpen] = useState(false), onboardingChecked = useRef<string | null>(null), onboardProfile = useRef<string | null>(null);
   // The tour and its hints (D110). Hidden test windows stay quiet unless the test asks for them, like Getting started.
-  const guide = useGuide(client.profileId), tour = guide.tour?.status === "active" && guide.level && !onboardingOpen ? { level: guide.level, step: guide.tour.step } : null;
+  const guide = useGuide(client.profileId), tour = guide.tour?.status === "active" && guide.level && !onboardingOpen ? { level: guide.level, step: guide.tour.step, projectId: guide.tour.projectId } : null;
+  const tourTask = tour ? tourSteps(tour.level).find((step) => step.id === tour.step)?.task : undefined, draftedByTour = useRef(new Set<string>());
   const [settingsProjectId, setSettingsProjectId] = useState<string | null>(null);
   const [panelDirty, setPanelDirty] = useState(false);
   const panelDirtyRef = useRef(false);
@@ -873,6 +874,13 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     else if (step.view === "chat" && !session) void run(openAskMoguri);
     else if (step.view === "chat" && (settingsTab || boardOpen || globalView || externalId)) beforeHidingTerminal(() => { leaveSurface(); });
   };
+  const draftForTour = (sessionId: string, text: string) => {
+    const target = snapshot?.sessions.find((entry) => entry.id === sessionId);
+    if (!target || draftedByTour.current.has(sessionId)) return;
+    draftedByTour.current.add(sessionId);
+    const draft = editorFor(target), { text: written, attachments } = draft.getState();
+    if (!written && !attachments.length) draft.edit(text);
+  };
   const openHint = (action: HintAction) => {
     switch (action) {
       case "tour": if (guide.level) startTour(client.profileId, guide.level); else openSettingsLink("#settings/general/experience-with-coding-agents"); break;
@@ -942,7 +950,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       <nav className="global-navigation" aria-label="Profile resources">{globalNavigation.map(({ view, icon }) => <button key={view} className="settings-nav-button" aria-label={globalLabel(view)} aria-description={view === "Attention" && inboxUnread ? "Unread notifications" : view === "Skills" && pendingProposals ? `${pendingProposals} suggested improvement${pendingProposals === 1 ? "" : "s"} to review` : undefined} aria-pressed={globalView === view} onClick={() => openGlobal(view, true)}><Icon name={icon} />{globalLabel(view)}{(view === "Attention" && inboxUnread || view === "Skills" && pendingProposals > 0) && <span className="attention-unread-dot" aria-hidden="true" />}</button>)}</nav>
       <div className="nav-tabs"><button aria-pressed={!archived && !boardOpen} onClick={() => openSessionList(false)}>Sessions</button><button aria-pressed={archived && !boardOpen} onClick={() => openSessionList(true)}>Archived</button><button aria-pressed={boardOpen} disabled={!project} onClick={openBoard}>Issues</button></div>
       <div className="nav-scroll">
-      {snapshot && <WorkspaceNavigation key={client.profileId} sdk={client} snapshot={snapshot} selectedId={externalId ? null : selectedId} archived={archived && !boardOpen} issues={boardOpen} busy={busy} chooseSession={chooseSession} chooseProject={chooseProject} startSession={startSession} openKanban={openKanban} settings={projectSettings} terminal={projectTerminal} modal={setNativeModal} allow={canNavigate} prepareSession={async (id) => { await editors.current.get(id)?.flush(); }}
+      {snapshot && <WorkspaceNavigation key={client.profileId} sdk={client} snapshot={snapshot} selectedId={externalId ? null : selectedId} archived={archived && !boardOpen} issues={boardOpen} busy={busy} chooseSession={chooseSession} chooseProject={chooseProject} startSession={startSession} tourProjectId={tourTask === "project-chat" ? tourProject(snapshot, tour?.projectId)?.id : undefined} openKanban={openKanban} settings={projectSettings} terminal={projectTerminal} modal={setNativeModal} allow={canNavigate} prepareSession={async (id) => { await editors.current.get(id)?.flush(); }}
         setupSandbox={() => openSettings("sendbox")}
         sessionActionRequest={sessionActionRequest} onSessionActionRequestHandled={(nonce) => setSessionActionRequest((request) => request?.nonce === nonce ? null : request)}
         projectActionRequest={projectActionRequest} onProjectActionRequestHandled={(nonce) => setProjectActionRequest((request) => request?.nonce === nonce ? null : request)} />}
@@ -1055,9 +1063,9 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     {pastPrompts && snapshot && <PastPromptsDialog key={`past-prompts:${client.profileId}`} sdk={client} snapshot={snapshot} session={snapshot.sessions.find((value) => value.id === pastPrompts.sessionId)} allProjects={pastPrompts.allProjects}
       openSession={chooseSession} modal={setNativeModal} close={() => setPastPrompts(null)} />}
     {snapshot && <InterruptedWorkPrompt key={client.profileId} sdk={client} snapshot={snapshot} open={(id) => void chooseSession(id)} modal={setNativeModal} />}
-    {startOpen && snapshot && <Suspense fallback={<p className="sr-only" role="status">Opening Start...</p>}><StartDialog key={startMode} initialMode={startMode} sdk={client} snapshot={snapshot} start={startSession} close={closeStart} modal={setNativeModal} openRepositories={() => openSettings("repositories", undefined, closeStart)} /></Suspense>}
-    {tour && snapshot && <Suspense fallback={null}><GuideTour key={client.profileId} profileId={client.profileId} level={tour.level} stepId={tour.step} snapshot={snapshot} session={externalId || settingsTab || globalView || boardOpen ? undefined : session}
-      covered={palette || nativeModal || startOpen || Boolean(terminalDismiss)} prepare={prepareTour} askMoguri={() => void run(openAskMoguri)} /></Suspense>}
+    {startOpen && snapshot && <Suspense fallback={<p className="sr-only" role="status">Opening Start...</p>}><StartDialog key={startMode} initialMode={startMode} sdk={client} snapshot={snapshot} start={startSession} tourTask={tourTask} added={tourTask === "project" ? closeStart : undefined} close={closeStart} modal={setNativeModal} openRepositories={() => openSettings("repositories", undefined, closeStart)} /></Suspense>}
+    {tour && snapshot && <Suspense fallback={null}><GuideTour key={client.profileId} profileId={client.profileId} level={tour.level} stepId={tour.step} projectId={tour.projectId} snapshot={snapshot} session={externalId || settingsTab || globalView || boardOpen ? undefined : session}
+      covered={palette || nativeModal || startOpen || Boolean(terminalDismiss)} prepare={prepareTour} draftPrompt={draftForTour} importProject={() => { if (canNavigate()) { setStartMode("import"); setStartOpen(true); } }} askMoguri={() => void run(openAskMoguri)} /></Suspense>}
     {palette && <CommandPalette close={() => setPalette(false)} actions={[
       { name: "Take the guided tour", action: async () => openHint("tour") },
       { name: "Start a chat or project", action: async () => openStart() },

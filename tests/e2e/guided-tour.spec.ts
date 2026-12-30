@@ -56,49 +56,67 @@ test("a new user picks a level, takes the tour and does its last steps in the ap
       await next(page).click();
     }
 
-    await expect(card(page)).toHaveAttribute("data-guide-step", "do-provider");
-    await expect(next(page)).toBeDisabled();
+    const at = (step: string) => expect(card(page)).toHaveAttribute("data-guide-step", step), prompt = page.getByLabel("Prompt", { exact: true });
+    const send = page.getByRole("button", { name: "Send", exact: true }), skip = card(page).getByRole("button", { name: "Skip this step", exact: true });
+    const ringOn = (selector: string, ring = ".guide-ring") => expect.poll(() => page.evaluate(([target, outline]) => {
+      const inside = document.querySelector(target!)?.getBoundingClientRect(), around = document.querySelector(outline!)?.getBoundingClientRect();
+      return Boolean(inside && around && Math.abs(inside.left - around.left) < 6 && Math.abs(inside.top - around.top) < 6 && Math.abs(inside.right - around.right) < 6);
+    }, [selector, ring])).toBe(true);
+
+    // Every task can be skipped, and Back never bounces forward again.
+    await at("do-provider"); await expect(skip).toBeEnabled();
     await shot(page, "do-provider");
+    await skip.click(); await at("do-chat");
+    await skip.click(); await at("do-project");
+    await card(page).getByRole("button", { name: "I'll import one later" }).click(); await at("end");
+    for (const step of ["do-project-chat", "do-project", "do-chat", "do-provider"]) { await card(page).getByRole("button", { name: "Back", exact: true }).click(); await at(step); }
+
     await page.getByRole("button", { name: "Sign in with GitHub Copilot", exact: true }).click();
     await expect(page.getByLabel("GitHub device code")).toHaveText("TEST-0000");
     fixture.provider.authorize();
-    await expect(card(page).getByRole("status")).toHaveText("Done. You can continue.");
-    await next(page).click();
-
-    await expect(next(page)).toBeDisabled();
-    await page.getByRole("button", { name: "New", exact: true }).click();
-    await page.getByRole("dialog", { name: "New", exact: true }).getByRole("button", { name: /^New chat/ }).click();
-    await expect.poll(() => sessions().some((session) => !session.projectId && session.kind === "agent" && !session.homeRoot?.root.includes("moguri-reference"))).toBe(true);
-    await expect(next(page)).toBeDisabled();
+    await at("do-chat");
+    await ringOn('.general-chats [aria-label="New chat"]');
     await shot(page, "do-chat");
-    const send = async (text: string) => {
-      const model = page.getByRole("button", { name: /^Model:/ });
-      if (!/Generated Copilot model/.test(await model.innerText())) {
-        await model.click();
-        await page.getByRole("dialog", { name: "Model", exact: true }).getByRole("button", { name: "Choose model", exact: true }).click();
-        await page.getByRole("menu", { name: "Models", exact: true }).getByRole("menuitemradio", { name: /Generated Copilot model/ }).click();
-        await page.keyboard.press("Escape");
-      }
-      await page.getByLabel("Prompt", { exact: true }).fill(text);
-      await page.getByRole("button", { name: "Send", exact: true }).click();
-    };
-    await send("Generated first question.");
-    await expect(next(page)).toBeEnabled();
-    await next(page).click();
-
-    await expect(card(page)).toHaveAttribute("data-guide-step", "do-project");
-    await expect(next(page)).toBeDisabled();
     await page.getByRole("button", { name: "New", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "New", exact: true });
-    await dialog.getByRole("button", { name: "Import local folder" }).click();
+    await expect(dialog.getByRole("note")).toContainText("New chat");
+    await shot(page, "do-chat-dialog");
+    await dialog.getByRole("button", { name: /^New chat/ }).click();
+    const chooseModel = async () => {
+      const model = page.getByRole("button", { name: /^Model:/ });
+      if (/Generated Copilot model/.test(await model.innerText())) return;
+      await model.click();
+      await page.getByRole("dialog", { name: "Model", exact: true }).getByRole("button", { name: "Choose model", exact: true }).click();
+      await page.getByRole("menu", { name: "Models", exact: true }).getByRole("menuitemradio", { name: /Generated Copilot model/ }).click();
+      await page.keyboard.press("Escape");
+    };
+    await expect(prompt).toHaveValue("What can Moguri do?");
+    await chooseModel();
+    await expect(card(page).getByRole("heading")).toHaveText("Send your first prompt");
+    await ringOn(".main-pane .composer-send");
+    await shot(page, "do-chat-send");
+    await send.click();
+
+    await at("do-project");
+    await shot(page, "do-project");
+    await card(page).getByRole("button", { name: "Import a folder" }).click();
     await dialog.getByLabel("Local folder path").fill(fixture.project);
-    await dialog.getByRole("button", { name: "Import and start" }).click();
-    await expect(next(page)).toBeEnabled();
-    await next(page).click();
-    await expect(next(page)).toBeDisabled();
-    await send("Explain how this generated project is organized.");
-    await expect(next(page)).toBeEnabled();
-    await next(page).click();
+    await dialog.getByRole("button", { name: "Import", exact: true }).click();
+    await at("do-project-chat");
+    const project = page.locator(".project-group[data-tour]");
+    await ringOn(".project-group[data-tour] > .project-row");
+    await ringOn(".project-group[data-tour] .project-new-session", ".guide-ring-button");
+    await expect(project.locator(".project-new-session")).toHaveCSS("opacity", "1");
+    await shot(page, "do-project-chat");
+    await project.locator(".project-new-session").click();
+    await page.getByRole("menuitem", { name: "New session" }).click();
+    await expect(prompt).toHaveValue("Explain how this project is organized.");
+    await chooseModel();
+    await ringOn(".main-pane .composer-send");
+    await shot(page, "do-project-chat-send");
+    await send.click();
+    await at("end");
+    expect(sessions().filter((session) => session.messages.some((message) => message.role === "user"))).toHaveLength(2);
     await shot(page, "end");
     await card(page).getByRole("button", { name: "Finish", exact: true }).click();
     await expect(card(page)).toHaveCount(0);

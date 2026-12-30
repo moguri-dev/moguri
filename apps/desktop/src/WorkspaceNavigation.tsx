@@ -64,7 +64,7 @@ const projectDrop = (sourceFolder: string | null, target: ProjectPosition, ratio
   return sourceFolder === null ? { kind: "order", edge: ratio < 0.3 ? "before" : "after" } : null;
 };
 export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archived, issues = false, busy, chooseSession, chooseProject, startSession, openKanban, settings, terminal, modal, allow, prepareSession,
-  sessionActionRequest, onSessionActionRequestHandled, projectActionRequest, onProjectActionRequestHandled, setupSandbox }: {
+  sessionActionRequest, onSessionActionRequestHandled, projectActionRequest, onProjectActionRequestHandled, setupSandbox, tourProjectId }: {
   sdk: MoguriSdk; snapshot: Snapshot; selectedId: string | null; archived: boolean; busy: boolean;
   /** The Issues tab: only projects whose Kanban has open issues. */
   issues?: boolean;
@@ -76,6 +76,8 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
   sessionActionRequest?: { sessionId: string; action: "archive" | "delete"; nonce: number; owner?: SessionActionOwner } | null; onSessionActionRequestHandled?: (nonce: number) => void;
   projectActionRequest?: { projectId: string; action: "relocate" | "remove-project"; nonce: number } | null; onProjectActionRequestHandled?: (nonce: number) => void;
   setupSandbox?: () => void;
+  /** The project the guided tour points at: its + stays visible without hovering. */
+  tourProjectId?: string;
 }) {
   const actions = useSessionActions(sdk, current, { prepare: prepareSession, inspect: chooseSession });
   // Sessions being archived or deleted leave every list at once; the service's snapshot catches up in the background.
@@ -541,7 +543,7 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
         {parent && more(key, entries.length, 5, `subsessions of ${snapshot.sessions.find((session) => session.id === parent)?.title ?? "this session"}`)}</>;
     };
     const boardChat = sessions.find((entry) => entry.purpose === "kanban");
-    return <section className="project-group" key={project.id} aria-label={`Project ${project.name}`} onDragOver={(event) => dragHeader(event, project.id)} onDrop={(event) => detach(event, project.id)}>
+    return <section className="project-group" key={project.id} data-project-id={project.id} data-tour={project.id === tourProjectId || undefined} aria-label={`Project ${project.name}`} onDragOver={(event) => dragHeader(event, project.id)} onDrop={(event) => detach(event, project.id)}>
       <header className={`project-row ${drop?.id === `project:${project.id}` ? `drop-${drop.edge}` : ""}`} draggable={!actions.busy && !ordering}
         onContextMenu={(event) => { event.preventDefault(); openMenu("project", project.id, event.currentTarget.querySelector<HTMLButtonElement>(".project-name")!, event.clientX, event.clientY); }}
         onDragStart={(event) => {

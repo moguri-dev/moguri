@@ -307,7 +307,10 @@ imported. Details: [D54 and D76](architecture/decisions.md).
 The tour is one small card (340px) with an accent outline around the control it
 explains, over a soft dimming that takes no clicks. The card sits beside its
 target when it fits, otherwise in the bottom right corner. It shows the step
-count, Leave tour, Back and Next; a task step says in words whether it is done.
+count, Leave tour, Back and Next; a task step says in words whether it is done,
+offers Skip this step until it is, and moves on by itself when the user does it.
+A row can carry a second outline on the button to press, such as a project's +.
+While a tour step needs the New dialog, the dialog says which option to choose.
 Focus moves to the card's title on each step. A hint is a single bordered line
 above the chat with at most one action, Got it and Turn off hints. Details:
 [D110](architecture/decisions.md).

@@ -3552,6 +3552,11 @@ another desktop app. The first is the least Moguri assumes.
   connect a provider, start a free chat, add a project, start a chat in it. The
   service snapshot decides when a task is done, never a click on the tour. An
   Ask Moguri, side, subagent or archived chat does not count.
+- **No dead ends (owner, 2026-12-30).** A new result moves the tour on by itself;
+  every task can be skipped, and importing a project later also skips the chat in
+  it. The chat tasks draft a first prompt into an empty message box and outline
+  the send button; the user sends it. During the tour, adding a project does not
+  open a chat, so the tour can show the project and its + in the sidebar.
 - **It points, it does not block.** The card is a non-modal dialog and the outline
   takes no clicks. The tour changes no setting and makes no model call. It can be
   left at any step and continued, also after a restart.
