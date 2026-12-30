@@ -71,11 +71,12 @@ export function ProviderLogo({ logo, fallback = "House" }: { logo: ProviderLogoI
   </span>;
 }
 
-/** Everything that runs Claude shows the orange Claude mark in the sidebar, whichever service it comes from. */
-const sessionLogo = (provider: Pick<ModelProvider, "id" | "scope">): ProviderLogoId | null => { const logo = providerLogoId(provider); return logo === "anthropic" || logo === "claude-code" ? "claude" : logo; };
-/** The mark of the provider a chat uses, in the sidebar. Without a known provider its place stays empty, so titles line up. */
+/** The mark of the provider a chat uses, in the sidebar. A chat on Claude shows none: the Claude mark means an external
+ * session. Without a mark its place stays empty, so titles line up. */
 export function SessionProvider({ provider }: { provider: Pick<ModelProvider, "id" | "name" | "scope"> | null | undefined }) {
-  return provider ? <span className="session-provider" title={provider.name}><ProviderLogo logo={sessionLogo(provider)} fallback={provider.scope === "remote" ? "Globe" : "House"} /></span> : <span className="session-provider" aria-hidden="true" />;
+  const logo = provider ? providerLogoId(provider) : null;
+  if (!provider || logo === "anthropic" || logo === "claude-code") return <span className="session-provider" aria-hidden="true" />;
+  return <span className="session-provider" title={provider.name}><ProviderLogo logo={logo} fallback={provider.scope === "remote" ? "Globe" : "House"} /></span>;
 }
 
 export type ProviderStatus = "connected" | "disconnected" | "connecting" | "error" | "disabled";
