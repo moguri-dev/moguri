@@ -3563,7 +3563,5 @@ another desktop app. The first is the least Moguri assumes.
 - **Where it is stored.** Per profile in the desktop's `localStorage`, like the
   experimental switches: it describes this window's interface, and the TUI and phone
   have none of these controls. The shared settings schema does not change.
-- **Dependency.** `tar` is overridden to 8.2.3 for GHSA-2h56-6pjq-xv8m and
-  GHSA-qxp6-2fh7-hvwj, until an SDK release pins a fixed version.
 - **Tests.** `tests/desktop-guide.test.ts`, `tests/e2e/guided-tour.spec.ts`,
   `tests/e2e/onboarding.spec.ts`, `tests/e2e/profile-onboarding.spec.ts`.
