@@ -3629,3 +3629,23 @@ moguri-sdk (0.37.8). Extends D111.
   joined row, and Enter adds it.
 - **Tests.** `tests/claude-installation.test.ts`, `tests/e2e/claude-model-list.spec.ts`,
   `tests/e2e/harness-accounts.spec.ts`, `tests/e2e/external-sessions.spec.ts`.
+
+## D113. Other computers, ideas, handoff, event triggers and one chat
+
+Date: 2026-12-31. Status: accepted (owner request). Adopts D142 to D151 of
+moguri-sdk (protocol 150). One chat is experimental.
+
+- **One window, one computer at a time.** The window's client is replaced when you
+  work on another computer, as with a profile switch. This computer's client stays
+  connected, because the other one is reached through its service. The sidebar lists
+  the chats of every other computer meanwhile.
+- **Event automations** use the same form and list as timed ones. A webhook secret is
+  shown once; only its digest is saved.
+- **Handoff and second opinion** show the exact text before anything is sent.
+- **One chat** is a view on ordinary chats. It never hides one, and each message shows
+  where it went and why, with a way to move it.
+- **Limit banner.** It is about the plan of the chat on screen, and dismissing it holds
+  until that limit resets.
+- **Known limits.** The one chat box takes no attachments and no slash commands.
+- **Tests.** `tests/e2e/other-computers.spec.ts`, `tests/e2e/one-chat.spec.ts`,
+  `tests/e2e/ideas.spec.ts`, `tests/e2e/about-and-plan-usage.spec.ts`.
