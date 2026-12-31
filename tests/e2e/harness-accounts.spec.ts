@@ -48,7 +48,10 @@ else if (args[0] === "auth" && args[1] === "status") {
 
     // Add: an empty folder and the command to run. Moguri runs no sign-in.
     await group.getByLabel("Name for a new Claude account", { exact: true }).fill("Generated work");
-    await group.getByRole("button", { name: "Add account", exact: true }).click();
+    const add = group.getByRole("button", { name: "Add account", exact: true }), nameField = group.getByLabel("Name for a new Claude account", { exact: true });
+    await nameField.fill("  "); await expect(add).toBeDisabled(); await nameField.press("Enter");
+    expect(view().accounts).toHaveLength(1);
+    await nameField.fill("Generated work"); await nameField.press("Enter");
     await expect.poll(() => view().accounts.length).toBe(2);
     const added = view().accounts[1]!, row = group.locator(`[data-account-id="${added.id}"]`);
     await expect(row).toContainText("Not signed in");
@@ -62,6 +65,8 @@ else if (args[0] === "auth" && args[1] === "status") {
     // The user's own sign-in, here the marker, then a refresh.
     await writeFile(join(added.signIn!.directory, "generated-signed-in"), "generated\n");
     await accounts.getByRole("button", { name: "Refresh accounts", exact: true }).click();
+    await expect(accounts.getByRole("button", { name: "Refreshing accounts...", exact: true })).toBeDisabled();
+    await expect(accounts.getByRole("button", { name: "Refresh accounts", exact: true })).toBeEnabled();
     await expect(row).toContainText("Generated work (pro)");
     await expect(row.getByLabel("Sign-in command for Generated work", { exact: true })).toHaveCount(0);
 
@@ -91,6 +96,16 @@ else if (args[0] === "auth" && args[1] === "status") {
     await expect(row).toHaveCount(0);
     await expect(access(added.signIn!.directory)).rejects.toThrow();
     await expect(accounts.getByRole("alert")).toHaveCount(0);
+
+    // A path to one version of the native installer stays on it: Settings says so, in a one-line field, and offers the launcher.
+    const field = page.getByLabel("Claude Code executable", { exact: true }), launcher = "/generated-home/.local/bin/claude";
+    await field.fill("/generated-home/.local/share/claude/versions/9.0.1");
+    await page.getByRole("button", { name: "Save Claude Agent executable", exact: true }).click();
+    expect((await field.boundingBox())!.height).toBeLessThan(50);
+    await page.getByRole("button", { name: `Use ${launcher}`, exact: true }).click();
+    await expect.poll(() => sdk.settings.get()!.values.claudeAgent?.executablePath).toBe(launcher);
+    await expect(field).toHaveValue(launcher);
+    await expect(page.getByRole("button", { name: `Use ${launcher}`, exact: true })).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally { await app.close(); sdk.disconnect(); await f.close(); await rm(scratch, { recursive: true, force: true }); }
 });

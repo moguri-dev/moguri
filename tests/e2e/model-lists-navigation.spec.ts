@@ -1,6 +1,7 @@
 import { _electron as electron, expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { mkdir } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { openSettingsSection, waitForWorkspace } from "./navigation.ts";
@@ -33,6 +34,16 @@ test("model lists group by provider and AI lab, order by price and filter; Setti
     await openai.click();
     const openaiRows = panel.getByRole("group", { name: "GitHub Copilot OpenAI models", exact: true }).locator(".model-availability-row strong");
     await expect(openaiRows).toHaveText(["Generated GPT Astra", "Generated GPT Beta", "Generated GPT Luna", "Generated GPT Nano"]);
+    // One switch turns every OpenAI model of this provider off and on again, and leaves the other labs alone.
+    const all = panel.getByRole("switch", { name: "Enable all GitHub Copilot OpenAI models", exact: true });
+    await expect(all).toBeChecked(); await all.click();
+    await expect.poll(() => [...sdk.settings.get()!.values.modelPreferences?.disabledModels ?? []].sort()).toEqual(["gpt-5.4-nano", "gpt-6-astra", "gpt-6-luna", "gpt-generated-beta"]);
+    await expect(all).not.toBeChecked(); await expect(panel.getByRole("switch", { name: "Enable model gpt-6-astra", exact: true })).not.toBeChecked();
+    await expect(panel.getByRole("switch", { name: "Enable all GitHub Copilot Anthropic models", exact: true })).toBeChecked();
+    await mkdir(resolve(".moguri/artifacts"), { recursive: true }); await page.screenshot({ path: resolve(".moguri/artifacts/model-group-switch.png") });
+    await all.click();
+    await expect.poll(() => sdk.settings.get()!.values.modelPreferences?.disabledModels).toEqual([]);
+    await expect(all).toBeChecked();
     await panel.getByRole("button", { name: "Order by price", exact: true }).click();
     await expect(panel.getByRole("button", { name: "Order by price", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(openaiRows).toHaveText(["Generated GPT Luna", "Generated GPT Nano", "Generated GPT Astra", "Generated GPT Beta"]);
@@ -105,23 +116,23 @@ test("Archived lists only projects with archived chats, and ask Moguri opens its
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });
 
-test("with only a Kanban chat left, the desktop opens one new Ask Moguri chat instead of the board", async () => {
+test("with only a Kanban chat left, or none, the desktop shows the empty state and creates no chat", async () => {
   const fixture = await setupFixture(); await fixture.configure();
   const sdk = await new MoguriSdk(fixture.service.connection).ready();
-  const board = await sdk.kanban.open(fixture.session().projectId!);
-  await sdk.command({ type: "session.archive", sessionId: fixture.sessionId });
-  const before = new Set(sdk.getState().snapshot!.sessions.map((session) => session.id));
+  await sdk.kanban.open(fixture.session().projectId!);
+  const before = sdk.getState().snapshot!.sessions.map((session) => session.id).sort();
   const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
     env: { ...process.env, MOGURI_STATE_DIR: join(fixture.directory, "state"), MOGURI_TEST_WINDOW: "hidden" } });
   try {
     const page = await app.firstWindow();
-    await expect(page.getByRole("heading", { name: "Ask Moguri anything", exact: true })).toBeVisible({ timeout: ciTime(20_000) });
-    const added = () => sdk.getState().snapshot!.sessions.filter((session) => !before.has(session.id));
-    await expect.poll(() => added().length).toBe(1);
-    const created = added();
-    expect(created.map((session) => [session.projectId, session.homeRoot?.root.includes("moguri-reference")])).toEqual([[null, true]]);
-    expect(created[0]!.id).not.toBe(board.id);
+    await expect(page.getByLabel("Prompt", { exact: true })).toBeVisible({ timeout: ciTime(20_000) });
+    // The last ordinary chat goes away while the app is open.
+    await sdk.command({ type: "session.archive", sessionId: fixture.sessionId });
+    await expect(page.getByRole("heading", { name: /^What are we working on/ })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("heading", { name: /^What are we working on/ })).toBeVisible({ timeout: ciTime(20_000) });
     await expect(page.getByText("Loading project Kanban...")).toHaveCount(0);
+    expect(sdk.getState().snapshot!.sessions.map((session) => session.id).sort()).toEqual(before);
     expect(fixture.requests).toHaveLength(0);
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });

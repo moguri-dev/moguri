@@ -1,7 +1,7 @@
 import { _electron as electron, expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { setupFixture } from "../fixture.ts";
 import { openSettingsSection, waitForWorkspace } from "./navigation.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
@@ -23,10 +23,12 @@ const NOTES = `Generated release. Pick the download for your system:
 const launch = (directory: string, notes?: string) => electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
   env: { ...process.env, MOGURI_STATE_DIR: join(directory, "state"), MOGURI_TEST_WINDOW: "hidden", ...(notes ? { MOGURI_TEST_RELEASE_NOTES: notes } : {}) } });
 
-test("what's new shows once after an update, lists new and fixed changes, and stays reachable from Settings / About", async () => {
+const RELEASES = JSON.stringify([{ tag_name: "v0.0.2", body: NOTES }, { tag_name: "v0.0.1", body: "## What's Changed\n* Generated change the user already had\n" }, { tag_name: "v999.0.0", body: "## What's Changed\n* Generated future change\n" }]);
+
+test("after an update a short banner opens a What's new page with every change since the version before", async () => {
   test.setTimeout(ciTime(60_000));
-  const f = await setupFixture(), notes = join(f.directory, "generated-release-notes.md");
-  await writeFile(notes, NOTES);
+  const f = await setupFixture(), notes = join(f.directory, "generated-releases.json");
+  await writeFile(notes, RELEASES);
   const app = await launch(f.directory, notes);
   try {
     const page = await app.firstWindow(), errors: string[] = []; page.on("pageerror", (error) => errors.push(error.message));
@@ -41,30 +43,31 @@ test("what's new shows once after an update, lists new and fixed changes, and st
     await page.evaluate((key) => localStorage.setItem(key, "0.0.1"), SEEN);
     await page.reload(); await waitForWorkspace(page);
     await expect(banner).toContainText(`Moguri was updated to ${version}`);
-    await expect(banner.getByRole("heading", { name: "New", exact: true })).toBeVisible();
-    await expect(banner.getByRole("heading", { name: "Fixed", exact: true })).toBeVisible();
-    await expect(banner.getByRole("listitem")).toHaveText(["Add a generated starred group", "Fix the generated artifacts race"]);
-    await expect(banner).not.toContainText("generated-author");
-    await expect(banner).not.toContainText("Generated install step");
-    expect(await page.evaluate((key) => localStorage.getItem(key), SEEN)).toBe(version);
-    await banner.getByRole("button", { name: "Dismiss what's new", exact: true }).click();
+    await expect(banner).toContainText("1 new and 1 fixed since 0.0.1.");
+    await expect(banner.getByRole("listitem")).toHaveCount(0);
+    await mkdir(resolve(".moguri/artifacts"), { recursive: true });
+    await page.screenshot({ path: resolve(".moguri/artifacts/whats-new-banner.png") });
+    await banner.getByRole("button", { name: "See what's new", exact: true }).click();
     await expect(banner).toHaveCount(0);
+    const view = page.getByRole("region", { name: "What's new workspace", exact: true });
+    await expect(view).toContainText(`Everything that changed from 0.0.1 to ${version}.`);
+    const release = view.getByRole("region", { name: "Moguri 0.0.2", exact: true });
+    await expect(release.getByRole("listitem")).toHaveText(["Add a generated starred group #901", "Fix the generated artifacts race #902"]);
+    await expect(view).not.toContainText("already had"); await expect(view).not.toContainText("future change"); await expect(view).not.toContainText("generated-author");
+    await page.screenshot({ path: resolve(".moguri/artifacts/whats-new-page.png") });
 
-    // Shown once: the next start of the same version stays quiet.
+    // Shown once: the next start of the same version stays quiet, and the page stays reachable from About.
     await page.reload(); await waitForWorkspace(page);
     await expect(page.getByLabel("Prompt", { exact: true })).toBeVisible();
     await expect(banner).toHaveCount(0);
-
     await openSettingsSection(page, "About");
-    const about = page.getByRole("region", { name: "What's new in this version", exact: true });
-    await expect(about.getByRole("heading", { name: `What's new in ${version}`, exact: true })).toBeVisible();
-    await expect(about.getByRole("listitem")).toHaveText(["Add a generated starred group", "Fix the generated artifacts race"]);
-    await expect(about.getByRole("button", { name: "Open the full release notes", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "See what's new", exact: true }).click();
+    await expect(release).toBeVisible();
     expect(errors).toEqual([]); expect(f.requests.length).toBe(0);
   } finally { await app.close(); await f.close(); }
 });
 
-test("release notes that cannot be loaded say so in one quiet line and never block the app", async () => {
+test("release notes that cannot be loaded never block the app, and the page says why", async () => {
   test.setTimeout(ciTime(60_000));
   const f = await setupFixture(), app = await launch(f.directory);
   try {
@@ -74,15 +77,18 @@ test("release notes that cannot be loaded say so in one quiet line and never blo
     await page.evaluate((key) => localStorage.setItem(key, "0.0.1"), SEEN);
     await page.reload(); await waitForWorkspace(page);
     const banner = page.getByRole("region", { name: "What's new", exact: true });
-    await expect(banner.getByRole("status")).toHaveText("Release notes are not downloaded in a hidden test window.");
-    await expect(banner).not.toContainText("Error invoking");
+    await expect(banner).toContainText("You had 0.0.1 before.");
     await expect(page.getByRole("alert")).toHaveCount(0);
-    await expect(banner.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
-    await expect(banner.getByRole("button", { name: "Open the full release notes", exact: true })).toBeVisible();
     const prompt = page.getByLabel("Prompt", { exact: true });
     await prompt.fill("Generated draft beside the banner."); await expect(prompt).toHaveValue("Generated draft beside the banner.");
     await banner.getByRole("button", { name: "Dismiss what's new", exact: true }).click();
     await expect(banner).toHaveCount(0);
+    await openSettingsSection(page, "About");
+    await page.getByRole("button", { name: "See what's new", exact: true }).click();
+    const view = page.getByRole("region", { name: "What's new workspace", exact: true });
+    await expect(view.getByRole("status")).toHaveText("Release notes are not downloaded in a hidden test window.");
+    await expect(view).not.toContainText("Error invoking");
+    await expect(view.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
     expect(errors).toEqual([]); expect(f.requests.length).toBe(0);
   } finally { await app.close(); await f.close(); }
 });

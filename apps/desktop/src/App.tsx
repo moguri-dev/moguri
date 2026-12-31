@@ -57,7 +57,9 @@ import { ExternalChatView, ExternalPanel } from "./ExternalChat.tsx";
 import { EXTERNAL_PANELS } from "./external-chat.ts";
 import { TimelineJumps, useFollowScroll } from "./FollowScroll.tsx";
 import { waitingExternal } from "./external-sessions.ts";
-import { WhatsNewPrompt } from "./WhatsNew.tsx";
+import { WhatsNewPage, WhatsNewPrompt } from "./WhatsNew.tsx";
+import { BANNER_MS } from "./use-auto-close.ts";
+import { SessionTurnTotals } from "./SessionTurnTotals.tsx";
 import { AboutPopover } from "./AboutPopover.tsx";
 import { PlanUsageButton } from "./PlanUsage.tsx";
 import { ProjectFolderActions, type ProjectFolderAction } from "./PanelFailure.tsx";
@@ -102,7 +104,7 @@ const availablePanels = (session?: Session): Panel[] => (session && !session.pro
 const panelUnavailable = (panel: Panel) => `${panel} needs a project or project group chat. Chats show Side chat, Plan, Insights, Browser and Terminal.`;
 const globalPanels = ["Dashboard", "Attention"] as const;
 const savedPanels: Panel[] = [...panels, ...globalPanels, "Artifacts", "Candidates", "Sandbox", "PR", "Changes"];
-type GlobalView = typeof globalPanels[number] | "Automations" | "Skills" | "Artifacts";
+type GlobalView = typeof globalPanels[number] | "Automations" | "Skills" | "Artifacts" | "What's new";
 const isGlobalPanel = (value: Panel): value is typeof globalPanels[number] => globalPanels.some((panel) => panel === value);
 const resourceSettings = (panel: Panel): SettingsTab | null => panel === "Artifacts" ? "artifacts" : panel === "Candidates" ? "candidates" : panel === "Sandbox" ? "sendbox" : null;
 const globalNavigation: { view: GlobalView; icon: string }[] = [
@@ -216,6 +218,11 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const [navOpen, setNavOpen] = useState(false);
   const [notice, updateNotice] = useState<{ text: string; info: boolean } | null>(null);
   const setNotice = useCallback((text: string | null, info = false) => updateNotice(text ? { text, info } : null), []);
+  useEffect(() => {
+    if (!notice?.info) return;
+    const timer = setTimeout(() => updateNotice((current) => current === notice ? null : current), BANNER_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
   useEffect(() => {
     let current = true;
     if (!client.getState().snapshot?.provider.login) void client.models.refresh().catch((error: unknown) => {
@@ -343,27 +350,14 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       updateNotice((previous) => previous ?? { text: "The last-view cache is unavailable. Live data and drafts are still owned by the service.", info: true });
     }
   }, [startupScope, snapshot, status, client, selectedId]);
-  // The profile whose fallback Ask Moguri chat is being created, so one missing selection never creates two chats.
-  const fallbackAsk = useRef<MoguriSdk | null>(null), currentClient = useRef(client); currentClient.current = client;
   useEffect(() => {
-    if (snapshot && selectedId && snapshot.sessions.some((session) => session.id === selectedId)) fallbackAsk.current = null;
-    else if (snapshot) {
+    if (snapshot && !(selectedId && snapshot.sessions.some((session) => session.id === selectedId))) {
+      // Only Kanban or archived chats may remain: show the empty state. Nothing creates a chat the user did not ask for.
       const target = snapshot.sessions.find((session) => session.status !== "archived" && session.purpose !== "kanban");
-      if (target || !snapshot.sessions.length) { setSelectedId(target?.id ?? null); setProjectId(target?.projectId ?? null); }
-      // Only Kanban or archived chats remain: open a new Ask Moguri chat instead of falling back to a project board.
-      else if (status === "connected" && fallbackAsk.current !== client) {
-        const owner = client; fallbackAsk.current = owner; setSelectedId(null); setProjectId(null);
-        void owner.sessions.askMoguri().then((result) => {
-          if (!result.id) throw new Error("The service did not acknowledge the new chat.");
-          if (currentClient.current === owner) { setSelectedId(result.id); setBoardOpen(false); }
-        }).catch((error: unknown) => {
-          console.error("Opening a new Ask Moguri chat failed:", error instanceof Error ? error.message : error);
-          if (fallbackAsk.current === owner) fallbackAsk.current = null;
-        });
-      }
+      if (target || selectedId) { setSelectedId(target?.id ?? null); setProjectId(target?.projectId ?? null); }
     }
     if (snapshot) for (const [id, editor] of editors.current) if (!snapshot.sessions.some((session) => session.id === id)) { editor.dispose(); editors.current.delete(id); }
-  }, [snapshot, selectedId, status, client]);
+  }, [snapshot, selectedId]);
   useEffect(() => { if (session && editor) editor.receive(session.draft); }, [session?.draft.revision, editor]);
   useEffect(() => {
     const preference = snapshot?.settings.values.appearance ?? { theme: "dark" };
@@ -975,21 +969,22 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     </nav>
     <main className="main-pane" inert={panelExpanded} style={panelExpanded ? { display: "none" } : undefined}>
       <UpdateReadyPrompt sdk={client} prepareMaintenance={prepareRestart} />
-      <WhatsNewPrompt />
+      <WhatsNewPrompt open={() => openGlobal("What's new")} />
       {snapshot && !onboardingOpen && !settingsTab && (window.moguri.automaticOnboarding || guide.level) && <Suspense fallback={null}><GuideHints key={client.profileId} profileId={client.profileId} guide={guide} snapshot={snapshot} session={externalId ? undefined : session}
         keys={{ commands: shortcutText(snapshot.settings.values.shortcuts?.commands ?? "Primary+KeyK"), hold: hostIs === "mac" ? "Cmd+Enter" : "Ctrl+Enter" }} open={openHint} /></Suspense>}
       {(notice || connectionError) && <Alert className={`notice ${notice?.info && !connectionError ? "info" : "error"}`} role={notice?.info && !connectionError ? "status" : "alert"} onDismiss={() => setNotice(null)}>{connectionError ?? notice?.text}</Alert>}
       {boardOpen && snapshot && project ? <Suspense fallback={<div className="loading-state" role="status">Loading project Kanban...</div>}><ProjectBoard key={project.id} sdk={client} project={project} snapshot={snapshot} onBack={leaveSurface} onUnsavedChange={reportSettingsUnsaved} onSettings={() => projectSettings(project.id)} openSession={chooseSession} chooseReviewModel={() => openSettings("providers")}>{chatContent}</ProjectBoard></Suspense> :
-      settingsTab && snapshot ? <Suspense fallback={<div className="loading-state" role="status">Loading shared SDK settings...</div>}><SettingsPanel sdk={client} snapshot={snapshot} restartOnboarding={() => { if (leaveSettings()) setOnboardingOpen(true); }} startTour={(level) => { if (leaveSettings()) startTour(client.profileId, level); }} session={(session?.projectId ?? null) === (project?.id ?? null) ? session : undefined} project={project} configurationProjectId={settingsProjectId} selectConfigurationProject={setSettingsProjectId} initialTab={settingsTab} policyFocus={policyFocus} settingFocus={settingFocus} mcpProposal={mcpProposal} onMcpProposalHandled={() => setMcpProposal(null)} artifactRequest={artifactRequest} onArtifactRequestHandled={() => setArtifactRequest(null)} onBack={leaveSettings} onUnsavedChange={reportSettingsUnsaved} onSwitchProfile={async (id) => { await openProfile(id); }} openSession={(id) => { void chooseSession(id); }} prepareMaintenance={prepareMaintenance} openTerminal={() => { setTerminalIntent({ panel: "Terminal", sessionId: session?.id ?? null }); setSettingsTab(null); reportSettingsUnsaved(false); setPanel("Terminal"); setPanelOpen(true); }} /></Suspense> :
+      settingsTab && snapshot ? <Suspense fallback={<div className="loading-state" role="status">Loading shared SDK settings...</div>}><SettingsPanel sdk={client} snapshot={snapshot} restartOnboarding={() => { if (leaveSettings()) setOnboardingOpen(true); }} openWhatsNew={() => openGlobal("What's new")} startTour={(level) => { if (leaveSettings()) startTour(client.profileId, level); }} session={(session?.projectId ?? null) === (project?.id ?? null) ? session : undefined} project={project} configurationProjectId={settingsProjectId} selectConfigurationProject={setSettingsProjectId} initialTab={settingsTab} policyFocus={policyFocus} settingFocus={settingFocus} mcpProposal={mcpProposal} onMcpProposalHandled={() => setMcpProposal(null)} artifactRequest={artifactRequest} onArtifactRequestHandled={() => setArtifactRequest(null)} onBack={leaveSettings} onUnsavedChange={reportSettingsUnsaved} onSwitchProfile={async (id) => { await openProfile(id); }} openSession={(id) => { void chooseSession(id); }} prepareMaintenance={prepareMaintenance} openTerminal={() => { setTerminalIntent({ panel: "Terminal", sessionId: session?.id ?? null }); setSettingsTab(null); reportSettingsUnsaved(false); setPanel("Terminal"); setPanelOpen(true); }} /></Suspense> :
       externalId && externalFeed && snapshot ? <ExternalChatView key={`${client.profileId}:${externalId}`} sdk={client} snapshot={snapshot} feed={externalFeed} toggleNavigation={() => setNavOpen((value) => !value)}
         chooseSession={chooseSession} openSettings={() => openSettings("providers")} modal={setNativeModal} /> :
       globalView && snapshot ? <section className="global-page" aria-label={`${globalLabel(globalView)} workspace`}>
         <header className="global-toolbar"><button className="icon-button" aria-label="Back to chat" onClick={() => { if (canNavigate()) beforeHidingTerminal(() => { leaveSurface(); }); }}><Icon name="Back" /></button><h1>{globalLabel(globalView)}</h1>
         </header>
-        <div className={`global-content panel-${globalView.toLowerCase().replaceAll(" ", "-")}`}>{globalView === "Automations" ? <><WaitsPanel sdk={client} snapshot={snapshot} run={run} openSession={(id) => void chooseSession(id)} />
+        <div className={`global-content panel-${globalView.toLowerCase().replaceAll("'", "").replaceAll(" ", "-")}`}>{globalView === "Automations" ? <><WaitsPanel sdk={client} snapshot={snapshot} run={run} openSession={(id) => void chooseSession(id)} />
           <AutomationsPanel sdk={client} snapshot={snapshot} run={run} openSession={(id) => void chooseSession(id)} />
           <ScheduledPromptsPanel sdk={client} snapshot={snapshot} run={run} openSession={(id) => void chooseSession(id)} openTools={() => openSkills("Tools")} /></> :
           globalView === "Skills" ? <SkillsWorkspace key={client.profileId} sdk={client} snapshot={snapshot} tab={skillsTab} setTab={setSkillsTab} openSettings={openSettings} openSession={chooseSession} openAutomations={() => openGlobal("Automations")} run={run} /> :
+          globalView === "What's new" ? <WhatsNewPage /> :
           globalView === "Artifacts" ? <ArtifactsWorkspace key={client.profileId} sdk={client} snapshot={snapshot} initialProjectId={session ? session.projectId : project?.id} openSession={chooseSession} openSettings={openSettings} /> :
           <>{globalView === "Attention" && <ExternalApprovalsInbox sdk={client} snapshot={snapshot} open={openExternal} />}<ContextPanel key={`${client.profileId}-${globalView}`} panel={globalView} events={events} client={client} run={run} snapshot={snapshot} prUrl={null} sideId={null} selectSide={setSideSessionId} onDirty={reportPanelDirty} onSlash={handleSlash} editorFor={editorFor} chooseSession={chooseSession} openSettings={openSettings} openSkills={openSkills} openAutomations={() => openGlobal("Automations")} setupSandbox={() => openSettings("sendbox")} modal={setNativeModal} nativeAllowed={!palette && !nativeModal} initialWorkItemId={inboxItemId} initialWorkFilters={inboxFilters} initialRoundupFilters={roundupFilters} chooseWork={openInbox} busy={busy} openPullRequest={(id) => void chooseSession(id, undefined, "Code change")} /></>}
         </div>
@@ -1076,6 +1071,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       { name: "Capabilities: skills, marketplace, MCP servers and agent tools", action: async () => openSkills("Skills") },
       { name: "Capabilities: custom agents you tag with @handle", action: async () => openSkills("Custom agents") },
       { name: "Artifacts by project", action: async () => openGlobal("Artifacts") },
+      { name: "What's new in Moguri", action: async () => openGlobal("What's new") },
       { name: "Local project issue board", action: async () => openBoard() },
       { name: "Shared dependency cache", action: async () => openSettings("cache") },
       ...(session?.turnId ? [{ name: "Stop active turn", action: () => command({ type: "session.stop", sessionId: session.id }) }] : []),
@@ -1268,9 +1264,6 @@ function ContextPanel({ panel, session, project, events, client, run, snapshot, 
     const nativeWorkspace = snapshot?.sandboxWorkspaces?.find((value) => value.id === session.sandboxWorkspaceId);
     const routing = snapshot?.routings.findLast((value) => value.sessionId === session.id);
     const workspace = session.controls.env === "Sandbox" ? nativeWorkspace?.stage?.workspace : session.controls.env === "Remote" ? snapshot?.projectConfigurations.find((value) => value.projectId === project?.id)?.values.remotePath : snapshot?.managedWorkspaces.find((value) => value.id === session.workspaceId)?.path ?? project?.path ?? session.homeRoot?.root;
-    const known = session.usage.filter((usage) => usage.totalTokens !== null);
-    const unknown = session.usage.some((usage) => usage.totalTokens === null);
-    const total = known.reduce((sum, usage) => sum + (usage.totalTokens ?? 0), 0);
     return <>
       <div className="context-binding"><strong>{title(session)}</strong><StatusBadge status={sessionStatusLabel(session.status)} /></div>
       <h2>Execution</h2><dl className="facts">
@@ -1298,7 +1291,7 @@ function ContextPanel({ panel, session, project, events, client, run, snapshot, 
       {execution && <details><summary>Owned remote execution</summary><p className="path">{execution.id}</p><p>{execution.status} / cancellation {execution.cancellation} / {execution.cleanup}</p><p>{execution.diagnostic}</p><button disabled={Boolean(session.turnId)} onClick={() => void run(() => client.remote.reconcile(execution.id))}>Reconcile receipts</button></details>}
       {nativeExecution && <details><summary>Owned native execution</summary><p className="path">{nativeExecution.id}</p><p>{nativeExecution.status} / cancellation {nativeExecution.cancellation} / {nativeExecution.cleanup}</p><p>Model root: {nativeExecution.root ?? "null, project-free"}. Source changes require separate actual-user publication in Sandbox.</p>{nativeExecution.diagnostic && <Alert as="p" tone="warning" className="settings-warning">{nativeExecution.diagnostic}</Alert>}</details>}
       <details><summary>Startup control sources</summary><pre>{JSON.stringify(session.defaults ?? { source: "legacy explicit session controls" }, null, 2)}</pre><p className="fine-print">These sources were recorded when the session was created. Changing defaults does not rewrite this session.</p></details>
-      <h2>Usage</h2><dl className="facts"><dt>Direct model calls</dt><dd>{session.usage.length}</dd><dt>Direct tokens</dt><dd>{known.length ? number(total) + (unknown ? " + unknown" : "") : session.usage.length ? "Unavailable" : "No requests yet"}</dd><dt>Request wall time</dt><dd>{(session.usage.reduce((sum, usage) => sum + usage.requestMs, 0) / 1000).toFixed(2)} s</dd></dl>
+      <SessionTurnTotals turns={Object.values(snapshot?.sessionTelemetry?.[session.id]?.turns ?? {})} />
       {snapshot && <SessionBudgetSummary sdk={client} snapshot={snapshot} session={session} />}
       <p className="fine-print">Copilot entitlement and billing are account-specific. Missing telemetry is not zero. Active-generation throughput is not measured in this checkpoint.</p>
       {session.usage.length > 0 && <details><summary>Per-call accounting</summary>{session.usage.map((usage) => <div className="call-record" key={usage.stepId}><strong>{usage.modelId}</strong><small>{usage.role} / {usage.outcome}</small><span>{usage.totalTokens === null ? "Tokens unavailable" : `${number(usage.totalTokens)} tokens (${usage.quality})`}</span></div>)}</details>}

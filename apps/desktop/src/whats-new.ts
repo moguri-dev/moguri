@@ -2,7 +2,7 @@
 export interface ReleaseChange { text: string; url: string | null }
 export interface ReleaseChanges { added: ReleaseChange[]; fixed: ReleaseChange[] }
 
-const SEEN_KEY = "moguri.whatsNew.seenVersion";
+const SEEN_KEY = "moguri.whatsNew.seenVersion", PREVIOUS_KEY = "moguri.whatsNew.previousVersion";
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -26,17 +26,33 @@ export function parseReleaseNotes(body: string): ReleaseChanges {
   return changes;
 }
 
+/** Positive when `a` is newer than `b`, zero when equal, null when either is not an exact version. */
+export function compareVersions(a: string, b: string): number | null {
+  const left = VERSION.exec(a), right = VERSION.exec(b);
+  if (!left || !right) return null;
+  for (let part = 1; part <= 3; part++) if (left[part] !== right[part]) return Number(left[part]) - Number(right[part]);
+  return 0;
+}
 /** Whether to show what is new: only after an update to a newer version than the one last seen. A first run has nothing to compare. */
-export function whatsNewDue(seen: string | null, current: string): boolean {
-  const before = seen ? VERSION.exec(seen) : null, now = VERSION.exec(current);
-  if (!before || !now) return false;
-  for (let part = 1; part <= 3; part++) if (Number(now[part]) !== Number(before[part])) return Number(now[part]) > Number(before[part]);
-  return false;
+export const whatsNewDue = (seen: string | null, current: string): boolean => seen !== null && (compareVersions(current, seen) ?? 0) > 0;
+
+/** "3 new and 2 fixed", or null when the notes list no changes. */
+export function changeSummary(changes: readonly ReleaseChanges[]): string | null {
+  const added = changes.reduce((sum, value) => sum + value.added.length, 0), fixed = changes.reduce((sum, value) => sum + value.fixed.length, 0);
+  return [added && `${added} new`, fixed && `${fixed} fixed`].filter(Boolean).join(" and ") || null;
 }
 
 /** The app version this install last showed or recorded. Storage can be missing or throw; that never blocks the app. */
 export function readSeenVersion(storage: Pick<Storage, "getItem"> | undefined): string | null {
   try { return storage?.getItem(SEEN_KEY) ?? null; } catch { return null; }
+}
+/** The version that was installed before the last update, or null when none was recorded. */
+export function readPreviousVersion(storage: Pick<Storage, "getItem"> | undefined): string | null {
+  try { return storage?.getItem(PREVIOUS_KEY) ?? null; } catch { return null; }
+}
+export function savePreviousVersion(storage: Pick<Storage, "setItem"> | undefined, version: string): void {
+  try { storage?.setItem(PREVIOUS_KEY, version); }
+  catch (error) { console.warn("The previous app version could not be remembered:", error instanceof Error ? error.message : error); }
 }
 export function saveSeenVersion(storage: Pick<Storage, "setItem"> | undefined, version: string): void {
   try { storage?.setItem(SEEN_KEY, version); }

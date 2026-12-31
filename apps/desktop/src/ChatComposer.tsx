@@ -12,6 +12,7 @@ import { ContextCompactionReview } from "./ContextCompaction.tsx";
 import { ModelEvidencePanel } from "./ModelEvidencePanel.tsx";
 import { useDecisionStatus } from "./DecisionPanel.tsx";
 import { cacheTokens, estimatedCost, harnessUsage, usageTokens } from "./ChatActivity.tsx";
+import { ALLEGED_COST, costLabel } from "./turn-totals.ts";
 import { useDictation, useDictationTranscript } from "./useDictation.ts";
 import { DictationButton } from "./DictationButton.tsx";
 import { KupoDecisionSummary } from "./KupoDecision.tsx";
@@ -28,7 +29,8 @@ import { SchedulePromptDialog } from "./ScheduledPrompts.tsx";
 import { StartupModelContext } from "./StartupModelContext.ts";
 import { isModelDiscoveryPending } from "./startup-cache.ts";
 import { workItemLinkDecision } from "./work-item-links.ts";
-import { claudeInstallationOf, goneClaudeModel } from "./claude-installation.ts";
+import { ClaudeUpdate } from "./ClaudeUpdate.tsx";
+import { claudeInstallationOf, claudeUpdateWanted, goneClaudeModel } from "./claude-installation.ts";
 import { defaultModelFallback } from "./default-model-fallback.ts";
 import { clockTime } from "./times.tsx";
 
@@ -134,7 +136,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
   const [delivery, setDelivery] = useState<"auto" | "queue" | "steer" | "interrupt">("auto");
   const model = snapshot.provider.models.find((model) => model.id === session.controls.modelId);
   const cachedModels = useContext(StartupModelContext), cachedModel = cachedModels.find((model) => model.id === session.controls.modelId);
-  const goneModel = goneClaudeModel(snapshot, session.controls.modelId);
+  const goneModel = goneClaudeModel(snapshot, session.controls.modelId), goneInstallation = goneModel ? claudeInstallationOf(snapshot) : null;
   const eligibleModel = Boolean(model && (!model.environments || model.environments.includes(session.controls.env)));
   const nativeStage = snapshot.sandboxWorkspaces?.find((value) => value.id === session.sandboxWorkspaceId && value.sessionId === session.id);
   const automaticNative = snapshot.settings.values.sandboxManagement?.enabled && snapshot.settings.values.sandboxManagement.automaticWorkspaces;
@@ -458,6 +460,7 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
     {configuring && <Alert as="p" className="composer-context-warning" role="status">Saving model settings. Your draft is preserved until the change settles.</Alert>}
     {configurationError && menu !== "model" && <Alert as="p" className="inline-error" role="alert">{configurationError}</Alert>}
     {goneModel && <button type="button" className="setup-hint" onClick={() => setMenu("model")}>{goneModel}<Icon name="Down" /></button>}
+    {goneInstallation?.models === "reported" && claudeUpdateWanted(goneInstallation) && <div className="composer-claude-update"><ClaudeUpdate sdk={client} installation={goneInstallation} /></div>}
     {!goneModel && session.controls.modelId && (!model || model.synthetic && !eligibleModel) && <button type="button" className="setup-hint" onClick={session.controls.modelId === KUPO_MODEL_ID ? onRouting : onConnect}>{session.controls.modelId === KUPO_MODEL_ID ? `Kupo is unavailable in ${envLabel(session.controls.env)}. ${snapshot.routingDiagnostics?.join(" ") ?? "Inspect its model pool and budget policy."}` : `Saved model ${session.controls.modelId} is unavailable. Reconnect or explicitly choose another model.`}<Icon name="Down" /></button>}
     {model && !eligibleModel && <button type="button" className="setup-hint" onClick={() => setMenu("model")}>This saved model is not available in {envLabel(session.controls.env)}. Choose a compatible model explicitly.<Icon name="Down" /></button>}
     {requiresImages && model && !model.imageInput && !answering && <Alert as="p" className="composer-context-warning" role="status">Select an image-capable model. The complete context stays in your draft or conversation.</Alert>}
@@ -913,7 +916,7 @@ function UsageMenu({ sdk, session, snapshot }: { sdk: MoguriSdk; session: Sessio
   return <>
     <div hidden={budgetView !== "usage"} className="compact-budget">
       <dl className="compact-usage">
-        <div className="compact-cost-row"><dt>Est. USD</dt><dd title="Captured model-specific estimates, including owning-session roles; not a bill.">{totals ? estimatedCost(totals, estimate) : "Not recorded"}</dd></div>
+        <div className="compact-cost-row"><dt>{costLabel(estimate)}</dt><dd title={harness ? ALLEGED_COST : "Captured model-specific estimates, including owning-session roles; not a bill."}>{totals ? estimatedCost(totals, estimate) : "Not recorded"}</dd></div>
         <div><dt>Plan</dt><dd>{plan}
           {snapshot.budgetPolicy.limit && <PolicyHint label="About profile budget policy" target="profile-budget" navigationBlocked={policyNavigationBlocked}>This profile's hard cap applies even when the session preference is Unlimited. Opening policy does not clear usage, held work or a cap.</PolicyHint>}
           {snapshot.globalBudgetPolicy?.limit && <PolicyHint label="About global budget policy" target="global-budget" navigationBlocked={policyNavigationBlocked}>The global hard cap applies across profiles. Navigation cannot refund accounting or change policy.</PolicyHint>}

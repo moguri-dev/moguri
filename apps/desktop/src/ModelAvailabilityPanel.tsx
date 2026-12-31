@@ -5,9 +5,10 @@ import { Alert } from "./Alert.tsx";
 import { ProviderLogo, providerLogoId } from "./ProviderLogo.tsx";
 import { Icon } from "./Icon.tsx";
 import { GroupedModelList, modelPriceText } from "./GroupedModelList.tsx";
+import { switchModelGroup } from "./model-group-switch.ts";
 import { recheckAgentSignIn } from "./agent-sign-in.ts";
 
-type AvailabilityChange = { kind: "provider" | "model"; id: string; enabled: boolean } | { kind: "star"; id: string } | { kind: "refresh" };
+type AvailabilityChange = { kind: "provider" | "model" | "group"; id: string; enabled: boolean } | { kind: "star"; id: string } | { kind: "refresh" };
 export function ModelAvailabilityPanel({ sdk, snapshot, disabled, onBusy }: {
   sdk: MoguriSdk; snapshot: Snapshot; disabled: boolean; onBusy: (busy: boolean) => void;
 }) {
@@ -49,6 +50,19 @@ export function ModelAvailabilityPanel({ sdk, snapshot, disabled, onBusy }: {
     <GroupedModelList label="Models by provider" query={search} priceInRow emptyText="No models yet. Sign in or configure a provider."
       items={models.flatMap((model) => model.offerings.map((offering) => ({ key: offering.model.id, model: { ...offering.model, name: model.name },
         provider: catalogue.providers.find((provider) => provider.id === offering.model.providerId) ?? null, price: snapshot.modelPrices?.[offering.model.id] ?? null })))}
+      labSwitch={(items, name) => {
+        const switched = items.map((item) => {
+          const model = catalogue.models.find((entry) => entry.offerings.some((offering) => offering.model.id === item.key))!;
+          return { apiModelId: model.apiModelId, offeringId: item.key, shared: model.offerings.length > 1, on: model.enabled && !model.offerings.find((entry) => entry.model.id === item.key)!.disabled };
+        }), on = switched.filter((item) => item.on).length;
+        return <label className="check-setting"><span className="fine-print">{on} on</span><SettingsInput type="checkbox" aria-label={`Enable all ${name} models`}
+          checked={change?.kind === "group" && change.id === name ? change.enabled : on > 0} disabled={disabled || busy}
+          onChange={(event) => { const enabled = event.target.checked; void run({ kind: "group", id: name, enabled }, async () => {
+            const settings = sdk.settings.get();
+            if (!settings) throw new Error("Reconnect this profile before changing its models.");
+            await sdk.settings.update({ ...settings.values, modelPreferences: switchModelGroup(settings.values.modelPreferences, switched, enabled) }, settings.revision);
+          }); }} /></label>;
+      }}
       row={(item) => {
         // One row per offering, under its own provider: the same model from two providers is two rows, each selectable by itself (D125).
         const model = entries.get(item.model.apiModelId ?? item.key) ?? catalogue.models.find((entry) => entry.offerings.some((offering) => offering.model.id === item.key))!;
@@ -59,7 +73,7 @@ export function ModelAvailabilityPanel({ sdk, snapshot, disabled, onBusy }: {
           <div><strong>{model.name}</strong><code>{model.apiModelId}</code>
             {shared && <small>{model.sourceModelId === item.key ? "Preferred provider for this model" : `Also offered by ${model.offerings.filter((entry) => entry.model.id !== item.key).map((entry) => providerName(entry.model.providerId)).join(", ")}`}</small>}
             {model.diagnostic ? <small>{model.diagnostic}</small> : shared && !selectable && <small>{offering.disabled ? "This provider's offering is off in this profile." : !offering.available ? "This provider does not offer it right now." : "Its provider is disabled."}</small>}</div>
-          <span className="model-price">{modelPriceText(item.price)}</span>
+          <span className="model-price">{modelPriceText(item.price, item.provider)}</span>
           <button type="button" className="icon-button model-star" aria-pressed={starred} aria-label={`${starred ? "Unstar" : "Star"} ${name}`} title={starred ? "Remove from Starred" : "Add to Starred"}
             disabled={disabled || busy || !starred && !selectable} onClick={() => void run({ kind: "star", id: item.key }, () => sdk.models.setFavorite(item.key, !starred, snapshot.settings.revision))}><Icon name="Star" /></button>
           <label className="check-setting"><SettingsInput type="checkbox" aria-label={`Enable model ${name}`}

@@ -3,6 +3,7 @@ import { outcomeLabel, type ActivityContent, type ActivityEntry, type ActivityRe
 import { Icon } from "./Icon.tsx";
 import { CopyButton } from "./CopyButton.tsx";
 import { dollars } from "./BudgetControls.tsx";
+import { agentsOf, ALLEGED_COST, costLabel } from "./turn-totals.ts";
 import { Alert } from "./Alert.tsx";
 import { decisionLatency } from "./KupoDecision.tsx";
 import { StatusBadge } from "./StatusBadge.tsx";
@@ -179,7 +180,7 @@ export function TurnActions({ sdk, sessionId, turnId, info, canCopy, copyText, d
       if (anchor.isConnected && (element.contains(document.activeElement) || document.activeElement === document.body)) anchor.focus({ preventScroll: true });
     };
   }, [open]);
-  const harness = harnessUsage(info?.estimate);
+  const harness = harnessUsage(info?.estimate), agents = info ? agentsOf(info) : [];
   return <>{decision?.warnings.map((warning) => <p className="fine-print turn-decision" key={warning.code}>{warning.message}</p>)}<footer className="turn-actions" aria-label="Response actions">
     <CopyButton label="Copy response" disabled={!canCopy} source={`${sdk.profileId}:${sessionId}:${turnId}`} text={copyText ?? (() => sdk.activity.response(sessionId, turnId))} />
     <button ref={button} className="icon-button" type="button" title="Turn information" aria-label="Turn information" aria-controls={open ? panelId : undefined} aria-expanded={open} onClick={() => setOpen((value) => !value)}><Icon name="Info" /></button>
@@ -190,8 +191,9 @@ export function TurnActions({ sdk, sessionId, turnId, info, canCopy, copyText, d
       {error ? <Alert as="p" className="inline-error" role="alert">{error}</Alert> : !info ? <p role="status">No original telemetry was recorded for this turn.</p> : <>
         <dl><dt>{info.models.length > 1 ? "Models" : "Model"}</dt><dd>{info.models.length ? [...new Set(info.models.map((model) => model.modelId))].join(", ") : "Not observed"}</dd>
           {decision && <><dt>Decision</dt><dd>{`${decision.modelId} (${decision.location}) in ${decisionLatency(decision.latencyMs)}`}</dd></>}
-          <dt>Est. USD</dt><dd>{estimatedCost(info.usage, info.estimate)}</dd>
+          <dt>{costLabel(info.estimate)}</dt><dd title={harness ? ALLEGED_COST : undefined}>{estimatedCost(info.usage, info.estimate)}</dd>
           <dt>Tokens</dt><dd>{usageTokens(info.usage.inputTokens, info.usage.knownInputTokens, info.estimate?.inputTokens, harness, info.estimate?.knownInputTokens)} in / {usageTokens(info.usage.outputTokens, info.usage.knownOutputTokens, info.estimate?.outputTokens, harness, info.estimate?.knownOutputTokens)} out</dd>
+          {agents.length > 0 && <><dt>Counted by</dt><dd><span className="usage-source">{agents.join(", ")}</span></dd></>}
           <dt>Cache</dt><dd>{cacheTokens(info.usage.cacheReadTokens, info.usage.knownCacheReadTokens, harness?.cacheReadTokens, harness)} read / {cacheTokens(info.usage.cacheWriteTokens, info.usage.knownCacheWriteTokens, harness?.cacheWriteTokens, harness)} write
             {!harness && info.usage.inputTokens !== null && info.usage.inputTokens > 0 && info.usage.cacheReadTokens !== null && <small> ({Math.round(info.usage.cacheReadTokens / info.usage.inputTokens * 100)}% cached input)</small>}
             {harness && harness.inputTokens && harness.cacheReadTokens !== null && harness.cacheReadTokens !== undefined && <small> ({Math.round(harness.cacheReadTokens / harness.inputTokens * 100)}% cached input)</small>}</dd>

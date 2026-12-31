@@ -150,7 +150,7 @@ if (args[0] === "agents") process.stdout.write(JSON.stringify([{ kind: "backgrou
 
     // An idle terminal session wakes with the message: the installed hook's own command hands it to Claude Code and exits with 2.
     await group.getByRole("button", { name: /Generated idle terminal/ }).click();
-    await expect(view.getByRole("textbox", { name: "Message to Claude Code", exact: true })).toHaveAttribute("placeholder", "Send a message to wake this session");
+    await expect(view.getByRole("textbox", { name: "Message to Claude Code", exact: true })).toHaveAttribute("placeholder", /^Moguri can't wake this session yet\./);
     await view.getByRole("textbox", { name: "Message to Claude Code", exact: true }).fill("Generated wake-up.");
     await view.getByRole("button", { name: "Send message", exact: true }).click();
     await expect(queued).toContainText("Generated wake-up.");

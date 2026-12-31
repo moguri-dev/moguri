@@ -29,6 +29,7 @@ const bridge: DesktopBridge = {
   projectLocation: (profileId, projectId, expectedPath, action) => ipcRenderer.invoke("moguri:project-location", profileId, projectId, expectedPath, action),
   sessionLocation: (profileId, sessionId, action) => ipcRenderer.invoke("moguri:session-location", profileId, sessionId, action),
   releaseNotes: (version) => ipcRenderer.invoke("moguri:release-notes", version),
+  releaseRange: (after, upTo) => ipcRenderer.invoke("moguri:release-range", after, upTo),
   revealArtifact: (profileId, projectId, path) => ipcRenderer.invoke("moguri:reveal-artifact", profileId, projectId, path),
   trashArtifacts: (profileId, projectId, paths) => ipcRenderer.invoke("moguri:trash-artifacts", profileId, projectId, paths),
   globalSkillSources: (profileId) => ipcRenderer.invoke("moguri:global-skill-sources", profileId),

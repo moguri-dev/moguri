@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { parseReleaseNotes, readSeenVersion, saveSeenVersion, whatsNewDue } from "../apps/desktop/src/whats-new.ts";
-import { readReleaseNotes } from "../apps/desktop/src/release-notes.ts";
+import { changeSummary, compareVersions, parseReleaseNotes, readPreviousVersion, readSeenVersion, savePreviousVersion, saveSeenVersion, whatsNewDue } from "../apps/desktop/src/whats-new.ts";
+import { readReleaseNotes, readReleaseRange, releasesBetween } from "../apps/desktop/src/release-notes.ts";
 import { ReleaseChanges } from "../apps/desktop/src/WhatsNew.tsx";
 
 const BODY = `Moguri 9.8.7. Pick the download for your system:
@@ -92,6 +92,29 @@ test("the change lists render as two headed lists with links, or say that the no
   const html = renderToStaticMarkup(createElement(ReleaseChanges, { changes: parseReleaseNotes(BODY), open: () => {} }));
   assert.match(html, /<h4>New<\/h4><ul>.*Add a generated starred group.*<\/ul><h4>Fixed<\/h4><ul>.*Fix the generated artifacts race.*<\/ul>/);
   assert.equal((html.match(/<li>/g) ?? []).length, 5);
-  assert.match(html, /<button type="button" class="quiet" aria-label="Open the pull request for: Add a generated starred group"/);
+  assert.match(html, /<button type="button" class="link-button" aria-label="Open the pull request for: Add a generated starred group">#901<\/button>/);
   assert.match(renderToStaticMarkup(createElement(ReleaseChanges, { changes: { added: [], fixed: [] }, open: () => {} })), /These release notes list no separate changes\./);
+});
+
+test("the range of releases is everything after the version installed before, newest first", async () => {
+  const release = (version: string, extra = {}) => ({ tag_name: `v${version}`, body: `## What's Changed\n* Generated change of ${version}\n`, ...extra });
+  const list = [release("9.10.0"), release("9.9.0"), release("9.11.0"), release("9.8.7"), release("9.9.5", { draft: true }), { tag_name: 4 }];
+  assert.deepEqual(releasesBetween(list, "9.8.7", "9.10.0").map(({ version }) => version), ["9.10.0", "9.9.0"]);
+  assert.equal(compareVersions("9.10.0", "9.9.9")! > 0, true); assert.equal(compareVersions("generated", "9.9.9"), null);
+  const answer = (body: unknown, status = 200) => ({ fetcher: async () => new Response(JSON.stringify(body), { status }) });
+  const range = await readReleaseRange("9.8.7", "9.10.0", answer(list));
+  assert.deepEqual([range.releases.length, range.complete], [2, true]);
+  const page = Array.from({ length: 100 }, (_, index) => release(`9.10.${100 - index}`));
+  assert.equal((await readReleaseRange("9.8.7", "9.10.100", answer(page))).complete, false, "a full page that never reaches the old version says it is cut");
+  await assert.rejects(readReleaseRange("9.10.0", "9.8.7", answer(list)), /the older one first/);
+  const error = console.error; console.error = () => {};
+  try { await assert.rejects(readReleaseRange("9.8.7", "9.10.0", answer([], 503)), /could not be read from GitHub/); } finally { console.error = error; }
+});
+
+test("the banner counts changes, and the previous version survives a failing storage", () => {
+  assert.equal(changeSummary([parseReleaseNotes(BODY), { added: [], fixed: [] }]), "3 new and 2 fixed");
+  assert.equal(changeSummary([{ added: [], fixed: [{ text: "Generated", url: null }] }]), "1 fixed"); assert.equal(changeSummary([]), null);
+  const values = new Map<string, string>(), storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+  assert.equal(readPreviousVersion(storage), null); savePreviousVersion(storage, "9.8.6"); assert.equal(readPreviousVersion(storage), "9.8.6");
+  assert.equal(readPreviousVersion({ getItem: () => { throw new Error("Generated storage failure"); } }), null);
 });

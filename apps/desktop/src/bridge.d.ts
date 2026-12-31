@@ -45,6 +45,8 @@ export interface DesktopBridge {
   sessionLocation(profileId: string, sessionId: string, action: "show-folder" | "open-remote"): Promise<{ opened: boolean; location: string }>;
   /** One version's GitHub release body, cached after the first read. Rejects with a plain sentence when it cannot be read. */
   releaseNotes(version: string): Promise<{ version: string; body: string }>;
+  /** Every release newer than `after`, up to and including `upTo`, newest first. */
+  releaseRange(after: string, upTo: string): Promise<{ releases: { version: string; body: string }[]; complete: boolean }>;
   /** Shows one file the service currently lists in the project's artifact library in the file manager. Never opens or runs it. */
   revealArtifact(profileId: string, projectId: string | null, path: string): Promise<{ revealed: boolean; path: string; missing?: boolean }>;
   /** Moves listed artifact files to the Trash. Each result reports its own outcome; a failure never stops the report. */

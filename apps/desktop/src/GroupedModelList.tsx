@@ -9,7 +9,8 @@ const OLDER_KEY = ":older";
 
 /** One model row in a grouped list: the same model may appear under each provider that offers it. */
 export interface GroupedModelItem { key: string; model: ModelInfo; provider: Pick<ModelProvider, "id" | "name" | "scope"> | null; price: ModelPrice | null }
-export const modelPriceText = (price: ModelPrice | null) => !price ? "Price unknown" : price.inputUsdPerMillion === 0 && price.outputUsdPerMillion === 0 ?
+/** An agent runs on the account it is signed in to, so its models have no price here. */
+export const modelPriceText = (price: ModelPrice | null, provider?: Pick<ModelProvider, "scope"> | null) => !price ? provider?.scope === "agent" ? "On the agent's own account" : "Price unknown" : price.inputUsdPerMillion === 0 && price.outputUsdPerMillion === 0 ?
   price.basis === "local-no-api-fee" ? "Free (local)" : "Free" :
   `$${price.inputUsdPerMillion} in / $${price.outputUsdPerMillion} out per 1M${price.basis === "published-api-equivalent" ? " (API equivalent)" : ""}`;
 /** Free first, then priced (cheapest output, then input), then unknown. */
@@ -59,15 +60,17 @@ function groupedRows(items: GroupedModelItem[], chosen: (item: GroupedModelItem)
  * Model lists grouped by provider, then by AI lab when a provider offers several labs. Every group starts collapsed unless
  * `defaultOpen`, and the "More models" part with a group's older versions always does; a search or filter opens the groups that match. Order by price puts free models first, then priced, then unknown.
  */
-export function GroupedModelList({ label, items, row, query = "", defaultOpen = false, emptyText = "No models.", priceInRow = false, chosen = () => false }: {
+export function GroupedModelList({ label, items, row, query = "", defaultOpen = false, emptyText = "No models.", priceInRow = false, chosen = () => false, labSwitch }: {
   label: string; items: GroupedModelItem[]; row: (item: GroupedModelItem) => ReactNode; query?: string; defaultOpen?: boolean; emptyText?: string;
   /** The row renders `modelPriceText` itself, for example before its own switch. */
   priceInRow?: boolean;
   /** Rows that hold a saved choice. An older version among them stays visible while "More models" is closed. */
   chosen?: (item: GroupedModelItem) => boolean;
+  /** A switch for every model of one lab under one provider. Left out while a search or filter hides some of them. */
+  labSwitch?: (items: GroupedModelItem[], name: string) => ReactNode;
 }) {
   const rendered = (item: GroupedModelItem) => <div key={item.key} className="model-group-row" data-price-in-row={priceInRow || undefined}>{row(item)}
-    {!priceInRow && <span className="model-price">{modelPriceText(item.price)}</span>}</div>;
+    {!priceInRow && <span className="model-price">{modelPriceText(item.price, item.provider)}</span>}</div>;
   const [priceOrder, setPriceOrder] = useState(false), [providers, setProviders] = useState<string[]>([]), [labs, setLabs] = useState<string[]>([]);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const labOf = useMemo(() => new Map(items.map((item) => [item.key, modelLab(item.model)])), [items]);
@@ -119,7 +122,7 @@ export function GroupedModelList({ label, items, row, query = "", defaultOpen = 
           .sort((a, b) => a.name.localeCompare(b.name)).map((labOption) => {
             const labKey = `${groupKey}:lab:${labOption.id}`, labItems = group.items.filter((item) => lab(item).id === labOption.id);
             return <div className="model-lab-group" key={labOption.id} role="group" aria-label={`${group.name} ${labOption.name} models`}>
-              {header(labKey, <span>{labOption.name}</span>, labItems.length, "lab")}
+              <div className="model-group-heading">{header(labKey, <span>{labOption.name}</span>, labItems.length, "lab")}{!filtering && labSwitch?.(labItems, `${group.name} ${labOption.name}`)}</div>
               {expanded(labKey) && rows(labKey, `${group.name} ${labOption.name}`, labItems)}
             </div>;
           }) : rows(groupKey, group.name, group.items))}
