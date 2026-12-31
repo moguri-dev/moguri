@@ -23,6 +23,19 @@ export function useExternalStatus(sdk: MoguriSdk, snapshot: Snapshot): { status:
   return { status, error };
 }
 
+/** Whether an update of Moguri added something to the hook that the installed one lacks. Only the user can install it again. */
+export function useHookOutdated(sdk: MoguriSdk, snapshot: Snapshot): boolean {
+  const record = snapshot.external?.hooks, installed = externalSessionsEnabled(snapshot.settings.values) && record?.installed ? record.revision : null, [outdated, setOutdated] = useState(false);
+  useEffect(() => {
+    let current = true;
+    setOutdated(false);
+    if (installed !== null) sdk.external.hooks.preview("install").then((preview) => { if (current) setOutdated(preview.changes); })
+      .catch((problem: unknown) => console.error("Claude Code hook check:", externalFailure(problem, "unknown")));
+    return () => { current = false; };
+  }, [sdk, installed]);
+  return outdated;
+}
+
 /** Redraws once a second while something counts down. */
 function useSeconds(active: boolean): number {
   const [now, setNow] = useState(Date.now());
@@ -102,7 +115,7 @@ export function HookConsentDialog({ preview, reason, busy, error, confirm, close
 
 /** Settings: the switch, what runs, and the hook with its consent. Turning the switch off removes the hook first. */
 export function ExternalSessionsSettings({ sdk, snapshot, disabled }: { sdk: MoguriSdk; snapshot: Snapshot; disabled: boolean }) {
-  const enabled = externalSessionsEnabled(snapshot.settings.values), installed = snapshot.external?.hooks?.installed === true, { status, error: statusError } = useExternalStatus(sdk, snapshot);
+  const enabled = externalSessionsEnabled(snapshot.settings.values), installed = snapshot.external?.hooks?.installed === true, { status, error: statusError } = useExternalStatus(sdk, snapshot), outdated = useHookOutdated(sdk, snapshot);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [consent, setConsent] = useState<{ preview: ExternalHooksPreview; turnOff: boolean } | null>(null), [consentError, setConsentError] = useState("");
   const setEnabled = async (value: boolean) => {
     const settings = sdk.settings.get();
@@ -136,8 +149,10 @@ export function ExternalSessionsSettings({ sdk, snapshot, disabled }: { sdk: Mog
     <p className="fine-print">Off by default. On, Moguri runs <code>claude agents --json --all</code> to list the Claude Code sessions on this computer and shows them in the sidebar. {EXTERNAL_UNMETERED_NOTICE}</p>
     <p className="fine-print" role="status" aria-label="External sessions status">{status ? externalStatusText(status) : statusError || "Reading the status…"}</p>
     {enabled && <>
-      <p className="fine-print">Live activity, answering permission requests and notes need one hook in your Claude Code settings. Moguri shows the exact change first, writes only what you confirm, and removes only what it wrote. Turning the switch off removes the hook.</p>
-      <div className="button-row">{installed ? <button type="button" disabled={disabled || busy} onClick={() => void review("remove")}>Remove the hook…</button> :
+      <p className="fine-print">Live activity, answering permission requests and messages need one hook in your Claude Code settings. Moguri shows the exact change first, writes only what you confirm, and removes only what it wrote. Turning the switch off removes the hook.</p>
+      {outdated && <p className="fine-print" role="status" aria-label="Hook update">The installed hook is missing a part of this Moguri version. Without it, a message can't wake an idle session.</p>}
+      <div className="button-row">{outdated && <button type="button" className="primary" disabled={disabled || busy} onClick={() => void review("install")}>Review and update the hook…</button>}
+        {installed ? <button type="button" disabled={disabled || busy} onClick={() => void review("remove")}>Remove the hook…</button> :
         <button type="button" disabled={disabled || busy} onClick={() => void review("install")}>Review and install the hook…</button>}</div>
     </>}
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}

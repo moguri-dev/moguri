@@ -26,7 +26,8 @@ async function tabTo(page: Page, target: Locator, key: "Tab" | "Shift+Tab" = "Ta
 async function expectFocusRing(target: Locator) {
   await expect(target).toBeFocused();
   const ring = await target.evaluate((element) => {
-    const style = getComputedStyle(element);
+    // The message box draws the ring around the whole composer instead of its text field.
+    const style = getComputedStyle(element.matches(".composer-input > textarea") ? element.closest(".composer")! : element);
     return { visible: element.matches(":focus-visible"), style: style.outlineStyle, width: Number.parseFloat(style.outlineWidth) };
   });
   expect(ring.visible).toBe(true);

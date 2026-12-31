@@ -22,8 +22,6 @@ import { useMissingProjects } from "./missing-projects.ts";
 import { PullRequestMark } from "./PullRequestMark.tsx";
 import { sessionPullRequestMark, type PrMark } from "./pr-marks.ts";
 import { usePullRequestReads, withPullRequestReads } from "./pull-request-reads.ts";
-import { modelProvider } from "./GroupedModelList.tsx";
-import { SessionProvider } from "./ProviderLogo.tsx";
 const RichMessage = lazy(() => import("./RichMessage.tsx"));
 
 type EditKind = "attach" | "group" | "new-group" | "folder" | "new-folder" | "merge-projects" | "color" | "folder-color" | "pr" | "work" | "relocate" | "remove-project";
@@ -64,7 +62,7 @@ const projectDrop = (sourceFolder: string | null, target: ProjectPosition, ratio
   return sourceFolder === null ? { kind: "order", edge: ratio < 0.3 ? "before" : "after" } : null;
 };
 export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archived, issues = false, busy, chooseSession, chooseProject, startSession, openKanban, settings, terminal, modal, allow, prepareSession,
-  sessionActionRequest, onSessionActionRequestHandled, projectActionRequest, onProjectActionRequestHandled, setupSandbox }: {
+  sessionActionRequest, onSessionActionRequestHandled, projectActionRequest, onProjectActionRequestHandled, setupSandbox, tourProjectId }: {
   sdk: MoguriSdk; snapshot: Snapshot; selectedId: string | null; archived: boolean; busy: boolean;
   /** The Issues tab: only projects whose Kanban has open issues. */
   issues?: boolean;
@@ -76,6 +74,8 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
   sessionActionRequest?: { sessionId: string; action: "archive" | "delete"; nonce: number; owner?: SessionActionOwner } | null; onSessionActionRequestHandled?: (nonce: number) => void;
   projectActionRequest?: { projectId: string; action: "relocate" | "remove-project"; nonce: number } | null; onProjectActionRequestHandled?: (nonce: number) => void;
   setupSandbox?: () => void;
+  /** The project the guided tour points at: its + stays visible without hovering. */
+  tourProjectId?: string;
 }) {
   const actions = useSessionActions(sdk, current, { prepare: prepareSession, inspect: chooseSession });
   // Sessions being archived or deleted leave every list at once; the service's snapshot catches up in the background.
@@ -117,7 +117,6 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
     const escape = (event: KeyboardEvent) => { if (!event.defaultPrevented && event.key === "Escape" && !bulkBusy) { setSelection(null); setBulkRequest(null); } };
     window.addEventListener("keydown", escape); return () => window.removeEventListener("keydown", escape);
   }, [selection, bulkBusy]);
-  const chatProviders = useMemo(() => new Map(current.provider.models.map((model) => [model.id, modelProvider(current, model)])), [current.provider.models, current.provider.catalogue]);
   const searchResults = useMemo(() => {
     if (!search.trim() && !statusFilters.length) return null;
     const values = new Map(snapshot.sessions.map((session) => [session.id, session]));
@@ -517,7 +516,7 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
         if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
         event.preventDefault(); const bounds = event.currentTarget.getBoundingClientRect(); openMenu("session", session.id, event.currentTarget, bounds.right, bounds.top);
       }}>
-      <span className="status-dot session-status-dot" data-session-state={rowState} title={indicator.label} aria-hidden="true" /><SessionProvider provider={chatProviders.get(session.controls.modelId ?? "")} /><span className="session-link-text"><span>{sessionTitle(session, 60, "New chat")}</span>
+      <span className="status-dot session-status-dot" data-session-state={rowState} title={indicator.label} aria-hidden="true" /><span className="session-link-text"><span>{sessionTitle(session, 60, "New chat")}</span>
         {location && <small className="session-location">{location}</small>}
         {session.status === "waiting_input" && <small title="Needs attention">Needs attention</small>}</span><SessionIndicators indicator={indicator} mark={mark} />{session.orchestrator && <span className="session-mark" role="img" aria-label="Group orchestrator" title="Orchestrates its project group"><Icon name="Agent" /></span>}{session.pinned && <Icon name="Pin" />}{session.queue.length > 0 && <span className="queue-count">{session.queue.length}</span>}
     </button>}
@@ -541,7 +540,7 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
         {parent && more(key, entries.length, 5, `subsessions of ${snapshot.sessions.find((session) => session.id === parent)?.title ?? "this session"}`)}</>;
     };
     const boardChat = sessions.find((entry) => entry.purpose === "kanban");
-    return <section className="project-group" key={project.id} aria-label={`Project ${project.name}`} onDragOver={(event) => dragHeader(event, project.id)} onDrop={(event) => detach(event, project.id)}>
+    return <section className="project-group" key={project.id} data-project-id={project.id} data-tour={project.id === tourProjectId || undefined} aria-label={`Project ${project.name}`} onDragOver={(event) => dragHeader(event, project.id)} onDrop={(event) => detach(event, project.id)}>
       <header className={`project-row ${drop?.id === `project:${project.id}` ? `drop-${drop.edge}` : ""}`} draggable={!actions.busy && !ordering}
         onContextMenu={(event) => { event.preventDefault(); openMenu("project", project.id, event.currentTarget.querySelector<HTMLButtonElement>(".project-name")!, event.clientX, event.clientY); }}
         onDragStart={(event) => {

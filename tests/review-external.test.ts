@@ -138,13 +138,14 @@ test("the external status sentence and the hook consent say exactly what runs an
     listener: { state: "listening", port: 47843, diagnostic: null }, hooks: null, approvalWaitSeconds: 25, dropped: { own: 0, unknownEvent: 0, rateLimited: 0, refused: 0 }, ...patch });
   const hooks = { installed: true } as ExternalStatus["hooks"];
   assert.equal(externalStatusText(status({ enabled: false })), "Off. No process is started and nothing listens.");
-  assert.equal(externalStatusText(status({})), "Listing Claude Code sessions. The hook is not installed, so there is no live activity, approval or note.");
+  assert.equal(externalStatusText(status({})), "Listing Claude Code sessions. The hook is not installed, so there is no live activity and no way to answer or send a message.");
   assert.equal(externalStatusText(status({ hooks })), "Listing Claude Code sessions. The hook is installed and Moguri listens on port 47843.");
   assert.equal(externalStatusText(status({ executable: null, hooks, listener: { state: "port-taken", port: 47843, diagnostic: "Generated port clash" } })),
     "Claude Code was not found on this computer. The hook is installed but the listener is port-taken: Generated port clash");
   const change = (patch: Partial<ExternalHooksPreview>): ExternalHooksPreview => ({ action: "install", settingsPath: "/generated/home/.claude/settings.json", port: 47843, digest: "generated-digest", diff: "", changes: true,
     events: ["SessionStart", "PermissionRequest", "Stop"], warnings: [], ...patch });
   assert.equal(hookChangeSummary(change({})), "Moguri adds one http hook for 3 Claude Code events to /generated/home/.claude/settings.json. It calls Moguri on this computer only (port 47843).");
+  assert.match(hookChangeSummary(change({ diff: '+  "asyncRewake": true' })), /After each stop a small command also waits there, so a message from Moguri can wake the session\.$/);
   assert.equal(hookChangeSummary(change({ action: "remove" })), "Moguri removes only the hook it wrote from /generated/home/.claude/settings.json. Everything else in the file stays.");
   assert.equal(hookChangeSummary(change({ changes: false })), "Your Claude Code settings already hold this hook. Nothing would be written.");
 });

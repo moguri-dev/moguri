@@ -842,10 +842,10 @@ npm start -- --project /absolute/path/to/project
 ```
 
 Run `npm run desktop` in another terminal to open the same sessions in desktop.
-In the TUI, **Ctrl+L** starts Copilot sign-in, **Ctrl+M** selects a model, and
-**Ctrl+K** shows commands. Desktop exposes the same setup in **GitHub Copilot**.
-Complete GitHub's device authorization yourself; Moguri does not read IDE login
-files or require another provider's API key.
+In the TUI, **Ctrl+L** lists the providers you can connect, **Ctrl+M** selects a
+model, and **Ctrl+K** shows commands. Desktop has the same providers under
+**Settings > Models > Providers**. Complete each provider's sign-in yourself;
+Moguri does not read IDE login files.
 
 See [setup and usage](setup.md), the [SDK API and CLI](sdk.md),
 the [initial architecture](architecture/overview.md),

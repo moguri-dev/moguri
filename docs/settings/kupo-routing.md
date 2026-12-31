@@ -183,8 +183,8 @@ existing agent, permissions and execution env. Configuration never selects a mod
 ## Approved solvers
 
 Approve up to eight models. Availability, env, context capacity and output bounds are rechecked before
-each call; this list is not a guarantee of eligibility. With no configured models, connect Copilot (or
-another provider) or configure a local endpoint first. An unavailable solver shows "unavailable for
+each call; this list is not a guarantee of eligibility. With no configured models, connect a provider or
+configure a local endpoint first. An unavailable solver shows "unavailable for
 Kupo": inspect environment, privacy, context and output bounds.
 
 ## Hosted or network routing data (Single)

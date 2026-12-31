@@ -3500,7 +3500,7 @@ The desktop half of SDK D134.
   the updater reuses the layers that did not change. Packaging and
   `verify:sandbox` read that layout only.
 
-## D108. External sessions read as chats, and chats show their provider
+## D108. External sessions read as chats
 
 **Decision, 2026-12-29, requested by the project owner.**
 
@@ -3515,11 +3515,16 @@ turn information, message box and right sidebar (SDK D136, protocol 148).
   transcript and the session's folder, read-only. Terminal, Browser, Side chat
   and Work item belong to a Moguri session and are left out. Taking the session
   over gives them.
-- **One message box.** A working session gets a note, because a prompt to it can
-  continue in a copy. An idle background session gets a prompt.
-- **Logos.** Every chat in the sidebar shows the mark of the provider of its
-  model, and everything that runs Claude shows the orange Claude mark, external
-  sessions too. A chat without a known provider shows none.
+- **One message box.** A working session gets the message through the hook,
+  because a prompt to it can continue in a copy. An idle one in a terminal is
+  woken by it (SDK D138). An idle background session, and one that has ended,
+  gets a prompt.
+- **A hook that is behind.** When a new Moguri would write more into the hook
+  than is installed, Settings and the chat say so and show the diff again.
+  Nothing is written without that confirmation.
+- **Logos.** Only external sessions carry a provider mark in the sidebar, the
+  orange Claude one (owner, 2026-12-30). Moguri's own chats show none, whichever
+  provider their model comes from.
 - **Jump buttons.** The round buttons over a transcript have no tooltip. Their
   arrow says enough, and assistive technology still gets their name.
 
@@ -3552,6 +3557,11 @@ another desktop app. The first is the least Moguri assumes.
   connect a provider, start a free chat, add a project, start a chat in it. The
   service snapshot decides when a task is done, never a click on the tour. An
   Ask Moguri, side, subagent or archived chat does not count.
+- **No dead ends (owner, 2026-12-30).** A new result moves the tour on by itself;
+  every task can be skipped, and importing a project later also skips the chat in
+  it. The chat tasks draft a first prompt into an empty message box and outline
+  the send button; the user sends it. During the tour, adding a project does not
+  open a chat, so the tour can show the project and its + in the sidebar.
 - **It points, it does not block.** The card is a non-modal dialog and the outline
   takes no clicks. The tour changes no setting and makes no model call. It can be
   left at any step and continued, also after a restart.

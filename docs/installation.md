@@ -242,7 +242,7 @@ notifications a person clicks, and phone pairing over a real tailnet.
 ## First use
 
 1. Sign in to a provider. In the desktop app, open **Settings > Models >
-   Providers**; in the TUI, press **Ctrl+L** for GitHub Copilot sign-in.
+   Providers**; in the TUI, press **Ctrl+L** and pick one from the list.
    Complete the provider's own authorization yourself.
 2. Pick a model. The composer shows **Env**, **Model**, **Autonomy level** and
    **Budget**. Defaults are Local, no model until you sign in or configure a

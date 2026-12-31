@@ -71,13 +71,6 @@ export function ProviderLogo({ logo, fallback = "House" }: { logo: ProviderLogoI
   </span>;
 }
 
-/** Everything that runs Claude shows the orange Claude mark in the sidebar, whichever service it comes from. */
-const sessionLogo = (provider: Pick<ModelProvider, "id" | "scope">): ProviderLogoId | null => { const logo = providerLogoId(provider); return logo === "anthropic" || logo === "claude-code" ? "claude" : logo; };
-/** The mark of the provider a chat uses, in the sidebar. Without a known provider its place stays empty, so titles line up. */
-export function SessionProvider({ provider }: { provider: Pick<ModelProvider, "id" | "name" | "scope"> | null | undefined }) {
-  return provider ? <span className="session-provider" title={provider.name}><ProviderLogo logo={sessionLogo(provider)} fallback={provider.scope === "remote" ? "Globe" : "House"} /></span> : <span className="session-provider" aria-hidden="true" />;
-}
-
 export type ProviderStatus = "connected" | "disconnected" | "connecting" | "error" | "disabled";
 const statusLabels: Record<ProviderStatus, string> = {
   connected: "Connected", disconnected: "Not connected", connecting: "Checking...", error: "Needs attention", disabled: "Disabled",

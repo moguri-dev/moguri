@@ -12,7 +12,7 @@ const isLevel = (value: unknown): value is GuideLevel => GUIDE_LEVELS.some((leve
 export interface GuideState {
   level: GuideLevel | null;
   /** The step is kept by id, so a tour left halfway survives a restart and a change of its steps. */
-  tour: { status: "active" | "left" | "finished"; step: string } | null;
+  tour: { status: "active" | "left" | "finished"; step: string; /** The project added during the tour. */ projectId?: string } | null;
   hints: boolean;
   seen: string[];
   lastHintAt: number;
@@ -27,10 +27,11 @@ export function parseGuide(raw: string | null): GuideState {
   try {
     const value = JSON.parse(raw ?? "null") as Partial<Record<keyof GuideState, unknown>> | null;
     if (!value || typeof value !== "object") return EMPTY;
-    const tour = value.tour as Partial<Record<"status" | "step", unknown>> | null | undefined;
+    const tour = value.tour as Partial<Record<"status" | "step" | "projectId", unknown>> | null | undefined;
     return {
       level: isLevel(value.level) ? value.level : null,
-      tour: tour && typeof tour.step === "string" && (tour.status === "active" || tour.status === "left" || tour.status === "finished") ? { status: tour.status, step: tour.step } : null,
+      tour: tour && typeof tour.step === "string" && (tour.status === "active" || tour.status === "left" || tour.status === "finished") ?
+        { status: tour.status, step: tour.step, ...(typeof tour.projectId === "string" ? { projectId: tour.projectId } : {}) } : null,
       hints: value.hints !== false,
       seen: Array.isArray(value.seen) ? value.seen.filter((id): id is string => typeof id === "string") : [],
       lastHintAt: typeof value.lastHintAt === "number" && Number.isFinite(value.lastHintAt) ? value.lastHintAt : 0,
@@ -52,14 +53,19 @@ export function watchGuide(changed: () => void): () => void {
 export type GuideTask = "provider" | "chat" | "project" | "project-chat";
 const ownChat = (session: Session) => session.status !== "archived" && session.kind === "agent" && !session.parentSessionId && !isAskMoguriSession(session);
 const started = (session: Session) => Boolean(session.turnId) || session.messages.some((message) => message.role === "user");
-export function taskDone(task: GuideTask, snapshot: Snapshot): boolean {
+const freeChat = (session: Session) => ownChat(session) && !session.projectId && !session.repositories;
+const projectChat = (session: Session) => ownChat(session) && Boolean(session.projectId);
+/** What completes a task, by id. A new entry means the user just did it, also when they had done it before. */
+export function taskResults(task: GuideTask, snapshot: Snapshot): string[] {
+  const ids = (matches: (session: Session) => boolean) => snapshot.sessions.filter((session) => matches(session) && started(session)).map((session) => session.id);
   switch (task) {
-    case "provider": return snapshot.provider.status === "connected" && snapshot.provider.models.some((model) => !model.synthetic);
-    case "chat": return snapshot.sessions.some((session) => ownChat(session) && !session.projectId && !session.repositories && started(session));
-    case "project": return snapshot.projects.length > 0;
-    case "project-chat": return snapshot.sessions.some((session) => ownChat(session) && Boolean(session.projectId) && started(session));
+    case "provider": return snapshot.provider.status === "connected" && snapshot.provider.models.some((model) => !model.synthetic) ? ["provider"] : [];
+    case "chat": return ids(freeChat);
+    case "project": return snapshot.projects.map((project) => project.id);
+    case "project-chat": return ids(projectChat);
   }
 }
+export const taskDone = (task: GuideTask, snapshot: Snapshot): boolean => taskResults(task, snapshot).length > 0;
 
 export interface TourStep {
   id: string;
@@ -76,7 +82,7 @@ export interface TourStep {
 
 const control = (name: string) => `.main-pane [data-composer-control="${name}"]`, panel = (name: string) => `.panel-rail [data-sidebar-panel="${name}"]`;
 const resource = (name: string) => `.global-navigation [aria-label="${name}"]`;
-const NEW = ".start-trigger", ASK = '.profile-actions [aria-label="ask Moguri"]', COMPOSER = ".main-pane .composer", RAIL = ".panel-rail";
+const NEW = ".start-trigger", NEW_CHAT = '.general-chats [aria-label="New chat"]', SEND = ".main-pane .composer-send", ASK = '.profile-actions [aria-label="ask Moguri"]', COMPOSER = ".main-pane .composer", RAIL = ".panel-rail";
 
 const ask: TourStep = { id: "ask", title: "Not sure? Ask Moguri", target: [ASK],
   body: "This button opens a chat that knows how Moguri works. Ask it anything, in your own words, whenever you have a doubt. It needs a connected model, which you'll set up at the end of this tour." };
@@ -136,52 +142,77 @@ const showing: Record<GuideLevel, TourStep[]> = {
 const doing: TourStep[] = [
   { id: "do-provider", title: "Connect a model provider", view: "providers", task: "provider", target: ["#settings-section-providers .provider-list"],
     body: "Your turn. Choose a provider you already have and connect it. Moguri continues as soon as a model is ready." },
-  { id: "do-chat", title: "Start a free chat", task: "chat", target: [NEW],
-    body: "Choose New, then New chat. It belongs to no project, which suits questions and quick ideas. Type a first prompt and send it." },
+  { id: "do-chat", title: "Start a free chat", task: "chat", target: [NEW_CHAT, NEW],
+    body: "Choose + beside Chats. The new chat belongs to no project, which suits questions and quick ideas." },
   { id: "do-project", title: "Add a project", task: "project", target: [NEW],
-    body: "Choose New again, then Import local folder or Clone repository. A project gives chats a codebase to work in." },
+    body: "A project gives chats a codebase to work in. Import a folder from this computer here, or choose New to clone a repository." },
   { id: "do-project-chat", title: "Start a chat in your project", task: "project-chat", target: [NEW],
-    body: "Adding a project opens a chat in it. Later, choose New and pick the project. Send a first prompt, such as: Explain how this project is organized." },
+    body: "Choose New, then pick your project." },
   { id: "end", title: "You're ready", target: [ASK],
     body: "Whenever you have a doubt, ask Moguri here. You'll also see a short hint now and then; turn them off on any hint or in Settings, under General." },
 ];
 /** Every tour ends with the same tasks, whatever the level: a provider, a free chat, a project and a chat in it. */
 export const tourSteps = (level: GuideLevel): TourStep[] => [...showing[level], ...doing];
 
-/** Once the chat a task asks for is open, the message box is the next thing to use, not New. */
-export function stepTarget(step: TourStep, session: Session | undefined): string[] {
-  const open = session && ownChat(session) && (step.task === "chat" && !session.projectId || step.task === "project-chat" && Boolean(session.projectId));
-  return open ? [COMPOSER] : step.target ?? [];
+/** What a step asks for right now. A chat task goes from opening the chat to choosing a model to sending its first prompt. */
+export interface TourMoment {
+  title: string; body: string; target: string[];
+  /** A second, smaller outline: the button inside the outlined area. */
+  button?: string;
+  /** Keep the card clear of this instead of the target. */
+  clear?: string;
+  /** A first prompt for the open chat, written only into an empty message box. */
+  draft?: string;
+}
+const FIRST_PROMPTS = { chat: "What can Moguri do?", "project-chat": "Explain how this project is organized." };
+/** The project the last task is about: the one added during the tour, otherwise the newest. */
+export const tourProject = (snapshot: Snapshot, projectId?: string) => snapshot.projects.find((project) => project.id === projectId) ?? snapshot.projects.at(-1);
+
+export function tourMoment(step: TourStep, snapshot: Snapshot, session: Session | undefined, projectId?: string): TourMoment {
+  const { title, body, target = [], task } = step;
+  if (task !== "chat" && task !== "project-chat") return { title, body, target };
+  if (session && !started(session) && (task === "chat" ? freeChat(session) : projectChat(session))) {
+    const draft = FIRST_PROMPTS[task];
+    const { models } = snapshot.provider, chosen = models.find((model) => model.id === session.controls.modelId);
+    // Kupo is always listed, but it needs a real model to pick from.
+    if (!chosen || chosen.synthetic && !models.some((model) => !model.synthetic))
+      return { title: "Choose a model", target: [control("model")], clear: COMPOSER, draft, body: "This chat needs a model before it can answer. Pick one here. No models in the list? Go back and connect a provider, or skip this step." };
+    return { title: "Send your first prompt", target: [SEND], clear: COMPOSER, draft, body: "The chat is open and a first question is ready in the message box. Choose the send button to ask it, or write your own first." };
+  }
+  const project = task === "project-chat" ? tourProject(snapshot, projectId) : undefined;
+  if (!project) return { title, body, target };
+  const row = `.project-group[data-project-id=${JSON.stringify(project.id)}] > .project-row`;
+  return { title, target: [row, ...target], button: `${row} > .project-new-session`, body: `Your project "${project.name}" is in the sidebar. Choose + beside it, then New session. If you don't see it there, choose New and pick it from the list.` };
 }
 
 /** The step to show for a saved id. A step a newer version dropped restarts the tour. */
 export const tourIndex = (steps: readonly TourStep[], id: string): number => Math.max(0, steps.findIndex((step) => step.id === id));
 
 export type HintAction = "tour" | "ask" | "commands" | "inbox" | "automations" | "capabilities" | "budgets" | "guardrails" | "side-chat" | "code-change";
-export interface Hint { id: string; text: string; action?: { label: string; open: HintAction } }
+export interface Hint { id: string; title: string; text: string; action?: { label: string; open: HintAction } }
 interface HintContext { snapshot: Snapshot; session: Session | undefined; guide: GuideState; keys: { commands: string; hold: string } }
 export const HINT_INTERVAL_MS = 10 * 60_000;
 
-interface HintRule { id: string; when: (context: HintContext) => boolean; text: (context: HintContext) => string; action?: Hint["action"] }
+interface HintRule { id: string; title: string; when: (context: HintContext) => boolean; text: (context: HintContext) => string; action?: Hint["action"] }
 const chats = ({ snapshot }: HintContext) => snapshot.sessions.filter(ownChat).length;
 const inProject = ({ session }: HintContext) => Boolean(session?.projectId && started(session));
 const askAction = { label: "Ask Moguri", open: "ask" } as const;
 /** In order of relevance: what fits this moment first, then what fits how much the workspace has been used. */
 const rules: HintRule[] = [
-  { id: "failed", when: ({ session }) => session?.status === "failed", action: askAction, text: () => "When a chat fails and the reason isn't clear, Ask Moguri can read the diagnostics and explain it." },
-  { id: "approvals", when: ({ session }) => Boolean(session?.pendingApproval), action: { label: "Open Guardrails", open: "guardrails" },
+  { id: "failed", title: "Not sure what went wrong?", when: ({ session }) => session?.status === "failed", action: askAction, text: () => "When a chat fails and the reason isn't clear, Ask Moguri can read the diagnostics and explain it." },
+  { id: "approvals", title: "Fewer approvals", when: ({ session }) => Boolean(session?.pendingApproval), action: { label: "Open Guardrails", open: "guardrails" },
     text: () => "Approving the same thing often? Allow exact commands in Guardrails, or change this chat's autonomy level in the message box." },
-  { id: "hold", when: ({ session }) => Boolean(session?.turnId), text: ({ keys }) => `The agent is busy, but you can line up the next prompt: write it and press ${keys.hold}.` },
-  { id: "resume-tour", when: ({ guide }) => guide.tour?.status === "left", action: { label: "Continue the tour", open: "tour" }, text: () => "You left the tour halfway. It continues where you stopped." },
-  { id: "take-tour", when: ({ guide }) => !guide.tour, action: { label: "Take the tour", open: "tour" }, text: () => "Moguri has a short tour that matches your experience with coding agents." },
-  { id: "ask", when: () => true, action: askAction, text: () => "Have a doubt about Moguri? Ask Moguri knows its docs and code, and can check your setup." },
-  { id: "review", when: (context) => inProject(context) && !context.session!.turnId, action: { label: "Open Code change", open: "code-change" }, text: () => "Code change shows this chat's edits next to the conversation, and its pull request once there is one." },
-  { id: "side-chat", when: inProject, action: { label: "Open Side chat", open: "side-chat" }, text: () => "Want to ask something without disturbing the agent? A side chat knows this conversation and never edits files." },
-  { id: "commands", when: (context) => chats(context) >= 2, action: { label: "Show commands", open: "commands" }, text: ({ keys }) => `${keys.commands} opens the command list, a quick way to get around.` },
-  { id: "inbox", when: (context) => chats(context) >= 3, action: { label: "Open Inbox", open: "inbox" }, text: () => "With several chats going, answer them from the Inbox. After each reply it moves to the next." },
-  { id: "capabilities", when: (context) => chats(context) >= 3, action: { label: "Open Capabilities", open: "capabilities" }, text: () => "Do you repeat the same instructions? Save them as a skill and type / to use it." },
-  { id: "budgets", when: (context) => chats(context) >= 4, action: { label: "Open Budgets", open: "budgets" }, text: () => "You can cap what a chat spends, in tokens or dollars." },
-  { id: "automations", when: (context) => chats(context) >= 5, action: { label: "Open Automations", open: "automations" }, text: () => "A prompt you send every day can run on a schedule." },
+  { id: "hold", title: "Line up the next prompt", when: ({ session }) => Boolean(session?.turnId), text: ({ keys }) => `The agent is busy, but you can line up the next prompt: write it and press ${keys.hold}.` },
+  { id: "resume-tour", title: "Your tour is waiting", when: ({ guide }) => guide.tour?.status === "left", action: { label: "Continue the tour", open: "tour" }, text: () => "You left the tour halfway. It continues where you stopped." },
+  { id: "take-tour", title: "New here?", when: ({ guide }) => !guide.tour, action: { label: "Take the tour", open: "tour" }, text: () => "Moguri has a short tour that matches your experience with coding agents." },
+  { id: "ask", title: "Have a doubt about Moguri?", when: () => true, action: askAction, text: () => "Ask Moguri knows its docs and code, and can check your setup." },
+  { id: "review", title: "See what changed", when: (context) => inProject(context) && !context.session!.turnId, action: { label: "Open Code change", open: "code-change" }, text: () => "Code change shows this chat's edits next to the conversation, and its pull request once there is one." },
+  { id: "side-chat", title: "Ask on the side", when: inProject, action: { label: "Open Side chat", open: "side-chat" }, text: () => "Want to ask something without disturbing the agent? A side chat knows this conversation and never edits files." },
+  { id: "commands", title: "Get around faster", when: (context) => chats(context) >= 2, action: { label: "Show commands", open: "commands" }, text: ({ keys }) => `${keys.commands} opens the command list, a quick way to get around.` },
+  { id: "inbox", title: "Answer from one place", when: (context) => chats(context) >= 3, action: { label: "Open Inbox", open: "inbox" }, text: () => "With several chats going, answer them from the Inbox. After each reply it moves to the next." },
+  { id: "capabilities", title: "Stop repeating yourself", when: (context) => chats(context) >= 3, action: { label: "Open Capabilities", open: "capabilities" }, text: () => "Do you repeat the same instructions? Save them as a skill and type / to use it." },
+  { id: "budgets", title: "Keep spending in check", when: (context) => chats(context) >= 4, action: { label: "Open Budgets", open: "budgets" }, text: () => "You can cap what a chat spends, in tokens or dollars." },
+  { id: "automations", title: "Put it on a schedule", when: (context) => chats(context) >= 5, action: { label: "Open Automations", open: "automations" }, text: () => "A prompt you send every day can run on a schedule." },
 ];
 
 /** The next hint, or null. Hints are spaced out and each is shown once; the running tour keeps them quiet. */
@@ -191,5 +222,5 @@ export function nextHint(context: HintContext, now: number): Hint | null {
   // A clock set back never silences hints for longer than one interval.
   if (now >= guide.lastHintAt && now - guide.lastHintAt < HINT_INTERVAL_MS) return null;
   const rule = rules.find((entry) => !guide.seen.includes(entry.id) && entry.when(context));
-  return rule ? { id: rule.id, text: rule.text(context), action: rule.action } : null;
+  return rule ? { id: rule.id, title: rule.title, text: rule.text(context), action: rule.action } : null;
 }

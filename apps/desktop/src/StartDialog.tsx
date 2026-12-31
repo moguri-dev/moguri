@@ -4,12 +4,17 @@ import { Icon } from "./Icon.tsx";
 import { GitHubRepositoryPicker } from "./GitHubPickers.tsx";
 import { PolicyHint } from "./PolicyHint.tsx";
 import { Alert } from "./Alert.tsx";
+import type { GuideTask } from "./guide.ts";
 import { joinHostPath, PathField, localPath } from "./PathField.tsx";
 
-export function StartDialog({ sdk, snapshot, start, close, modal, openRepositories, initialMode = "choose" }: {
+export function StartDialog({ sdk, snapshot, start, close, modal, openRepositories, initialMode = "choose", tourTask, added }: {
   sdk: MoguriSdk; snapshot: Snapshot; start: (projectId: string | null) => Promise<void>; close: () => void; modal: (open: boolean) => void;
   /** "import" opens straight to adding a project from a local folder; Back still shows every option. */
   initialMode?: "choose" | "import";
+  /** What the guided tour is waiting for; it can't point into this dialog, so the dialog says it. */
+  tourTask?: GuideTask;
+  /** Replaces starting a chat once a project was imported or cloned. */
+  added?: () => void;
   /** Opens Settings > Repositories, where workspace folders are added. */
   openRepositories?: () => void;
 }) {
@@ -26,10 +31,11 @@ export function StartDialog({ sdk, snapshot, start, close, modal, openRepositori
     return () => { if (element?.open) element.close(); modal(false); };
   }, [modal]);
   useEffect(() => { dialog.current?.querySelector<HTMLInputElement>(mode === "clone" ? '[aria-label="Repository URL"]' : mode === "import" ? '[aria-label="Local folder path"]' : '[aria-label="Find a project"]')?.focus(); }, [mode]);
+  const opened = async (projectId: string) => { if (added) added(); else await start(projectId); };
   const importFolder = (path: string) => run(async () => {
     const project = await sdk.projects.add(localPath(path));
     if (!project.id) throw new Error("The selected folder was not registered. No chat was created.");
-    await start(project.id);
+    await opened(project.id);
   });
   const run = async (operation: () => Promise<void>) => {
     setBusy(true); setError("");
@@ -41,11 +47,14 @@ export function StartDialog({ sdk, snapshot, start, close, modal, openRepositori
     const project = snapshot.projects.find((project) => project.id === job.projectClone?.projectId && project.path === job.projectClone.path);
     if (!project) { setError("The clone finished without its exact registered project. Inspect the original job and destination; nothing was retried."); return; }
     opening.current = job.id;
-    void run(() => start(project.id));
+    void run(() => opened(project.id));
   }, [job?.status, job?.id, snapshot.projects]);
+  const tourNote = mode !== "choose" ? null : tourTask === "chat" ? "Tour: choose New chat, the first option below." : tourTask === "project" ? "Tour: choose Import local folder or Clone repository at the bottom." :
+    tourTask === "project-chat" ? "Tour: choose your project from the list." : null;
   return <dialog ref={dialog} className="workspace-dialog start-dialog" aria-label="New" onClose={close} onCancel={(event) => { if (busy || cloning) event.preventDefault(); }}>
     <header><h2>{mode === "clone" ? "Clone repository" : mode === "import" ? "Import local folder" : "New"}</h2><button type="button" className="icon-button" aria-label="Close New" disabled={busy || cloning} onClick={close}><Icon name="Close" /></button></header>
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
+    {tourNote && <p className="start-tour" role="note">{tourNote}</p>}
     {mode === "choose" ? <>
       <button type="button" className="start-option" disabled={busy} onClick={() => void run(() => start(null))}><Icon name="Side chat" /><span><strong>New chat</strong><small>No project or workspace access</small></span></button>
       <label className="setting-field">Project<input aria-label="Find a project" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find a project" /></label>
@@ -55,12 +64,12 @@ export function StartDialog({ sdk, snapshot, start, close, modal, openRepositori
         {!localAllowed && <PolicyHint label="Why cloning is unavailable" target="environments" beforeNavigate={close} navigationBlocked={busy || cloning ? "Finish or cancel the current owned action before leaving this dialog." : undefined}>Cloning runs on this Local host, which global execution policy excludes. Opening policy does not clone, authenticate or grant Local execution.</PolicyHint>}
       </footer>
     </> : mode === "import" ? <form onSubmit={(event) => { event.preventDefault(); if (!busy && importPath.trim()) void importFolder(importPath); }}>
-      <p className="fine-print">Add one folder as a project and start a chat in it. To add every repository in a folder, use Add workspace folder.</p>
+      <p className="fine-print">{added ? "Add one folder as a project." : "Add one folder as a project and start a chat in it."} To add every repository in a folder, use Add workspace folder.</p>
       <PathField label="Folder" ariaLabel="Local folder path" value={importPath} onChange={setImportPath} kind="folder"
         choose={() => window.moguri.chooseProject("import")} chooseAriaLabel="Choose local folder" onChosen={(path) => void importFolder(path)} disabled={busy}
         placeholder="/path/to/project or ~/project" />
       <footer><button type="button" disabled={busy} onClick={() => { setMode("choose"); setImportPath(""); setError(""); }}>Back</button>
-        <button className="primary" type="submit" disabled={busy || !importPath.trim()}>Import and start</button></footer>
+        <button className="primary" type="submit" disabled={busy || !importPath.trim()}>{added ? "Import" : "Import and start"}</button></footer>
     </form> : <form onSubmit={(event) => {
       event.preventDefault();
       if (busy || cloning || jobId) return;
@@ -81,7 +90,7 @@ export function StartDialog({ sdk, snapshot, start, close, modal, openRepositori
       {job && <section className="clone-status" aria-label="Repository clone status"><p role="status">{job.status}: {job.error ?? job.progress}</p>{cloning && <><progress aria-label="Cloning repository" /><button type="button" onClick={() => void run(() => sdk.jobs.cancel(job.id).then(() => {}))} disabled={busy}>Cancel clone</button></>}</section>}
       <footer><button type="button" disabled={busy || cloning} onClick={() => { setMode("choose"); setJobId(null); setError(""); }}>Back</button>
         {job?.status === "completed" && job.projectClone ? <button type="button" disabled={busy} onClick={() => void run(() => start(job.projectClone!.projectId))}>Start cloned project</button> :
-          <button className="primary" type="submit" disabled={busy || Boolean(jobId) || !localAllowed || !repository || !destination}>Clone and start</button>}</footer>
+          <button className="primary" type="submit" disabled={busy || Boolean(jobId) || !localAllowed || !repository || !destination}>{added ? "Clone" : "Clone and start"}</button>}</footer>
     </form>}
   </dialog>;
 }

@@ -49,7 +49,7 @@ export function UpdateReadyPrompt({ sdk, prepareMaintenance }: { sdk: MoguriSdk;
     return () => { current = false; clearInterval(timer); window.removeEventListener("focus", focus); };
   }, [sdk, newer]);
   if (manual) return <ManualUpdateBanner manual={manual} onDismiss={() => { dismissUpdate(manual.version); setManual(null); }} />;
-  if (newer) return <section className="update-ready" aria-labelledby="update-ready-title">
+  if (newer) return <section className="update-ready app-banner" aria-labelledby="update-ready-title">
     <p id="update-ready-title" role="status"><strong>Downloading Moguri {newer}.</strong> It came out after the version that was waiting, so you restart only once. This offers the restart when it is ready.</p>
   </section>;
   if (!ready) return null;
@@ -70,7 +70,7 @@ export function UpdateReadyPrompt({ sdk, prepareMaintenance }: { sdk: MoguriSdk;
       setError(error instanceof Error ? error.message : "The update did not install. Moguri was not restarted; review it in Settings > General.");
     } finally { setBusy(false); }
   };
-  return <section className="update-ready" aria-labelledby="update-ready-title">
+  return <section className="update-ready app-banner" aria-labelledby="update-ready-title">
     <p id="update-ready-title"><strong>Moguri {ready.version} is ready.</strong> Restarting installs it, stops running work in every profile and keeps your terminals open. The current app is kept as a backup.</p>
     <div className="button-row">
       <button type="button" className="primary" disabled={busy} onClick={() => void restart()}>{busy ? "Installing…" : "Restart now"}</button>

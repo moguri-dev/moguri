@@ -123,7 +123,9 @@ test("Copilot onboarding, streamed tool work, cross-client drafts, cancellation 
     page.on("pageerror", (error) => failures.push(error.message));
     await expect(page.getByRole("heading", { name: "New session", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Model:/ })).toContainText("Select model");
-    await openSettingsSection(page, "Providers");
+    await page.getByRole("button", { name: /^Model:/ }).click();
+    await page.getByRole("button", { name: "Connect a provider", exact: true }).click();
+    await expect(page.getByRole("region", { name: "OpenRouter account", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Sign in with GitHub Copilot", exact: true }).click();
     await expect(page.getByLabel("GitHub device code")).toHaveText("TEST-0000");
     await expect(page.getByRole("button", { name: "Open GitHub", exact: true })).toBeVisible();

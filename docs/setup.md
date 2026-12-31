@@ -135,7 +135,8 @@ Checking..., Needs attention or Disabled) and its actions. See the
   `deployment-name=model` per line.
 
 Keys and sign-in tokens are stored in the OS keychain. **Sign out** on a
-provider's card deletes them. In the TUI use `/api-key PROVIDER`
+provider's card deletes them. In the TUI, **Ctrl+L** or `/connect` lists every
+provider to choose from. The direct commands are `/api-key PROVIDER`
 (`/api-key bedrock REGION`, `/api-key azure ENDPOINT DEPLOYMENT=MODEL...`),
 `/connect chatgpt|openrouter`, `/login-code PROVIDER`, `/cancel-login PROVIDER`
 and `/disconnect PROVIDER`. Hosted models run in the Local Env only.
@@ -1469,13 +1470,14 @@ Protocol 143 (SDK D127). Off by default.
   Moguri / Watch Claude Code sessions started outside Moguri**. Moguri then
   runs `claude agents --json --all` to list them. The status line under the
   switch says what runs and whether the hook is installed.
-- **The hook.** Live activity, approvals and notes need one `http` hook in
+- **The hook.** Live activity, approvals and messages need one hook in
   your Claude Code settings. **Review and install the hook…** shows the file,
   the events, the loopback port and the exact diff before anything is
   written. If the file changes before you confirm, nothing is written and the
   new change is shown. **Remove the hook…** shows its diff the same way and
   removes only what Moguri wrote. Turning the switch off removes the hook
-  first, after the same confirmation.
+  first, after the same confirmation. After an update of Moguri that extends
+  the hook, **Review and update the hook…** shows the new diff.
 - **Sidebar.** An **External sessions** group lists each session with the
   orange Claude logo, its kind and state, and **Needs your answer** when a permission request waits.
 - **The chat.** A session opens like any other chat: prompts, answers,
@@ -1495,9 +1497,15 @@ Protocol 143 (SDK D127). Off by default.
   its own terminal instead (25 seconds by default). Only you answer:
   Autopilot, Kupo and approval rules never do. The same card is at the top of
   the Inbox.
-- **The message box** queues a note, which Claude reads when the session next
-  stops or takes a prompt. Queued notes are listed above it with **Withdraw**.
-  An idle background session gets your message as a new prompt instead.
+- **The message box** works in every state (SDK D138). A working session reads
+  your message after its current step. An idle one in a terminal wakes up and
+  takes it as its next prompt. An idle background session, and one that has
+  ended, continues in the background with it. A message Claude Code has not
+  taken yet is listed above the box with **Withdraw**.
+- **When an idle session does not wake:** the hook is from an older Moguri
+  (update it), the session has not stopped once since that update, it was idle
+  for more than 24 hours, or this is Windows. The message then waits for the
+  session's next prompt.
 - **Stop** works for Claude Code background sessions. Where something is not
   possible, the button is disabled and its tooltip gives the SDK's reason.
 - **Take over** starts a new Moguri chat on the Claude Agent harness from a
@@ -6487,7 +6495,7 @@ are still unavailable, not mislabeled as human answers.
 | Shortcut | Action |
 | --- | --- |
 | Ctrl+O / Ctrl+N / Ctrl+P | Open project / new session / select session |
-| Ctrl+L / Ctrl+M | Copilot sign-in / model picker |
+| Ctrl+L / Ctrl+M | Connect a provider / model picker |
 | Cmd/Ctrl+Enter | Hold a prompt in the queue without starting work |
 | Shift+Cmd/Ctrl+Enter | Send now; settings editors still use Ctrl+Enter to save |
 | Ctrl+C | Save drafts and leave this TUI; the shared service and agents keep running |

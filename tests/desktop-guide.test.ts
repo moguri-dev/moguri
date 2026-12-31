@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Session, Snapshot } from "@moguri-dev/sdk";
-import { GUIDE_LEVELS, HINT_INTERVAL_MS, nextHint, parseGuide, readGuide, saveGuide, stepTarget, taskDone, tourIndex, tourSteps, type GuideState } from "../apps/desktop/src/guide.ts";
+import { GUIDE_LEVELS, HINT_INTERVAL_MS, nextHint, parseGuide, readGuide, saveGuide, taskDone, taskResults, tourIndex, tourMoment, tourProject, tourSteps, type GuideState } from "../apps/desktop/src/guide.ts";
 import { placeCard } from "../apps/desktop/src/GuideTour.tsx";
 
 const memory = () => { const values = new Map<string, string>(); return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } }; };
 const chat = (values: Partial<Session> = {}) => ({ id: "generated-chat", projectId: null, kind: "agent", status: "idle", messages: [], turnId: null, pendingApproval: null, ...values }) as unknown as Session;
 const sent = [{ role: "user" }] as unknown as Session["messages"];
-const workspace = (values: { sessions?: Session[]; projects?: number; status?: string; models?: { synthetic?: boolean }[] } = {}) => ({
-  sessions: values.sessions ?? [], projects: Array.from({ length: values.projects ?? 0 }, (_, index) => ({ id: `generated-project-${index}` })),
+const workspace = (values: { sessions?: Session[]; projects?: number; status?: string; models?: { id?: string; synthetic?: boolean }[] } = {}) => ({
+  sessions: values.sessions ?? [], projects: Array.from({ length: values.projects ?? 0 }, (_, index) => ({ id: `generated-project-${index}`, name: `Generated project ${index}` })),
   provider: { status: values.status ?? "disconnected", models: values.models ?? [] },
 }) as unknown as Snapshot;
 const guide = (values: Partial<GuideState> = {}): GuideState => ({ level: "cli", tour: { status: "finished", step: "end" }, hints: true, seen: [], lastHintAt: 0, ...values });
@@ -44,16 +44,44 @@ test("a task is done only by the workspace's real state", () => {
   assert.equal(taskDone("project-chat", workspace({ projects: 1, sessions: [chat({ turnId: "generated-turn", projectId: "generated-project-0" })] })), true);
 });
 
-test("a chat task points at New, then at the message box once that chat is open", () => {
-  const step = tourSteps("ide").find((entry) => entry.id === "do-project-chat")!;
-  assert.deepEqual(stepTarget(step, chat()), step.target);
-  assert.notDeepEqual(stepTarget(step, chat({ projectId: "generated-project-0" })), step.target);
+test("each result counts once, so repeating a task is noticed", () => {
+  const first = chat({ id: "generated-first", messages: sent }), second = chat({ id: "generated-second", messages: sent });
+  assert.deepEqual(taskResults("chat", workspace({ sessions: [first] })), ["generated-first"]);
+  assert.deepEqual(taskResults("chat", workspace({ sessions: [first, second] })), ["generated-first", "generated-second"]);
+  assert.deepEqual(taskResults("project", workspace({ projects: 2 })), ["generated-project-0", "generated-project-1"]);
+});
+
+test("a chat task goes from opening the chat to choosing a model to sending a prepared prompt", () => {
+  const step = tourSteps("ide").find((entry) => entry.id === "do-chat")!, controls = { modelId: "generated-model" } as Session["controls"];
+  const ready = workspace({ models: [{ id: "generated-model" }] });
+  assert.deepEqual(tourMoment(step, ready, undefined), { title: step.title, body: step.body, target: step.target });
+  const send = tourMoment(step, ready, chat({ controls }));
+  assert.equal(send.draft, "What can Moguri do?");
+  assert.match(send.target[0]!, /composer-send/);
+  assert.match(tourMoment(step, workspace(), chat({ controls })).title, /model/i);
+  const kupo = { modelId: "kupo" } as Session["controls"], routed = { id: "kupo", synthetic: true };
+  assert.match(tourMoment(step, workspace({ models: [routed] }), chat({ controls: kupo })).title, /model/i, "Kupo alone has nothing to pick from");
+  assert.equal(tourMoment(step, workspace({ models: [routed, { id: "generated-model" }] }), chat({ controls: kupo })).title, send.title);
+  assert.equal(tourMoment(step, ready, chat({ controls, projectId: "generated-project-0" })).draft, undefined, "a project chat is not a free chat");
+  assert.equal(tourMoment(step, ready, chat({ controls, messages: sent })).draft, undefined, "a started chat keeps its message box");
+});
+
+test("the project step points at the project added during the tour and its +", () => {
+  const step = tourSteps("ide").find((entry) => entry.id === "do-project-chat")!, snapshot = workspace({ projects: 3 });
+  assert.equal(tourProject(snapshot, "generated-project-1")?.id, "generated-project-1");
+  assert.equal(tourProject(snapshot, "a-removed-project")?.id, "generated-project-2");
+  const moment = tourMoment(step, snapshot, undefined, "generated-project-1");
+  assert.match(moment.target[0]!, /generated-project-1/);
+  assert.match(moment.button!, /generated-project-1.*project-new-session/);
+  assert.equal(tourMoment(step, workspace(), undefined).button, undefined);
 });
 
 test("progress is kept per profile, and damaged data starts fresh", () => {
   const storage = memory();
   saveGuide("generated-a", { level: "desktop", tour: { status: "left", step: "model" } }, storage);
   saveGuide("generated-a", { hints: false }, storage);
+  saveGuide("generated-c", { tour: { status: "active", step: "do-project-chat", projectId: "generated-project-0" } }, storage);
+  assert.equal(readGuide("generated-c", storage).tour?.projectId, "generated-project-0");
   assert.deepEqual(readGuide("generated-a", storage), { level: "desktop", tour: { status: "left", step: "model" }, hints: false, seen: [], lastHintAt: 0 });
   assert.equal(readGuide("generated-b", storage).level, null);
   for (const raw of [null, "", "{", "7", '{"level":"expert","tour":{"status":"paused","step":1},"seen":[3],"lastHintAt":"soon"}'])

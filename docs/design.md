@@ -247,7 +247,7 @@ pairs below hold for every palette in Dark and Light.
 | Targets | `--target-size` 32px, `--target-size-coarse` 44px | Coarse pointers get 44px targets. |
 | Geometry | `--titlebar-inset` 78px | Clears the macOS window controls. Component sizes (icons, logo tiles, fixed widths) stay literal. |
 | Elevation | `--elevation-raised`, `-tooltip`, `-popover`, `-dialog`, `-drawer-start`, `-drawer-end`; `--backdrop`, `--backdrop-soft` | Dark dialogs and drawers use deeper shadows so they separate from slate surfaces. |
-| Focus | `--focus-ring` (`--focus-ring-width` 2px, `--focus-ring-color` accent), `--focus-ring-offset` 3px | Applied by the global `:focus-visible` rule. |
+| Focus | `--focus-ring` (`--focus-ring-width` 2px, `--focus-ring-color` accent), `--focus-ring-offset` 3px | Applied by the global `:focus-visible` rule. The message box draws it once, around the whole composer. |
 | Motion | `--duration-fast` 120ms, `--duration-base` 140ms, `--duration-slow` 200ms, `--ease-standard` | Reduced motion disables transitions and every infinite animation. |
 | Fixed identity | `--brand-*` (startup screen), `--terminal-canvas`, `--chart-*` (analytics lanes, Dark and Light), `--swatch-*` | Intentionally palette-independent. |
 | GitHub state | `--github-open`, `-closed`, `-merged` | GitHub's own hues for PR/issue state marks (D63): open green, closed red, merged and completed issues purple, drafts muted. At least 3:1 on every background; always paired with a labeled icon. |
@@ -307,9 +307,14 @@ imported. Details: [D54 and D76](architecture/decisions.md).
 The tour is one small card (340px) with an accent outline around the control it
 explains, over a soft dimming that takes no clicks. The card sits beside its
 target when it fits, otherwise in the bottom right corner. It shows the step
-count, Leave tour, Back and Next; a task step says in words whether it is done.
-Focus moves to the card's title on each step. A hint is a single bordered line
-above the chat with at most one action, Got it and Turn off hints. Details:
+count, Leave tour, Back and Next; a task step says in words whether it is done,
+offers Skip this step until it is, and moves on by itself when the user does it.
+A row can carry a second outline on the button to press, such as a project's +.
+While a tour step needs the New dialog, the dialog says which option to choose.
+Focus moves to the card's title on each step. Banners above the chat (hints, updates, What's new) share `.app-banner`: an
+accent tint and border, never plain gray, with outlined secondary buttons. A
+hint adds the Moguri mascot, a title, at most one primary action, Turn off hints
+and a close icon. Details:
 [D110](architecture/decisions.md).
 
 ### Pull request view
