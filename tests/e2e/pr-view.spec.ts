@@ -49,7 +49,12 @@ test("a linked PR opens as tabs: reviewed edits, draft state, files with an agen
       const opened: string[] = []; (globalThis as { opened?: string[] }).opened = opened;
       ipcMain.removeHandler("moguri:open-external"); ipcMain.handle("moguri:open-external", (_event, url: unknown) => { opened.push(String(url)); });
     });
-    await page.getByRole("navigation", { name: "Sidebar panels" }).getByRole("button", { name: "Code change", exact: true }).click();
+    // The rail button shows both before the panel opens, and its card never covers the open panel.
+    const rail = page.getByRole("navigation", { name: "Sidebar panels" }).getByRole("button", { name: "Code change", exact: true }), blurb = page.locator("#sidebar-panel-tooltip").getByRole("article");
+    await rail.hover();
+    await expect(blurb).toHaveCount(2); await expect(blurb.first()).toContainText("Generated PR 12");
+    await rail.click();
+    await expect(blurb).toHaveCount(0);
     const pane = page.getByRole("region", { name: "Session code change", exact: true });
     const switcher = pane.getByRole("tablist", { name: "Session pull requests", exact: true });
     await expect(switcher.getByRole("tab")).toHaveCount(2);
@@ -62,11 +67,6 @@ test("a linked PR opens as tabs: reviewed edits, draft state, files with an agen
     await hover.getByRole("button", { name: "Open on GitHub", exact: true }).click();
     await expect.poll(() => app.evaluate(() => (globalThis as { opened?: string[] }).opened)).toEqual([expect.stringMatching(/\/pull\/12$/)]);
     await app.evaluate(() => { (globalThis as { opened?: string[] }).opened!.length = 0; });
-    const rail = page.getByRole("navigation", { name: "Sidebar panels" }).getByRole("button", { name: "Code change", exact: true });
-    await rail.hover();
-    await expect(page.locator("#sidebar-panel-tooltip").getByRole("article")).toHaveCount(2);
-    await pane.getByRole("heading", { name: /Generated pull request/ }).first().hover();
-    await expect(page.locator("#sidebar-panel-tooltip")).toHaveCount(0);
     const view = pane.getByRole("region", { name: "Pull request 11", exact: true }), title = view.getByRole("heading", { level: 3 });
     await expect(title).toContainText("Generated pull request");
     await expect(view.getByRole("button", { name: "Open pull request #11 on GitHub", exact: true })).toBeVisible();

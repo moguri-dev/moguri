@@ -320,7 +320,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     if (terminalCommand && (!panelVisible || shownPanel !== "Terminal" || session?.id !== terminalCommand.sessionId)) setTerminalCommand(null);
   }, [terminalCommand, panelVisible, shownPanel, session?.id]);
   /** The pull requests or the issue a rail button stands for, newest first. */
-  const panelLinks = (item: Panel): string[] => !snapshot || externalId || !session ? [] : item === "Code change" ? chatPullRequests(session, snapshot).slice(-3).reverse() :
+  const panelLinks = (item: Panel): string[] => !snapshot || externalId || !session || panelOpen && panel === item ? [] : item === "Code change" ? chatPullRequests(session, snapshot).slice(-3).reverse() :
     item === "Work item" && session.workItemUrl && /^https:\/\/github\.com\/[^/]+\/[^/]+\/issues\/\d+$/i.test(session.workItemUrl) ? [session.workItemUrl] : [];
   const panelBadges = usePanelBadges(client, externalId ? undefined : session, snapshot);
   const activeWorkspace = snapshot?.managedWorkspaces.find((workspace) => workspace.id === session?.workspaceId);
@@ -1050,7 +1050,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       return <button key={item} data-sidebar-panel={item} className={pressed ? "active" : ""} aria-label={item} aria-description={badge?.hint} aria-describedby={panelTooltip?.panel === item ? "sidebar-panel-tooltip" : undefined} aria-pressed={pressed} aria-expanded={pressed} aria-controls="session-sidebar"
       onMouseEnter={(event) => showPanelTooltip({ panel: item, top: event.currentTarget.getBoundingClientRect().top })}
       onMouseLeave={leavePanelTooltip} onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) showPanelTooltip({ panel: item, top: event.currentTarget.getBoundingClientRect().top }); }} onBlur={leavePanelTooltip}
-      onClick={() => { if (pressed) hidePanel(); else void showPanel(item, item === "Terminal" && badge ? "agent" : undefined); }}><Icon name={item} />{badge && <span className="panel-badge" aria-hidden="true">{badge.value}</span>}</button>;
+      onClick={() => { if (panelLinks(item).length) setPanelTooltip(null); if (pressed) hidePanel(); else void showPanel(item, item === "Terminal" && badge ? "agent" : undefined); }}><Icon name={item} />{badge && <span className="panel-badge" aria-hidden="true">{badge.value}</span>}</button>;
     })}</nav>
     {panelTooltip && <div id="sidebar-panel-tooltip" className="sidebar-tooltip" role="tooltip" data-cards={panelLinks(panelTooltip.panel).length > 0 || undefined} onMouseEnter={() => clearTimeout(panelTooltipTimer.current)} onMouseLeave={leavePanelTooltip}
       style={panelLinks(panelTooltip.panel).length ? { bottom: Math.max(8, window.innerHeight - panelTooltip.top - 200), maxHeight: "60vh" } : { top: Math.min(panelTooltip.top, window.innerHeight - 42) }}>{panelTooltip.panel}{panelBadges[panelTooltip.panel] && <small>{panelBadges[panelTooltip.panel]!.hint}</small>}
