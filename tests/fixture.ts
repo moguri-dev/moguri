@@ -289,7 +289,12 @@ export async function fixtureProvider(options: GeneratedProviderOptions = {}) {
     },
   };
 }
-export async function setupFixture(options: GeneratedProviderOptions & { workerPath?: string; platform?: PlatformOptions; legacyCandidateJournal?: boolean; legacySessionControlsJournal?: boolean; legacyTurnCheckpointJournal?: boolean; nodePrimitives?: boolean; virtualDisk?: VirtualDiskOptions; phone?: Parameters<typeof startService>[0]["phone"] } = {}) {
+/** Test keys never reach the computer's own keyring. */
+const memoryVault = () => {
+  const secrets = new Map<string, string>();
+  return { read: async (id: string) => secrets.get(id) ?? null, write: async (id: string, value: string) => { secrets.set(id, value); }, remove: async (id: string) => { secrets.delete(id); } };
+};
+export async function setupFixture(options: GeneratedProviderOptions & { workerPath?: string; platform?: PlatformOptions; legacyCandidateJournal?: boolean; legacySessionControlsJournal?: boolean; legacyTurnCheckpointJournal?: boolean; nodePrimitives?: boolean; virtualDisk?: VirtualDiskOptions; phone?: Parameters<typeof startService>[0]["phone"]; pairedHosts?: Parameters<typeof startService>[0]["pairedHosts"] } = {}) {
   const directory = await mkdtemp(join(tmpdir(), "moguri-generated-"));
   const project = join(directory, "project"), home = join(directory, "home");
   const resources: Array<() => void | Promise<void>> = [];
@@ -321,6 +326,7 @@ export async function setupFixture(options: GeneratedProviderOptions & { workerP
     }) }, terminal: { ...program, defaultRoot: home, ...options.platform?.terminal, vault: options.platform?.terminal?.vault ?? terminalVault },
       telemetry: { vault: options.platform?.telemetry?.vault ?? { read: async (id: string) => telemetrySecrets.get(id) ?? null,
         write: async (id: string, value: string) => { telemetrySecrets.set(id, value); }, remove: async (id: string) => { telemetrySecrets.delete(id); } } },
+      decisions: { ...options.platform?.decisions, vault: options.platform?.decisions?.vault ?? memoryVault() },
       cache: { ...options.platform?.cache, vault: options.platform?.cache?.vault ?? { read: async (id: string) => registrySecrets.get(id) ?? null,
         write: async (id: string, value: string) => { registrySecrets.set(id, value); }, remove: async (id: string) => { registrySecrets.delete(id); } } },
       // D90: ask Moguri reads the docs and code the tested build bundles.
@@ -331,7 +337,8 @@ export async function setupFixture(options: GeneratedProviderOptions & { workerP
       if (!hdiutilDriver.mounted(mount)) return;
       await hdiutilDriver.detach(mount, AbortSignal.timeout(120_000)).catch(() => runProgram("/usr/bin/hdiutil", ["detach", "-force", mount], { cwd: "/", signal: AbortSignal.timeout(60_000), label: "Generated virtual disk cleanup" }));
     });
-    const service = await startService({ stateDir: join(directory, "state"), provider: fixture.provider, workerPath: options.workerPath, platform, retentionKey: GENERATED_RETENTION_KEY, virtualDisk: options.virtualDisk, phone: options.phone });
+    const service = await startService({ stateDir: join(directory, "state"), provider: fixture.provider, workerPath: options.workerPath, platform, retentionKey: GENERATED_RETENTION_KEY, virtualDisk: options.virtualDisk, phone: options.phone, hostAccess: { port: 0 },
+      pairedHosts: { ...options.pairedHosts, vault: options.pairedHosts?.vault ?? memoryVault() } });
     let restoreControlsJournal = () => {}, restoreJournal = () => {}, restoreSnapshot = () => {}, restoreCheckpoints = () => {};
     resources.push(async () => {
       try { await service.close(); } finally { restoreJournal(); restoreControlsJournal(); restoreCheckpoints(); restoreSnapshot(); }

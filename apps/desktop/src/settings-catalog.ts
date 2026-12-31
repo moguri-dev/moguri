@@ -23,6 +23,7 @@ export const SETTINGS_GROUPS = [
     { id: "sql", label: "sql-not-so-lite", keywords: "sqlnotsolite sqlite existing daemon connection health endpoint" },
     { id: "stainless", label: "Stainless", keywords: "browser preview headless playwright chromium" },
     { id: "phone", label: "Phone", keywords: "iPhone Android Tailscale tailnet pairing unpair", aliases: ["phone gateway"] },
+    { id: "hosts", label: "Other computers", keywords: "hosts pair pairing code Tailscale tailnet access revoke", aliases: ["moguri serve"] },
     { id: "plugins", label: "Plugins", keywords: "manifest import extensions" },
     { id: "marketplace", label: "Marketplace", keywords: "catalog extensions trusted sources" },
   ] },

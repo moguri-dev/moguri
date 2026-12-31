@@ -50,7 +50,8 @@ export const SECTION_SETTINGS: Record<SettingsTab, readonly string[]> = {
     "Reviewed draft lineage", "Reviewed critic lineage", "Lineage source kind", "Lineage source URL", "Lineage source text", "Lineage review expiry",
     "Lineage review limitations", "Reviewed exact lineage source", "Independent model pair", "kupo workflow", "Advanced automatic routing policy", "Complete compound routing policy",
   ],
-  decisions: ["Saved-policy readiness", "Decision provider policy"],
+  decisions: ["Use decision advice", "Model that decides", "Jev version", "TypeSafe key", "Laya address", "Laya checkpoint", "Laya revision", "Laya needs a key", "Laya key", "Allow questions to leave this computer",
+    "Saved-policy readiness", "Decision provider policy"],
   github: [
     "Branch name prefix", "Wrap up when a request finishes", "Follow up on new reviews and failed CI", "Suggest skill improvements",
     "Detach pull requests when they merge", "After each request", "Git pushes", "Branch names", "Pull request automation", "Repository exceptions",
@@ -69,6 +70,8 @@ export const SECTION_SETTINGS: Record<SettingsTab, readonly string[]> = {
     "Let paired phones reach Moguri", "Let paired phones use session terminals", "Notify paired phones", "Tailscale login to allow",
     "Phone gateway port", "Allowed Tailscale logins", "Expose it on your tailnet", "Paired phones",
   ],
+  hosts: ["Let paired computers use Moguri here", "Host access port", "Address of the other computer", "Pairing code from the other computer", "Name for the other computer", "Name of this computer there",
+    "Work on another computer", "Let another computer work on this one", "Computer name"],
   plugins: [],
   marketplace: [
     "Hook definition JSON", "Catalog source repository", "Catalog commit SHA", "Catalog path", "Marketplace package name", "Marketplace package version",

@@ -1,7 +1,7 @@
 import { host, hostIs, shortcutText } from "./host.ts";
 import { setSearchableModels } from "./model-search.ts";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { ExternalChatFeed, isAskMoguriSession, moguriReportDraft, activeDecision, automaticApprovalsEnabled, kupoModeLabel, outcomeLabel, sessionStatusLabel, sentPromptText, sessionShortId, activeProjectWork, appearanceColors, continueWorkInput, conversationNavigation, sessionIndicatorColors, sessionPullRequestUrl, themeVariable, shortcutMatches, DraftEditor, isRecord, sessionTitle as title, type ActivityEntry, type ContinueWorkReview, type ConversationNavigationEntry, type PublicMessage, type MoguriSdk, type Command, type Project, type Session, type Snapshot, type StoredEvent, type SessionPanel, type SlashResult, type ArtifactEditorRequest } from "@moguri-dev/sdk";
+import { type PairedHost, ExternalChatFeed, isAskMoguriSession, moguriReportDraft, activeDecision, automaticApprovalsEnabled, kupoModeLabel, outcomeLabel, sessionStatusLabel, sentPromptText, sessionShortId, activeProjectWork, appearanceColors, continueWorkInput, conversationNavigation, sessionIndicatorColors, sessionPullRequestUrl, themeVariable, shortcutMatches, DraftEditor, isRecord, sessionTitle as title, type ActivityEntry, type ContinueWorkReview, type ConversationNavigationEntry, type PublicMessage, type MoguriSdk, type Command, type Project, type Session, type Snapshot, type StoredEvent, type SessionPanel, type SlashResult, type ArtifactEditorRequest } from "@moguri-dev/sdk";
 import { useMoguri, useSessionActivity } from "@moguri-dev/sdk/react";
 import { HISTORY_PAGE, useRecentStart } from "./recent-messages.ts";
 import mascot from "../../../assets/moguri.svg";
@@ -36,6 +36,7 @@ import { SessionGitHub } from "./SessionGitHub.tsx";
 import { Tooltip } from "./Tooltip.tsx";
 import { SidebarDisk } from "./VirtualDiskSettings.tsx";
 import { ProfileMenu } from "./ProfileMenu.tsx";
+import { HostSessionsGroup, useHosts } from "./HostSessions.tsx";
 import { ContinueWorkDialog } from "./ContinueWorkDialog.tsx";
 import { HandoffDialog, HandoffNotice } from "./Handoff.tsx";
 import type { SessionActionOwner } from "./SessionActions.tsx";
@@ -191,6 +192,8 @@ export interface AppProps {
 export function App({ client: initialClient, startupScope = null, startupView = null }: AppProps) {
   const [client, setClient] = useState(initialClient);
   const clients = useRef(new Set([initialClient]));
+  /** This computer's own client. `client` differs from it only while the window works on a paired computer (D150). */
+  const [localClient, setLocalClient] = useState(initialClient), [away, setAway] = useState<PairedHost | null>(null), hosts = useHosts(localClient);
   const { snapshot, status, error: connectionError, events } = useMoguri(client);
   followClock(snapshot);
   useEffect(() => { setSearchableModels(snapshot ?? null); return () => setSearchableModels(null); }, [snapshot]);
@@ -524,7 +527,9 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     const navigate = () => { if (leaveSurface()) setArchived((value) => toggleArchived ? !value : false); };
     if (globalView) beforeHidingTerminal(navigate); else navigate();
   };
-  const openProfile = async (id: string, targetSessionId?: string) => {
+  const openProfile = (id: string, targetSessionId?: string) => switchClient(() => localClient.profiles.open(id), null, targetSessionId);
+  const openHost = (target: PairedHost | null, sessionId?: string) => target ? switchClient(() => localClient.hosts.connect(target), target, sessionId) : openProfile(localClient.profileId, sessionId);
+  const switchClient = async (open: () => Promise<MoguriSdk>, target: PairedHost | null, targetSessionId?: string) => {
     if (!canNavigate() || nativeModal || terminalDismiss || palette || composerMenuOpen) throw new Error("Save/discard local edits and close menus or dialogs before switching profiles.");
     if (snapshot?.jobs.some((job) => ["voice.record", "voice.capture"].includes(job.kind) && job.status === "running")) throw new Error("Stop owned dictation before switching profiles. Audio is not moved to another profile.");
     if (!await confirmTerminalNavigation()) return;
@@ -536,11 +541,12 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       await saveWithin(saveUnsavedWork(editors.current.values())).catch((error: unknown) => {
         throw new Error(`The profile was not switched. ${error instanceof Error ? error.message : "Your work could not be saved."} Wait for attachments or cancel them, then switch again.`);
       });
-      next = await client.profiles.open(id);
-      if (targetSessionId && !next.getState().snapshot?.sessions.some((session) => session.id === targetSessionId)) throw new Error("The notification's session was removed from its actual profile.");
-      await window.moguri.profile(id);
+      next = await open();
+      if (targetSessionId && !next.getState().snapshot?.sessions.some((session) => session.id === targetSessionId)) throw new Error("That chat was deleted.");
+      if (!target) await window.moguri.profile(next.profileId);
       for (const editor of editors.current.values()) editor.dispose(); editors.current.clear();
-      client.disconnect(); clients.current.delete(client); clients.current.add(next); setClient(next);
+      for (const previous of target ? [client] : [client, localClient]) if (previous !== localClient || !target) { previous.disconnect(); clients.current.delete(previous); }
+      clients.current.add(next); setClient(next); setAway(target); if (!target) setLocalClient(next);
       let remembered: StartupView | null = null;
       if (startupScope && next.connection.storeId) {
         try {
@@ -556,26 +562,28 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     } catch (error) { next?.disconnect(); throw error; }
     finally { switchingProfile.current = false; setBusy(false); setProfilePending(false); }
   };
+  // Two computers can name a profile the same, so what this computer reports never matches while the window shows another one.
+  const homeProfile = away ? null : client.profileId;
   useEffect(() => window.moguri.onNavigateSession((id, profileId) => {
-    if (profileId === client.profileId) void chooseSession(id);
+    if (profileId === homeProfile) void chooseSession(id);
     else void openProfile(profileId, id).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Notification profile could not be opened."));
-  }), [chooseSession, client.profileId]);
+  }), [chooseSession, homeProfile]);
   const openInbox = (id: string) => {
     if (!canNavigate()) return;
     setInboxItemId(id); setInboxFilters({ itemId: id, state: "all" }); openGlobal("Dashboard");
   };
   useEffect(() => window.moguri.onNavigateWork((id, profileId) => {
     void (async () => {
-      if (profileId !== client.profileId) {
+      if (profileId !== homeProfile) {
         const target = await openProfile(profileId);
         if (!target || target.profileId !== profileId) return;
         setInboxItemId(id); setInboxFilters({ itemId: id, state: "all" }); setGlobalView("Dashboard");
       } else openInbox(id);
     })().catch((error: unknown) => setNotice(error instanceof Error ? error.message : "The exact notification profile/item could not be opened."));
-  }), [client.profileId, openProfile]);
+  }), [homeProfile, openProfile]);
   const trayAction = useRef<(action: RendererTrayAction, profileId: string) => void>(() => {});
   trayAction.current = (action, profileId) => {
-    if (profileId !== client.profileId) { setNotice(`That ${host.trayAdjective} action belongs to another profile. Switch to it first; nothing was changed.`); return; }
+    if (profileId !== homeProfile) { setNotice(`That ${host.trayAdjective} action belongs to another profile. Switch to it first; nothing was changed.`); return; }
     if (action.kind === "new-chat") void run(() => startSession(null));
     else if (action.kind === "new-session") {
       if (!snapshot?.projects.some((project) => project.id === action.projectId)) setNotice("That project is no longer available. No session was created.");
@@ -591,17 +599,17 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   }, []);
   useEffect(() => window.moguri.onNavigateProposal((kind, profileId) => {
     void (async () => {
-      if (profileId === client.profileId && !canNavigate()) return;
-      const target = profileId === client.profileId ? client : await openProfile(profileId);
+      if (profileId === homeProfile && !canNavigate()) return;
+      const target = profileId === homeProfile ? client : await openProfile(profileId);
       if (!target || target.profileId !== profileId) return;
       if (target === client) openSkills(proposalTab(kind));
       else { setSkillsTab(proposalTab(kind)); setGlobalView("Skills"); }
     })().catch((error: unknown) => setNotice(error instanceof Error ? error.message : "The proposal could not be opened for that profile."));
-  }), [client.profileId, openProfile]);
+  }), [homeProfile, openProfile]);
   useEffect(() => window.moguri.onNavigateInbox((id, profileId) => {
     void (async () => {
-      if (profileId === client.profileId && !canNavigate()) return;
-      const target = profileId === client.profileId ? client : await openProfile(profileId);
+      if (profileId === homeProfile && !canNavigate()) return;
+      const target = profileId === homeProfile ? client : await openProfile(profileId);
       if (!target || target.profileId !== profileId) return;
       const entry = target.getState().snapshot?.attention.find((value) => value.id === id && (value.reason === "script-review" || value.reason === "tool-suggestion" || value.reason === "automation"));
       if (!entry) throw new Error("The original notification is unavailable in this profile. No different review was opened.");
@@ -957,10 +965,12 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       <nav className="global-navigation" aria-label="Profile resources">{globalNavigation.map(({ view, icon }) => <button key={view} className="settings-nav-button" aria-label={globalLabel(view)} aria-description={view === "Attention" && inboxUnread ? "Unread notifications" : view === "Skills" && pendingProposals ? `${pendingProposals} suggested improvement${pendingProposals === 1 ? "" : "s"} to review` : undefined} aria-pressed={globalView === view} onClick={() => openGlobal(view, true)}><Icon name={icon} />{globalLabel(view)}{(view === "Attention" && inboxUnread || view === "Skills" && pendingProposals > 0) && <span className="attention-unread-dot" aria-hidden="true" />}</button>)}</nav>
       <div className="nav-tabs"><button aria-pressed={!archived && !boardOpen} onClick={() => openSessionList(false)}>Sessions</button><button aria-pressed={archived && !boardOpen} onClick={() => openSessionList(true)}>Archived</button><button aria-pressed={boardOpen} disabled={!project} onClick={openBoard}>Issues</button></div>
       <div className="nav-scroll">
+      {away && <p className="host-current" role="status"><Icon name="Computer" /><span>Working on {away.name}</span><button type="button" className="quiet" onClick={() => void run(async () => { await openHost(null); })}>Back to this computer</button></p>}
       {snapshot && <WorkspaceNavigation key={client.profileId} sdk={client} snapshot={snapshot} selectedId={externalId ? null : selectedId} archived={archived && !boardOpen} issues={boardOpen} busy={busy} chooseSession={chooseSession} chooseProject={chooseProject} startSession={startSession} tourProjectId={tourTask === "project-chat" ? tourProject(snapshot, tour?.projectId)?.id : undefined} openKanban={openKanban} settings={projectSettings} terminal={projectTerminal} modal={setNativeModal} allow={canNavigate} prepareSession={async (id) => { await editors.current.get(id)?.flush(); }}
         setupSandbox={() => openSettings("sendbox")}
         sessionActionRequest={sessionActionRequest} onSessionActionRequestHandled={(nonce) => setSessionActionRequest((request) => request?.nonce === nonce ? null : request)}
         projectActionRequest={projectActionRequest} onProjectActionRequestHandled={(nonce) => setProjectActionRequest((request) => request?.nonce === nonce ? null : request)} />}
+      {snapshot && !archived && !boardOpen && <HostSessionsGroup views={hosts.views} current={away?.id ?? null} open={(target, sessionId) => void run(async () => { await openHost(target, sessionId); })} />}
       {snapshot && !archived && !boardOpen && <ExternalSessionsGroup snapshot={snapshot} selectedId={externalId} open={openExternal} />}
       </div>
       <div className="nav-footer">
@@ -977,7 +987,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
         <Tooltip content="Settings"><button className="icon-button" aria-label="Settings" aria-pressed={settingsTab !== null} onClick={() => { if (settingsTab) leaveSettings(); else openSettings("general"); }}><Icon name="Settings" /></button></Tooltip>
         </div>
         <SidebarDisk sdk={client} openSettings={() => openSettings("retention")} modal={setNativeModal} />
-        {status !== "connected" && <div className="connection-line" role="status"><span className={`status-dot ${status === "connecting" ? "running" : "failed"}`} />Local service {status}</div>}
+        {status !== "connected" && <div className="connection-line" role="status"><span className={`status-dot ${status === "connecting" ? "running" : "failed"}`} />{away?.name ?? "Local service"} {status}</div>}
       </div>
     </nav>
     <main className="main-pane" inert={panelExpanded} style={panelExpanded ? { display: "none" } : undefined}>

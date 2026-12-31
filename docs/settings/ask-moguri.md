@@ -58,6 +58,7 @@ the value there. A proposed value that looks like a token, key or password is dr
 | Local models | API key |
 | Linear | Linear personal API key |
 | MCP gateway | Bearer credential (not saved in settings); Client secret, only if required |
+| Decision providers | TypeSafe key; Laya key |
 | Remote SSH | Remote model API key |
 | Dependency cache | Bearer token |
 
@@ -92,6 +93,7 @@ A group title. Its settings have their own addresses.
 | Skills | Find skills; Publisher keys; Blocked keys and versions |
 | Voice dictation | Model; Microphone and activation |
 | Notifications | Sounds; Custom sounds |
+| Other computers | Work on another computer; Let another computer work on this one |
 
 ### Facts to read
 
@@ -155,6 +157,7 @@ Part of a one-off action: it does nothing until you run that action in Settings.
 | Knowledge tiers | Knowledge tier; Knowledge title; Knowledge text; Sky lifetime; Promotion tier; Promoted title; Reviewed compressed text |
 | Voice dictation | Speech model path; Local WAV path |
 | Notifications | Notification sound path; Sound reviewed for removal |
+| Other computers | Address of the other computer; Pairing code from the other computer; Name for the other computer; Name of this computer there; Computer name |
 
 ### One-off actions
 
@@ -192,6 +195,7 @@ Needs a review in Settings of exactly what will change before it is saved.
 | Candidates | Reviewed compound input and model cost; Reviewed compound staging and test; Reviewed original checkpoint effects; Reviewed exact peer source; Reviewed accepted-work checkpoint Git branch; Approve one generation call and proposal retention |
 | Skills | Skill permitted paths; Skill file access; Skill artifact signature; Pinned skill publisher; Skill publisher public key; Verify the publisher with an Ed25519 key I trust; Block reason; Saved publisher name; Saved publisher public key; Skill version digest to block |
 | Voice dictation | Use a model you already have |
+| Other computers | Let paired computers use Moguri here; Host access port |
 
 ### Parts of another setting
 
@@ -202,3 +206,4 @@ A part of another setting that Ask Moguri can change.
 | Kupo routing | First AI lab; Second AI lab |
 | Dependency cache | Name; Registry URL (HTTPS); Packages or @scope/*, one per line; Advisory service URL |
 | Notifications | Play a sound |
+| Decision providers | Use decision advice; Model that decides; Jev version; Laya address; Laya checkpoint; Laya revision; Laya needs a key; Allow questions to leave this computer |

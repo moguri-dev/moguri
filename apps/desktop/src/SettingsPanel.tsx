@@ -66,6 +66,8 @@ import { PolicyHint, policyLocations, type PolicyFocusRequest } from "./PolicyHi
 import { ReorderList } from "./ReorderList.tsx";
 import { Alert } from "./Alert.tsx";
 import { ModalDialog } from "./ModalDialog.tsx";
+import { DecisionProviders } from "./DecisionProviders.tsx";
+import { HostSettings } from "./HostSettings.tsx";
 import { ArtifactsWorkspace } from "./ArtifactsWorkspace.tsx";
 import { GitPushMethodField } from "./GitPushMethod.tsx";
 import { StainlessSettingsPanel } from "./StainlessPanel.tsx";
@@ -85,7 +87,7 @@ const GROUP_SLUGS = Object.fromEntries(SETTINGS_GROUPS.map((group) => [group.lab
 /** Sections whose choices save as soon as they change. Written values (text, numbers, JSON) keep an explicit Save. */
 const harnessDefaults = (key: "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent") =>
   key === "claudeAgent" ? defaultClaudeAgentSettings() : key === "codexAgent" ? defaultCodexAgentSettings() : defaultAcpAgentSettings();
-type AutomaticSection = "review" | "git" | "scriptReview" | "compaction" | "appearance" | "memory" | "subagents" | "evolution" | "voice" | "retention" | "artifacts" | "notifications" | "kupo" | "permissions" | "lifecycle" | "shortcuts" | "sandboxManagement" | "budgets" | "toolPreferences" | "interactions" | "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent" | "chatTitles" | "wrapUp" | "prAutomation";
+type AutomaticSection = "decisions" | "review" | "git" | "scriptReview" | "compaction" | "appearance" | "memory" | "subagents" | "evolution" | "voice" | "retention" | "artifacts" | "notifications" | "kupo" | "permissions" | "lifecycle" | "shortcuts" | "sandboxManagement" | "budgets" | "toolPreferences" | "interactions" | "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent" | "chatTitles" | "wrapUp" | "prAutomation";
 export function SettingsPanel({ sdk, snapshot, session, project, configurationProjectId, selectConfigurationProject, restartOnboarding, openWhatsNew, startTour, initialTab = "general", policyFocus = null, settingFocus = null, mcpProposal = null, onMcpProposalHandled, artifactRequest = null, onArtifactRequestHandled = () => {}, onBack, onUnsavedChange, openTerminal, openSession, onSwitchProfile, prepareMaintenance }: {
   sdk: MoguriSdk; snapshot: Snapshot; session?: Session; project?: Project; initialTab?: SettingsTab; onBack: () => void; restartOnboarding: () => void; openWhatsNew: () => void; startTour: (level: GuideLevel) => void; onUnsavedChange: (unsaved: boolean) => void; openTerminal: () => void; openSession: (id: string) => void;
   configurationProjectId: string | null; selectConfigurationProject: (id: string) => void;
@@ -747,6 +749,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
           <button type="button" disabled={saving || sectionDirty("integrations") || !committed.integrations?.sql.enabled} onClick={() => void run(() => window.moguri.openExternal(committed.integrations!.sql.endpoint))} aria-label="Open interface for existing daemon">Open interface</button>
           <p role="status">{sql ? `${sql.healthy ? "Daemon reports healthy" : "Not connected"}${sql.version ? ` / ${sql.version}` : ""}. ${sql.diagnostic}` : "Connection not verified yet."}</p></>}</>;
       case "phone": return <PhoneSettings sdk={sdk} />;
+      case "hosts": return <HostSettings sdk={sdk} />;
       case "stainless": return <><StainlessSettingsPanel sdk={sdk} revision={snapshot.settings.revision} settings={draft.integrations?.stainless} saving={saving}
           save={(stainless) => {
             setDraft((current) => ({ ...current, integrations: { ...(current.integrations ?? defaultSettings().integrations!), stainless } }));
@@ -756,6 +759,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
       case "hooks": return <><ExtensionPanel key={`${snapshot.profileId}:${project?.id}:hooks`} sdk={sdk} snapshot={snapshot} project={project} session={session} mode="hooks" onDirty={setProjectDirty} /></>;
       case "marketplace": return <><ExtensionPanel key={`${snapshot.profileId}:${project?.id}:marketplace`} sdk={sdk} snapshot={snapshot} project={project} session={session} mode="marketplace" onDirty={setProjectDirty} /></>;
       case "decisions": return <>{<><SettingsHelp label="More about this setting" target={<h2 id="policy-decisions" data-policy-target tabIndex={-1}>Decision providers and Local Autopilot</h2>}>Autopilot asks a decision model to pick answers to technical-choice questions for you. It stays off until you set its provider, model, limits and hosted-data consent below.</SettingsHelp>
+          <DecisionProviders sdk={sdk} value={draft.decisions} models={routingModels} revision={snapshot.settings.revision} disabled={saving} save={(patch) => { void automatic("decisions", patch); }} />
           {jsonEditor("decisions", "Decision provider policy")}
           <details><summary>Available model IDs</summary><pre>{JSON.stringify(routingModels.map(({ id, name, source, environments, contextWindow, maxTokens, endpointBoundary }) => ({ id, name, source, environments, contextWindow, maxTokens, endpointBoundary })), null, 2)}</pre></details>
 

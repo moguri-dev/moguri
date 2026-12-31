@@ -28,6 +28,7 @@ page; see [Settings rail structure](../design.md#settings-rail-structure).
 - [sql-not-so-lite](sql-not-so-lite.md)
 - [Stainless](stainless.md)
 - [Phone](phone.md)
+- [Other computers](other-computers.md)
 - [Plugins](plugins.md)
 - Marketplace: no additional detail beyond the on-screen text.
 
