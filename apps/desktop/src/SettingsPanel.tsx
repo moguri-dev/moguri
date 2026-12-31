@@ -4,7 +4,7 @@ import { host, hostIs, shortcutText } from "./host.ts";
 import { ModelChoices } from "./ModelChoices.tsx";
 import { SettingsAction, SettingsCommitInput, SettingsInput, SettingsTextarea } from "./SettingsFields.tsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { autonomyLabel, autonomyValues, envLabel, automaticCompactionPolicy, defaultSettings, defaultCompactionSettings, CLAUDE_AGENT_PROVIDER_ID, CODEX_AGENT_PROVIDER_ID, RETENTION_DAY_CHOICES, BRANCH_PREFIX_PATTERN, DEFAULT_SESSION_LIFECYCLE, DEFAULT_PR_AUTOMATION, DEFAULT_PR_TOUR_PROMPT, defaultClaudeAgentSettings, defaultCodexAgentSettings, defaultAcpAgentSettings, isAgentHarnessModel, parse, appearanceColors, themePalettes, voiceShortcutMode, GUIDANCE_GROUPS, readinessGuidance, routingModelReady, routingWorkingWindow, VerbositySchema, KupoModeSchema, kupoModes, SettingsSchema, AutomaticKupoSettingsSchema, CompoundSettingsSchema, defaultKupoSettings, defaultKupoCompaction, DEFAULT_ROUTER_PROMPT, SYSTEM_PROMPT_WARNING, effectiveToolPreferences, toolMethods, type ArtifactEditorRequest, type ControlDefaults, type Guidance, type ThemeMode, type ThemeColor, type MoguriSdk, type Project, type Session, type SettingsSection, type Snapshot, type UserSettings, type VoiceStatus, type VoiceModelInspection, type VoiceModelDiscovery, type McpToolInfo, type RemoteReadiness, type ProfileCatalog, type ModelInfo } from "@moguri-dev/sdk";
+import { autonomyLabel, autonomyValues, envLabel, automaticCompactionPolicy, defaultSettings, defaultCompactionSettings, CLAUDE_AGENT_PROVIDER_ID, claudeFixedVersion, CODEX_AGENT_PROVIDER_ID, RETENTION_DAY_CHOICES, BRANCH_PREFIX_PATTERN, DEFAULT_SESSION_LIFECYCLE, DEFAULT_PR_AUTOMATION, DEFAULT_PR_TOUR_PROMPT, defaultClaudeAgentSettings, defaultCodexAgentSettings, defaultAcpAgentSettings, isAgentHarnessModel, parse, appearanceColors, themePalettes, voiceShortcutMode, GUIDANCE_GROUPS, readinessGuidance, routingModelReady, routingWorkingWindow, VerbositySchema, KupoModeSchema, kupoModes, SettingsSchema, AutomaticKupoSettingsSchema, CompoundSettingsSchema, defaultKupoSettings, defaultKupoCompaction, DEFAULT_ROUTER_PROMPT, SYSTEM_PROMPT_WARNING, effectiveToolPreferences, toolMethods, type ArtifactEditorRequest, type ControlDefaults, type Guidance, type ThemeMode, type ThemeColor, type MoguriSdk, type Project, type Session, type SettingsSection, type Snapshot, type UserSettings, type VoiceStatus, type VoiceModelInspection, type VoiceModelDiscovery, type McpToolInfo, type RemoteReadiness, type ProfileCatalog, type ModelInfo } from "@moguri-dev/sdk";
 import { DependencyCachePanel } from "./DependencyCachePanel.tsx";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel.tsx";
 import { PrAutomationDefaults } from "./PrAutomationSettings.tsx";
@@ -580,8 +580,9 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
               const choose = (patch: { enabled?: boolean; transport?: "sdk" | "stream-json"; autoUpdate?: boolean }) => key === "claudeAgent" ?
                 automatic("claudeAgent", patch, false, defaultClaudeAgentSettings()) : automatic(key, { enabled: patch.enabled }, false, defaults as never);
               const path = value.executablePath ? localPath(value.executablePath) || null : null, savedPath = committed[key]?.executablePath ?? null;
-              const savePath = () => void write({ ...committedValues.current, [key]: { ...defaults, ...committedValues.current[key], executablePath: path } },
-                () => setDraft((current) => ({ ...current, [key]: { ...defaults, ...current[key], executablePath: path } })));
+              const savePath = (executablePath = path) => void write({ ...committedValues.current, [key]: { ...defaults, ...committedValues.current[key], executablePath } },
+                () => setDraft((current) => ({ ...current, [key]: { ...defaults, ...current[key], executablePath } })));
+              const fixed = key === "claudeAgent" ? claudeFixedVersion(savedPath) : null;
               return <ProviderCard key={id} label={`${name} harness`} logo={logo} name={name} subtitle={subtitle}
                 status={active ? providerStatus(entry?.status, entry?.enabled ?? true) : "disabled"}
                 help={{ label: `About ${name}`, content: about }}
@@ -600,6 +601,9 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
                       <button type="submit" className="primary" aria-label={`Save ${name} executable`} disabled={saving || path === savedPath}>Save</button>
                     </PathField>
                   </form>
+                  {fixed && <Alert as="div" tone="warning" className="settings-warning claude-fixed-version" role="status">
+                    <p>This path is Claude Code {fixed.version} only, so Moguri stays on it after every update. {fixed.launcher} always starts the newest installed version.</p>
+                    <button type="button" disabled={saving} onClick={() => savePath(fixed.launcher)}>Use {fixed.launcher}</button></Alert>}
                   <p className="fine-print">{note} Changes are checked automatically, and so is a new sign-in when you return to Moguri.</p>
                 </div>}
                 {active && key === "claudeAgent" && <ClaudeInstallationPanel sdk={sdk} installation={entry?.installation ?? null} autoUpdate={draft.claudeAgent?.autoUpdate === true}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { ClaudeInstallation, MoguriSdk, Snapshot } from "@moguri-dev/sdk";
+import { claudeModelRefusal, type ClaudeInstallation, type MoguriSdk, type Snapshot } from "@moguri-dev/sdk";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ClaudeInstallationPanel } from "../apps/desktop/src/ClaudeInstallationPanel.tsx";
@@ -26,7 +26,7 @@ test("an outdated Claude Code shows both versions, its own update command and an
 
 test("a current Claude Code offers no update, and an unknown newest version is said to be unknown", () => {
   const current = panel(installation({ version: "9.0.2", outdated: false }));
-  assert.match(current, />Up to date</); assert.doesNotMatch(current, /<button/);
+  assert.match(current, />Up to date</); assert.doesNotMatch(current, /Update Claude Code<\/button>/);
   assert.match(panel(installation({ latest: null, outdated: false })), /Not known.*The newest version is not known.*Update Claude Code<\/button>/);
 });
 
@@ -48,11 +48,28 @@ test("progress, a failure with the updater's own words, a result and an unreadab
 
 test("a pinned version that is gone is named, and nothing is said for an alias, an offered version or a provider that is not ready", () => {
   const alias = { id: "claude-agent.opus", name: "Claude Agent / Opus 9.2", resolvedModel: "claude-opus-9-2" }, listed = snapshot(installation(), [alias]);
-  assert.match(goneClaudeModel(listed, PINNED)!, /^Claude Code no longer offers claude-opus-9-1 for your account\./);
+  // The service's own words, so what Send would answer and what the composer says never differ.
+  for (const state of [installation(), installation({ version: "9.0.2", outdated: false }), installation({ latest: null, outdated: false }), installation({ models: "aliases" })]) {
+    assert.equal(goneClaudeModel(snapshot(state, [alias]), PINNED), claudeModelRefusal(state, "claude-opus-9-1"));
+  }
+  assert.match(goneClaudeModel(listed, PINNED)!, /^Claude Code 9\.0\.1 doesn't list claude-opus-9-1\. Update to 9\.0\.2/);
   assert.match(goneClaudeModel(snapshot(installation(), [{ ...alias, name: "Claude Agent / Opus 9.1", resolvedModel: "claude-opus-9-1" }]), PINNED)!, /only as Claude Agent \/ Opus 9\.1/);
   assert.match(goneClaudeModel(snapshot(installation({ models: "aliases" }), [alias]), PINNED)!, /model list could not be read/);
   assert.equal(goneClaudeModel(snapshot(installation(), [alias, { id: PINNED, name: "Claude Agent / Opus 9.1" }]), PINNED), null);
   for (const id of [null, "claude-agent.haiku", "generated-other"]) assert.equal(goneClaudeModel(listed, id), null);
   for (const extra of [{ status: "connecting" }, { enabled: false }]) assert.equal(goneClaudeModel(snapshot(installation(), [alias], extra), PINNED), null);
   assert.equal(claudeInstallationOf(listed)?.version, "9.0.1");
+});
+
+test("an update that waits says why; one the user asked for is not offered again, one that is only due still is", () => {
+  const reason = "Generated: it starts when your Claude Agent chat has finished.";
+  const asked = panel(installation({}, { waiting: { reason, automatic: false } }));
+  assert.match(asked, /role="status">Generated: it starts when/); assert.doesNotMatch(asked, /Update Claude Code<\/button>/);
+  assert.match(panel(installation({}, { waiting: { reason, automatic: true } })), /Generated: it starts when.*Update Claude Code<\/button>/);
+});
+
+test("the installed version has its own Refresh, and the automatic switch does not promise to wait for every session", () => {
+  const html = panel(installation());
+  assert.match(html, /<dd>9\.0\.1 <button[^>]*>.*?Refresh<\/button><\/dd>/);
+  assert.match(html, /once its own Claude Agent chats have finished/); assert.doesNotMatch(html, /no Claude session is running/);
 });

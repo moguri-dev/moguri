@@ -3,6 +3,7 @@ import { DEFAULT_PLAN_WARNING_PERCENT, MAX_HARNESS_ACCOUNTS, accountUsageRows, h
   type AccountHarness, type AccountUsageRow, type HarnessAccount, type HarnessAccountGroup, type LimitAlternatives, type MoguriSdk, type Session, type Snapshot } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { ACCOUNT_SIGN_IN_RULE, DEFAULT_ACCOUNT_RULE, LIMIT_SWITCH_RULE, SIGN_IN_LABELS, alternativeUsage, removeRefusal, selectRefusal, signInCommandLine, usageRowFreshness } from "./harness-accounts.ts";
+import { Icon } from "./Icon.tsx";
 import { hostIs } from "./host.ts";
 import { ModelChoices } from "./ModelChoices.tsx";
 import { ModalDialog } from "./ModalDialog.tsx";
@@ -31,8 +32,8 @@ function AccountRow({ group, account, row, busy, rename, select, remove }: {
     {draft === null ? <div className="button-row">
       {group.multiple && !account.active && <button type="button" disabled={busy || refusedSelect !== null} onClick={select} aria-label={`Use ${account.label} for ${group.name}`}>Use this account</button>}
       {group.multiple && !account.active && refusedSelect && <span className="fine-print">{refusedSelect}</span>}
-      <button type="button" className="quiet" disabled={busy} onClick={() => setDraft(account.label)} aria-label={`Rename ${account.label}`}>Rename</button>
-      {account.kind === "managed" && <button type="button" className="quiet" disabled={busy || refusedRemove !== null} onClick={remove} aria-label={`Remove ${account.label}`}>Remove…</button>}
+      <button type="button" disabled={busy} onClick={() => setDraft(account.label)} aria-label={`Rename ${account.label}`}>Rename</button>
+      {account.kind === "managed" && <button type="button" disabled={busy || refusedRemove !== null} onClick={remove} aria-label={`Remove ${account.label}`}>Remove…</button>}
       {account.kind === "managed" && refusedRemove && <span className="fine-print">{refusedRemove}</span>}
     </div> : <form className="harness-account-form" onSubmit={(event) => { event.preventDefault(); if (!violation) void rename(draft.trim()).then((done) => { if (done) setDraft(null); }); }}>
       <input aria-label={`New name for ${account.label}`} value={draft} disabled={busy} autoFocus onChange={(event) => setDraft(event.target.value)} />
@@ -46,16 +47,16 @@ function AccountRow({ group, account, row, busy, rename, select, remove }: {
 function AddAccount({ group, busy, add }: { group: HarnessAccountGroup; busy: boolean; add: (label: string) => Promise<boolean> }) {
   const [label, setLabel] = useState(""), violation = label ? harnessAccountLabelViolation(label) : null, full = group.accounts.length >= MAX_HARNESS_ACCOUNTS;
   if (full) return <p className="fine-print">{group.name} has {MAX_HARNESS_ACCOUNTS} accounts, the most one profile keeps. Remove one to add another.</p>;
-  return <form className="harness-account-form" onSubmit={(event) => { event.preventDefault(); if (label.trim() && !violation) void add(label.trim()).then((done) => { if (done) setLabel(""); }); }}>
-    <input aria-label={`Name for a new ${group.name} account`} placeholder="Account name, for example Work" value={label} disabled={busy} onChange={(event) => setLabel(event.target.value)} />
-    <button type="submit" disabled={busy || !label.trim() || violation !== null}>Add account</button>
+  return <form className="harness-account-form harness-account-add" onSubmit={(event) => { event.preventDefault(); if (label.trim() && !violation) void add(label.trim()).then((done) => { if (done) setLabel(""); }); }}>
+    <div className="harness-account-add-row"><input aria-label={`Name for a new ${group.name} account`} placeholder="Account name, for example Work" value={label} disabled={busy} onChange={(event) => setLabel(event.target.value)} />
+    <button type="submit" disabled={busy || !label.trim() || violation !== null}>Add account</button></div>
     {violation && <span className="fine-print" role="status">{violation}</span>}
   </form>;
 }
 
 /** D128: the accounts of each agent harness in this profile, with each account's own sign-in state and plan usage. */
 export function HarnessAccountsSettings({ sdk, snapshot, disabled }: { sdk: MoguriSdk; snapshot: Snapshot; disabled: boolean }) {
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [removing, setRemoving] = useState<Target | null>(null);
+  const [busy, setBusy] = useState(false), [refreshing, setRefreshing] = useState(false), [error, setError] = useState(""), [removing, setRemoving] = useState<Target | null>(null);
   const view = snapshot.harnessAccounts;
   if (!view) return null;
   const rows = accountUsageRows(snapshot, Date.now(), snapshot.settings.values.interactions.planWarningPercent ?? DEFAULT_PLAN_WARNING_PERCENT);
@@ -68,7 +69,7 @@ export function HarnessAccountsSettings({ sdk, snapshot, disabled }: { sdk: Mogu
   const locked = disabled || busy;
   return <section className="harness-accounts" aria-label="Agent accounts" aria-busy={busy}>
     <header><h3>Agent accounts</h3>
-      <button type="button" className="quiet" disabled={locked} onClick={() => void run(async () => { await sdk.accounts.refresh(); await sdk.models.refreshPlanUsage(); })}>Refresh accounts</button></header>
+      <button type="button" disabled={locked} onClick={() => { setRefreshing(true); void run(async () => { await sdk.accounts.refresh(); await sdk.models.refreshPlanUsage(); }).finally(() => setRefreshing(false)); }}><Icon name="Refresh" />{refreshing ? "Refreshing accounts..." : "Refresh accounts"}</button></header>
     <p className="fine-print">Keep several sign-ins of one agent in this profile and choose which one new turns use. Each added account is an empty folder Moguri owns; the agent signs in to it by itself. A running turn keeps the account it started with.</p>
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
     {view.harnesses.map((group) => <section key={group.harness} className="harness-account-group" aria-label={`${group.name} accounts`}>

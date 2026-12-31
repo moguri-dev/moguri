@@ -40,14 +40,15 @@ The Claude Agent card in **Settings / Model providers** shows the installed vers
 newest one and whether yours is outdated.
 
 - **Update Claude Code** runs the update command of your own install, shown beside the
-  button. Close your Claude Code sessions first. If Claude Code cannot list its running sessions,
-  Moguri asks you to confirm that all of them are closed.
+  button. It waits for Moguri's own Claude Agent chats. Your other Claude Code sessions can stay open
+  with the native installer; an install whose files are replaced (Homebrew, WinGet) asks first.
+- The same button appears above the prompt when a chat's model needs a newer Claude Code.
 - New models appear when the update has finished, without a restart. A failed update shows
   the updater's error, and the version you had stays in use.
 - When Moguri cannot run the update, the card gives the reason and the command to run
   in your own terminal.
 - **Update Claude Code automatically** is off by default. When on, Moguri runs the same
-  update by itself while no Claude session is running.
+  update by itself once its own Claude Agent chats have finished.
 
 Limits in this release: Local only, Unlimited budget with no profile or global
 cap, ordinary single-root chats, text, pasted text and images, Queue or Interrupt delivery

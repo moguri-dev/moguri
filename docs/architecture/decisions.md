@@ -3608,3 +3608,24 @@ banner and settings list of D99.
 - **Tests.** `tests/turn-totals.test.ts`, `tests/whats-new.test.ts`,
   `tests/e2e/whats-new.spec.ts`, `tests/e2e/model-lists-navigation.spec.ts`,
   `tests/e2e/chat-activity.spec.ts`.
+
+## D112. Claude Code settings follow the SDK's update rules
+
+Date: 2026-12-31. Status: accepted (owner request). Adopts D139 and D140 of
+moguri-sdk (0.37.8). Extends D111.
+
+- **One explanation.** A chat pinned to a version Claude Code does not list shows
+  the SDK's `claudeModelRefusal`, the words the service refuses with. An outdated
+  Claude Code is named as the cause; the account is blamed only when it is current.
+- **Update where the problem is.** The composer shows the same update control as
+  Settings (`ClaudeUpdate.tsx`): the button, why it waits, progress and failure.
+- **Update anyway.** The confirmation appears only for an install whose files are
+  replaced while sessions are open, or when they cannot be counted.
+- **Fixed version.** A saved path to one version of the native installer gets a
+  warning and a button that saves the launcher instead. Nothing changes by itself.
+- **Messages to a Claude Code session** say what they will do: steer, wake, or wait
+  until the user types there. Moguri no longer promises to wake a session it cannot.
+- **Agent accounts** use the ordinary secondary buttons. Adding an account is one
+  joined row, and Enter adds it.
+- **Tests.** `tests/claude-installation.test.ts`, `tests/e2e/claude-model-list.spec.ts`,
+  `tests/e2e/harness-accounts.spec.ts`, `tests/e2e/external-sessions.spec.ts`.

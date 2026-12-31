@@ -115,8 +115,15 @@ models**. If that list cannot be read, only the model families are offered and a
 - **Update Claude Code** runs the update command of your own install, shown beside the button. When
   Moguri cannot run it, the card shows the reason and the command to copy. A failed update shows its
   error and leaves the installed version in use.
+- **Refresh**, beside the installed version, checks the version, its models and the newest release again.
+- An update waits for Moguri's own Claude Agent chats and says so. Other open Claude Code sessions do not
+  stop it with the native installer. An install whose files are replaced (Homebrew, WinGet) asks first.
 - **Update Claude Code automatically** is off by default. When on, Moguri runs the same update by itself
-  while no Claude session is running.
+  once its own Claude Agent chats have finished.
+- When a chat's model needs a newer Claude Code, the message above the prompt says so and has the same
+  **Update Claude Code** button.
+- If the saved executable is one fixed version (`.../claude/versions/2.1.334`), Moguri warns that updates
+  will not reach it and offers the launcher, `~/.local/bin/claude`.
 
 ## Codex Agent
 

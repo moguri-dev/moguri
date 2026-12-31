@@ -1,5 +1,5 @@
 import { Fragment, lazy, memo, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { EXTERNAL_UNMETERED_NOTICE, externalApprovalStatusLabel, externalKindLabel, externalStateLabel, externalStatusLine,
+import { EXTERNAL_UNMETERED_NOTICE, externalApprovalStatusLabel, externalKindLabel, externalMessageEffect, externalMessageHint, externalStateLabel, externalStatusLine,
   type ExternalActionAvailability, type ExternalActivity, type ExternalChatFeed, type ExternalChatTurn, type ExternalSession, type MoguriSdk, type SessionPanel, type Snapshot } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { ActivityRow, CurrentActivity, TurnActions } from "./ChatActivity.tsx";
@@ -92,7 +92,7 @@ export function ExternalChatView({ sdk, snapshot, feed, toggleNavigation, choose
     </div>
     {waiting.map((approval) => <ExternalApprovalCard key={approval.id} sdk={sdk} approval={approval} session={session} />)}
     {session && session.notes.length > 0 && <section className="queue" aria-label="Waiting messages">{session.notes.map((note, index) => <article className="message user queued-prompt" key={note.id} aria-label={`Waiting message ${index + 1}`}>
-      <header><strong>You</strong><span className="queue-delivery">{live ? "Claude reads this after its current step" : "Waits until this session can be woken or gets a prompt"}</span>
+      <header><strong>You</strong><span className="queue-delivery">{session ? externalMessageHint(session) : "Waiting"}</span>
         <div className="queue-actions"><CopyButton label={`Copy waiting message ${index + 1}`} title="Copy" text={note.text} />
           <Tooltip content="Withdraw"><button type="button" className="icon-button" aria-label={`Withdraw waiting message ${index + 1}`} disabled={busy} onClick={() => void act(() => sdk.external.withdrawNote(note.id), "The message was withdrawn.")}><Icon name="Trash" /></button></Tooltip></div></header>
       <div className="queued-prompt-body"><span className="queue-text">{note.text}</span></div></article>)}</section>}
@@ -100,15 +100,15 @@ export function ExternalChatView({ sdk, snapshot, feed, toggleNavigation, choose
     {problem?.diagnostic && <p className="fine-print external-line">{problem.kind === "prompt" ? "Prompt" : "Stop"}: {problem.diagnostic}</p>}
     {session && !snapshot.external?.hooks?.installed && <p className="fine-print external-line" role="status">The hook is not installed, so Moguri can't answer this session's permission requests or send it messages. <button type="button" className="quiet" onClick={openSettings}>Open its setting</button></p>}
     {session && outdated && <p className="fine-print external-line" role="status">The installed hook is from an older Moguri and can't wake an idle session. <button type="button" className="quiet" onClick={openSettings}>Update it in Settings</button></p>}
-    <ExternalComposer key={id} id={id} busy={busy} prompt={can("prompt")} note={can("note")} stop={can("stop")} live={live} ended={!session?.background} status={notice}
-      send={(text, how) => how === "prompt" ? act(() => sdk.external.prompt(id, text), "The prompt was sent to Claude Code.") : act(() => sdk.external.note(id, text), "The message was sent.")}
+    <ExternalComposer key={id} id={id} busy={busy} prompt={can("prompt")} note={can("note")} stop={can("stop")} live={live} ended={!session?.background} hint={session ? externalMessageHint(session) : ""} status={notice}
+      send={(text, how) => how === "prompt" ? act(() => sdk.external.prompt(id, text), "The prompt was sent to Claude Code.") : act(() => sdk.external.note(id, text), session && externalMessageEffect(session) === "wait" ? "The message is waiting for this session." : "The message was sent.")}
       stopNow={() => void act(() => sdk.external.stop(id), "Claude Code was asked to stop this session.")} />
   </>;
 }
 
 /** The chat's one input: a new prompt where Claude Code takes one, else a message that wakes the session or steers its running turn. */
-function ExternalComposer({ id, busy, prompt, note, stop, live, ended, status, send, stopNow }: {
-  id: string; busy: boolean; prompt: ExternalActionAvailability; note: ExternalActionAvailability; stop: ExternalActionAvailability; live: boolean; ended: boolean; status: string;
+function ExternalComposer({ id, busy, prompt, note, stop, live, ended, hint, status, send, stopNow }: {
+  id: string; busy: boolean; prompt: ExternalActionAvailability; note: ExternalActionAvailability; stop: ExternalActionAvailability; live: boolean; ended: boolean; hint: string; status: string;
   send: (text: string, how: "prompt" | "note") => Promise<boolean>; stopNow: () => void;
 }) {
   const [text, setText] = useState(() => drafts.get(id) ?? ""), 
@@ -120,7 +120,7 @@ function ExternalComposer({ id, busy, prompt, note, stop, live, ended, status, s
   return <form className="composer compact-composer" aria-label="Message to Claude Code" onSubmit={(event) => { event.preventDefault(); submit(); }}>
     <div className="composer-input"><textarea aria-label="Message to Claude Code" value={text} disabled={!how} onChange={(event) => edit(event.target.value)} onKeyDown={(event) => { if (chatSubmission(event)) submit(); }}
       placeholder={how === "prompt" ? ended ? "Continue this ended session in the background" : "Send a new prompt to this background session" :
-        how === "note" ? live ? "Steer Claude. It reads this after its current step." : "Send a message to wake this session" : note.reason ?? prompt.reason ?? undefined} /></div>
+        how === "note" ? hint : note.reason ?? prompt.reason ?? undefined} /></div>
     <div className="composer-toolbar">
       <div className="composer-leading"><p className="fine-print">{EXTERNAL_UNMETERED_NOTICE}</p></div>
       <div className="composer-trailing"><div className="composer-send-group">

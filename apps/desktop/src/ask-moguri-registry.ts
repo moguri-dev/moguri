@@ -340,7 +340,7 @@ export const ASK_MOGURI_SETTINGS: readonly AskSetting[] = [
   ]),
   choice("providers", "Claude Agent transport", S, choices(["sdk", "Claude Agent SDK"], ["stream-json", "Claude Code stream-json protocol"]), profile("claudeAgent", "transport", "sdk", defaultClaudeAgentSettings())),
   toggle("providers", "Update Claude Code automatically", S, profile("claudeAgent", "autoUpdate", false, defaultClaudeAgentSettings()),
-    { protect: on("Moguri runs your Claude Code's own update command by itself when a newer version is out and no Claude session is running.") }),
+    { protect: on("Moguri runs your Claude Code's own update command by itself when a newer version is out and its own Claude Agent chats have finished.") }),
   toggle("providers", "Availability", providerScope, direct<{ on: boolean }>()("on"), { item: "the model provider's id" }),
   toggle("providers", "Enabled models and sources", modelScope, direct<{ enabled: boolean; source: string | null }>()("enabled"), { item: "the model's id" }),
   choice("providers", "Model source", modelScope, { from: "the id or provider name of one of the model's sources", list: ({ context }) => modelOf(context).offerings.map((offering) =>

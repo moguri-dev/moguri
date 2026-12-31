@@ -37,23 +37,23 @@ test("Claude Code's own models: update it from Settings, pick an older version u
     const composer = page.getByRole("form", { name: "Message composer" }), back = () => page.getByRole("button", { name: "Back to session", exact: true }).click();
     const picker = async () => { await composer.getByRole("button", { name: /^Model:|^Model$/ }).click(); return openModelChoices(page); };
     const closePicker = async () => { await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await expect(page.getByRole("dialog", { name: "Model", exact: true })).toBeHidden(); };
+    const panelRefresh = async () => {
+      await openSettingsSection(page, "Providers");
+      await page.getByRole("region", { name: "Installed Claude Code", exact: true }).getByRole("button", { name: "Refresh", exact: true }).click();
+      await expect(page.getByRole("region", { name: "Installed Claude Code", exact: true })).toContainText("9.0.1");
+      await back();
+    };
     await waitForWorkspace(page);
 
-    // Outdated is said; the session list cannot be read, so the update asks first, and a failed one keeps the working version.
+    // Outdated is said; the native installer updates beside open sessions, so an unreadable session list does not stop it, and a failed update keeps the working version.
     await openSettingsSection(page, "Providers");
     const panel = page.getByRole("region", { name: "Installed Claude Code", exact: true }), update = panel.getByRole("button", { name: "Update Claude Code", exact: true });
     await expect(panel).toContainText("9.0.2 (latest channel)"); await expect(panel).toContainText("Outdated");
     await expect(panel.getByRole("switch", { name: "Update Claude Code automatically", exact: true })).not.toBeChecked();
     await update.click();
-    const dialog = page.getByRole("dialog", { name: "Update Claude Code", exact: true });
-    await expect(dialog).toContainText("Claude Code could not list its running sessions.");
-    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-    expect(await log()).toEqual([]);
-    await update.click();
-    await dialog.getByRole("button", { name: "All sessions are closed, update", exact: true }).click();
     await expect(panel.getByRole("alert")).toContainText("generated: no permission to write");
     await expect(panel.getByRole("alert")).toContainText("Claude Code 9.0.1 stays in use.");
-    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("dialog", { name: "Update Claude Code", exact: true })).toHaveCount(0);
 
     // The next one works: progress, the new version, and its models without a restart.
     await set({ ...before, update: { delayMs: ciTime(1500), set: after } });
@@ -90,6 +90,20 @@ test("Claude Code's own models: update it from Settings, pick an older version u
     await composer.getByRole("button", { name: "Send", exact: true }).click();
     await expect(page.getByText("Generated reply from claude-opus-9-1.", { exact: true })).toBeVisible();
     expect((await log()).flatMap((entry) => entry.model ?? [])).toEqual(["claude-opus-9-1"]);
+
+    // An outdated Claude Code does not list the version: the chat says so and updates it from here, and a failure is shown here too.
+    const settings = sdk.settings.get()!;
+    await sdk.settings.update({ ...settings.values, claudeAgent: { ...settings.values.claudeAgent!, autoUpdate: false } }, settings.revision);
+    await set({ version: "9.0.1", models: models("claude-opus-9-0"), update: { code: 1, output: "generated: no permission to write" } });
+    await panelRefresh();
+    const outdated = composer.getByRole("button", { name: /^Claude Code 9\.0\.1 doesn't list claude-opus-9-1\. Update to 9\.0\.2/ }), here = composer.getByRole("button", { name: "Update Claude Code", exact: true });
+    await expect(outdated).toBeVisible();
+    await here.click();
+    await expect(composer.getByRole("alert")).toContainText("generated: no permission to write");
+    await set({ version: "9.0.1", models: models("claude-opus-9-0"), update: { set: after } });
+    await here.click();
+    await expect(outdated).toHaveCount(0); await expect(here).toHaveCount(0);
+    expect(f.session().controls.modelId).toBe(PINNED);
 
     // The version leaves the list: the chat says what the service would answer, keeps its choice, and lets the user pick.
     await set({ ...after, models: models("claude-opus-9-2") });
