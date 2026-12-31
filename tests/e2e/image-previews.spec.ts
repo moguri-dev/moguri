@@ -1,3 +1,4 @@
+import { openArtifacts } from "./navigation.ts";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { mkdir, stat, writeFile } from "node:fs/promises";
@@ -131,7 +132,8 @@ test("sent images stay compact until clicked without gaining draft removal or ne
     expect(owned.fixture.requests).toHaveLength(1);
     expect(owned.fixture.session().messages.find((message) => message.role === "user")?.attachments).toHaveLength(3);
     // Images in a reply and in Artifacts open in the same viewer and can only be copied.
-    const { page } = owned, viewer = page.getByRole("dialog");
+    // Artifacts is a dialog itself, and Escape on an image inside it closes the image only.
+    const { page } = owned, viewer = page.locator('dialog:not([aria-label="Artifacts"])').filter({ visible: true });
     const viewAndClose = async (name: string) => {
       const open = page.getByRole("button", { name: `Open image ${name}`, exact: true });
       await open.click();
@@ -146,11 +148,12 @@ test("sent images stay compact until clicked without gaining draft removal or ne
     await page.keyboard.press("Escape"); await expect(viewer).toHaveCount(0);
     await page.keyboard.press("Meta+k"); await expect(viewer).toHaveCount(1); await page.keyboard.press("Escape"); await expect(viewer).toHaveCount(0);
     await viewAndClose("Generated chart");
-    await page.getByRole("button", { name: "Artifacts", exact: true }).click();
+    await openArtifacts(page);
     const library = page.getByRole("region", { name: "Artifacts library", exact: true });
     await library.getByRole("listitem").filter({ hasText: "generated-landscape.png" }).getByRole("button", { name: "Preview", exact: true }).click();
     await viewAndClose("generated-landscape.png");
-    await page.getByRole("button", { name: "Artifacts", exact: true }).click();
+    await page.getByRole("button", { name: "Close artifacts", exact: true }).click();
+    await page.getByRole("button", { name: "Back to session", exact: true }).click();
   } finally { await owned.close(); }
 });
 

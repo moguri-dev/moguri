@@ -2701,3 +2701,25 @@ summary:hover { color: var(--text); }
 .limit-alternatives li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .limit-alternatives .button-row, .limit-alternatives details { margin-top: var(--space-2); }
 .limit-alternatives select { flex: 1 1 200px; min-width: 0; }
+
+.artifacts-dialog { width: min(1080px, calc(100vw - 48px)); height: calc(100dvh - 72px); }
+.artifacts-dialog > header { margin-bottom: var(--space-4); }
+.panel-ideas { display: flex; min-height: 0; }
+.ideas-workspace { display: flex; flex: 1; flex-direction: column; gap: var(--space-3); width: 100%; max-width: 860px; min-height: 0; margin-inline: auto; }
+.ideas-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.ideas-toolbar input { flex: 0 1 260px; }
+.ideas-list-scroll { flex: 1; min-height: 0; overflow: auto; }
+.ideas-list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.ideas-empty { margin: var(--space-6) 0; color: var(--muted); text-align: center; }
+.idea { padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.idea-text { margin: 0 0 var(--space-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.idea-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-height: 32px; color: var(--muted); font-size: var(--font-size-sm); }
+.idea-meta select { max-width: 220px; }
+.idea-actions { display: inline-flex; align-items: center; gap: var(--space-1-5); margin-inline-start: auto; opacity: 0; }
+.idea-actions button { display: inline-flex; align-items: center; gap: var(--space-1-5); }
+.idea:is(:hover, :focus-within) .idea-actions { opacity: 1; }
+@media (hover: none) { .idea-actions { opacity: 1; } }
+.idea.editing form { display: flex; flex-direction: column; gap: var(--space-2); }
+.idea.editing textarea { width: 100%; min-height: 90px; }
+.ideas-mentions { display: flex; flex-wrap: wrap; gap: var(--space-1-5); padding: var(--space-2) var(--space-3) 0; }
+.ideas-mentions button { display: inline-flex; align-items: center; gap: var(--space-1-5); }

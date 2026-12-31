@@ -65,6 +65,8 @@ import { WebAllowlistPanel } from "./WebAllowlistPanel.tsx";
 import { PolicyHint, policyLocations, type PolicyFocusRequest } from "./PolicyHint.tsx";
 import { ReorderList } from "./ReorderList.tsx";
 import { Alert } from "./Alert.tsx";
+import { ModalDialog } from "./ModalDialog.tsx";
+import { ArtifactsWorkspace } from "./ArtifactsWorkspace.tsx";
 import { GitPushMethodField } from "./GitPushMethod.tsx";
 import { StainlessSettingsPanel } from "./StainlessPanel.tsx";
 import { joinHostPath, PathField, localPath } from "./PathField.tsx";
@@ -137,7 +139,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
   const [discardedConfigurationProject, setDiscardedConfigurationProject] = useState<string | null>(null);
   const [sandboxResourceDirty, setResourceDirty] = useState(false), [resourceSessionId, setResourceSessionId] = useState(session?.id ?? "");
   // Artifacts and Candidates share the Sessions page, so each reports its own unsaved state; one panel's clean report never hides the other's edit.
-  const [artifactsDirty, setArtifactsDirty] = useState(false), [candidatesDirty, setCandidatesDirty] = useState(false);
+  const [artifactsOpen, setArtifactsOpen] = useState(false), [artifactsDirty, setArtifactsDirty] = useState(false), [candidatesDirty, setCandidatesDirty] = useState(false);
   const resourceDirty = sandboxResourceDirty || artifactsDirty || candidatesDirty;
   const resourceSession = snapshot.sessions.find((value) => value.id === resourceSessionId);
   const [profileBudgetDirty, setProfileBudgetDirty] = useState(false), [globalBudgetDirty, setGlobalBudgetDirty] = useState(false);
@@ -538,6 +540,12 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
     switch (id) {
       case "experimental": return <ExperimentalSettings profileId={sdk.profileId} />;
       case "artifacts": return <>{resourceHeader("artifacts")}
+        <p className="fine-print">Builds, files, images, links and notes from your chats are kept for you in the background.</p>
+        <button type="button" onClick={() => setArtifactsOpen(true)}><Icon name="Artifacts" />Open artifacts</button>
+        {artifactsOpen && <ModalDialog label="Artifacts" className="artifacts-dialog" close={() => setArtifactsOpen(false)}>
+          <header><h2>Artifacts</h2><button type="button" className="icon-button" aria-label="Close artifacts" title="Close" onClick={() => setArtifactsOpen(false)}><Icon name="Close" /></button></header>
+          <ArtifactsWorkspace key={sdk.profileId} sdk={sdk} snapshot={snapshot} initialProjectId={session ? session.projectId : project?.id} openSettings={() => setArtifactsOpen(false)}
+            openSession={async (id) => { setArtifactsOpen(false); await openSession(id); }} /></ModalDialog>}
         <ArtifactPanel key={sdk.profileId} sdk={sdk} snapshot={snapshot} session={resourceSession} projectId={resourceSession?.projectId ?? project?.id ?? null} request={artifactRequest} onDirty={setArtifactsDirty} onRequestHandled={onArtifactRequestHandled} /></>;
       case "candidates": return <>{resourceHeader("candidates")}
         <CandidatePanel key={sdk.profileId} sdk={sdk} snapshot={snapshot} session={resourceSession} onDirty={setCandidatesDirty} /></>;

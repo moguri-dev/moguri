@@ -40,7 +40,7 @@ test("Inbox follows Dashboard, answers the exact questioning session in place an
     const page = await app.firstWindow(); await waitForWorkspace(page);
     await page.getByRole("navigation", { name: "Projects and sessions" }).getByRole("button", { name: "Generated Inbox other", exact: true }).click();
     const resources = page.getByRole("navigation", { name: "Profile resources", exact: true });
-    await expect(resources.getByRole("button")).toHaveText(["Dashboard", "Inbox", "Automations", "Capabilities", "Artifacts"]);
+    await expect(resources.getByRole("button")).toHaveText(["Dashboard", "Inbox", "Automations", "Capabilities", "Ideas"]);
     await expect(page.getByRole("button", { name: "Attention notifications", exact: true })).toHaveCount(0);
     const inboxButton = resources.getByRole("button", { name: "Inbox", exact: true });
     await inboxButton.focus(); await page.keyboard.press("Enter");

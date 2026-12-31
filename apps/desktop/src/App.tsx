@@ -72,7 +72,7 @@ import { draftUnsaved, hasUnsavedWork, saveUnsavedWork, saveWithin } from "./uns
 import { LimitApproachBanner } from "./LimitApproachBanner.tsx";
 import { InterruptedNotice, InterruptedWorkPrompt } from "./InterruptedWork.tsx";
 import { SkillsWorkspace, proposalTab, type SkillsTab } from "./SkillsWorkspace.tsx";
-import { ArtifactsWorkspace } from "./ArtifactsWorkspace.tsx";
+import { IdeasWorkspace } from "./IdeasWorkspace.tsx";
 import { createStartupView, isModelDiscoveryPending, readStartupView, saveStartupView, type StartupModel, type StartupView } from "./startup-cache.ts";
 import { StartupModelContext } from "./StartupModelContext.ts";
 import { CommandMessage } from "./CommandMessage.tsx";
@@ -107,12 +107,12 @@ const availablePanels = (session?: Session): Panel[] => (session && !session.pro
 const panelUnavailable = (panel: Panel) => `${panel} needs a project or project group chat. Chats show Side chat, Plan, Insights, Browser and Terminal.`;
 const globalPanels = ["Dashboard", "Attention"] as const;
 const savedPanels: Panel[] = [...panels, ...globalPanels, "Artifacts", "Candidates", "Sandbox", "PR", "Changes"];
-type GlobalView = typeof globalPanels[number] | "Automations" | "Skills" | "Artifacts" | "What's new";
+type GlobalView = typeof globalPanels[number] | "Automations" | "Skills" | "Ideas" | "What's new";
 const isGlobalPanel = (value: Panel): value is typeof globalPanels[number] => globalPanels.some((panel) => panel === value);
 const resourceSettings = (panel: Panel): SettingsTab | null => panel === "Artifacts" ? "artifacts" : panel === "Candidates" ? "candidates" : panel === "Sandbox" ? "sendbox" : null;
 const globalNavigation: { view: GlobalView; icon: string }[] = [
   { view: "Dashboard", icon: "Dashboard" }, { view: "Attention", icon: "Inbox" },
-  { view: "Automations", icon: "Clock" }, { view: "Skills", icon: "Skill" }, { view: "Artifacts", icon: "Artifacts" },
+  { view: "Automations", icon: "Clock" }, { view: "Skills", icon: "Skill" }, { view: "Ideas", icon: "Idea" },
 ];
 const globalLabel = (view: GlobalView) => view === "Attention" ? "Inbox" : view === "Skills" ? "Capabilities" : view;
 const number = (value: number) => new Intl.NumberFormat().format(value);
@@ -995,7 +995,8 @@ export function App({ client: initialClient, startupScope = null, startupView = 
           <ScheduledPromptsPanel sdk={client} snapshot={snapshot} run={run} openSession={(id) => void chooseSession(id)} openTools={() => openSkills("Tools")} /></> :
           globalView === "Skills" ? <SkillsWorkspace key={client.profileId} sdk={client} snapshot={snapshot} tab={skillsTab} setTab={setSkillsTab} openSettings={openSettings} openSession={chooseSession} openAutomations={() => openGlobal("Automations")} run={run} /> :
           globalView === "What's new" ? <WhatsNewPage /> :
-          globalView === "Artifacts" ? <ArtifactsWorkspace key={client.profileId} sdk={client} snapshot={snapshot} initialProjectId={session ? session.projectId : project?.id} openSession={chooseSession} openSettings={openSettings} /> :
+          globalView === "Ideas" ? <IdeasWorkspace key={client.profileId} sdk={client} snapshot={snapshot} openSession={chooseSession}
+            keepAsDraft={(id, text) => { const target = client.getState().snapshot?.sessions.find((value) => value.id === id); if (target) editorFor(target).edit(text); }} /> :
           <>{globalView === "Attention" && <ExternalApprovalsInbox sdk={client} snapshot={snapshot} open={openExternal} />}<ContextPanel key={`${client.profileId}-${globalView}`} panel={globalView} events={events} client={client} run={run} snapshot={snapshot} prUrl={null} sideId={null} selectSide={setSideSessionId} onDirty={reportPanelDirty} onSlash={handleSlash} editorFor={editorFor} chooseSession={chooseSession} openSettings={openSettings} openSkills={openSkills} openAutomations={() => openGlobal("Automations")} setupSandbox={() => openSettings("sendbox")} modal={setNativeModal} nativeAllowed={!palette && !nativeModal} initialWorkItemId={inboxItemId} initialWorkFilters={inboxFilters} initialRoundupFilters={roundupFilters} chooseWork={openInbox} busy={busy} openPullRequest={(id) => void chooseSession(id, undefined, "Code change")} /></>}
         </div>
       </section> : onboardingOpen && snapshot ? <Suspense fallback={<div className="loading-state" role="status">Loading Getting started...</div>}>
@@ -1082,7 +1083,8 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       { name: "Profiles: choose, create or rename", action: async () => openSettings("general") },
       { name: "Capabilities: skills, marketplace, MCP servers and agent tools", action: async () => openSkills("Skills") },
       { name: "Capabilities: custom agents you tag with @handle", action: async () => openSkills("Custom agents") },
-      { name: "Artifacts by project", action: async () => openGlobal("Artifacts") },
+      { name: "Ideas for later", action: async () => openGlobal("Ideas") },
+      { name: "Artifacts by project", action: async () => openSettings("artifacts") },
       { name: "What's new in Moguri", action: async () => openGlobal("What's new") },
       { name: "Local project issue board", action: async () => openBoard() },
       { name: "Shared dependency cache", action: async () => openSettings("cache") },
