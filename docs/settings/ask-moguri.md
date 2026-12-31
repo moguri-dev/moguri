@@ -131,7 +131,7 @@ Only filters or selects what this page shows. Nothing is saved.
 | Remote SSH | Remote model credential endpoint; Inspected remote run |
 | Dependency cache | Package manager |
 | Retention | Stored session filter; Stored session |
-| Artifacts | Retained artifact; Artifact scope; Retained role index; Show archived documents; Retained decision |
+| Artifacts | Artifacts project; Search artifacts; Retained artifact; Artifact scope; Retained role index; Show archived documents; Retained decision |
 | Candidates | Retained candidate; Retained candidate transport; Retained compound workflow; Retained budget checkpoint; Retained generation report; Retained role proposal |
 | Skills | Search skill source; Saved skill publisher key |
 | Repository memory | Search repository memory |

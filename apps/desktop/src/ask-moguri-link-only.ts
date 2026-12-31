@@ -47,7 +47,7 @@ export const LINK_ONLY: Partial<Record<SettingsTab, Partial<Record<LinkOnlyReaso
   retention: { title: ["Encrypted storage", "Keep awake", "Automatic retention", "Automatic cleanup", "Structured answers", "Session disk"], filter: ["Stored session filter", "Stored session"], action: ["Manage stored sessions"],
     review: ["Session storage location", "Change storage location"] },
   budgets: { title: ["Local wind-down policy", "Model-specific USD overrides"], facts: ["Model prices"] },
-  artifacts: { title: ["Documents"], filter: ["Retained artifact", "Artifact scope", "Retained role index", "Show archived documents", "Retained decision"], facts: ["Decision-provider history"],
+  artifacts: { title: ["Documents"], filter: ["Artifacts project", "Search artifacts", "Retained artifact", "Artifact scope", "Retained role index", "Show archived documents", "Retained decision"], facts: ["Decision-provider history"],
     input: ["Artifact kind", "Artifact name", "Artifact folder", "Artifact work item", "Artifact text", "Artifact repository project", "Artifact source message", "Promoted artifact kind", "Promoted artifact name",
       "Artifact destination root", "Artifact commit branch", "Also commit to a new local branch"] },
   candidates: { title: ["Repository candidates", "Cascade / Critique", "Review staging and tests", "Budget wind-down checkpoints"], facts: ["Interrupted Remote host and Sandbox operations"],
