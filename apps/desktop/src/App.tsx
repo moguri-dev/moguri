@@ -18,7 +18,7 @@ import { WorkspaceNavigation } from "./WorkspaceNavigation.tsx";
 import { BrowserPanel, ChangesPanel, FilesPanel, HomeWriterReview, PlanPanel, SideChat } from "./SessionPanels.tsx";
 import { SessionCoordinationPanel } from "./SessionCoordination.tsx";
 import { InteractiveHtml } from "./InteractiveHtml.tsx";
-import { CodeChangePane } from "./CodeChangePane.tsx";
+import { CodeChangePane, LooseCodeChange } from "./CodeChangePane.tsx";
 import { ChatComposer } from "./ChatComposer.tsx";
 import { ConfigurationProposals } from "./EngagementPanels.tsx";
 import { InboxWorkspace } from "./InboxWorkspace.tsx";
@@ -46,6 +46,8 @@ import { cancelledByApp } from "./cancelled.ts";
 import type { LoadMedia, OpenLink, RunCommand } from "./RichMessage.tsx";
 import type { TerminalCommand } from "./run-command.ts";
 import { usePanelBadges } from "./PanelBadges.ts";
+import { GithubCardView } from "./GithubCard.tsx";
+import { chatPullRequests } from "./pr-marks.ts";
 import { RepositoryCreation } from "./RepositoryCreation.tsx";
 import { RepositoryProposal } from "./RepositoryProposal.tsx";
 import { InstallerPreference } from "./InstallerPreference.tsx";
@@ -67,6 +69,7 @@ import { GhostPrompts, ScheduledPromptsPanel } from "./ScheduledPrompts.tsx";
 import { SessionWaits, WaitsPanel } from "./Waits.tsx";
 import { AutomationsPanel } from "./Automations.tsx";
 import { draftUnsaved, hasUnsavedWork, saveUnsavedWork, saveWithin } from "./unsaved-work.ts";
+import { LimitApproachBanner } from "./LimitApproachBanner.tsx";
 import { InterruptedNotice, InterruptedWorkPrompt } from "./InterruptedWork.tsx";
 import { SkillsWorkspace, proposalTab, type SkillsTab } from "./SkillsWorkspace.tsx";
 import { ArtifactsWorkspace } from "./ArtifactsWorkspace.tsx";
@@ -212,7 +215,10 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const [panelMaximized, setPanelMaximized] = useState(layout.maximized);
   const [leftWidth, setLeftWidth] = useState(layout.leftWidth), [rightWidth, setRightWidth] = useState(layout.rightWidth);
   const [viewportWidth, setViewportWidth] = useState(window.innerWidth);
-  const [panelTooltip, setPanelTooltip] = useState<{ panel: Panel; top: number } | null>(null);
+  const [panelTooltip, setPanelTooltip] = useState<{ panel: Panel; top: number } | null>(null), panelTooltipTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const showPanelTooltip = (value: { panel: Panel; top: number }) => { clearTimeout(panelTooltipTimer.current); setPanelTooltip(value); };
+  // The card in it has a link, so the pointer gets a moment to move there.
+  const leavePanelTooltip = () => { clearTimeout(panelTooltipTimer.current); panelTooltipTimer.current = setTimeout(() => setPanelTooltip(null), 200); };
   const [palette, setPalette] = useState(false);
   const [startOpen, setStartOpen] = useState(false), [startMode, setStartMode] = useState<"choose" | "import">("choose");
   const [navOpen, setNavOpen] = useState(false);
@@ -313,6 +319,9 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   useEffect(() => {
     if (terminalCommand && (!panelVisible || shownPanel !== "Terminal" || session?.id !== terminalCommand.sessionId)) setTerminalCommand(null);
   }, [terminalCommand, panelVisible, shownPanel, session?.id]);
+  /** The pull requests or the issue a rail button stands for, newest first. */
+  const panelLinks = (item: Panel): string[] => !snapshot || externalId || !session ? [] : item === "Code change" ? chatPullRequests(session, snapshot).slice(-3).reverse() :
+    item === "Work item" && session.workItemUrl && /^https:\/\/github\.com\/[^/]+\/[^/]+\/issues\/\d+$/i.test(session.workItemUrl) ? [session.workItemUrl] : [];
   const panelBadges = usePanelBadges(client, externalId ? undefined : session, snapshot);
   const activeWorkspace = snapshot?.managedWorkspaces.find((workspace) => workspace.id === session?.workspaceId);
   /** D112: a group chat's member worktrees being prepared for the next prompt, shown in the chat rather than navigation. */
@@ -893,6 +902,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     <HomeWriterReview key={`${client.profileId}:${session.id}`} sdk={client} session={session} snapshot={snapshot} chooseSession={chooseSession} />
     {activeWorkspace?.status === "creating" && <p className="fine-print" role="status">Preparing the isolated worktree. Queued prompts wait for its actual root; the original checkout is not used.</p>}
     {groupPreparation && <p className="fine-print" role="status">Preparing worktrees for this prompt: {groupPreparation}.</p>}
+    <LimitApproachBanner sdk={client} snapshot={snapshot} session={session} run={run} />
     <InterruptedNotice sdk={client} snapshot={snapshot} session={session} run={run} />
     {session.toolRecovery?.turnId === session.turnId && <Alert as="p" tone="warning" role="status">The agent is continuing read-only recovery. An original tool still has unconfirmed effects or cleanup; further writes remain fenced.</Alert>}
     {continuedWork && <section className="continuation-status" role="status" aria-label="Project work status">
@@ -1038,11 +1048,13 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     <nav className="panel-rail" aria-label="Sidebar panels" onScroll={() => setPanelTooltip(null)}>{sessionPanels.map((item) => {
       const pressed = panelVisible && shownPanel === item, badge = panelBadges[item];
       return <button key={item} data-sidebar-panel={item} className={pressed ? "active" : ""} aria-label={item} aria-description={badge?.hint} aria-describedby={panelTooltip?.panel === item ? "sidebar-panel-tooltip" : undefined} aria-pressed={pressed} aria-expanded={pressed} aria-controls="session-sidebar"
-      onMouseEnter={(event) => setPanelTooltip({ panel: item, top: event.currentTarget.getBoundingClientRect().top })}
-      onMouseLeave={() => setPanelTooltip(null)} onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) setPanelTooltip({ panel: item, top: event.currentTarget.getBoundingClientRect().top }); }} onBlur={() => setPanelTooltip(null)}
+      onMouseEnter={(event) => showPanelTooltip({ panel: item, top: event.currentTarget.getBoundingClientRect().top })}
+      onMouseLeave={leavePanelTooltip} onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) showPanelTooltip({ panel: item, top: event.currentTarget.getBoundingClientRect().top }); }} onBlur={leavePanelTooltip}
       onClick={() => { if (pressed) hidePanel(); else void showPanel(item, item === "Terminal" && badge ? "agent" : undefined); }}><Icon name={item} />{badge && <span className="panel-badge" aria-hidden="true">{badge.value}</span>}</button>;
     })}</nav>
-    {panelTooltip && <div id="sidebar-panel-tooltip" className="sidebar-tooltip" role="tooltip" style={{ top: Math.min(panelTooltip.top, window.innerHeight - 42) }}>{panelTooltip.panel}{panelBadges[panelTooltip.panel] && <small>{panelBadges[panelTooltip.panel]!.hint}</small>}</div>}
+    {panelTooltip && <div id="sidebar-panel-tooltip" className="sidebar-tooltip" role="tooltip" data-cards={panelLinks(panelTooltip.panel).length > 0 || undefined} onMouseEnter={() => clearTimeout(panelTooltipTimer.current)} onMouseLeave={leavePanelTooltip}
+      style={panelLinks(panelTooltip.panel).length ? { bottom: Math.max(8, window.innerHeight - panelTooltip.top - 200), maxHeight: "60vh" } : { top: Math.min(panelTooltip.top, window.innerHeight - 42) }}>{panelTooltip.panel}{panelBadges[panelTooltip.panel] && <small>{panelBadges[panelTooltip.panel]!.hint}</small>}
+      {panelLinks(panelTooltip.panel).map((url) => <GithubCardView key={url} sdk={client} url={url} delay={250} />)}</div>}
     {terminalDismiss && <TerminalCloseReview sdk={client} cancel={() => { terminalDismiss.cancel?.(); setTerminalDismiss(null); }} confirm={() => { const { action } = terminalDismiss; setTerminalDismiss(null); action(); }} />}
     {continueChoice && <ContinueWorkDialog key={`${client.profileId}-${continueChoice.review.sessionId}-${"command" in continueChoice.review ? continueChoice.review.command.executionId : continueChoice.review.expectedRevision}`} sdk={client}
       editor={continueChoice.editor} review={continueChoice.review} close={() => {
@@ -1256,7 +1268,7 @@ function ContextPanel({ panel, session, project, events, client, run, snapshot, 
     session.repositories?.map((binding) => [binding, snapshot?.projectConfigurations.find((configuration) => configuration.projectId === binding.projectId)]),
     snapshot?.projectConfigurations.find((value) => value.projectId === session.projectId), session.controls.env === "Remote" ? snapshot?.settings.values.remote : null,
     session.controls.env === "Sandbox" ? [session.sandboxWorkspaceId, snapshot?.sandboxWorkspaces?.find((value) => value.id === session.sandboxWorkspaceId)?.revision, snapshot?.settings.values.sandbox] : null]);
-  if (!project && !session.repositories && ["Changes", "PR", "Code change"].includes(panel)) return <div className="panel-empty"><Icon name="Files" /><h2>Choose an explicit repository</h2><p>Home files and approved commands do not require a project. Code changes and pull requests need a selected repository; chat commands can use an explicit git -C path or gh --repo owner/repo target.</p></div>;
+  if (!project && !session.repositories && ["Changes", "PR", "Code change"].includes(panel)) return snapshot && chatPullRequests(session, snapshot).length ? <LooseCodeChange sdk={client} session={session} snapshot={snapshot} /> : <div className="panel-empty"><Icon name="Files" /><h2>Choose an explicit repository</h2><p>Home files and approved commands do not require a project. Code changes and pull requests need a selected repository; chat commands can use an explicit git -C path or gh --repo owner/repo target.</p></div>;
   if (session.repositories && panel === "Work item") return <div className="panel-empty"><Icon name={panel} /><h2>Choose an individual repository chat</h2><p>This repository-specific panel is available in each member project's chat. Folder sessions can read, edit and run commands across their explicitly selected captured roots; no first repository was substituted.</p></div>;
   if (panel === "Insights") {
     const execution = snapshot?.executions.findLast((value) => value.sessionId === session.id);

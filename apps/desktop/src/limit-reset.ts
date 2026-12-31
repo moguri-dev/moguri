@@ -34,3 +34,7 @@ export function describeContinueAll(result: { changed: string[]; skipped: { sess
     skipped: result.skipped.map((entry) => `${title(entry.sessionId)}: ${entry.reason}`).join(" "),
   };
 }
+
+/** Whether a chat no limit has stopped yet will continue at the reset: its own choice, else the profile setting. */
+export const limitContinuation = (session: Pick<Session, "continueAtReset">, interactions: Pick<Snapshot["settings"]["values"]["interactions"], "continueAfterLimit">): boolean =>
+  session.continueAtReset ?? interactions.continueAfterLimit !== false;

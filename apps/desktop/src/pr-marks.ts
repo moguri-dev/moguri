@@ -1,4 +1,4 @@
-import type { GithubItem, PullRequestChecks, PullRequestLink } from "@moguri-dev/sdk";
+import { createdPullRequests, sessionPullRequestUrls, type GithubItem, type PullRequestChecks, type PullRequestLink, type Session, type Snapshot } from "@moguri-dev/sdk";
 
 export type PrMarkState = "open" | "draft" | "merged" | "closed" | "unknown";
 export type PrCiState = "passing" | "failing" | "pending";
@@ -90,4 +90,10 @@ export function viewedPullRequest(url: string, item: Pick<GithubItem, "number" |
 /** Whether a polled observation is verified and newer than the view's read at `readAt`. */
 export function observedLater(observation: PullRequestLink | null | undefined, readAt: string): observation is PullRequestLink {
   return Boolean(observation && !observation.diagnostic && lastKnownState(observation) !== "unknown" && at(observation) > at({ checkedAt: readAt }));
+}
+
+/** The pull requests of a chat: the linked ones, then the ones its own commands opened, also without a project. A detached one stays out. */
+export function chatPullRequests(session: Session, snapshot: Snapshot): string[] {
+  const linked = sessionPullRequestUrls(session, snapshot), known = new Set([...linked, ...(session.prDetached ?? []).map((entry) => typeof entry === "string" ? entry : entry.url)].map((url) => url.toLowerCase()));
+  return [...linked, ...createdPullRequests(session).filter((url) => !known.has(url.toLowerCase()))];
 }

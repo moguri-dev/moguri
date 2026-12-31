@@ -13,7 +13,7 @@ type Read = Extract<ActivityResponse, { type: "activity.read" }>;
  * Commands an agent harness runs inside its own process (for example Claude Code's Bash tool). Moguri does not own their PTY, so the
  * user can follow each one read-only: its exact command, live status and the output the harness reported back.
  */
-function HarnessCommands({ sdk, session, commands, active }: { sdk: MoguriSdk; session: Session; commands: HarnessCommand[]; active: boolean }) {
+export function HarnessCommands({ scope, commands, active, note }: { scope: string; commands: HarnessCommand[]; active: boolean; note?: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = commands.find((entry) => entry.id === selectedId) ?? commands.at(-1)!;
   return <section className="harness-commands" aria-label="Agent harness commands">
@@ -21,12 +21,12 @@ function HarnessCommands({ sdk, session, commands, active }: { sdk: MoguriSdk; s
       <select aria-label="Selected harness command" value={selected.id} onChange={(event) => setSelectedId(event.target.value)}>
         {commands.map((command, index) => <option value={command.id} key={command.id}>{index + 1}. {command.command.slice(0, 65)} / {command.status}</option>)}
       </select>
-      <CopyButton label="Copy harness command output" title="Copy displayed command output" disabled={!selected.output} source={JSON.stringify([sdk.profileId, session.id, selected.id])} text={selected.output} />
+      <CopyButton label="Copy harness command output" title="Copy displayed command output" disabled={!selected.output} source={JSON.stringify([scope, selected.id])} text={selected.output} />
     </header>
     <code className="agent-command-line" tabIndex={0}>{selected.command}</code>
     <p className="agent-command-meta"><strong>{selected.status}</strong><span>Run by {agentHarnessProduct(selected.harness)}</span><span>{activityStarted(selected.timestamp)}</span></p>
-    {selected.output ? <GhosttyOutput text={selected.output} active={active} scope={JSON.stringify([sdk.profileId, session.id, selected.id, selected.status])} /> : <p className="fine-print" role="status">{selected.status === "running" ? `${agentHarnessProduct(selected.harness)} is running this command. Its output appears here when the harness reports it.` : "No output was reported."}</p>}
-    <p className="terminal-boundary">Read-only. {agentHarnessProduct(selected.harness)} runs these commands in its own process after Moguri's approval; there is no keyboard input here.</p>
+    {selected.output ? <GhosttyOutput text={selected.output} active={active} scope={JSON.stringify([scope, selected.id, selected.status])} /> : <p className="fine-print" role="status">{selected.status === "running" ? `${agentHarnessProduct(selected.harness)} is running this command. Its output appears here when the harness reports it.` : "No output was reported."}</p>}
+    <p className="terminal-boundary">{note ?? `Read-only. ${agentHarnessProduct(selected.harness)} runs these commands in its own process after Moguri's approval; there is no keyboard input here.`}</p>
   </section>;
 }
 export function AgentTerminal({ sdk, session, snapshot, active, openAgent }: { sdk: MoguriSdk; session: Session; snapshot: Snapshot; active: boolean; openAgent?: (id: string) => Promise<void> }) {
@@ -72,7 +72,7 @@ export function AgentTerminal({ sdk, session, snapshot, active, openAgent }: { s
       <p className="fine-print">Inspect the exact script review and original result in the conversation. No private console output is read here.</p>
     </section>}
     <CommandJobs sdk={sdk} session={session} snapshot={snapshot} active={active} />
-    {reported.length > 0 && <HarnessCommands key={scope} sdk={sdk} session={session} commands={reported} active={active} />}
+    {reported.length > 0 && <HarnessCommands key={scope} scope={scope} commands={reported} active={active} />}
     {showNative && <><header className="terminal-tabs">
       <select aria-label="Selected agent command" value={selected?.id ?? ""} onChange={(event) => setSelection({ scope, id: event.target.value })}>
         {commands.map((command, index) => <option value={command.id} key={command.id}>{index + 1}. {command.subject?.slice(0, 65) ?? "Recorded command"} / {command.status}</option>)}

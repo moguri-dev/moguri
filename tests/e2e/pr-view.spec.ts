@@ -54,6 +54,19 @@ test("a linked PR opens as tabs: reviewed edits, draft state, files with an agen
     const switcher = pane.getByRole("tablist", { name: "Session pull requests", exact: true });
     await expect(switcher.getByRole("tab")).toHaveCount(2);
     await expect(switcher.getByRole("tab", { name: /^Pull request #11,/ })).toHaveAttribute("aria-selected", "true");
+    // Each pull request in the list has its title, and hovering shows its state with a link for the default browser.
+    await expect(switcher.getByRole("tab", { name: /^Pull request #12,/ })).toContainText("Generated PR 12");
+    await switcher.getByRole("tab", { name: /^Pull request #12,/ }).hover();
+    const hover = page.getByRole("tooltip").getByRole("article");
+    await expect(hover).toContainText("Generated PR 12");
+    await hover.getByRole("button", { name: "Open on GitHub", exact: true }).click();
+    await expect.poll(() => app.evaluate(() => (globalThis as { opened?: string[] }).opened)).toEqual([expect.stringMatching(/\/pull\/12$/)]);
+    await app.evaluate(() => { (globalThis as { opened?: string[] }).opened!.length = 0; });
+    const rail = page.getByRole("navigation", { name: "Sidebar panels" }).getByRole("button", { name: "Code change", exact: true });
+    await rail.hover();
+    await expect(page.locator("#sidebar-panel-tooltip").getByRole("article")).toHaveCount(2);
+    await pane.getByRole("heading", { name: /Generated pull request/ }).first().hover();
+    await expect(page.locator("#sidebar-panel-tooltip")).toHaveCount(0);
     const view = pane.getByRole("region", { name: "Pull request 11", exact: true }), title = view.getByRole("heading", { level: 3 });
     await expect(title).toContainText("Generated pull request");
     await expect(view.getByRole("button", { name: "Open pull request #11 on GitHub", exact: true })).toBeVisible();

@@ -239,3 +239,31 @@ test("a shell block's Run button opens this chat's user console and types the co
     expect(fixture.requests).toHaveLength(1);
   } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
 });
+
+test("Run leaves a busy console alone and opens a second one, then uses whichever console is free", async () => {
+  test.skip(process.platform === "win32", "Windows cannot say which program holds a console.");
+  const fixture = await setupFixture({ platform: { terminal: { executable: "/bin/sh", args: [] } }, responseMode: "text", replyText: "Run this:\n\n```bash\necho GENERATED_$((40+2))\n```" });
+  await fixture.configure(); await fixture.send("Generated command request."); await fixture.terminal();
+  const sdk = await new MoguriSdk(fixture.service.connection).ready(), app = await launch(fixture.directory);
+  const consoles = () => sdk.getState().snapshot!.terminals.filter((entry) => entry.sessionId === fixture.sessionId && entry.status === "running");
+  const printed = async (id: string) => (await sdk.terminal.read(id)).data.split("GENERATED_42").length - 1;
+  try {
+    const page = await app.firstWindow(), run = page.locator(".message.assistant").last().getByRole("button", { name: "Run in terminal", exact: true });
+    await run.click();
+    const first = await waitFor(() => consoles()[0]);
+    await expect.poll(() => printed(first.id), { timeout: ciTime(10_000) }).toBe(1);
+    await run.click();
+    await expect.poll(() => printed(first.id), { timeout: ciTime(10_000) }).toBe(2);
+    expect(consoles()).toHaveLength(1);
+    await page.getByRole("textbox", { name: "Ghostty terminal", exact: true }).focus();
+    await page.keyboard.type("sleep 300"); await page.keyboard.press("Enter");
+    await expect.poll(() => sdk.terminal.busy(first.id), { timeout: ciTime(10_000) }).toBe(true);
+    await run.click();
+    const second = await waitFor(() => consoles().find((entry) => entry.id !== first.id));
+    await expect.poll(() => printed(second.id), { timeout: ciTime(10_000) }).toBe(1);
+    expect(await printed(first.id)).toBe(2);
+    await run.click();
+    await expect.poll(() => printed(second.id), { timeout: ciTime(10_000) }).toBe(2);
+    expect(consoles()).toHaveLength(2);
+  } finally { await app.close(); sdk.disconnect(); await fixture.close(); }
+});

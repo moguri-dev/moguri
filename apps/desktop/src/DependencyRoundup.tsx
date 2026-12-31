@@ -116,7 +116,7 @@ function RoundupSetup({ sdk, snapshot, close }: { sdk: MoguriSdk; snapshot: Snap
   const [minutes, setMinutes] = useState(String(current?.schedule?.kind === "interval" ? current.schedule.minutes : 1440));
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const zone = current?.schedule?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const schedule = (): AutomationSchedule | null => kind === "none" ? null : kind === "once" ? current?.schedule ?? null : kind === "interval" ? { kind, minutes: Number(minutes), timeZone: zone } :
+  const schedule = (): Exclude<AutomationSchedule, { kind: "event" }> | null => kind === "none" ? null : kind === "once" ? current?.schedule ?? null : kind === "interval" ? { kind, minutes: Number(minutes), timeZone: zone } :
     kind === "weekly" ? { kind, days: current?.schedule?.kind === "weekly" ? current.schedule.days : [1, 2, 3, 4, 5], time, timeZone: zone } : { kind, time, timeZone: zone };
   const save = async () => {
     setBusy(true); setError("");

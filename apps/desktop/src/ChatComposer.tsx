@@ -2,7 +2,7 @@ import { host, hostIs, shortcutText } from "./host.ts";
 import { ModelChoices } from "./ModelChoices.tsx";
 import { Fragment, lazy, Suspense, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { useVirtualDisk } from "./VirtualDiskSettings.tsx";
-import { claudeUpdateNotice, agentHarnessOf, agentHarnessProduct, autonomyLabel, autonomyValues, envLabel, hostedProvider, configuredReadinessModels, continueWorkInput, parseShellCommand, resolveSessionReference, sessionReferences, DraftEditor, isRecord, KUPO_MODEL_ID, kupoModes, RECOVERY_DELAYS_MS, retryFailure, modelContextWindows, supportsModelContextWindow, pasteLineCount, sentPromptHistory, sessionTitle, slashCommands, isSharedSlash, parseSlash, attachmentTriggers, parseAttachmentTrigger, voiceShortcutMode, type DraftDictation, type Controls, type ModelInfo, type ModelOptions, type MoguriSdk, type Project, type Session, type Snapshot, type SlashSuggestion, type GatewaySkill, type ThinkingEffort, type Persona, type KupoMode, type KupoModeAvailability, type KupoOptionsReport, type QueueableControlCommand } from "@moguri-dev/sdk";
+import { savedModelProblem, claudeUpdateNotice, agentHarnessOf, agentHarnessProduct, autonomyLabel, autonomyValues, envLabel, hostedProvider, configuredReadinessModels, continueWorkInput, parseShellCommand, resolveSessionReference, sessionReferences, DraftEditor, isRecord, KUPO_MODEL_ID, kupoModes, RECOVERY_DELAYS_MS, retryFailure, modelContextWindows, supportsModelContextWindow, pasteLineCount, sentPromptHistory, sessionTitle, slashCommands, isSharedSlash, parseSlash, attachmentTriggers, parseAttachmentTrigger, voiceShortcutMode, type DraftDictation, type Controls, type ModelInfo, type ModelOptions, type MoguriSdk, type Project, type Session, type Snapshot, type SlashSuggestion, type GatewaySkill, type ThinkingEffort, type Persona, type KupoMode, type KupoModeAvailability, type KupoOptionsReport, type QueueableControlCommand } from "@moguri-dev/sdk";
 import { Icon, modelIcon } from "./Icon.tsx";
 import { personaMentionText, PersonaSuggestions } from "./ComposerMentions.tsx";
 import { AttachmentChip, AttachmentMenu, matchingContextSessions, SESSION_DRAG_TYPE } from "./ContextAttachments.tsx";
@@ -30,6 +30,8 @@ import { StartupModelContext } from "./StartupModelContext.ts";
 import { isModelDiscoveryPending } from "./startup-cache.ts";
 import { workItemLinkDecision } from "./work-item-links.ts";
 import { ClaudeUpdate } from "./ClaudeUpdate.tsx";
+import { savedModelSetting } from "./saved-model.ts";
+import { SettingsLinkContext } from "./settings-focus.ts";
 import { claudeInstallationOf, claudeUpdateWanted, goneClaudeModel } from "./claude-installation.ts";
 import { defaultModelFallback } from "./default-model-fallback.ts";
 import { clockTime } from "./times.tsx";
@@ -136,6 +138,8 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
   const [delivery, setDelivery] = useState<"auto" | "queue" | "steer" | "interrupt">("auto");
   const model = snapshot.provider.models.find((model) => model.id === session.controls.modelId);
   const cachedModels = useContext(StartupModelContext), cachedModel = cachedModels.find((model) => model.id === session.controls.modelId);
+  const savedProblem = model ? null : savedModelProblem(snapshot.provider, session.controls.modelId), savedSetting = savedProblem && savedModelSetting(snapshot.provider, savedProblem, session.controls.modelId!);
+  const openSettingsLink = useContext(SettingsLinkContext);
   const goneModel = goneClaudeModel(snapshot, session.controls.modelId), goneInstallation = goneModel ? claudeInstallationOf(snapshot) : null;
   const eligibleModel = Boolean(model && (!model.environments || model.environments.includes(session.controls.env)));
   const nativeStage = snapshot.sandboxWorkspaces?.find((value) => value.id === session.sandboxWorkspaceId && value.sessionId === session.id);
@@ -461,7 +465,10 @@ export function ChatComposer({ session, project, snapshot, client, editor, run, 
     {configurationError && menu !== "model" && <Alert as="p" className="inline-error" role="alert">{configurationError}</Alert>}
     {goneModel && <button type="button" className="setup-hint" onClick={() => setMenu("model")}>{goneModel}<Icon name="Down" /></button>}
     {goneInstallation?.models === "reported" && claudeUpdateWanted(goneInstallation) && <div className="composer-claude-update"><ClaudeUpdate sdk={client} installation={goneInstallation} /></div>}
-    {!goneModel && session.controls.modelId && (!model || model.synthetic && !eligibleModel) && <button type="button" className="setup-hint" onClick={session.controls.modelId === KUPO_MODEL_ID ? onRouting : onConnect}>{session.controls.modelId === KUPO_MODEL_ID ? `Kupo is unavailable in ${envLabel(session.controls.env)}. ${snapshot.routingDiagnostics?.join(" ") ?? "Inspect its model pool and budget policy."}` : `Saved model ${session.controls.modelId} is unavailable. Reconnect or explicitly choose another model.`}<Icon name="Down" /></button>}
+    {!goneModel && session.controls.modelId === KUPO_MODEL_ID && (!model || model.synthetic && !eligibleModel) && <button type="button" className="setup-hint" onClick={onRouting}>{`Kupo is unavailable in ${envLabel(session.controls.env)}. ${snapshot.routingDiagnostics?.join(" ") ?? "Inspect its model pool and budget policy."}`}<Icon name="Down" /></button>}
+    {!goneModel && savedProblem && <div className="composer-context-warning composer-offer" role="group" aria-label="Saved model unavailable" data-reason={savedProblem.reason}><span>{savedProblem.message}</span>
+      {savedSetting && <button type="button" onClick={() => openSettingsLink ? openSettingsLink(savedSetting.href) : onConnect()}>{savedSetting.label}</button>}
+      <button type="button" className="quiet" onClick={() => setMenu("model")}>Choose another model</button></div>}
     {model && !eligibleModel && <button type="button" className="setup-hint" onClick={() => setMenu("model")}>This saved model is not available in {envLabel(session.controls.env)}. Choose a compatible model explicitly.<Icon name="Down" /></button>}
     {requiresImages && model && !model.imageInput && !answering && <Alert as="p" className="composer-context-warning" role="status">Select an image-capable model. The complete context stays in your draft or conversation.</Alert>}
     {documentBlocked && !answering && <Alert as="p" className="composer-context-warning" role="status">Documents need an ordinary chat and tool-capable model. Your complete draft and held queue are preserved; no document is dropped or expanded into the prompt.</Alert>}

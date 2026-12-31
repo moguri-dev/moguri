@@ -52,7 +52,7 @@ export async function githubServiceFixture(options: GitHubWorkflowOptions = {}, 
     service = await startService({ stateDir, retentionKey, provider, platform: {
       ...(intakeClock ? { intakeClock } : {}),
       terminal: { executable: process.execPath, args: ["-e", "process.stdin.resume()"], defaultRoot: home },
-      integrations: { ...integrations, githubCliRead: async (endpoint, root, signal) => {
+      integrations: { fetch: async () => { throw new Error("Generated fixture forbids real GitHub requests."); }, ...integrations, githubCliRead: async (endpoint, root, signal) => {
         if (!options.runProgram) throw new MoguriError("github_cli_unavailable", "Generated fixture has no authenticated GitHub CLI account.", 403);
         const response = await options.runProgram("gh", ["api", "--hostname", "github.com", "--include", "--method", "GET", endpoint], {
           cwd: root, signal, timeoutMs: 15000, maxBytes: 512 * 1024, label: "Generated GitHub account",

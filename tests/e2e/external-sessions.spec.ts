@@ -51,7 +51,10 @@ if (args[0] === "agents") process.stdout.write(JSON.stringify([{ kind: "backgrou
 `);
   await chmod(claude, 0o755);
   const port = await freePort();
-  const f = await setupFixture({ platform: { external: { home, managedSettingsDir: null, claude: { executable: claude }, pollMs: { fast: 300, slow: 300 } } } }), sdk = await new MoguriSdk(f.service.connection).ready();
+  const github = async (input: unknown) => String(input).endsWith("repos/generated-owner/fixture/pulls/7") ? Response.json({ number: 7, html_url: "https://github.com/generated-owner/fixture/pull/7", title: "Generated external pull request",
+    body: "Generated body", state: "open", draft: true, merged: false, merged_at: null, user: { login: "generated-user" }, updated_at: at(4), additions: 12, deletions: 3, changed_files: 2, comments: 0, labels: [], head: { sha: "a".repeat(40), ref: "feat/generated" }, base: { ref: "main" } }) :
+    Response.json({ total_count: 0, check_runs: [], statuses: [] });
+  const f = await setupFixture({ platform: { integrations: { fetch: github, githubCliRead: async (endpoint) => (await github(`https://api.github.com/${endpoint}`)).json() }, external: { home, managedSettingsDir: null, claude: { executable: claude }, pollMs: { fast: 300, slow: 300 } } } }), sdk = await new MoguriSdk(f.service.connection).ready();
   const first = sdk.settings.get()!;
   await sdk.settings.update({ ...first.values, externalSessions: { enabled: false, hookPort: port } }, first.revision);
   const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
@@ -121,8 +124,12 @@ if (args[0] === "agents") process.stdout.write(JSON.stringify([{ kind: "backgrou
 
     // The right sidebar shows what this session has.
     const rail = page.getByRole("navigation", { name: "Sidebar panels", exact: true }), sidebar = page.getByRole("complementary", { name: "Session sidebar", exact: true });
-    await expect(rail.getByRole("button")).toHaveCount(4);
+    await expect(rail.getByRole("button")).toHaveCount(5);
     const panel = async (name: string) => { const button = rail.getByRole("button", { name, exact: true }); if (await button.getAttribute("aria-pressed") !== "true") await button.click(); };
+    // The commands Claude Code ran read like an agent's in a normal chat.
+    await panel("Terminal");
+    await expect(sidebar.getByRole("region", { name: "Agent harness commands", exact: true })).toContainText("npm run generated-docs");
+    await expect(sidebar).toContainText("Claude Code ran these commands outside Moguri");
     await panel("Insights");
     await expect(sidebar).toContainText(cwd); await expect(sidebar).toContainText("feat/generated"); await expect(sidebar).toContainText("claude-generated-1");
     await panel("Plan");
@@ -133,7 +140,9 @@ if (args[0] === "agents") process.stdout.write(JSON.stringify([{ kind: "backgrou
     await expect(sidebar).toContainText("export const generated = true;");
     await panel("Code change");
     await expect(sidebar.getByRole("region", { name: "Changed files", exact: true })).toContainText("parser.ts");
-    await expect(sidebar.getByRole("button", { name: "generated-owner/fixture#7", exact: true })).toBeVisible();
+    const linkedPull = sidebar.getByRole("article", { name: "Pull request generated-owner/fixture#7", exact: true });
+    await expect(linkedPull).toContainText("Generated external pull request"); await expect(linkedPull).toContainText("Draft"); await expect(linkedPull).toContainText("+12");
+    await expect(linkedPull.getByRole("button", { name: "Open on GitHub", exact: true })).toBeVisible();
     await expect(chat).toBeVisible();
 
     // Take over needs an idle session: disabled with the SDK's reason while it works.
