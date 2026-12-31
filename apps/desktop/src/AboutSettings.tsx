@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { PROTOCOL_VERSION, SDK_BUILD, aboutText, type BuildInfo, type MoguriSdk } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { UpdateActions } from "./UpdateActions.tsx";
-import { WhatsNewSettings } from "./WhatsNew.tsx";
 
 type About = Awaited<ReturnType<Window["moguri"]["about"]>>;
 
@@ -49,7 +48,7 @@ export function AboutDetails({ about }: { about: About }) {
   </>;
 }
 
-export function AboutSettings({ sdk, disabled, prepareMaintenance }: { sdk: MoguriSdk; disabled: boolean; prepareMaintenance: () => Promise<void> }) {
+export function AboutSettings({ sdk, disabled, prepareMaintenance, openWhatsNew }: { sdk: MoguriSdk; openWhatsNew: () => void; disabled: boolean; prepareMaintenance: () => Promise<void> }) {
   const { about, error: aboutError } = useAbout(), [copyError, setCopyError] = useState(""), [copied, setCopied] = useState(false), error = copyError || aboutError;
   const copy = async () => {
     if (!about) return;
@@ -61,8 +60,8 @@ export function AboutSettings({ sdk, disabled, prepareMaintenance }: { sdk: Mogu
     {!about && !error && <p role="status">Reading version details…</p>}
     {about && <AboutDetails about={about} />}
     {about && <div className="button-row"><button type="button" onClick={() => void copy().catch((error: unknown) => setCopyError(error instanceof Error ? error.message : "Copy failed."))}>Copy version details</button>
+      <button type="button" onClick={openWhatsNew}>See what's new</button>
       <span role="status" className="fine-print">{copied ? "Copied." : ""}</span></div>}
-    {about && <WhatsNewSettings version={about.desktop.version} />}
     <h3>Updates</h3>
     <UpdateActions sdk={sdk} disabled={disabled} prepareMaintenance={prepareMaintenance} />
     <p className="fine-print">Type <code>/about</code> in any chat to open this page.</p>

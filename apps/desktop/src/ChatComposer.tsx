@@ -12,6 +12,7 @@ import { ContextCompactionReview } from "./ContextCompaction.tsx";
 import { ModelEvidencePanel } from "./ModelEvidencePanel.tsx";
 import { useDecisionStatus } from "./DecisionPanel.tsx";
 import { cacheTokens, estimatedCost, harnessUsage, usageTokens } from "./ChatActivity.tsx";
+import { ALLEGED_COST, costLabel } from "./turn-totals.ts";
 import { useDictation, useDictationTranscript } from "./useDictation.ts";
 import { DictationButton } from "./DictationButton.tsx";
 import { KupoDecisionSummary } from "./KupoDecision.tsx";
@@ -913,7 +914,7 @@ function UsageMenu({ sdk, session, snapshot }: { sdk: MoguriSdk; session: Sessio
   return <>
     <div hidden={budgetView !== "usage"} className="compact-budget">
       <dl className="compact-usage">
-        <div className="compact-cost-row"><dt>Est. USD</dt><dd title="Captured model-specific estimates, including owning-session roles; not a bill.">{totals ? estimatedCost(totals, estimate) : "Not recorded"}</dd></div>
+        <div className="compact-cost-row"><dt>{costLabel(estimate)}</dt><dd title={harness ? ALLEGED_COST : "Captured model-specific estimates, including owning-session roles; not a bill."}>{totals ? estimatedCost(totals, estimate) : "Not recorded"}</dd></div>
         <div><dt>Plan</dt><dd>{plan}
           {snapshot.budgetPolicy.limit && <PolicyHint label="About profile budget policy" target="profile-budget" navigationBlocked={policyNavigationBlocked}>This profile's hard cap applies even when the session preference is Unlimited. Opening policy does not clear usage, held work or a cap.</PolicyHint>}
           {snapshot.globalBudgetPolicy?.limit && <PolicyHint label="About global budget policy" target="global-budget" navigationBlocked={policyNavigationBlocked}>The global hard cap applies across profiles. Navigation cannot refund accounting or change policy.</PolicyHint>}

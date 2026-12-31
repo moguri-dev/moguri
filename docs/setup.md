@@ -3214,7 +3214,8 @@ or open **Turn information**. Copy excludes tools/reasoning. Info uses that
 turn's original model/context and complete owning-turn accounting, not the
 currently selected model or newly edited rates. Unknown quantities stay unknown.
 
-The composer budget button opens a compact view: **Est. USD**, plan, session
+The composer budget button opens a compact view: **Est. USD** (**Alleged cost**
+for an agent such as Claude Agent or Codex), plan, session
 calls, input/output/cache tokens and estimated context window. **View usage and
 limits...** opens detailed accounting and the existing warned budget controls.
 These are not provider billing, subscription-plan balances or AI credits.

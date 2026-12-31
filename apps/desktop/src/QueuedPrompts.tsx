@@ -73,8 +73,8 @@ export function Queue({ session: owner, snapshot, command, client, modal, editor
           onClick={() => void command({ type: "session.resume", sessionId: session.id })}><Icon name="Play" /></button></Tooltip>}
     </header>
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
-    {lost !== null && <Alert as="div" className="inline-error queue-lost" role="alert"><p>This prompt was sent or removed before your edit was saved. Your unsaved text:</p>
-      <pre>{lost}</pre><button type="button" className="quiet" onClick={() => setLost(null)}>Dismiss</button></Alert>}
+    {lost !== null && <Alert onDismiss={() => setLost(null)} as="div" className="inline-error queue-lost" role="alert"><p>This prompt was sent or removed before your edit was saved. Your unsaved text:</p>
+      <pre>{lost}</pre></Alert>}
     <div id={contentId} className="queue-content" hidden={!expanded}>
       <ReorderList items={session.queue} scope={`${client.profileId}:queue:${session.id}`} label="Queued prompt order" name={(_item, index) => `queued message ${index + 1}`} disabled={edit !== null}
         change={async (items) => { await client.command({ type: "queue.reorder", sessionId: session.id, expectedRevision: session.queueRevision, messageIds: [...(starting ? [starting] : []), ...items.map((item) => item.id)] }); }}>

@@ -312,10 +312,14 @@ offers Skip this step until it is, and moves on by itself when the user does it.
 A row can carry a second outline on the button to press, such as a project's +.
 While a tour step needs the New dialog, the dialog says which option to choose.
 Focus moves to the card's title on each step. Banners above the chat (hints, updates, What's new) share `.app-banner`: an
-accent tint and border, never plain gray, with outlined secondary buttons. A
+accent tint and border, never plain gray, with outlined secondary buttons. To
+dismiss one, use the x at its top or right edge, never a "Dismiss" text button.
+A hint, What's new or a plain notice needs no answer, so it fades after two and a
+half minutes (`use-auto-close.ts`), but not while the pointer or focus is on it.
+Errors and questions stay. A
 hint adds the Moguri mascot, a title, at most one primary action, Turn off hints
 and a close icon. Details:
-[D110](architecture/decisions.md).
+[D110 and D111](architecture/decisions.md).
 
 ### Pull request view
 

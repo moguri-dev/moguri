@@ -79,6 +79,8 @@ test("desktop expands original operations and public reasoning, copies only the 
     await page.screenshot({ path: resolve(".moguri/artifacts/chat-activity-turn.png") });
     await page.keyboard.press("Escape");
     await expect(info).toHaveCount(0); await expect(infoButton).toBeFocused();
+    // Insights is the sum of the turns: this chat's one turn made two calls of 30 in and 12 out.
+    await expect(page.getByLabel("Session usage", { exact: true })).toContainText("60 in / 24 out");
     await page.getByRole("button", { name: "Budget and usage", exact: true }).click();
     const budget = page.getByRole("dialog", { name: "Budget and usage", exact: true });
     await expect(budget.locator(".compact-usage > div").first()).toContainText("Est. USD");

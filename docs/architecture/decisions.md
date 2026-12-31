@@ -3575,3 +3575,36 @@ another desktop app. The first is the least Moguri assumes.
   have none of these controls. The shared settings schema does not change.
 - **Tests.** `tests/desktop-guide.test.ts`, `tests/e2e/guided-tour.spec.ts`,
   `tests/e2e/onboarding.spec.ts`, `tests/e2e/profile-onboarding.spec.ts`.
+
+## D111. What's new page, quieter banners and honest usage in the desktop app
+
+Date: 2026-12-31. Status: accepted (owner request). Replaces the What's new
+banner and settings list of D99.
+
+- **What's new page.** The banner names the new version and how much changed. The
+  page lists every release after the version installed before, newest first. That
+  version is kept in `localStorage` when the update is noticed. The main process
+  reads one page of 100 releases from the same GitHub repository, anonymously, with
+  the same deadline as before. When that page does not reach the old version, the
+  page says older releases are on GitHub. Without an earlier version it shows the
+  installed one.
+- **Banners.** Dismiss is an x. Banners and notices that need no answer close
+  themselves after two and a half minutes, never under the pointer or focus. Errors,
+  updates that need a command, and interrupted work stay.
+- **No chat the user did not start (#226).** When no ordinary chat is left, the
+  window shows the empty state. It used to create an Ask Moguri chat.
+- **Insights adds up.** Usage is the sum of the turns' own information, computed by
+  the same rules as each card (`turn-totals.ts`). It used to count only calls Moguri
+  made itself, so an agent chat showed zero. Accounting below it stays the budget
+  ledger, which agents are not part of.
+- **Alleged cost.** An agent (Claude Agent, Codex) runs on its own account. The price
+  of its tokens at API rates is called an alleged cost and appears only in a session.
+  Settings shows no price for its models. Its tokens carry the agent's name and are
+  listed apart from API tokens.
+- **One switch per AI lab.** A provider with several labs, such as OpenRouter, has a
+  switch on each lab. It saves one settings change. A model other providers also
+  offer is turned off for this provider only. It is hidden during a search or filter,
+  because it would also change models that are not on screen.
+- **Tests.** `tests/turn-totals.test.ts`, `tests/whats-new.test.ts`,
+  `tests/e2e/whats-new.spec.ts`, `tests/e2e/model-lists-navigation.spec.ts`,
+  `tests/e2e/chat-activity.spec.ts`.

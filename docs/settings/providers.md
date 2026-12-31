@@ -50,6 +50,8 @@ the work item and the repository's rules. It reviews a chat's change or a
   own switch, so you can use the model from both, or turn one provider's offering off. The row names the
   preferred provider, which Kupo uses when its policy names none; change it under **Settings / Kupo
   routing / Model and provider**. Nothing switches to another provider when one becomes unavailable.
+- When a provider offers models of several AI labs, such as OpenRouter, each lab has a switch that turns all
+  its models from that provider on or off at once. It is hidden while you search or filter.
 - The star on a row keeps that provider's model in the **Starred** group at the top of every model
   picker. It changes no permission.
 - The list groups models by the provider that serves them, then by AI lab when a provider offers models from several labs. Every group starts collapsed;

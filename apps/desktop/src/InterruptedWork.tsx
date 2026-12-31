@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { describeInterruption, interruptedSessions, sessionTitle, type MoguriSdk, type Session, type Snapshot } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
+import { Icon } from "./Icon.tsx";
 import { LimitAlternativesOffer } from "./HarnessAccounts.tsx";
 import { describeContinueAll, limitChatsToContinue, limitResetChoice } from "./limit-reset.ts";
 import { upcomingTime } from "./times.tsx";
@@ -80,7 +81,7 @@ export function InterruptedNotice({ sdk, snapshot, session, run }: { sdk: Moguri
   const act = (operation: () => Promise<unknown>) => { setBusy(true); setOutcome(null); void run(operation).finally(() => setBusy(false)); };
   const limit = limitResetChoice(session, snapshot.settings.values), others = limit ? limitChatsToContinue(snapshot).filter((value) => value.id !== session.id) : [];
   const title = (id: string) => { const value = snapshot.sessions.find((entry) => entry.id === id); return value ? sessionTitle(value) : id; };
-  return <section className="continuation-status interrupted-notice" role="status" aria-label="Interrupted work" data-interruption={session.interruption.cause}>
+  return <section className="continuation-status interrupted-notice has-dismiss" role="status" aria-label="Interrupted work" data-interruption={session.interruption.cause}>
     <div><strong>{limit ? "Stopped at the usage limit" : "Interrupted when Moguri stopped"}</strong>
       <p>{describeInterruption(session.interruption, limit?.automatic)}. Continue asks the agent to check where it left off first.</p>
       {limit && (limit.resumeAt && !limit.refusal ?
@@ -93,8 +94,8 @@ export function InterruptedNotice({ sdk, snapshot, session, run }: { sdk: Moguri
     <div className="interrupted-work-actions">
       {others.length > 0 && <button type="button" className="quiet" disabled={busy} title="Turns this on for every chat a usage limit stopped"
         onClick={() => act(async () => setOutcome(describeContinueAll(await sdk.sessions.continueAllAtReset(), title)))}>Continue all at reset ({others.length + (limit && !limit.automatic && !limit.refusal ? 1 : 0)})</button>}
-      <button type="button" className="quiet" disabled={busy} onClick={() => act(() => sdk.sessions.dismissInterruption(session.id))}>Dismiss</button>
       <button type="button" disabled={busy} onClick={() => act(() => sdk.sessions.continueInterrupted(session.id))}>{limit ? "Continue now" : "Continue"}</button>
     </div>
+    <button type="button" className="icon-button banner-dismiss" aria-label="Dismiss" title="Dismiss" disabled={busy} onClick={() => act(() => sdk.sessions.dismissInterruption(session.id))}><Icon name="Close" /></button>
   </section>;
 }

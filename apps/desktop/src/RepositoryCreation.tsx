@@ -22,7 +22,7 @@ export function RepositoryCreation({ sdk, session, snapshot }: { sdk: MoguriSdk;
     catch (error) { setError(error instanceof Error ? error.message : "The choice was not acknowledged. Nothing was changed."); }
     finally { setBusy(false); }
   };
-  return <section className="continuation-status repository-proposal" aria-label="New repository request">
+  return <section className="continuation-status repository-proposal has-dismiss" aria-label="New repository request">
     <Icon name="Files" />
     <div><strong>{creation.status === "unconfirmed" ? `GitHub did not confirm ${repository}` : `Setting up ${repository} stopped`}</strong>
       {creation.diagnostic && <p>{creation.diagnostic}</p>}
@@ -30,8 +30,8 @@ export function RepositoryCreation({ sdk, session, snapshot }: { sdk: MoguriSdk;
       <p>{shown.canRetry ? "Retry runs only the steps that are missing and never creates a second repository." : "GitHub created nothing, so there is nothing to retry. Ask again in the chat."} Dismiss closes this request and deletes nothing.</p>
       {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
     </div>
-    <button type="button" disabled={busy} onClick={() => void act(() => sdk.sessions.dismissRepositoryCreation(session.id, creation))}>Dismiss</button>
     {shown.canRetry && <button type="button" className="primary" disabled={busy} onClick={() => void act(() => sdk.sessions.retryRepositoryCreation(session.id, creation))}>
       {creation.status === "unconfirmed" ? "Check GitHub" : "Retry"}</button>}
+    <button type="button" className="icon-button banner-dismiss" aria-label="Dismiss" title="Dismiss" disabled={busy} onClick={() => void act(() => sdk.sessions.dismissRepositoryCreation(session.id, creation))}><Icon name="Close" /></button>
   </section>;
 }
