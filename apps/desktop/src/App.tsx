@@ -37,6 +37,7 @@ import { Tooltip } from "./Tooltip.tsx";
 import { SidebarDisk } from "./VirtualDiskSettings.tsx";
 import { ProfileMenu } from "./ProfileMenu.tsx";
 import { ContinueWorkDialog } from "./ContinueWorkDialog.tsx";
+import { HandoffDialog, HandoffNotice } from "./Handoff.tsx";
 import type { SessionActionOwner } from "./SessionActions.tsx";
 import type { CommandClientAttachment, CommandExecution, CommandViewContext, CommandViewOutcome } from "@moguri-dev/sdk";
 import { Queue } from "./QueuedPrompts.tsx";
@@ -877,6 +878,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     else if (step.view === "chat" && !session) void run(openAskMoguri);
     else if (step.view === "chat" && (settingsTab || boardOpen || globalView || externalId)) beforeHidingTerminal(() => { leaveSurface(); });
   };
+  const [handoffFor, setHandoffFor] = useState<string | null>(null);
   const draftForTour = (sessionId: string, text: string) => {
     const target = snapshot?.sessions.find((entry) => entry.id === sessionId);
     if (!target || draftedByTour.current.has(sessionId)) return;
@@ -902,6 +904,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     <HomeWriterReview key={`${client.profileId}:${session.id}`} sdk={client} session={session} snapshot={snapshot} chooseSession={chooseSession} />
     {activeWorkspace?.status === "creating" && <p className="fine-print" role="status">Preparing the isolated worktree. Queued prompts wait for its actual root; the original checkout is not used.</p>}
     {groupPreparation && <p className="fine-print" role="status">Preparing worktrees for this prompt: {groupPreparation}.</p>}
+    <HandoffNotice sdk={client} snapshot={snapshot} session={session} openSession={chooseSession} run={run} />
     <LimitApproachBanner sdk={client} snapshot={snapshot} session={session} run={run} />
     <InterruptedNotice sdk={client} snapshot={snapshot} session={session} run={run} />
     {session.toolRecovery?.turnId === session.turnId && <Alert as="p" tone="warning" role="status">The agent is continuing read-only recovery. An original tool still has unconfirmed effects or cleanup; further writes remain fenced.</Alert>}
@@ -1022,6 +1025,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
                 onClick={() => projectSettings(session.projectId!)}><Icon name="Settings" /></button>
             </div>;
           })()}
+          {session.status !== "archived" && session.kind === "agent" && session.messages.length > 0 && <button className="icon-button" aria-label="Hand off or ask for a second opinion" title="Hand off or ask for a second opinion" onClick={() => setHandoffFor(session.id)}><Icon name="Handoff" /></button>}
           {session.status === "archived" && <button className="icon-button" aria-label="Unarchive this chat" title="Unarchive" onClick={() => void run(() => client.command({ type: "session.restore", sessionId: session.id }))}><Icon name="Up" /></button>}
         </div>}
       </header>
@@ -1042,7 +1046,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       <div className={`context-content panel-${shownPanel.toLowerCase().replaceAll(" ", "-")}`}>
         {panelVisible && externalFeed && snapshot ? <ExternalPanel key={`${client.profileId}-${externalId}-${shownPanel}`} panel={shownPanel} sdk={client} snapshot={snapshot} feed={externalFeed} /> :
           panelVisible && <ContextPanel key={`${client.profileId}-${session?.id}-${shownPanel}`} panel={shownPanel} session={session} project={project} events={events} client={client} run={run} openKanban={(id) => void openKanban(id)} snapshot={snapshot} prUrl={connectedPr} sideId={sideSessionId} selectSide={setSideSessionId} onDirty={reportPanelDirty} onSlash={handleSlash} editorFor={editorFor} chooseSession={chooseSession} openSettings={openSettings} openSkills={openSkills} setupSandbox={() => openSettings("sendbox")} modal={setNativeModal} visible={panelVisible} terminalAutoStart={terminalIntent?.panel === shownPanel && terminalIntent.sessionId === session?.id && terminalIntent.ownership !== "agent"} terminalShowAgent={terminalIntent?.panel === shownPanel && terminalIntent.sessionId === session?.id && terminalIntent.ownership === "agent"} onTerminalOpeningHandled={() => terminalOpeningHandled(terminalIntent)}
-          terminalCommand={terminalCommand?.sessionId === session?.id ? terminalCommand : null} onTerminalCommandHandled={(id) => setTerminalCommand((pending) => pending?.id === id ? null : pending)} nativeAllowed={!palette && !nativeModal && !terminalDismiss && !composerMenuOpen && !tour && panelVisible} />}
+          terminalCommand={terminalCommand?.sessionId === session?.id ? terminalCommand : null} onTerminalCommandHandled={(id) => setTerminalCommand((pending) => pending?.id === id ? null : pending)} nativeAllowed={!palette && !nativeModal && !handoffFor && !terminalDismiss && !composerMenuOpen && !tour && panelVisible} />}
       </div>
       <footer className="context-footer">{externalId ? "Read-only view of the external session" : "Bound to the main session"}</footer>
     </aside>
@@ -1057,6 +1061,8 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       style={panelLinks(panelTooltip.panel).length ? { bottom: Math.max(8, window.innerHeight - panelTooltip.top - 200), maxHeight: "60vh" } : { top: Math.min(panelTooltip.top, window.innerHeight - 42) }}>{panelTooltip.panel}{panelBadges[panelTooltip.panel] && <small>{panelBadges[panelTooltip.panel]!.hint}</small>}
       {panelLinks(panelTooltip.panel).map((url) => <GithubCardView key={url} sdk={client} url={url} delay={250} />)}</div>}
     {terminalDismiss && <TerminalCloseReview sdk={client} cancel={() => { terminalDismiss.cancel?.(); setTerminalDismiss(null); }} confirm={() => { const { action } = terminalDismiss; setTerminalDismiss(null); action(); }} />}
+    {handoffFor && snapshot && (() => { const source = snapshot.sessions.find((value) => value.id === handoffFor); return source && <HandoffDialog key={handoffFor} sdk={client} snapshot={snapshot} session={source}
+      close={() => setHandoffFor(null)} openSession={chooseSession} notice={(text) => setNotice(text, true)} />; })()}
     {continueChoice && <ContinueWorkDialog key={`${client.profileId}-${continueChoice.review.sessionId}-${"command" in continueChoice.review ? continueChoice.review.command.executionId : continueChoice.review.expectedRevision}`} sdk={client}
       editor={continueChoice.editor} review={continueChoice.review} close={() => {
         if (continueChoice.queued) continueChoice.queued.settle({ outcome: "cancelled", restoreInput: true, diagnostic: "The actual user cancelled this original continuation before choosing a route." });
@@ -1073,7 +1079,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     {snapshot && <InterruptedWorkPrompt key={client.profileId} sdk={client} snapshot={snapshot} open={(id) => void chooseSession(id)} modal={setNativeModal} />}
     {startOpen && snapshot && <Suspense fallback={<p className="sr-only" role="status">Opening Start...</p>}><StartDialog key={startMode} initialMode={startMode} sdk={client} snapshot={snapshot} start={startSession} tourTask={tourTask} added={tourTask === "project" ? closeStart : undefined} close={closeStart} modal={setNativeModal} openRepositories={() => openSettings("repositories", undefined, closeStart)} /></Suspense>}
     {tour && snapshot && <Suspense fallback={null}><GuideTour key={client.profileId} profileId={client.profileId} level={tour.level} stepId={tour.step} projectId={tour.projectId} snapshot={snapshot} session={externalId || settingsTab || globalView || boardOpen ? undefined : session}
-      covered={palette || nativeModal || startOpen || Boolean(terminalDismiss)} prepare={prepareTour} draftPrompt={draftForTour} importProject={() => { if (canNavigate()) { setStartMode("import"); setStartOpen(true); } }} askMoguri={() => void run(openAskMoguri)} /></Suspense>}
+      covered={palette || Boolean(handoffFor) || nativeModal || startOpen || Boolean(terminalDismiss)} prepare={prepareTour} draftPrompt={draftForTour} importProject={() => { if (canNavigate()) { setStartMode("import"); setStartOpen(true); } }} askMoguri={() => void run(openAskMoguri)} /></Suspense>}
     {palette && <CommandPalette close={() => setPalette(false)} actions={[
       { name: "Take the guided tour", action: async () => openHint("tour") },
       { name: "Start a chat or project", action: async () => openStart() },
