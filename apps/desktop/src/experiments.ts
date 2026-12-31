@@ -1,3 +1,5 @@
+import type { UserSettings } from "@moguri-dev/sdk";
+
 /**
  * Experimental features (D94). One entry here adds a switch to Settings / Experimental, a settings address and a typed id for
  * `isExperimentOn`. Every experiment starts off. An entry is removed when its feature ships or is dropped; a stored flag whose
@@ -10,9 +12,14 @@ export interface Experiment {
   title: string;
   /** One sentence: what turning it on changes. */
   description: string;
+  /** The key in the service's own `experiments` settings, for a feature the service has to know about. Without it the switch stays in this window. */
+  service?: keyof NonNullable<UserSettings["experiments"]>;
 }
-export const EXPERIMENTS = [] as const satisfies readonly Experiment[];
-export type ExperimentId = typeof EXPERIMENTS[number]["id"];
+export const EXPERIMENTS = [
+  { id: "one-chat", title: "One chat", service: "oneChat", description: "Replaces the window with a single chat. Moguri picks the project and starts work in any imported project without asking you first. Your permissions, budgets and approvals stay as they are." },
+] as const satisfies readonly Experiment[];
+/** The experiments kept in this window. A service experiment is read from the service's settings instead. */
+export type ExperimentId = Exclude<typeof EXPERIMENTS[number], { service: string }>["id"];
 
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
 const STORAGE_KEY = "moguri.experiments";

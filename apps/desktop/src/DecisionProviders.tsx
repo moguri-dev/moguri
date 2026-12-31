@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent, type ReactNode } from "react";
 import { defaultLayaSettings, type DecisionProviderStatus, type DecisionSettings, type LayaSettings, type ModelInfo, type MoguriSdk, type TypedDecisionProviderId } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { SettingsInput } from "./SettingsFields.tsx";
@@ -34,8 +34,9 @@ export function DecisionProviders({ sdk, value, models, revision, disabled, save
   // The model ID belongs to one provider, so another provider starts without it. Laya keeps its own settings.
   const choose = (provider: DecisionSettings["provider"]) => save({ provider, ...(provider === "laya" ? { laya } : { modelId: null }) });
   const loaded = selected?.provider === "laya" ? selected.loaded?.[laya.checkpoint] : undefined;
-  const keyField = (provider: TypedDecisionProviderId, label: string) => <form className="button-row" onSubmit={(event) => { event.preventDefault(); void run(() => sdk.decisions.setKey(provider, key.trim())); }}>
-    <label className="setting-field">{label}<SettingsInput type="password" aria-label={label} autoComplete="off" spellCheck={false} maxLength={4096} value={key} disabled={off} placeholder={selected?.keySaved ? "Replace the saved key" : "Paste the key"} onChange={(event) => setKey(event.target.value)} /></label>
+  const keyInput = { type: "password", autoComplete: "off", spellCheck: false, maxLength: 4096, value: key, disabled: off, placeholder: selected?.keySaved ? "Replace the saved key" : "Paste the key", onChange: (event: ChangeEvent<HTMLInputElement>) => setKey(event.target.value) } as const;
+  const keyForm = (provider: TypedDecisionProviderId, field: ReactNode) => <form className="button-row" onSubmit={(event) => { event.preventDefault(); void run(() => sdk.decisions.setKey(provider, key.trim())); }}>
+    {field}
     <button type="submit" disabled={off || !key.trim()}>Save key</button>{selected?.keySaved && <button type="button" disabled={off} onClick={() => void run(() => sdk.decisions.clearKey(provider))}>Remove key</button>}
   </form>;
   return <>
@@ -51,7 +52,7 @@ export function DecisionProviders({ sdk, value, models, revision, disabled, save
     {value.provider === "jev" && <>
       <form className="button-row" onSubmit={(event) => { event.preventDefault(); save({ modelId: (draft.modelId ?? "").trim() || null }); }}><label className="setting-field">Jev version<SettingsInput aria-label="Jev version" value={draft.modelId ?? value.modelId ?? ""} maxLength={128} disabled={off} placeholder="A full version, not latest" onChange={(event) => setDraft({ ...draft, modelId: event.target.value })} /></label>
         <button type="submit" disabled={off || draft.modelId === undefined || draft.modelId.trim() === (value.modelId ?? "")}>Save</button></form>
-      {keyField("jev", "TypeSafe key")}</>}
+      {keyForm("jev", <label className="setting-field">TypeSafe key<SettingsInput aria-label="TypeSafe key" {...keyInput} /></label>)}</>}
     {value.provider === "laya" && <>
       <form className="decision-laya" onSubmit={(event) => { event.preventDefault(); saveLaya({ baseUrl: (draft.baseUrl ?? laya.baseUrl).trim(), revision: (draft.revision ?? laya.revision).trim() }); }}>
         <label className="setting-field">Laya address<SettingsInput aria-label="Laya address" value={draft.baseUrl ?? laya.baseUrl} maxLength={2048} disabled={off} onChange={(event) => setDraft({ ...draft, baseUrl: event.target.value })} /></label>
@@ -61,7 +62,7 @@ export function DecisionProviders({ sdk, value, models, revision, disabled, save
           <button type="button" disabled={off} onClick={() => { setBusy(true); void read(true).finally(() => setBusy(false)); }}>Check the server</button>
           {loaded && loaded !== laya.revision && <button type="button" disabled={off} onClick={() => { setDraft({ ...draft, revision: undefined }); saveLaya({ revision: loaded }); }}>Use the loaded revision</button>}</div></form>
       <label className="check-setting"><SettingsInput type="checkbox" aria-label="Laya needs a key" checked={laya.auth} disabled={off} onChange={(event) => saveLaya({ auth: event.target.checked })} />Laya needs a key</label>
-      {laya.auth && keyField("laya", "Laya key")}</>}
+      {laya.auth && keyForm("laya", <label className="setting-field">Laya key<SettingsInput aria-label="Laya key" {...keyInput} /></label>)}</>}
     <label className="check-setting"><SettingsInput type="checkbox" aria-label="Allow questions to leave this computer" checked={value.allowHosted} disabled={off} onChange={(event) => save({ allowHosted: event.target.checked })} />Allow questions to leave this computer</label>
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
   </>;

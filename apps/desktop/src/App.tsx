@@ -1,7 +1,7 @@
 import { host, hostIs, shortcutText } from "./host.ts";
 import { setSearchableModels } from "./model-search.ts";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { type PairedHost, ExternalChatFeed, isAskMoguriSession, moguriReportDraft, activeDecision, automaticApprovalsEnabled, kupoModeLabel, outcomeLabel, sessionStatusLabel, sentPromptText, sessionShortId, activeProjectWork, appearanceColors, continueWorkInput, conversationNavigation, sessionIndicatorColors, sessionPullRequestUrl, themeVariable, shortcutMatches, DraftEditor, isRecord, sessionTitle as title, type ActivityEntry, type ContinueWorkReview, type ConversationNavigationEntry, type PublicMessage, type MoguriSdk, type Command, type Project, type Session, type Snapshot, type StoredEvent, type SessionPanel, type SlashResult, type ArtifactEditorRequest } from "@moguri-dev/sdk";
+import { oneChatEnabled, type PairedHost, ExternalChatFeed, isAskMoguriSession, moguriReportDraft, activeDecision, automaticApprovalsEnabled, kupoModeLabel, outcomeLabel, sessionStatusLabel, sentPromptText, sessionShortId, activeProjectWork, appearanceColors, continueWorkInput, conversationNavigation, sessionIndicatorColors, sessionPullRequestUrl, themeVariable, shortcutMatches, DraftEditor, isRecord, sessionTitle as title, type ActivityEntry, type ContinueWorkReview, type ConversationNavigationEntry, type PublicMessage, type MoguriSdk, type Command, type Project, type Session, type Snapshot, type StoredEvent, type SessionPanel, type SlashResult, type ArtifactEditorRequest } from "@moguri-dev/sdk";
 import { useMoguri, useSessionActivity } from "@moguri-dev/sdk/react";
 import { HISTORY_PAGE, useRecentStart } from "./recent-messages.ts";
 import mascot from "../../../assets/moguri.svg";
@@ -36,6 +36,7 @@ import { SessionGitHub } from "./SessionGitHub.tsx";
 import { Tooltip } from "./Tooltip.tsx";
 import { SidebarDisk } from "./VirtualDiskSettings.tsx";
 import { ProfileMenu } from "./ProfileMenu.tsx";
+import { OneChat } from "./OneChat.tsx";
 import { HostSessionsGroup, useHosts } from "./HostSessions.tsx";
 import { ContinueWorkDialog } from "./ContinueWorkDialog.tsx";
 import { HandoffDialog, HandoffNotice } from "./Handoff.tsx";
@@ -290,7 +291,9 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const [artifactRequest, setArtifactRequest] = useState<ArtifactEditorRequest | null>(null);
   const switchingProfile = useRef(false);
   const [profilePending, setProfilePending] = useState(false);
-  const panelVisible = panelOpen && !settingsTab && !boardOpen && !globalView;
+  /** One chat mode replaces the sidebar, panels and chat. Settings and Getting started still open. */
+  const single = Boolean(snapshot && !away && oneChatEnabled(snapshot)), singleShown = single && !settingsTab && !onboardingOpen;
+  const panelVisible = panelOpen && !settingsTab && !boardOpen && !globalView && !single;
   const panelExpanded = panelVisible && panelMaximized;
   const leftMax = Math.max(180, Math.min(400, viewportWidth - 44 - 340 - (panelVisible ? 240 : 0)));
   const navWidth = Math.min(leftWidth, leftMax);
@@ -872,13 +875,13 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   };
   useEffect(() => {
     const keyboard = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || switchingProfile.current || nativeModal || terminalDismiss || composerMenuOpen || event.target instanceof Element && event.target.closest(".ghostty-host, .shortcut-field")) return;
+      if (single || event.defaultPrevented || event.isComposing || switchingProfile.current || nativeModal || terminalDismiss || composerMenuOpen || event.target instanceof Element && event.target.closest(".ghostty-host, .shortcut-field")) return;
       if (shortcutMatches(event, snapshot?.settings.values.shortcuts?.commands ?? "Primary+KeyK")) { event.preventDefault(); if (!event.repeat) setPalette((open) => !open); }
       if (event.key === "Escape") { setPalette(false); setNavOpen(false); }
     };
     window.addEventListener("keydown", keyboard);
     return () => window.removeEventListener("keydown", keyboard);
-  }, [nativeModal, terminalDismiss, composerMenuOpen, snapshot?.settings.values.shortcuts?.commands]);
+  }, [single, nativeModal, terminalDismiss, composerMenuOpen, snapshot?.settings.values.shortcuts?.commands]);
   const openAskMoguri = async () => { if (!canNavigate()) return; const result = await client.sessions.askMoguri(); await chooseSession(result.id!); };
   const prepareTour = (step: TourStep) => {
     setNavOpen(!step.view);
@@ -952,10 +955,10 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   const inboxUnread = Boolean(snapshot?.settings.values.notifications.inApp && (unreadAttention(snapshot) || waitingExternal(snapshot).length > 0));
   return <StartupModelContext.Provider value={presentationModels}><PolicyNavigationContext.Provider value={openPolicy}><SettingsLinkContext.Provider value={openSettingsLink}><ProjectFolderActions.Provider value={requestProjectAction}><div inert={profilePending} aria-busy={profilePending} style={shellStyle}
     data-profile-id={client.profileId} data-session-id={selectedId ?? ""} data-side-session-id={sideSessionId ?? ""} data-service-status={status}
-    className={`app-shell ${navOpen ? "nav-open" : ""} ${panelVisible ? "context-open" : ""} ${panelExpanded ? "context-maximized" : ""}`}>
+    className={`app-shell ${single ? "one-chat-shell" : ""} ${navOpen ? "nav-open" : ""} ${panelVisible ? "context-open" : ""} ${panelExpanded ? "context-maximized" : ""}`}>
     <header className="titlebar">
       <AboutPopover sdk={client} disabled={panelDirty || settingsUnsaved || profilePending} prepareMaintenance={prepareRestart} openDetails={() => openSettings("about")} />
-      <span className="titlebar-project">{globalView ? globalLabel(globalView) : externalId ? "External sessions" : project?.name ?? "Chats"}</span>
+      <span className="titlebar-project">{singleShown ? "One chat" : globalView ? globalLabel(globalView) : externalId ? "External sessions" : project?.name ?? "Chats"}</span>
     </header>
     <nav id="project-navigation" className="project-nav" aria-label="Projects and sessions">
       <SidebarResizer side="left" value={navWidth} min={180} max={leftMax} onChange={setLeftWidth} controls="project-navigation" />
@@ -993,10 +996,11 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     <main className="main-pane" inert={panelExpanded} style={panelExpanded ? { display: "none" } : undefined}>
       <UpdateReadyPrompt sdk={client} prepareMaintenance={prepareRestart} />
       <WhatsNewPrompt open={() => openGlobal("What's new")} />
-      {snapshot && !onboardingOpen && !settingsTab && (window.moguri.automaticOnboarding || guide.level) && <Suspense fallback={null}><GuideHints key={client.profileId} profileId={client.profileId} guide={guide} snapshot={snapshot} session={externalId ? undefined : session}
+      {snapshot && !single && !onboardingOpen && !settingsTab && (window.moguri.automaticOnboarding || guide.level) && <Suspense fallback={null}><GuideHints key={client.profileId} profileId={client.profileId} guide={guide} snapshot={snapshot} session={externalId ? undefined : session}
         keys={{ commands: shortcutText(snapshot.settings.values.shortcuts?.commands ?? "Primary+KeyK"), hold: hostIs === "mac" ? "Cmd+Enter" : "Ctrl+Enter" }} open={openHint} /></Suspense>}
       {(notice || connectionError) && <Alert className={`notice ${notice?.info && !connectionError ? "info" : "error"}`} role={notice?.info && !connectionError ? "status" : "alert"} onDismiss={() => setNotice(null)}>{connectionError ?? notice?.text}</Alert>}
-      {boardOpen && snapshot && project ? <Suspense fallback={<div className="loading-state" role="status">Loading project Kanban...</div>}><ProjectBoard key={project.id} sdk={client} project={project} snapshot={snapshot} onBack={leaveSurface} onUnsavedChange={reportSettingsUnsaved} onSettings={() => projectSettings(project.id)} openSession={chooseSession} chooseReviewModel={() => openSettings("providers")}>{chatContent}</ProjectBoard></Suspense> :
+      {singleShown && snapshot ? <OneChat key={client.profileId} sdk={client} snapshot={snapshot} focusSessionId={selectedId} busy={busy} run={run} openSettings={() => openSettings("general")} /> :
+      boardOpen && snapshot && project ? <Suspense fallback={<div className="loading-state" role="status">Loading project Kanban...</div>}><ProjectBoard key={project.id} sdk={client} project={project} snapshot={snapshot} onBack={leaveSurface} onUnsavedChange={reportSettingsUnsaved} onSettings={() => projectSettings(project.id)} openSession={chooseSession} chooseReviewModel={() => openSettings("providers")}>{chatContent}</ProjectBoard></Suspense> :
       settingsTab && snapshot ? <Suspense fallback={<div className="loading-state" role="status">Loading shared SDK settings...</div>}><SettingsPanel sdk={client} snapshot={snapshot} restartOnboarding={() => { if (leaveSettings()) setOnboardingOpen(true); }} openWhatsNew={() => openGlobal("What's new")} startTour={(level) => { if (leaveSettings()) startTour(client.profileId, level); }} session={(session?.projectId ?? null) === (project?.id ?? null) ? session : undefined} project={project} configurationProjectId={settingsProjectId} selectConfigurationProject={setSettingsProjectId} initialTab={settingsTab} policyFocus={policyFocus} settingFocus={settingFocus} mcpProposal={mcpProposal} onMcpProposalHandled={() => setMcpProposal(null)} artifactRequest={artifactRequest} onArtifactRequestHandled={() => setArtifactRequest(null)} onBack={leaveSettings} onUnsavedChange={reportSettingsUnsaved} onSwitchProfile={async (id) => { await openProfile(id); }} openSession={(id) => { void chooseSession(id); }} prepareMaintenance={prepareMaintenance} openTerminal={() => { setTerminalIntent({ panel: "Terminal", sessionId: session?.id ?? null }); setSettingsTab(null); reportSettingsUnsaved(false); setPanel("Terminal"); setPanelOpen(true); }} /></Suspense> :
       externalId && externalFeed && snapshot ? <ExternalChatView key={`${client.profileId}:${externalId}`} sdk={client} snapshot={snapshot} feed={externalFeed} toggleNavigation={() => setNavOpen((value) => !value)}
         chooseSession={chooseSession} openSettings={() => openSettings("providers")} modal={setNativeModal} /> :

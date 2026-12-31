@@ -24,6 +24,7 @@ warn in one direction only: turning a safeguard back on, or clearing the value, 
 | Local models | Local model endpoints |
 | Kupo routing | Allow hosted or network routing data; Enable Critique; Enable Council; Council size; Advanced automatic routing policy; Complete compound routing policy |
 | Decision providers | Decision provider policy |
+| Experimental features | One chat |
 | GitHub | Wrap up when a request finishes; Follow up on new reviews and failed CI; Fix broken CI; Automatic conflict resolution |
 | MCP gateway | Configured MCP servers |
 | sql-not-so-lite | Use this daemon; SQL daemon endpoint |
@@ -206,4 +207,4 @@ A part of another setting that Ask Moguri can change.
 | Kupo routing | First AI lab; Second AI lab |
 | Dependency cache | Name; Registry URL (HTTPS); Packages or @scope/*, one per line; Advisory service URL |
 | Notifications | Play a sound |
-| Decision providers | Use decision advice; Model that decides; Jev version; Laya address; Laya checkpoint; Laya revision; Laya needs a key; Allow questions to leave this computer |
+| Decision providers | Use decision advice; Who answers; Model that decides; Jev version; Laya address; Laya checkpoint; Laya revision; Laya needs a key; Allow questions to leave this computer |

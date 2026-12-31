@@ -72,6 +72,7 @@ Previously four groups (Appearance, Voice, Accessibility, Notifications).
 ## Experimental
 
 - [Experimental features](experimental.md)
+- [One chat](one-chat.md)
 
 ## About
 

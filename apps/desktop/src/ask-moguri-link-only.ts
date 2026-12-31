@@ -27,7 +27,7 @@ export const LINK_ONLY: Partial<Record<SettingsTab, Partial<Record<LinkOnlyReaso
     review: ["Model profile JSON", "Lineage draft model", "Lineage critic model", "Reviewed draft lineage", "Reviewed critic lineage", "Lineage source kind", "Lineage source URL", "Lineage source text", "Lineage review expiry",
       "Lineage review limitations", "Reviewed exact lineage source", "Independent model pair"] },
   decisions: { facts: ["Saved-policy readiness"],
-    covered: ["Use decision advice", "Model that decides", "Jev version", "Laya address", "Laya checkpoint", "Laya revision", "Laya needs a key", "Allow questions to leave this computer"] },
+    covered: ["Use decision advice", "Who answers", "Model that decides", "Jev version", "Laya address", "Laya checkpoint", "Laya revision", "Laya needs a key", "Allow questions to leave this computer"] },
   github: { title: ["After each request", "Git pushes", "Branch names", "Pull request automation", "PR tour"], facts: ["Repository exceptions", "Repository prompts"] },
   mcpServers: { title: ["Servers", "Remote MCP access"], filter: ["Server"], action: ["Exact MCP JSON arguments", "OAuth connection"],
     input: ["MCP server name", "MCP server type", "MCP server command", "MCP server arguments", "MCP server URL", "MCP server sign-in", "Add a server", "Client ID", "Issuer URL", "Registered loopback redirect URI"],
