@@ -313,13 +313,15 @@ ADRs and a feature-equivalent value/distribution comparison.
 
 0.38 closes [moguri-sdk#28](https://github.com/moguri-dev/moguri-sdk/issues/28) (event
 triggers), [#29](https://github.com/moguri-dev/moguri-sdk/issues/29) (handoff),
-[#30](https://github.com/moguri-dev/moguri-sdk/issues/30) (other computers) and
-[#188](https://github.com/moguri-dev/moguri/issues/188) (one chat, experimental);
+and [#30](https://github.com/moguri-dev/moguri-sdk/issues/30) (other computers);
 see [D113](architecture/decisions.md#d113-other-computers-ideas-handoff-event-triggers-and-one-chat).
 [moguri-sdk#95](https://github.com/moguri-dev/moguri-sdk/issues/95) has its provider
 choice, readiness, reasons, usage and stop in every client. No real Jev or Laya run
 was made, so both stay unqualified. Triggers were not run against real GitHub or
 Linear, and hosts not over a real tailnet or SSH.
+[#188](https://github.com/moguri-dev/moguri/issues/188) (one chat, experimental) is
+delivered but stays open: its routing was not measured with real models, and its feed
+was not tried on real pull requests and vulnerabilities.
 
 ## Not silently added to the milestone
 
