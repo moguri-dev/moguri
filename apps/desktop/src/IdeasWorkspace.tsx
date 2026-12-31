@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { sessionTitle, type Idea, type MoguriSdk, type Snapshot } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
@@ -46,7 +47,11 @@ export function IdeasWorkspace({ sdk, snapshot, openSession, keepAsDraft }: {
   const mention = (project: Snapshot["projects"][number]) => {
     const name = projectMention(project), from = suggested!.from;
     if (!name) { setPicked(project.id); setText(text.slice(0, from) + text.slice(caret)); }
-    else { setText(text.slice(0, from) + name + text.slice(caret)); const at = from + name.length; requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelectionRange(at, at); setCaret(at); }); }
+    else {
+      // Committed first, so the caret is in place before the next key is typed.
+      const at = from + name.length; flushSync(() => { setText(text.slice(0, from) + name + text.slice(caret)); setCaret(at); });
+      input.current?.focus(); input.current?.setSelectionRange(at, at);
+    }
   };
   return <section className="ideas-workspace" aria-label="Ideas">
     <header className="ideas-toolbar">

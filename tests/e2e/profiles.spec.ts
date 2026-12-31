@@ -127,7 +127,7 @@ test("native profile startup and preview partitions reject foreign sessions and 
     expect(partition).toBe(true);
     await page.evaluate(() => window.moguri.preview(null, "default")); await expect.poll(previewUrls).toContain(url);
     await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0]!.webContents.send("moguri:navigate-session", id, "default"), b.id!);
-    await expect(page.getByRole("alert")).toContainText("notification's session was removed from its actual profile");
+    await expect(page.getByRole("alert")).toContainText("That chat was deleted.");
     await expect(page.getByRole("button", { name: /^Current profile: / })).toContainText("Generated native Beta");
     await page.locator('.main-pane > .app-alert[role="alert"]').getByRole("button", { name: "Dismiss alert", exact: true }).click();
     await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0]!.webContents.send("moguri:navigate-session", id, "default"), a.id!);
