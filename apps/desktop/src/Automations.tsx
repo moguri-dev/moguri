@@ -8,6 +8,7 @@ import { Alert } from "./Alert.tsx";
 import { Icon } from "./Icon.tsx";
 import { StatusBadge } from "./StatusBadge.tsx";
 import { dayTime } from "./times.tsx";
+import { TriggerFacts, TriggerFields, triggerDraft, triggerSchedule } from "./AutomationTrigger.tsx";
 
 type Run = (operation: () => Promise<unknown>) => Promise<void>;
 type ScheduleKind = AutomationSchedule["kind"];
@@ -52,11 +53,11 @@ function AutomationCard({ sdk, snapshot, automation, run, openSession, edit }: {
     <header><h3>{automation.name}</h3>
       <StatusBadge status={on ? { label: "Active", tone: "running" } : { label: "Paused", tone: "neutral" }} />
       <label className="check-setting"><input type="checkbox" role="switch" checked={on} disabled={busy}
-        onChange={(event) => act(() => event.target.checked ? sdk.automations.enable(automation.id, automation.revision) : sdk.automations.pause(automation.id, automation.revision))} />On schedule</label>
+        onChange={(event) => act(() => event.target.checked ? sdk.automations.enable(automation.id, automation.revision) : sdk.automations.pause(automation.id, automation.revision))} />{automation.schedule.kind === "event" ? "On events" : "On schedule"}</label>
     </header>
     <dl className="automation-facts">
-      <dt>Schedule</dt><dd>{describeAutomationSchedule(automation.schedule)}</dd>
-      <dt>Next run</dt><dd>{on ? automation.nextAt ? dayTime(automation.nextAt) : "No upcoming time" : "Paused"}</dd>
+      <dt>{automation.schedule.kind === "event" ? "Starts" : "Schedule"}</dt><dd>{describeAutomationSchedule(automation.schedule)}</dd>
+      {automation.schedule.kind === "event" ? <TriggerFacts sdk={sdk} automation={automation} /> : <><dt>Next run</dt><dd>{on ? automation.nextAt ? dayTime(automation.nextAt) : "No upcoming time" : "Paused"}</dd></>}
       <dt>Project</dt><dd>{automation.projectId === null ? "No project" : project?.name ?? "Removed project"}</dd>
       <dt>Runs with</dt><dd>{envLabel(automation.controls.env)}, {model?.name ?? automation.controls.modelId ?? "no model"}, {autonomyLabel(automation.controls.autonomy)}, {budgetText(automation.controls)}</dd>
     </dl>
@@ -79,12 +80,13 @@ function AutomationCard({ sdk, snapshot, automation, run, openSession, edit }: {
   </article>;
 }
 
+const eventName = (event: NonNullable<AutomationRun["event"]>) => `${event.number ? `#${event.number} ` : ""}${event.title || event.kind}`;
 function AutomationRunRow({ sdk, snapshot, value, run, openSession }: { sdk: MoguriSdk; snapshot: Snapshot; value: AutomationRun; run: Run; openSession: (id: string) => void }) {
   const chat = value.sessionId ? snapshot.sessions.find((session) => session.id === value.sessionId) : undefined;
   const label = value.status === "skipped" ? { label: "Skipped", tone: "neutral" as const } : value.status === "starting" ? { label: "Starting", tone: "running" as const } : outcomeLabel(value.status);
   return <li data-run-id={value.id}>
     <StatusBadge status={label} />
-    <span><time dateTime={value.occurrenceAt}>{dayTime(value.occurrenceAt)}</time> {value.trigger === "manual" ? "Run now" : "Scheduled"}
+    <span><time dateTime={value.occurrenceAt}>{dayTime(value.occurrenceAt)}</time> {value.event ? eventName(value.event) : value.trigger === "manual" ? "Run now" : "Scheduled"}
       {value.missed > 0 && `, ${value.missed} missed`}{activeAutomationRun(value) && value.steps.length > 1 && `, step ${Math.min(value.step + 1, value.steps.length)} of ${value.steps.length}`}</span>
     {value.diagnostic && <p className="scheduled-prompt-diagnostic">{value.diagnostic}</p>}
     <span className="automation-run-actions">
@@ -107,6 +109,7 @@ function AutomationDialog({ sdk, snapshot, automation, close }: { sdk: MoguriSdk
   const [minutes, setMinutes] = useState(String(schedule?.kind === "interval" ? schedule.minutes : 60));
   const [time, setTime] = useState(schedule?.kind === "daily" || schedule?.kind === "weekly" ? schedule.time : "09:00");
   const [days, setDays] = useState<number[]>(schedule?.kind === "weekly" ? schedule.days : [1, 2, 3, 4, 5]);
+  const [trigger, setTrigger] = useState(() => triggerDraft(schedule?.kind === "event" ? schedule : undefined));
   const [steps, setSteps] = useState<StepDraft[]>(automation ? automation.steps.map(stepDraft) : [stepDraft()]);
   const [modelId, setModelId] = useState(automation?.controls.modelId ?? "");
   const [env, setEnv] = useState<Controls["env"] | "">(automation?.controls.env ?? "");
@@ -120,7 +123,8 @@ function AutomationDialog({ sdk, snapshot, automation, close }: { sdk: MoguriSdk
   const update = (index: number, changes: Partial<StepDraft>) => setSteps((current) => current.map((step, at) => at === index ? { ...step, ...changes } : step));
   const definition = (): AutomationDefinition => {
     let value: AutomationSchedule;
-    if (kind === "once") {
+    if (kind === "event") value = triggerSchedule(trigger, timeZone);
+    else if (kind === "once") {
       const [first] = scheduleLocalChoices(once, timeZone);
       value = { kind: "once", at: first!.at, timeZone, localTime: first!.localTime, offsetMinutes: first!.offsetMinutes };
     } else if (kind === "interval") value = { kind: "interval", minutes: Number(minutes), timeZone };
@@ -149,17 +153,18 @@ function AutomationDialog({ sdk, snapshot, automation, close }: { sdk: MoguriSdk
         <option value="">No project</option>
         {snapshot.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
       {!projectId && <p className="fine-print">Each run starts an ordinary project-free chat. Local runs work in your Home folder, like any chat without a project; script steps need a project.</p>}
-      <fieldset className="automation-schedule"><legend>Schedule</legend>
+      <fieldset className="automation-schedule"><legend>{kind === "event" ? "Starts" : "Schedule"}</legend>
         <label className="setting-field">Repeat<select value={kind} disabled={busy} onChange={(event) => setKind(event.target.value as ScheduleKind)}>
-          <option value="once">Once</option><option value="interval">Every few minutes or hours</option><option value="daily">Every day</option><option value="weekly">On chosen weekdays</option></select></label>
+          <option value="once">Once</option><option value="interval">Every few minutes or hours</option><option value="daily">Every day</option><option value="weekly">On chosen weekdays</option><option value="event">When something happens</option></select></label>
+        {kind === "event" && <TriggerFields sdk={sdk} projectId={projectId} draft={trigger} busy={busy} change={(changes) => setTrigger((current) => ({ ...current, ...changes }))} />}
         {kind === "once" && <label className="setting-field">Local date and time<input type="datetime-local" value={once} disabled={busy} onChange={(event) => setOnce(event.target.value)} /></label>}
         {kind === "interval" && <label className="setting-field">Every (minutes, at least 15)<input type="number" min={15} max={43200} step={1} value={minutes} disabled={busy} onChange={(event) => setMinutes(event.target.value)} /></label>}
         {(kind === "daily" || kind === "weekly") && <label className="setting-field">Time<input type="time" value={time} disabled={busy} onChange={(event) => setTime(event.target.value)} /></label>}
         {kind === "weekly" && <div className="automation-days" role="group" aria-label="Weekdays">{weekdayNames.map((day, index) =>
           <label key={day} className="check-setting"><input type="checkbox" checked={days.includes(index)} disabled={busy}
             onChange={(event) => setDays((current) => event.target.checked ? [...current, index] : current.filter((value) => value !== index))} />{day.slice(0, 3)}</label>)}</div>}
-        <label className="setting-field">Timezone<input value={timeZone} disabled={busy} onChange={(event) => setTimeZone(event.target.value)} /></label>
-        <p className="fine-print">A time that doesn't exist on a daylight-saving day runs once, shifted forward; a repeated time runs at its first occurrence.</p>
+        {kind !== "event" && <><label className="setting-field">Timezone<input value={timeZone} disabled={busy} onChange={(event) => setTimeZone(event.target.value)} /></label>
+        <p className="fine-print">A time that doesn't exist on a daylight-saving day runs once, shifted forward; a repeated time runs at its first occurrence.</p></>}
       </fieldset>
       <fieldset className="automation-step-list"><legend>Steps, run in order</legend>
         {steps.map((step, index) => <fieldset key={index} className="automation-step"><legend>Step {index + 1}</legend>

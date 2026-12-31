@@ -2723,3 +2723,6 @@ summary:hover { color: var(--text); }
 .idea.editing textarea { width: 100%; min-height: 90px; }
 .ideas-mentions { display: flex; flex-wrap: wrap; gap: var(--space-1-5); padding: var(--space-2) var(--space-3) 0; }
 .ideas-mentions button { display: inline-flex; align-items: center; gap: var(--space-1-5); }
+.automation-events { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-1-5) var(--space-3); }
+.automation-secret { display: flex; align-items: end; gap: var(--space-2); }
+.automation-secret .setting-field { flex: 1; }
