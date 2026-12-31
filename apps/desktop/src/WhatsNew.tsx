@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { releaseNotesUrl } from "@moguri-dev/sdk";
+import { Alert } from "./Alert.tsx";
 import { Icon } from "./Icon.tsx";
 import { useAutoClose } from "./use-auto-close.ts";
 import { changeSummary, compareVersions, parseReleaseNotes, readPreviousVersion, readSeenVersion, savePreviousVersion, saveSeenVersion, whatsNewDue, type ReleaseChange, type ReleaseChanges as Changes } from "./whats-new.ts";
@@ -89,7 +90,7 @@ export function WhatsNewPage({ storage = globalThis.localStorage }: { storage?: 
     return () => { current = false; };
   }, []);
   const previous = version ? previousOf(storage, version) : null, { notes, retry } = useReleaseNotes(version, previous);
-  if (error) return <p role="alert">{error}</p>;
+  if (error) return <Alert as="p" className="inline-error" role="alert">{error}</Alert>;
   return <div className="whats-new-page">
     {version && <p>{previous ? `Everything that changed from ${previous} to ${version}.` : `What changed in ${version}.`}</p>}
     {version && <NotesBody version={version} notes={notes} retry={retry} />}
