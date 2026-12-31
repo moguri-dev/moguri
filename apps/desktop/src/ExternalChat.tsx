@@ -92,7 +92,7 @@ export function ExternalChatView({ sdk, snapshot, feed, toggleNavigation, choose
     </div>
     {waiting.map((approval) => <ExternalApprovalCard key={approval.id} sdk={sdk} approval={approval} session={session} />)}
     {session && session.notes.length > 0 && <section className="queue" aria-label="Waiting messages">{session.notes.map((note, index) => <article className="message user queued-prompt" key={note.id} aria-label={`Waiting message ${index + 1}`}>
-      <header><strong>You</strong><span className="queue-delivery">{session ? externalMessageHint(session) : "Waiting"}</span>
+      <header><strong>You</strong><span className="queue-delivery">{session ? externalMessageHint({ ...session, background: false }) : "Waiting"}</span>
         <div className="queue-actions"><CopyButton label={`Copy waiting message ${index + 1}`} title="Copy" text={note.text} />
           <Tooltip content="Withdraw"><button type="button" className="icon-button" aria-label={`Withdraw waiting message ${index + 1}`} disabled={busy} onClick={() => void act(() => sdk.external.withdrawNote(note.id), "The message was withdrawn.")}><Icon name="Trash" /></button></Tooltip></div></header>
       <div className="queued-prompt-body"><span className="queue-text">{note.text}</span></div></article>)}</section>}
@@ -100,7 +100,7 @@ export function ExternalChatView({ sdk, snapshot, feed, toggleNavigation, choose
     {problem?.diagnostic && <p className="fine-print external-line">{problem.kind === "prompt" ? "Prompt" : "Stop"}: {problem.diagnostic}</p>}
     {session && !snapshot.external?.hooks?.installed && <p className="fine-print external-line" role="status">The hook is not installed, so Moguri can't answer this session's permission requests or send it messages. <button type="button" className="quiet" onClick={openSettings}>Open its setting</button></p>}
     {session && outdated && <p className="fine-print external-line" role="status">The installed hook is from an older Moguri and can't wake an idle session. <button type="button" className="quiet" onClick={openSettings}>Update it in Settings</button></p>}
-    <ExternalComposer key={id} id={id} busy={busy} prompt={can("prompt")} note={can("note")} stop={can("stop")} live={live} ended={!session?.background} hint={session ? externalMessageHint(session) : ""} status={notice}
+    <ExternalComposer key={id} id={id} busy={busy} prompt={can("prompt")} note={can("note")} stop={can("stop")} live={live} ended={!session?.background} hint={session ? externalMessageHint({ ...session, background: false }) : ""} status={notice}
       send={(text, how) => how === "prompt" ? act(() => sdk.external.prompt(id, text), "The prompt was sent to Claude Code.") : act(() => sdk.external.note(id, text), session && externalMessageEffect(session) === "wait" ? "The message is waiting for this session." : "The message was sent.")}
       stopNow={() => void act(() => sdk.external.stop(id), "Claude Code was asked to stop this session.")} />
   </>;
