@@ -150,3 +150,12 @@ test("an MCP proposal card shows exactly what would be added and saves nothing; 
   const panel = renderToStaticMarkup(createElement(McpInstallPanel, { servers: [], disabled: false, save: async () => { saved++; }, proposal: { id: "generated", server: proposal } }));
   assert.match(panel, /<legend>Add a server<\/legend>/); assert.equal(saved, 0);
 });
+
+test("a block inside a list or with Windows line ends still becomes a card", () => {
+  const written = block("moguri-setting-change", { setting: "appearance/theme", to: "light" });
+  for (const text of [`1. Generated step:\n\n${written.replace(/^/gm, "   ")}\n\n2. Generated next step.`, `- Generated item\n${written.replace(/^/gm, "\t")}`, `Generated.\r\n${written.replaceAll("\n", "\r\n")}\r\nGenerated.`]) {
+    const parts = answerParts(text).filter((part) => part.type !== "text");
+    assert.ok(parts.length === 1 && parts[0]!.type === "setting" && parts[0]!.proposal.kind === "change", text);
+  }
+  assert.ok(answerParts(`   \`\`\`moguri-setting-change\n   {"setting":"appearance/theme","to":"light"}`).every((part) => part.type === "text"), "an unfinished block stays text");
+});

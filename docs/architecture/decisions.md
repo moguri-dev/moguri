@@ -3666,3 +3666,20 @@ Date: 2027-01-01. Status: accepted (owner request). Adopts D153 of moguri-sdk
 - **Another computer** opens the browser there, so its window only says where to go.
 - **The stopped message is not sent again by itself.** Retry stays the user's choice.
 - **Tests.** `tests/claude-installation.test.ts`, `tests/e2e/claude-sign-in.spec.ts`.
+
+## D115. Ask Moguri looks things up, and its settings cards survive indentation
+
+Date: 2027-01-02. Status: accepted (owner request). Adopts D155 of moguri-sdk;
+extends [D94](#d94-ask-moguri-settings-links-confirmed-changes-and-experimental-features).
+
+- **The role says how to look things up:** the docs first, then the code, with plain
+  search commands when the agent has no search tool, and `moguri_github` for what
+  changes after a release. One refused call is no reason to give up.
+- **Indented blocks count.** The role's own example was indented, and only blocks at
+  the start of a line became a card, so an agent that copied the example, or put the
+  block in a list, showed code instead of a card. A test turns the role's examples
+  into cards.
+- **The agent no longer says it can't change settings.** It proposes, and the user's
+  click applies, as before.
+- **Tests.** `tests/ask-moguri-proposals.test.ts`, `tests/desktop-ask-moguri.test.ts`,
+  `tests/e2e/ask-moguri-settings.spec.ts`.
