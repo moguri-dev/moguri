@@ -37,6 +37,8 @@ test("a banner starts Claude Code's own sign-in when it is signed out or a chat 
     await start.click();
     await expect(banner.getByRole("status")).toContainText("Finish the sign-in in your browser");
     if (process.env.MOGURI_SHOTS) await page.screenshot({ path: join(process.env.MOGURI_SHOTS, "sign-in-running.png") });
+    // Windows takes a moment to start the program; cancelled before that, it would never be counted.
+    await expect.poll(logins).toBe(1);
     await banner.getByRole("button", { name: "Cancel sign-in", exact: true }).click();
     await expect(start).toBeEnabled();
 
