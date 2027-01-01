@@ -50,6 +50,21 @@ test("the logo opens the versions and the sidebar circle opens each plan's limit
     await sdk.settings.update({ ...settings.values, codexAgent: { ...defaultCodexAgentSettings(), enabled: true } }, settings.revision);
     const circle = page.getByRole("button", { name: /^Plan usage: / });
     await expect(circle).toHaveAccessibleName(/15% left.*\. A limit is nearly used$/, { timeout: ciTime(20_000) });
+
+    // The chat on that plan is told before the limit stops it, and can go on by itself at the reset.
+    const banner = page.getByRole("status", { name: "Usage limit is close", exact: true }), chat = () => fixture.session();
+    await expect(banner).toHaveCount(0);
+    const modelId = sdk.models.catalogue().models.flatMap((entry) => entry.offerings).find((offering) => offering.model.id.includes("gpt-generated"))!.model.id;
+    await sdk.sessions.selectModel(fixture.sessionId, modelId, chat().revision);
+    await page.getByRole("button", { name: "Back to session", exact: true }).click();
+    await expect(banner).toContainText("85% used");
+    const goOn = banner.getByRole("switch", { name: "Continue work when the limit resets", exact: true }), before = await goOn.isChecked();
+    await goOn.click();
+    await expect.poll(() => chat().continueAtReset).toBe(!before);
+    if (process.env.MOGURI_SHOTS) await page.screenshot({ path: join(process.env.MOGURI_SHOTS, "limit-banner.png") });
+    await banner.getByRole("button", { name: "Dismiss", exact: true }).click();
+    await expect(banner).toHaveCount(0);
+
     await circle.click();
     const plans = page.getByRole("dialog", { name: "Plan usage", exact: true }), codex = plans.getByRole("region", { name: "Codex plan", exact: true });
     await expect(codex.getByRole("meter", { name: "Weekly limit", exact: true })).toHaveAttribute("aria-valuetext", "85% used");

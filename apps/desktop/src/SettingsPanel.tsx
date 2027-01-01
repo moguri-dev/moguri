@@ -65,6 +65,10 @@ import { WebAllowlistPanel } from "./WebAllowlistPanel.tsx";
 import { PolicyHint, policyLocations, type PolicyFocusRequest } from "./PolicyHint.tsx";
 import { ReorderList } from "./ReorderList.tsx";
 import { Alert } from "./Alert.tsx";
+import { ModalDialog } from "./ModalDialog.tsx";
+import { DecisionProviders } from "./DecisionProviders.tsx";
+import { HostSettings } from "./HostSettings.tsx";
+import { ArtifactsWorkspace } from "./ArtifactsWorkspace.tsx";
 import { GitPushMethodField } from "./GitPushMethod.tsx";
 import { StainlessSettingsPanel } from "./StainlessPanel.tsx";
 import { joinHostPath, PathField, localPath } from "./PathField.tsx";
@@ -83,7 +87,7 @@ const GROUP_SLUGS = Object.fromEntries(SETTINGS_GROUPS.map((group) => [group.lab
 /** Sections whose choices save as soon as they change. Written values (text, numbers, JSON) keep an explicit Save. */
 const harnessDefaults = (key: "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent") =>
   key === "claudeAgent" ? defaultClaudeAgentSettings() : key === "codexAgent" ? defaultCodexAgentSettings() : defaultAcpAgentSettings();
-type AutomaticSection = "review" | "git" | "scriptReview" | "compaction" | "appearance" | "memory" | "subagents" | "evolution" | "voice" | "retention" | "artifacts" | "notifications" | "kupo" | "permissions" | "lifecycle" | "shortcuts" | "sandboxManagement" | "budgets" | "toolPreferences" | "interactions" | "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent" | "chatTitles" | "wrapUp" | "prAutomation";
+type AutomaticSection = "experiments" | "decisions" | "review" | "git" | "scriptReview" | "compaction" | "appearance" | "memory" | "subagents" | "evolution" | "voice" | "retention" | "artifacts" | "notifications" | "kupo" | "permissions" | "lifecycle" | "shortcuts" | "sandboxManagement" | "budgets" | "toolPreferences" | "interactions" | "claudeAgent" | "codexAgent" | "antigravityAgent" | "geminiAgent" | "chatTitles" | "wrapUp" | "prAutomation";
 export function SettingsPanel({ sdk, snapshot, session, project, configurationProjectId, selectConfigurationProject, restartOnboarding, openWhatsNew, startTour, initialTab = "general", policyFocus = null, settingFocus = null, mcpProposal = null, onMcpProposalHandled, artifactRequest = null, onArtifactRequestHandled = () => {}, onBack, onUnsavedChange, openTerminal, openSession, onSwitchProfile, prepareMaintenance }: {
   sdk: MoguriSdk; snapshot: Snapshot; session?: Session; project?: Project; initialTab?: SettingsTab; onBack: () => void; restartOnboarding: () => void; openWhatsNew: () => void; startTour: (level: GuideLevel) => void; onUnsavedChange: (unsaved: boolean) => void; openTerminal: () => void; openSession: (id: string) => void;
   configurationProjectId: string | null; selectConfigurationProject: (id: string) => void;
@@ -137,7 +141,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
   const [discardedConfigurationProject, setDiscardedConfigurationProject] = useState<string | null>(null);
   const [sandboxResourceDirty, setResourceDirty] = useState(false), [resourceSessionId, setResourceSessionId] = useState(session?.id ?? "");
   // Artifacts and Candidates share the Sessions page, so each reports its own unsaved state; one panel's clean report never hides the other's edit.
-  const [artifactsDirty, setArtifactsDirty] = useState(false), [candidatesDirty, setCandidatesDirty] = useState(false);
+  const [artifactsOpen, setArtifactsOpen] = useState(false), [artifactsDirty, setArtifactsDirty] = useState(false), [candidatesDirty, setCandidatesDirty] = useState(false);
   const resourceDirty = sandboxResourceDirty || artifactsDirty || candidatesDirty;
   const resourceSession = snapshot.sessions.find((value) => value.id === resourceSessionId);
   const [profileBudgetDirty, setProfileBudgetDirty] = useState(false), [globalBudgetDirty, setGlobalBudgetDirty] = useState(false);
@@ -536,8 +540,14 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
   /** Every item of the open group renders as one section of a single page (#84 follow-up); item ids stay deep-link targets. */
   const renderSection = (id: SettingsTab): ReactNode => {
     switch (id) {
-      case "experimental": return <ExperimentalSettings profileId={sdk.profileId} />;
+      case "experimental": return <ExperimentalSettings profileId={sdk.profileId} service={draft.experiments} saveService={(change) => { void automatic("experiments", change); }} />;
       case "artifacts": return <>{resourceHeader("artifacts")}
+        <p className="fine-print">Builds, files, images, links and notes from your chats are kept for you in the background.</p>
+        <button type="button" onClick={() => setArtifactsOpen(true)}><Icon name="Artifacts" />Open artifacts</button>
+        {artifactsOpen && <ModalDialog label="Artifacts" className="artifacts-dialog" close={() => setArtifactsOpen(false)}>
+          <header><h2>Artifacts</h2><button type="button" className="icon-button" aria-label="Close artifacts" title="Close" onClick={() => setArtifactsOpen(false)}><Icon name="Close" /></button></header>
+          <ArtifactsWorkspace key={sdk.profileId} sdk={sdk} snapshot={snapshot} initialProjectId={session ? session.projectId : project?.id} openSettings={() => setArtifactsOpen(false)}
+            openSession={async (id) => { setArtifactsOpen(false); await openSession(id); }} /></ModalDialog>}
         <ArtifactPanel key={sdk.profileId} sdk={sdk} snapshot={snapshot} session={resourceSession} projectId={resourceSession?.projectId ?? project?.id ?? null} request={artifactRequest} onDirty={setArtifactsDirty} onRequestHandled={onArtifactRequestHandled} /></>;
       case "candidates": return <>{resourceHeader("candidates")}
         <CandidatePanel key={sdk.profileId} sdk={sdk} snapshot={snapshot} session={resourceSession} onDirty={setCandidatesDirty} /></>;
@@ -739,6 +749,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
           <button type="button" disabled={saving || sectionDirty("integrations") || !committed.integrations?.sql.enabled} onClick={() => void run(() => window.moguri.openExternal(committed.integrations!.sql.endpoint))} aria-label="Open interface for existing daemon">Open interface</button>
           <p role="status">{sql ? `${sql.healthy ? "Daemon reports healthy" : "Not connected"}${sql.version ? ` / ${sql.version}` : ""}. ${sql.diagnostic}` : "Connection not verified yet."}</p></>}</>;
       case "phone": return <PhoneSettings sdk={sdk} />;
+      case "hosts": return <HostSettings sdk={sdk} />;
       case "stainless": return <><StainlessSettingsPanel sdk={sdk} revision={snapshot.settings.revision} settings={draft.integrations?.stainless} saving={saving}
           save={(stainless) => {
             setDraft((current) => ({ ...current, integrations: { ...(current.integrations ?? defaultSettings().integrations!), stainless } }));
@@ -748,6 +759,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
       case "hooks": return <><ExtensionPanel key={`${snapshot.profileId}:${project?.id}:hooks`} sdk={sdk} snapshot={snapshot} project={project} session={session} mode="hooks" onDirty={setProjectDirty} /></>;
       case "marketplace": return <><ExtensionPanel key={`${snapshot.profileId}:${project?.id}:marketplace`} sdk={sdk} snapshot={snapshot} project={project} session={session} mode="marketplace" onDirty={setProjectDirty} /></>;
       case "decisions": return <>{<><SettingsHelp label="More about this setting" target={<h2 id="policy-decisions" data-policy-target tabIndex={-1}>Decision providers and Local Autopilot</h2>}>Autopilot asks a decision model to pick answers to technical-choice questions for you. It stays off until you set its provider, model, limits and hosted-data consent below.</SettingsHelp>
+          <DecisionProviders sdk={sdk} value={draft.decisions} models={routingModels} revision={snapshot.settings.revision} disabled={saving} save={(patch) => { void automatic("decisions", patch); }} />
           {jsonEditor("decisions", "Decision provider policy")}
           <details><summary>Available model IDs</summary><pre>{JSON.stringify(routingModels.map(({ id, name, source, environments, contextWindow, maxTokens, endpointBoundary }) => ({ id, name, source, environments, contextWindow, maxTokens, endpointBoundary })), null, 2)}</pre></details>
 

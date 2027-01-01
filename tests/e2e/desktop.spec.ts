@@ -178,7 +178,9 @@ test("Copilot onboarding, streamed tool work, cross-client drafts, cancellation 
     await fixture.provider.logout();
     await expect(page.getByRole("button", { name: /^Model:/ })).toContainText(fixture.modelId);
     await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
-    await expect(page.getByText(`Saved model ${fixture.modelId} is unavailable. Reconnect or explicitly choose another model.`)).toBeVisible();
+    const problem = page.getByRole("group", { name: "Saved model unavailable", exact: true });
+    await expect(problem).toBeVisible();
+    await expect(problem.getByRole("button", { name: "Choose another model", exact: true })).toBeVisible();
     await expect(page.getByLabel("Prompt", { exact: true })).toHaveValue("generated restart-safe draft");
     expect(fixture.requests.length).toBe(3);
     expect(failures).toEqual([]);

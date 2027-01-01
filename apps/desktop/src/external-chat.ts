@@ -1,7 +1,8 @@
+import type { HarnessCommand } from "./harness-commands.ts";
 import { type ActivityEntry, type BudgetTotals, type ConversationNavigationEntry, type ExternalChatPart, type ExternalChatTool, type ExternalChatTurn, type ExternalChatUsage, type SessionPanel, type TurnInfo } from "@moguri-dev/sdk";
 
-/** The side panels an external session fills. Terminal, Browser, Side chat and Work item belong to a Moguri chat, which taking over gives. */
-export const EXTERNAL_PANELS: SessionPanel[] = ["Insights", "Code change", "Files", "Plan"];
+/** The side panels an external session fills. Terminal shows the commands it ran. Browser, Side chat and Work item belong to a Moguri chat, which taking over gives. */
+export const EXTERNAL_PANELS: SessionPanel[] = ["Terminal", "Insights", "Code change", "Files", "Plan"];
 
 const span = (start: string | null, end: string | null): number | null => start && end ? Math.max(0, Date.parse(end) - Date.parse(start)) : null;
 const bytes = (text: string) => new TextEncoder().encode(text).byteLength;
@@ -31,3 +32,9 @@ export function externalTurnInfo(sessionId: string, turn: ExternalChatTurn, cont
 }
 export const externalNavigation = (profileId: string, sessionId: string, turns: readonly ExternalChatTurn[]): ConversationNavigationEntry[] => turns.flatMap((turn, index) => turn.prompt && !turn.prompt.automatic ?
   [{ kind: "prompt" as const, id: `prompt-${turn.id}`, profileId, sessionId, turnId: turn.id, messageId: turn.id, messageIndex: index, timestamp: turn.prompt.at ?? "", text: turn.prompt.text || "Image" }] : []);
+/** The shell commands of an external session, oldest first, for the same read-only view as an agent's commands in a normal chat. */
+export const externalCommands = (turns: readonly ExternalChatTurn[]): HarnessCommand[] => turns.flatMap((turn) => turn.parts.flatMap((part) => {
+  if (part.kind !== "tool" || part.activity !== "command") return [];
+  return [{ id: part.id, harness: "claude-agent" as const, command: part.subject ?? part.arguments, status: part.status === "unknown" ? "not reported" : part.status,
+    output: `${part.result ?? ""}${part.clipped && part.result ? "\n[cut here; the whole output is in Claude Code]" : ""}`, timestamp: part.startedAt ?? turn.startedAt ?? "" }];
+}));

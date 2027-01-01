@@ -73,7 +73,7 @@ test("legacy bounded-Max human denial overrides an in-flight tool decision and p
   } finally { await app.close(); await f.close(); }
 });
 
-test("desktop preserves explicit Jev configuration but keeps Max blocked with its real output-bound reason and no generative fallback", async () => {
+test("desktop preserves explicit Jev configuration but keeps Max blocked while it has no price and no generative fallback", async () => {
   const f = await setupDecisions();
   await f.sdk.sessions.configure(f.sessionId, { ...f.session().controls, autonomy: "Manual" });
   const app = await electron.launch({ executablePath: process.env.MOGURI_TEST_APP ?? require("electron"), args: process.env.MOGURI_TEST_APP ? [] : ["."],
@@ -86,11 +86,11 @@ test("desktop preserves explicit Jev configuration but keeps Max blocked with it
     await page.getByLabel("Decision provider policy", { exact: true }).fill(JSON.stringify(policy));
     await page.getByRole("button", { name: "Save settings", exact: true }).click();
     await expect.poll(() => f.sdk.settings.get()!.values.decisions.provider).toBe("jev");
-    await expect(page.getByRole("status").filter({ hasText: "no enforceable output-token-limit" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "price" }).first()).toBeVisible();
     await page.getByRole("button", { name: "Back to session", exact: true }).click();
     await composer.getByRole("button", { name: "Autonomy level", exact: true }).click();
     const max = page.getByRole("button", { name: /^Autopilot / });
-    await expect(max).toBeDisabled(); await expect(max).toContainText("no enforceable output-token-limit");
+    await expect(max).toBeDisabled(); await expect(max).toContainText("price");
     expect(f.session().controls.autonomy).toBe("Manual"); expect(f.session().controls.modelId).toBe(f.modelId);
     expect(f.requests).toHaveLength(0); expect(f.advice.requests).toHaveLength(0);
   } finally { await app.close(); await f.close(); }

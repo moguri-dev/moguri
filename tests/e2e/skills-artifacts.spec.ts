@@ -4,7 +4,7 @@ import { mkdir, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { MoguriSdk } from "@moguri-dev/sdk";
 import { setupFixture, waitFor } from "../fixture.ts";
-import { waitForWorkspace } from "./navigation.ts";
+import { openArtifacts, waitForWorkspace } from "./navigation.ts";
 import { initializeGeneratedRepository } from "../fixtures/git-project.ts";
 import { ciTime } from "../fixtures/time-scale.ts";
 import { DESKTOP_HOST_REASON, desktopHost, words } from "../fixtures/desktop-host.ts";
@@ -68,7 +68,7 @@ test("Capabilities installs and toggles skills, lists toolsets and opens a proje
     await expect(page.locator(".app-shell")).toHaveAttribute("data-session-id", created.id);
     expect(f.requests.length).toBe(requests);
 
-    await resources.getByRole("button", { name: "Artifacts", exact: true }).click();
+    await openArtifacts(page);
     const library = page.getByRole("region", { name: "Artifacts library", exact: true });
     await library.getByRole("combobox", { name: "Artifacts project", exact: true }).selectOption(projectId);
     const item = library.locator(".artifact-item", { hasText: "Generated.dmg" });
@@ -79,6 +79,7 @@ test("Capabilities installs and toggles skills, lists toolsets and opens a proje
     await item.getByRole("button", { name: words.showInFileManager, exact: true }).click();
     await expect(library).toContainText(`Located ${join(projectPath, "dist", "Generated.dmg")}`);
 
+    await page.getByRole("button", { name: "Close artifacts", exact: true }).click();
     await resources.getByRole("button", { name: "Automations", exact: true }).click();
     await page.getByRole("switch", { name: "Check for repeated tasks automatically", exact: true }).click();
     await waitFor(() => f.service.controller.snapshot().settings.values.automations?.toolSuggestions?.enabled === true);
@@ -99,7 +100,7 @@ test("Artifacts deletes selected saved notes and moves selected files to the Tra
     env: { ...process.env, MOGURI_STATE_DIR: join(f.directory, "state"), MOGURI_TEST_WINDOW: "hidden", MOGURI_TEST_TRASH_DIR: trash } });
   try {
     const page = await app.firstWindow(); await waitForWorkspace(page);
-    await page.getByRole("navigation", { name: "Profile resources", exact: true }).getByRole("button", { name: "Artifacts", exact: true }).click();
+    await openArtifacts(page);
     const library = page.getByRole("region", { name: "Artifacts library", exact: true });
     await library.getByRole("combobox", { name: "Artifacts project", exact: true }).selectOption(projectId);
     await expect(library.locator(".artifact-item", { hasText: "Generated-keep.pdf" })).toBeVisible();
@@ -147,7 +148,7 @@ test("Artifacts lists nothing from a workspace folder's own read-only checkout a
     env: { ...process.env, MOGURI_STATE_DIR: join(f.directory, "state"), MOGURI_TEST_WINDOW: "hidden", MOGURI_TEST_TRASH_DIR: trash } });
   try {
     const page = await app.firstWindow(); await waitForWorkspace(page);
-    await page.getByRole("navigation", { name: "Profile resources", exact: true }).getByRole("button", { name: "Artifacts", exact: true }).click();
+    await openArtifacts(page);
     const library = page.getByRole("region", { name: "Artifacts library", exact: true });
     await library.getByRole("combobox", { name: "Artifacts project", exact: true }).selectOption(project.id);
     // A workspace folder's chats work in their own worktrees, so no chat made this file in the folder's checkout and it is not an artifact.
@@ -177,7 +178,7 @@ test("Artifacts All projects lists every project and project-free note with its 
     env: { ...process.env, MOGURI_STATE_DIR: join(f.directory, "state"), MOGURI_TEST_WINDOW: "hidden", MOGURI_TEST_TRASH_DIR: trash } });
   try {
     const page = await app.firstWindow(); await waitForWorkspace(page);
-    await page.getByRole("navigation", { name: "Profile resources", exact: true }).getByRole("button", { name: "Artifacts", exact: true }).click();
+    await openArtifacts(page);
     const library = page.getByRole("region", { name: "Artifacts library", exact: true }), scope = library.getByRole("combobox", { name: "Artifacts project", exact: true });
     await expect(scope.locator("option").first()).toHaveText("All projects");
     await scope.selectOption({ label: "All projects" });
@@ -221,7 +222,7 @@ test("Artifacts reports a missing file and a missing folder on their own rows an
   try {
     const page = await app.firstWindow(), errors: string[] = []; page.on("pageerror", (error) => errors.push(error.message));
     await waitForWorkspace(page);
-    await page.getByRole("navigation", { name: "Profile resources", exact: true }).getByRole("button", { name: "Artifacts", exact: true }).click();
+    await openArtifacts(page);
     const library = page.getByRole("region", { name: "Artifacts library", exact: true });
     await library.getByRole("combobox", { name: "Artifacts project", exact: true }).selectOption({ label: "All projects" });
     const files = library.locator('.artifact-item[data-artifact-type="file"]'), missing = library.locator('.artifact-item[data-artifact-type="missing"]');

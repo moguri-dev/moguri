@@ -26,7 +26,7 @@ test("left global resources and the eight right session panels remain separate w
     expect(await rail.getByRole("button").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label"))))
       .toEqual(["Terminal", "Browser", "Insights", "Code change", "Files", "Plan", "Side chat", "Work item"]);
     const resources = page.getByRole("navigation", { name: "Profile resources", exact: true });
-    await expect(resources.getByRole("button")).toHaveText(["Dashboard", "Inbox", "Automations", "Capabilities", "Artifacts"]);
+    await expect(resources.getByRole("button")).toHaveText(["Dashboard", "Inbox", "Automations", "Capabilities", "Ideas"]);
     await expect(rail.getByRole("button", { name: "Attention", exact: true })).toHaveCount(0);
     const navigation = page.getByRole("navigation", { name: "Projects and sessions" });
     await expect(navigation.getByRole("button", { name: "Manage profiles", exact: true })).toHaveCount(0);
@@ -137,7 +137,7 @@ test("the rail lists only Settings pages; each page shows all its sections and k
     await expect(categories.getByRole("button", { name: "Integrations", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(content.getByRole("heading", { name: "Integrations", exact: true, level: 2 })).toBeVisible();
     const sections = () => content.locator("[data-settings-section]").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-label")));
-    expect(await sections()).toEqual(["GitHub", "Linear", "MCP gateway", "sql-not-so-lite", "Stainless", "Phone", "Plugins", "Marketplace"]);
+    expect(await sections()).toEqual(["GitHub", "Linear", "MCP gateway", "sql-not-so-lite", "Stainless", "Phone", "Other computers", "Plugins", "Marketplace"]);
     await expect(page.locator("#settings-section-marketplace")).toBeInViewport();
 
     // An unsaved integration edit blocks changing pages, never moving within the page, and is kept.

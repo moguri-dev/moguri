@@ -1,4 +1,3 @@
-import { host } from "./host.ts";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { githubItemIdentity, githubSourceOwner, type GithubAction, type GithubBrowse, type GithubItem, type GithubResponse, type GithubScope,
   type MoguriSdk, type PullRequestLink, type Session, type Snapshot } from "@moguri-dev/sdk";
@@ -11,6 +10,7 @@ import { PrTour } from "./PrTour.tsx";
 import { sessionGithubScope, sessionGithubWritable } from "./github-session.ts";
 import { ReviewedWritePanel, useReviewedWrite } from "./reviewed-write.tsx";
 import { RecentCache } from "./recent-cache.ts";
+import { GithubCardView } from "./GithubCard.tsx";
 import { PR_FRESH_MS, observedLater, viewedPullRequest } from "./pr-marks.ts";
 const RichMessage = lazy(() => import("./RichMessage.tsx"));
 const PrDiff = lazy(() => import("./PrDiff.tsx"));
@@ -126,7 +126,7 @@ export function LinkedPullRequest({ sdk, session, snapshot, url, onDirty, openSe
   repository?: string;
 }) {
   const scope = sessionGithubScope(session, repository);
-  const key = JSON.stringify([sdk.profileId, scope, url]);
+  const key = JSON.stringify([sdk.profileId, scope, url]), [foreign, setForeign] = useState<string | null>(null);
   const [viewed, setViewed] = useState<ViewedPullRequest | null>(() => linkedPullRequests.get(key) ?? null), [loading, setLoading] = useState(false), [error, setError] = useState("");
   const generation = useRef(0);
   const report = (value: ViewedPullRequest) => { const link = viewedPullRequest(url, value.selection.item, value.readAt); if (link) observed?.(link); };
@@ -139,7 +139,9 @@ export function LinkedPullRequest({ sdk, session, snapshot, url, onDirty, openSe
       const cachedContext = githubContexts.get(contextKey), context = cachedContext ?? await sdk.github.project(scope), identity = githubItemIdentity(url);
       if (!cachedContext) githubContexts.set(contextKey, context);
       if (identity.kind !== "pull" || identity.repository.toLowerCase() !== context.repository.toLowerCase()) {
-        throw new Error("This pull request belongs to another repository. It was not read with this project's account.");
+        // Its project's account is not used for it: only what the read-only card shows.
+        if (token === generation.current) setForeign(key);
+        return;
       }
       const source = { kind: "pull" as const, repository: context.repository, account: context.account, accountId: context.accountId, number: identity.number };
       const value = await sdk.github.source(scope, source);
@@ -166,9 +168,10 @@ export function LinkedPullRequest({ sdk, session, snapshot, url, onDirty, openSe
   // New commits change every tab, so a newer observation of another head rereads the PR once; a failed reread waits for Refresh.
   const moved = later?.headSha && viewed?.selection.item.headSha && later.headSha !== viewed.selection.item.headSha ? later.headSha : null;
   useEffect(() => { if (moved) void load(); }, [moved]);
-  if (!scope) return <p className="fine-print">Pull request views need a Local project. Remote host and Sandbox do not borrow {host.thisComputer}'s GitHub account.</p>;
+  if (!scope || foreign === key) return <div className="pr-card-only"><GithubCardView sdk={sdk} url={url} full />
+    <p className="fine-print">{scope ? "This pull request belongs to another repository than this chat's project, so it is read-only here." : "Read-only: reviews, checks and merging need a chat with a Local project of this repository."}</p></div>;
   if (!viewed) return <div className="pr-view-loading"><p className="fine-print path">{url}</p>{loading && <p className="fine-print" role="status">Reading the pull request...</p>}
-    {error && <><Alert as="p" className="inline-error" role="alert">{error}</Alert><button type="button" onClick={() => void load()}>Try again</button></>}</div>;
+    {error && <><Alert as="p" className="inline-error" role="alert">{error}</Alert><button type="button" onClick={() => void load()}>Try again</button><GithubCardView sdk={sdk} url={url} full /></>}</div>;
   const { item } = viewed.selection;
   const selection = later ? { ...viewed.selection, item: { ...item, state: later.state, draft: later.state === "open" ? later.draft ?? item.draft : false } } : viewed.selection;
   const checks = (later ?? observation)?.checks, observedChecks = checks && (later ?? observation)?.headSha === item.headSha ? JSON.stringify(checks) : "";

@@ -6,7 +6,7 @@ import { Icon } from "./Icon.tsx";
 import { CopyButton } from "./CopyButton.tsx";
 import { Tooltip } from "./Tooltip.tsx";
 import { Alert } from "./Alert.tsx";
-import { terminalKeystrokes, type TerminalCommand } from "./run-command.ts";
+import { MAX_COMMAND_CONSOLES, consoleOrder, terminalKeystrokes, type TerminalCommand } from "./run-command.ts";
 
 let ghostty: Promise<Ghostty> | undefined;
 /**
@@ -154,11 +154,12 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
   const openTerminal = () => {
     if (actionPending.current) return;
     autoOpened.current = true; onAutoStartHandled?.();
+    let opened: string | null = null;
     return run(async () => {
       const { cols, rows } = await measureTerminalSize(host.current);
       const result = await sdk.terminal.open(session.id, cols, rows, undefined, session.repositories ? requestedRoot : session.projectId ? undefined : defaultRoot);
-      onSelect(result.id!);
-    });
+      opened = result.id!; onSelect(opened);
+    }).then(() => opened);
   };
   useEffect(() => {
     if (!visible) { autoOpened.current = false; return; }
@@ -186,21 +187,42 @@ export function GhosttyTerminal({ sdk, session, snapshot, active, visible = acti
   const typeInput = useRef<((data: string) => boolean) | null>(null);
   const [inputReady, setInputReady] = useState(false);
   const commandOpened = useRef<string | null>(null);
+  // The console each command was given: a program running in the selected one (a dev server, a prompt) must not receive the line.
+  const [commandConsole, setCommandConsole] = useState<{ command: string; terminal: string } | null>(null);
+  const placing = useRef<string | null>(null);
+  const usable = terminals.filter((entry) => entry.status === "running" && entry.env === env);
   useEffect(() => {
     if (!command) return;
     if (command.env !== env) { onCommandHandled?.(command.id); return; }
-    if (inputReady && canInput && typeInput.current) {
+    const opens = () => {
+      if (commandOpened.current === command.id) return;
+      const opening = openTerminal();
+      if (!opening) return;
+      commandOpened.current = command.id;
+      void opening.then((opened) => {
+        if (opened) setCommandConsole({ command: command.id, terminal: opened }); else onCommandHandled?.(command.id);
+      });
+    };
+    if (commandConsole?.command === command.id && commandConsole.terminal === terminal?.id && inputReady && canInput && typeInput.current) {
       onCommandHandled?.(command.id);
       if (!typeInput.current(terminalKeystrokes(command.text))) setError("The console stopped accepting input; the command was not run.");
       return;
     }
-    const live = terminal && !["closed", "failed", "acknowledged"].includes(terminal.status);
-    if (live || !opensOnClick || commandOpened.current === command.id) return;
-    const opening = openTerminal();
-    if (!opening) return;
-    commandOpened.current = command.id;
-    void opening.then((opened) => { if (!opened) onCommandHandled?.(command.id); });
-  }, [command?.id, env, inputReady, canInput, terminal?.id, terminal?.status, opensOnClick, busy]);
+    if (commandConsole?.command === command.id || placing.current === command.id || busy) return;
+    if (!usable.length) { if (opensOnClick) opens(); return; }
+    placing.current = command.id;
+    void sdk.terminal.idle(consoleOrder(usable.map((entry) => entry.id), terminal?.id)).then((free) => {
+      if (placing.current !== command.id) return;
+      if (free) { onSelect(free); setCommandConsole({ command: command.id, terminal: free }); return; }
+      if (canOpen && usable.length < MAX_COMMAND_CONSOLES) { opens(); return; }
+      setError(usable.length >= MAX_COMMAND_CONSOLES ? `All ${usable.length} consoles of this chat are busy. Stop one, then run the command again.` : "The console is busy and another one cannot be opened here. The command was not run.");
+      onCommandHandled?.(command.id);
+    }, (cause: unknown) => {
+      if (placing.current !== command.id) return;
+      setError(cause instanceof Error ? cause.message : "Moguri could not tell whether the console is free. The command was not run.");
+      onCommandHandled?.(command.id);
+    });
+  }, [command?.id, env, inputReady, canInput, terminal?.id, terminal?.status, opensOnClick, busy, commandConsole, usable.length]);
   // A lost control channel (sleep, a slow broker reply) marks a still-running shell unconfirmed. Reconcile the same owner,
   // exactly like the Reconnect button, a few times before leaving it for manual inspection.
   const autoReconciles = useRef(new Map<string, number>());

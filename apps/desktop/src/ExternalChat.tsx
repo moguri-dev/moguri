@@ -13,9 +13,11 @@ import { ProviderLogo } from "./ProviderLogo.tsx";
 import { ChangesView, FilesView } from "./SessionPanels.tsx";
 import { StatusBadge } from "./StatusBadge.tsx";
 import { Tooltip } from "./Tooltip.tsx";
-import { externalActivity, externalNavigation, externalResponse, externalTurnInfo, externalUsage } from "./external-chat.ts";
+import { GithubCardView } from "./GithubCard.tsx";
+import { externalActivity, externalCommands, externalNavigation, externalResponse, externalTurnInfo, externalUsage } from "./external-chat.ts";
 import { externalTitle } from "./external-sessions.ts";
 import { dayTime, MessageTime } from "./times.tsx";
+const HarnessCommands = lazy(() => import("./AgentTerminal.tsx").then((module) => ({ default: module.HarnessCommands })));
 const RichMessage = lazy(() => import("./RichMessage.tsx"));
 
 const LOST: ExternalActionAvailability = { available: false, reason: "This session is no longer listed." };
@@ -141,9 +143,14 @@ export function ExternalPanel({ panel, sdk, snapshot, feed }: { panel: SessionPa
   if (!session) return <p className="fine-print" role="status">This Claude Code session is no longer listed.</p>;
   if (panel === "Files") return <FilesView label="Session folder files" source={{ key: id, list: (path) => sdk.external.files(id, path), read: (path) => sdk.external.file(id, path), projectId, loading: "Loading from the session's folder..." }}
     note="Read-only view of the session's folder. Protected paths, symlinks and denied folders stay excluded." />;
+  if (panel === "Terminal") {
+    const commands = externalCommands(chat?.turns ?? []);
+    return commands.length ? <Suspense fallback={<p role="status">Loading Ghostty...</p>}><HarnessCommands scope={JSON.stringify([sdk.profileId, "external", id])} commands={commands} active
+      note="Read-only. Claude Code ran these commands outside Moguri; there is no keyboard input here." /></Suspense> :
+      <p className="fine-print">Claude Code ran no command in the part of the transcript that is loaded.</p>;
+  }
   if (panel === "Code change") return <>
-    {chat && chat.pullRequests.length > 0 && <section aria-label="Pull requests"><h2>Pull requests</h2><ul className="external-links">{chat.pullRequests.map((url) => <li key={url}>
-      <button type="button" className="quiet" onClick={() => void window.moguri.openExternal(url).catch((problem: unknown) => console.error("Pull request link:", externalFailure(problem, "unknown")))}><Icon name="External" />{url.replace(/^https:\/\/(?:github\.com\/)?/, "").replace(/\/pull\//, "#")}</button></li>)}</ul></section>}
+    {chat && chat.pullRequests.length > 0 && <section aria-label="Pull requests"><h2>Pull requests</h2>{chat.pullRequests.map((url) => <GithubCardView key={url} sdk={sdk} url={url} full />)}</section>}
     <ChangesView label="Session folder changes" source={{ key: JSON.stringify([sdk.profileId, "external", id]), read: () => sdk.external.git(id), live: working(session), projectId, loading: "Loading changes from the session's folder..." }} /></>;
   if (panel === "Plan") {
     const tasks = chat?.tasks ?? [], done = tasks.filter((task) => task.status === "done").length;

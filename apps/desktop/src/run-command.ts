@@ -26,3 +26,9 @@ export const terminalKeystrokes = (command: string) => `${command.replace(/\n/g,
 
 /** A command the user asked to run in one chat's user terminal, bound to that chat's environment. `id` keeps a repeated click a separate run. */
 export type TerminalCommand = { id: string; sessionId: string; env: string; text: string };
+
+/** Consoles one chat may fill with Run commands before it has to stop one. */
+export const MAX_COMMAND_CONSOLES = 4;
+/** The order to look for a free console in: the one on screen, then the newest. */
+export const consoleOrder = (ids: readonly string[], shown: string | undefined): string[] =>
+  [...ids.filter((id) => id === shown), ...ids.filter((id) => id !== shown).reverse()];

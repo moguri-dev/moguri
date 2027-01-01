@@ -9,20 +9,22 @@ Early features you can try before they are finished. Each one is a switch with a
 description. A switch saves when you change it and starts off. Experimental features may change,
 stop working or be removed in any update. When no experiment is available, the page says so.
 
-No experiment ships in this version, so the page shows its empty state.
+| Experiment | What it does |
+| --- | --- |
+| [One chat](one-chat.md) | Replaces the window with a single chat that starts work in the right project |
 
 ## Where a switch is stored
 
 A switch is a desktop preference of the current profile on this Mac (`localStorage`, one entry per
 profile). Another profile has its own switches. Removing an experiment from the app makes its stored
 switch read as off. The switches are not part of `~/.moguri/settings.json` and do not sync: the
-service settings schema is closed, and an experiment the local service has to read needs its own
-SDK settings section first.
+service settings schema is closed. An experiment the local service has to read names its key in the
+service's `experiments` section with `service` and is saved there instead.
 
 ## Adding an experiment
 
 Add one entry to `EXPERIMENTS` in `apps/desktop/src/experiments.ts` (a stable id, a title and one
-sentence), then read it with `isExperimentOn("the-id", profileId)`. The entry gives the switch, its
+sentence), then read it with `isExperimentOn("the-id", profileId)`, or from the snapshot when it names a `service` key. The entry gives the switch, its
 search match and its settings address. Remove the entry when the feature ships or is dropped. A
 setting that has already shipped never moves here.
 

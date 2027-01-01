@@ -1,3 +1,4 @@
+import { serviceRoute } from "./service-routes.ts";
 import { app, BrowserWindow, Menu, nativeImage, Notification, Tray, WebContentsView, globalShortcut, type MenuItemConstructorOptions, clipboard, ClipboardItem, dialog, ipcMain, powerMonitor, protocol, session as electronSession, shell, systemPreferences } from "electron";
 import { createHash, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
@@ -310,7 +311,8 @@ else {
       if (url.hostname !== "app") return new Response("Unknown Moguri origin.", { status: 403 });
       if (url.pathname.startsWith("/v1/")) {
         if (!connection) return Response.json({ error: { code: "starting", message: "The original service is not connected yet." } }, { status: 503 });
-        if (!["GET", "POST"].includes(request.method) || !["/v1/snapshot", "/v1/commands", "/v1/command-receipt", "/v1/query", "/v1/query-cancel", "/v1/terminal", "/v1/voice", "/v1/application", "/v1/health"].includes(url.pathname) || url.search) return new Response("Unsupported protocol route.", { status: 404 });
+        const route = serviceRoute(url.pathname);
+        if (!["GET", "POST"].includes(request.method) || !route || url.search) return new Response("Unsupported protocol route.", { status: 404 });
         const profileId = request.headers.get("X-Moguri-Profile") ?? PROFILE_ID;
         if (!/^[A-Za-z0-9_-]{1,128}$/.test(profileId) || profileId === GLOBAL_PROFILE_ID) return new Response("Profile scope denied.", { status: 403 });
         const began = performance.now();
@@ -322,7 +324,7 @@ else {
             headers: { Authorization: `Bearer ${connection.token}`, Origin: "moguri://app", "Content-Type": "application/json", "X-Moguri-Profile": profileId,
               ...(request.headers.get("X-Moguri-Query-Id") ? { "X-Moguri-Query-Id": request.headers.get("X-Moguri-Query-Id")! } : {}) },
             ...(body !== undefined ? { body } : {}),
-            signal: AbortSignal.any([request.signal, AbortSignal.timeout(proxyDeadlineMs(url.pathname, body))]),
+            signal: AbortSignal.any([request.signal, AbortSignal.timeout(proxyDeadlineMs(route, body))]),
             redirect: "error",
           });
           const headers = new Headers(response.headers);

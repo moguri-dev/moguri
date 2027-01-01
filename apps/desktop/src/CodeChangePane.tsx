@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { repositoryPullRequests, sessionPullRequestStates, sessionPullRequestUrls, type MoguriSdk, type PullRequestLink, type Session, type Snapshot } from "@moguri-dev/sdk";
 import { PullRequestMark } from "./PullRequestMark.tsx";
-import { newestPullRequests, pullRequestMark } from "./pr-marks.ts";
+import { chatPullRequests, newestPullRequests, pullRequestMark } from "./pr-marks.ts";
+import { GithubCardView, useGithubCard } from "./GithubCard.tsx";
+import { Tooltip } from "./Tooltip.tsx";
 import { recordPullRequestRead, usePullRequestReads } from "./pull-request-reads.ts";
 import { SessionGitHub } from "./SessionGitHub.tsx";
 import { LinkedPullRequest } from "./PullRequestView.tsx";
@@ -38,7 +40,7 @@ function GroupCodeChange(props: CodeChangeProps) {
 }
 
 function RepositoryCodeChange({ sdk, session, snapshot, onDirty, chooseSession, changes: readChanges, openSettings, chooseReviewModel, repository }: CodeChangeProps & { repository?: string }) {
-  const urls = repository ? repositoryPullRequests(session, repository).map((link) => link.url) : session.repositories ? [] : sessionPullRequestUrls(session, snapshot);
+  const urls = repository ? repositoryPullRequests(session, repository).map((link) => link.url) : session.repositories ? [] : chatPullRequests(session, snapshot);
   const changes = readChanges(repository), name = session.repositories?.find((value) => value.projectId === repository)?.name;
   // Reviews read one Local project checkout (D126); group, Remote and Sandbox chats have none.
   const review = !session.repositories && session.controls.env === "Local" && session.projectId ? <ReviewPanel key={`${sdk.profileId}:${session.id}`} sdk={sdk} session={session} snapshot={snapshot} chooseModel={chooseReviewModel} /> : null;
@@ -69,8 +71,7 @@ function RepositoryCodeChange({ sdk, session, snapshot, onDirty, chooseSession, 
   </section>;
   return <section aria-label="Session code change" data-session-id={session.id} data-code-change="pull-request">
     <h2 className="sr-only">Code change{urls.length > 1 ? ` (${urls.length} PRs)` : ""}</h2>
-    <PullRequestSwitcher urls={urls} states={states} selected={actual} select={(url) => { shown.current = url; setSelected(url); }} />
-    <DetachPullRequest key={`detach:${actual}`} sdk={sdk} session={session} snapshot={snapshot} url={actual} editing={dirty} done={setDetached} />
+    <PullRequestSwitcher sdk={sdk} urls={urls} states={states} selected={actual} select={(url) => { shown.current = url; setSelected(url); }} />
     {detachedNote}
     <LinkedPullRequest key={`${sdk.profileId}:${actual}`} sdk={sdk} session={session} snapshot={snapshot} url={actual} onDirty={setEditing} openSettings={openSettings} repository={repository}
       observation={polled.find((link) => link.url === actual) ?? null} observed={(link) => recordPullRequestRead(sdk.profileId, link)} />
@@ -79,6 +80,8 @@ function RepositoryCodeChange({ sdk, session, snapshot, onDirty, chooseSession, 
     <div className="code-change-follow-up">
       <PullRequestActions sdk={sdk} session={session} projectId={repository ?? session.projectId} url={actual} />
       <PrAutomationPanel sdk={sdk} session={session} snapshot={snapshot} url={actual} />
+      {(repository ? repositoryPullRequests(session, repository).map((link) => link.url) : sessionPullRequestUrls(session, snapshot)).includes(actual) &&
+        <DetachPullRequest key={`detach:${actual}`} sdk={sdk} session={session} snapshot={snapshot} url={actual} editing={dirty} done={setDetached} />}
     </div>
     <details className="code-change-pr-link"><summary>{session.prDetached?.length ? "Link or open another pull request" : "Open another pull request"}</summary>
       <SessionGitHub sdk={sdk} session={session} snapshot={snapshot} kind="pull" selectedUrl={null} onDirty={setOpening} chooseSession={chooseSession} createOnly={!session.prDetached?.length} repository={repository} /></details>
@@ -110,11 +113,37 @@ function DetachPullRequest({ sdk, session, snapshot, url, editing, done }: {
   </div>;
 }
 
-/** The session's pull requests as tabs with their newest known state; every linked PR stays listed until it is detached. */
-function PullRequestSwitcher({ urls, states, selected, select }: { urls: string[]; states: PullRequestLink[]; selected: string; select: (url: string) => void }) {
-  return <div className="pr-switcher" role="tablist" aria-label="Session pull requests">{urls.map((url) => {
-    const mark = pullRequestMark(states.find((value) => value.url === url)), number = pullNumber(url);
-    return <button key={url} type="button" role="tab" aria-selected={url === selected} aria-label={`Pull request #${number}, ${mark.label.toLowerCase()}`} title={url} onClick={() => select(url)}>
-      <PullRequestMark mark={mark} />PR #{number}</button>;
-  })}</div>;
+/** The session's pull requests as a list with title and newest known state; every linked PR stays listed until it is detached. */
+function PullRequestSwitcher({ sdk, urls, states, selected, select }: { sdk: MoguriSdk; urls: string[]; states: PullRequestLink[]; selected: string; select: (url: string) => void }) {
+  const list = useRef<HTMLDivElement>(null);
+  return <div className="pr-switcher-box">
+    {urls.length > 1 && <h3>{urls.length} pull requests</h3>}
+    <div ref={list} className="pr-switcher" role="tablist" aria-label="Session pull requests" aria-orientation="vertical" data-several={urls.length > 1 || undefined} onKeyDown={(event) => {
+      const step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 0;
+      if (!step || urls.length < 2) return;
+      event.preventDefault();
+      const next = (urls.indexOf(selected) + step + urls.length) % urls.length;
+      select(urls[next]!); list.current?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
+    }}>{urls.map((url) => <PullRequestTab key={url} sdk={sdk} url={url} link={states.find((value) => value.url === url)} selected={url === selected} several={urls.length > 1} select={() => select(url)} />)}</div>
+  </div>;
+}
+function PullRequestTab({ sdk, url, link, selected, several, select }: { sdk: MoguriSdk; url: string; link: PullRequestLink | undefined; selected: boolean; several: boolean; select: () => void }) {
+  // One PR shows its title right below, so only a list needs to read them.
+  const { card } = useGithubCard(sdk, several ? url : null), number = pullNumber(url);
+  const mark = pullRequestMark(link ?? (card?.kind === "pull" ? { url, number: card.number, state: card.state, draft: card.draft ?? false, diagnostic: null, ...(card.checks ? { checks: card.checks } : {}) } as PullRequestLink : undefined));
+  return <Tooltip content={<GithubCardView sdk={sdk} url={url} delay={250} />}>
+    <button type="button" role="tab" aria-selected={selected} tabIndex={selected ? 0 : -1} aria-label={`Pull request #${number}, ${mark.label.toLowerCase()}`} onClick={select}>
+      <PullRequestMark mark={mark} /><span className="pr-switcher-number">PR #{number}</span>{several && card && <span className="pr-switcher-title">{card.title}</span>}</button></Tooltip>;
+}
+
+/** The pull requests a chat without a project opened from its own commands. There is no folder to compare, so only the pull requests show. */
+export function LooseCodeChange({ sdk, session, snapshot }: { sdk: MoguriSdk; session: Session; snapshot: Snapshot }) {
+  const urls = chatPullRequests(session, snapshot).toReversed(), [chosen, choose] = useState<string | null>(null), selected = chosen && urls.includes(chosen) ? chosen : urls[0];
+  if (!selected) return null;
+  return <section aria-label="Session code change" data-session-id={session.id} data-code-change="pull-request">
+    <h2 className="sr-only">Code change</h2>
+    <PullRequestSwitcher sdk={sdk} urls={urls} states={sessionPullRequestStates(session, snapshot)} selected={selected} select={choose} />
+    <GithubCardView key={selected} sdk={sdk} url={selected} full />
+    <p className="fine-print">This chat has no project, so its file changes are not shown. Move it to a project to review and merge here.</p>
+  </section>;
 }

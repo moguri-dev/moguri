@@ -96,3 +96,10 @@ export async function openKupoAdvanced(page: Page) {
   await expect(details).toBeAttached();
   if (!await details.evaluate((element) => (element as HTMLDetailsElement).open)) await details.locator("summary").first().click();
 }
+
+/** Artifacts are kept in the background; their library opens from Settings. */
+export async function openArtifacts(page: Page) {
+  await openSettingsSection(page, "Artifacts");
+  await page.getByRole("button", { name: "Open artifacts", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Artifacts", exact: true })).toBeVisible();
+}
