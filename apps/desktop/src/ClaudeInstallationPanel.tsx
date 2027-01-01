@@ -1,6 +1,7 @@
 import { useState } from "react";
-import type { ClaudeInstallation, MoguriSdk } from "@moguri-dev/sdk";
+import { claudeSignInNotice, type ClaudeInstallation, type MoguriSdk } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
+import { ClaudeSignIn } from "./ClaudeSignIn.tsx";
 import { ClaudeUpdate } from "./ClaudeUpdate.tsx";
 import { claudeVersionState } from "./claude-installation.ts";
 import { Icon } from "./Icon.tsx";
@@ -25,6 +26,7 @@ export function ClaudeInstallationPanel({ sdk, installation, autoUpdate, disable
         <dt>Newest version</dt><dd>{installation.latest ? `${installation.latest} (${installation.channel} channel)` : "Not known"}</dd>
         <dt>State</dt><dd data-claude-outdated={installation.outdated || undefined}>{claudeVersionState(installation)}</dd></dl>
       <ClaudeUpdate sdk={sdk} installation={installation} disabled={disabled || refreshing} />
+      <ClaudeSignIn sdk={sdk} installation={installation} disabled={disabled || refreshing || update?.running} primary={claudeSignInNotice(installation) !== null} />
       {last && last.outcome !== "failed" && <p className="fine-print" role="status">{last.outcome === "updated" ? `Updated from ${last.from} to ${last.to}` : `Claude Code ${last.to} was already current`}{last.automatic ? " automatically" : ""}, {dayTime(last.at)}.</p>}
       {installation.modelsDiagnostic && <Alert as="p" tone="warning" className="settings-warning" role="status">{installation.modelsDiagnostic}</Alert>}
     </>}

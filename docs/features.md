@@ -897,8 +897,9 @@ Since 0.38 (protocol 150, [D113](architecture/decisions.md#d113-other-computers-
 
 - **[Other computers](settings/other-computers.md).** Pair Moguri on another
   computer, see its chats in the sidebar and work on it from here.
-- **[One chat](settings/one-chat.md)** (experimental). One box for everything; Moguri picks
-  the project and the chat.
+- **[One chat](settings/one-chat.md)** (experimental). One box for everything, with
+  files and slash commands; Moguri picks the project and the chat. Also on the phone
+  and in the terminal.
 - **Ideas.** Keep something for later and start a chat on it when you want to.
 - **Event triggers.** An automation can start from GitHub, Linear or a local webhook.
 - **Handoff.** Give a task to another agent, or ask one for a second opinion.

@@ -14,9 +14,11 @@ tool call and records the conversation. See the
 
 1. Install Claude Code with its official installer
    (<https://code.claude.com/docs/en/setup>). Moguri never installs it.
-2. Sign in from your own terminal with `claude auth login`, or set your own
+2. Sign in: once step 3 is done, choose **Sign in to Claude Code** in the banner. Moguri
+   runs `claude auth login`, and you sign in on Anthropic's own page in your browser.
+   You can also run that command in a terminal yourself, or set your own
    `ANTHROPIC_API_KEY` or cloud-provider variables before starting Moguri. Moguri
-   never shows a Claude sign-in button or reads Claude credentials.
+   never sees or stores Claude credentials.
 3. In **Settings / Model providers / Agent harnesses**, turn on the **Claude Agent**
    switch. Its card then shows the transport (`Claude Agent SDK`, the default, or
    `Claude Code stream-json protocol`) and an optional absolute executable path if `claude`

@@ -43,8 +43,22 @@ test("one chat hands a message to a project, answers its task, lists projects, a
     await chat.getByRole("group", { name: "Suggestions", exact: true }).getByRole("button").first().click();
     const box = chat.getByRole("textbox", { name: "Message", exact: true }); await expect(box).not.toHaveValue("");
     expect(fixture.service.controller.snapshot().oneChat.sessionId, "a suggestion starts nothing").toBeNull();
-    await box.fill("Please add a menu to my mobile app"); await shot(page, "one-chat-empty"); await box.press("Enter");
+    await box.fill("/model"); await expect(chat.getByText(/^\/model does not work in one chat\./)).toBeVisible(); await expect(chat.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
+    await box.fill("/rev"); const commands = chat.getByRole("listbox", { name: "Slash commands", exact: true });
+    await expect(commands.getByRole("option")).toHaveCount(1); await shot(page, "one-chat-commands"); await box.press("Enter"); await expect(box).toHaveValue("/review "); await expect(commands).toHaveCount(0);
+    await box.fill("Please add a menu to my mobile app"); await shot(page, "one-chat-empty");
+    const notes = join(fixture.directory, "generated-menu.txt"); writeFileSync(notes, "Generated menu notes.");
+    await app.evaluate(({ dialog }, path) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }); }, notes);
+    const attach = async () => { await chat.getByRole("button", { name: "Attach", exact: true }).click(); await page.getByRole("button", { name: /^Local file/ }).click(); };
+    const files = chat.locator(".one-chat-footer .attachment-list");
+    await attach(); await expect(files).toContainText("generated-menu.txt"); await expect(box, "opening the chat keeps what was typed").toHaveValue("Please add a menu to my mobile app");
+    await files.getByRole("button", { name: /^Remove/ }).click(); await expect(files).toHaveCount(0);
+    await attach(); await expect(files).toContainText("generated-menu.txt"); await shot(page, "one-chat-file"); await box.press("Enter");
+    await expect(files).toHaveCount(0); await expect(box).toHaveValue("");
     await expect(card).toContainText("Generated: the menu is there.", { timeout: 60_000 }); await expect(card).toHaveAttribute("data-state", "done");
+    await expect(chat.locator(".one-chat-user")).toContainText("generated-menu.txt");
+    const task = fixture.service.controller.snapshot().oneChat.tasks[0]!, started = fixture.service.controller.snapshot().sessions.find((session) => session.id === task.sessionId)!;
+    expect(started.messages.find((message) => message.role === "user")?.attachments?.map((attachment) => attachment.path).join()).toContain("generated-menu.txt");
     await expect(chat).not.toContainText("Handed over."); await shot(page, "one-chat");
 
     await card.getByRole("button", { name: "Reply", exact: true }).click();
