@@ -4,12 +4,14 @@ import { claudeModelRefusal, type ClaudeInstallation, type MoguriSdk, type Snaps
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ClaudeInstallationPanel } from "../apps/desktop/src/ClaudeInstallationPanel.tsx";
+import { claudeSignInWanted } from "../apps/desktop/src/ClaudeSignIn.tsx";
 import { claudeInstallationOf, goneClaudeModel } from "../apps/desktop/src/claude-installation.ts";
 
 const PINNED = "claude-agent.claude-opus-9-1";
-const installation = (extra: Partial<ClaudeInstallation> = {}, update: Partial<ClaudeInstallation["update"]> = {}): ClaudeInstallation => ({
+const installation = (extra: Partial<ClaudeInstallation> = {}, update: Partial<ClaudeInstallation["update"]> = {}, signIn: Partial<ClaudeInstallation["signIn"]> = {}): ClaudeInstallation => ({
   version: "9.0.1", latest: "9.0.2", channel: "latest", outdated: true, models: "reported", modelsDiagnostic: null, ...extra,
-  update: { method: "claude-update", command: "claude update", available: true, reason: null, running: false, last: null, ...update } });
+  update: { method: "claude-update", command: "claude update", available: true, reason: null, running: false, last: null, ...update },
+  signIn: { signedOut: false, available: true, reason: null, running: false, last: null, ...signIn } });
 const panel = (value: ClaudeInstallation | null, autoUpdate = false) => renderToStaticMarkup(createElement(ClaudeInstallationPanel, {
   sdk: { models: {} } as unknown as MoguriSdk, installation: value, autoUpdate, disabled: false, setAutoUpdate: () => {} }));
 const snapshot = (value: ClaudeInstallation, ids: { id: string; name: string; resolvedModel?: string }[], extra: object = {}) => ({ provider: {
@@ -72,4 +74,27 @@ test("the installed version has its own Refresh, and the automatic switch does n
   const html = panel(installation());
   assert.match(html, /<dd>9\.0\.1 <button[^>]*>.*?Refresh<\/button><\/dd>/);
   assert.match(html, /once its own Claude Agent chats have finished/); assert.doesNotMatch(html, /no Claude session is running/);
+});
+
+test("a sign-in is wanted when nobody is signed in, or a Claude chat or the model list was refused because of it", () => {
+  const chat = (modelId: string, lastError: string | null, updatedAt = "2026-01-02T00:00:00.000Z") => ({ controls: { modelId }, lastError, updatedAt }) as Parameters<typeof claudeSignInWanted>[1];
+  const expired = "Your login expired. Sign in again to continue.", works = snapshot(installation(), []);
+  assert.equal(claudeSignInWanted(works), null);
+  assert.match(claudeSignInWanted(snapshot(installation({}, {}, { signedOut: true }), []))!, /not signed in/);
+  assert.equal(claudeSignInWanted(snapshot(installation({}, {}, { signedOut: true }), [], { enabled: false })), null);
+  assert.match(claudeSignInWanted(snapshot(installation({ modelsDiagnostic: "The model list could not be read. Its sign-in was refused." }), []))!, /couldn't be refreshed/);
+  assert.match(claudeSignInWanted(works, chat("claude-agent.opus", expired))!, /this chat stopped/);
+  assert.equal(claudeSignInWanted(works, chat("codex-agent.generated", expired)), null);
+  assert.equal(claudeSignInWanted(works, chat("claude-agent.opus", "You've hit your limit")), null);
+  const since = (at: string) => snapshot(installation({}, {}, { last: { outcome: "signed_in", at, error: null } }), []);
+  assert.equal(claudeSignInWanted(since("2026-01-03T00:00:00.000Z"), chat("claude-agent.opus", expired)), null);
+  assert.match(claudeSignInWanted(since("2026-01-01T00:00:00.000Z"), chat("claude-agent.opus", expired))!, /this chat stopped/);
+});
+
+test("Settings starts and cancels the sign-in, and names the command where no browser can open", () => {
+  assert.match(panel(installation({}, {}, { signedOut: true })), /class="primary"[^>]*>Sign in to Claude Code/);
+  assert.match(panel(installation({}, {}, { running: true })), /Cancel sign-in.*Finish the sign-in in your browser/);
+  const closed = panel(installation({}, {}, { available: false, reason: "No browser here." }));
+  assert.doesNotMatch(closed, />Sign in to Claude Code</); assert.match(closed, /No browser here\. Run <code>claude auth login/);
+  assert.match(panel(installation({}, {}, { last: { outcome: "failed", at: "2026-01-02T00:00:00.000Z", error: "Nobody finished it." } })), /did not finish\. Nobody finished it/);
 });

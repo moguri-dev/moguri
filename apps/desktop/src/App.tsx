@@ -38,6 +38,7 @@ import { SidebarDisk } from "./VirtualDiskSettings.tsx";
 import { ProfileMenu } from "./ProfileMenu.tsx";
 import { OneChat } from "./OneChat.tsx";
 import { HostSessionsGroup, useHosts } from "./HostSessions.tsx";
+import { ClaudeSignInBanner } from "./ClaudeSignIn.tsx";
 import { ContinueWorkDialog } from "./ContinueWorkDialog.tsx";
 import { HandoffDialog, HandoffNotice } from "./Handoff.tsx";
 import type { SessionActionOwner } from "./SessionActions.tsx";
@@ -996,6 +997,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     <main className="main-pane" inert={panelExpanded} style={panelExpanded ? { display: "none" } : undefined}>
       <UpdateReadyPrompt sdk={client} prepareMaintenance={prepareRestart} />
       <WhatsNewPrompt open={() => openGlobal("What's new")} />
+      {snapshot && !onboardingOpen && settingsTab !== "providers" && <ClaudeSignInBanner key={client.profileId} sdk={client} snapshot={snapshot} session={externalId ? undefined : session} elsewhere={away?.name ?? null} />}
       {snapshot && !single && !onboardingOpen && !settingsTab && (window.moguri.automaticOnboarding || guide.level) && <Suspense fallback={null}><GuideHints key={client.profileId} profileId={client.profileId} guide={guide} snapshot={snapshot} session={externalId ? undefined : session}
         keys={{ commands: shortcutText(snapshot.settings.values.shortcuts?.commands ?? "Primary+KeyK"), hold: hostIs === "mac" ? "Cmd+Enter" : "Ctrl+Enter" }} open={openHint} /></Suspense>}
       {(notice || connectionError) && <Alert className={`notice ${notice?.info && !connectionError ? "info" : "error"}`} role={notice?.info && !connectionError ? "status" : "alert"} onDismiss={() => setNotice(null)}>{connectionError ?? notice?.text}</Alert>}

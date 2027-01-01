@@ -577,7 +577,7 @@ export function SettingsPanel({ sdk, snapshot, session, project, configurationPr
           <SettingsHelp label="About agent harnesses" target={<h3>Agent harnesses</h3>}>Each harness runs your own installed command-line agent with your own sign-in; Moguri never installs it or reads its credentials. Harnesses run Local only, with an Unlimited budget and text input; Claude Agent also takes images.</SettingsHelp>
           <div className="provider-list">
             {([["claudeAgent", CLAUDE_AGENT_PROVIDER_ID, "Claude Agent", "claude-code", "Your installed Claude Code, with every tool call approved in Moguri.", "Claude Code executable",
-              "Sign in with `claude auth login` in your terminal. Claude Code makes its own model calls and runs its tools after Moguri approves each call.", "Both transports run this executable."],
+              "Sign in below; Claude Code opens Anthropic's page in your browser. Claude Code makes its own model calls and runs its tools after Moguri approves each call.", "Both transports run this executable."],
               ["codexAgent", CODEX_AGENT_PROVIDER_ID, "Codex Agent", "codex", "Your installed Codex CLI through codex app-server.", "Codex executable",
               "Sign in with `codex login` (ChatGPT or API key). Codex asks Moguri before commands and file changes; anything it runs without asking is checked against your policy afterwards.", "Models come from your Codex login."],
               ["antigravityAgent", "antigravity-agent", "Antigravity Agent", "antigravity", "Your installed Antigravity CLI over the Agent Client Protocol (agy acp).", "Antigravity CLI executable",

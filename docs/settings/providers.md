@@ -99,8 +99,11 @@ afterwards to recheck the harness version and sign-in.
 
 ## Claude Agent
 
-Runs your own installed, unmodified Claude Code with your own sign-in. Sign in with `claude auth login`
-in your terminal; Moguri never installs Claude Code or collects Claude credentials. Claude Code makes
+Runs your own installed, unmodified Claude Code with your own sign-in. **Sign in
+to Claude Code** runs its own `claude auth login`: your browser opens Anthropic's page, you sign in
+there, and the models are read again. A banner with the same button appears when nobody is signed in,
+when the models could not be refreshed because of the sign-in, or when a chat stopped for that reason.
+Moguri never installs Claude Code or sees Claude credentials. Claude Code makes
 its own model calls and runs its own tools after Moguri approves each call. Local only, Unlimited
 budget, text and pasted text.
 

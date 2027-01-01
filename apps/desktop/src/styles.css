@@ -1560,6 +1560,7 @@ summary:hover { color: var(--text); }
 .banner-row p strong { display: block; font-size: var(--font-size-base); font-weight: var(--font-weight-semibold); }
 .banner-actions { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
 .banner-actions .icon-button, .banner-dismiss { color: var(--text); }
+.claude-sign-in > .fine-print, .claude-sign-in > .inline-error { flex-basis: 100%; }
 .has-dismiss { position: relative; padding-right: calc(var(--target-size) + var(--space-3)); }
 .has-dismiss > .banner-dismiss { position: absolute; top: var(--space-1); right: var(--space-1); }
 .app-banner[data-leaving] { opacity: 0; transition: opacity .4s ease; }
