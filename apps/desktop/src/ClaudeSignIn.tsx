@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { CLAUDE_AGENT_PROVIDER_ID, agentHarnessOf, claudeSignInNotice, type ClaudeInstallation, type MoguriSdk, type Session, type Snapshot } from "@moguri-dev/sdk";
+import { Alert } from "./Alert.tsx";
 import { Icon } from "./Icon.tsx";
 import { Tooltip } from "./Tooltip.tsx";
 
@@ -36,7 +37,7 @@ export function ClaudeSignIn({ sdk, installation, disabled = false, primary = fa
     </div>
     {running ? <p className="fine-print" role="status">Finish the sign-in in your browser. If no page opened, cancel and run <code>claude auth login</code> in a terminal.</p> :
       !available && <p className="fine-print">{reason} Run <code>claude auth login</code> in a terminal instead.</p>}
-    {failed && <p className="inline-error" role="alert">{failed}</p>}
+    {failed && <Alert as="p" className="inline-error" role="alert" dismissKey={error || last?.at}>{failed}</Alert>}
   </>;
 }
 
