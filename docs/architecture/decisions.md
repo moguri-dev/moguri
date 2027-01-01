@@ -3632,7 +3632,7 @@ moguri-sdk (0.37.8). Extends D111.
 
 ## D113. Other computers, ideas, handoff, event triggers and one chat
 
-Date: 2026-12-31. Status: accepted (owner request). Adopts D142 to D151 of
+Date: 2026-12-31. Status: accepted (owner request). Adopts D142 to D152 of
 moguri-sdk (protocol 150). One chat is experimental.
 
 - **One window, one computer at a time.** The window's client is replaced when you
@@ -3646,6 +3646,9 @@ moguri-sdk (protocol 150). One chat is experimental.
   where it went and why, with a way to move it.
 - **Limit banner.** It is about the plan of the chat on screen, and dismissing it holds
   until that limit resets.
-- **Known limits.** The one chat box takes no attachments and no slash commands.
+- **The one chat box** edits the draft of its own chat, so files and text follow the
+  profile to the phone and the terminal. That chat is created by the first message or
+  file; until then the text stays in the window. It takes only the work commands a task
+  can run; the SDK holds that list and the service refuses the rest.
 - **Tests.** `tests/e2e/other-computers.spec.ts`, `tests/e2e/one-chat.spec.ts`,
   `tests/e2e/ideas.spec.ts`, `tests/e2e/about-and-plan-usage.spec.ts`.

@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { arrangeGithubFeed, oneChatSuggestions, oneChatView, type GithubFeedGroup, type GithubFeedItem, type GithubFeedProblem, type MoguriSdk, type OneChatCard, type OneChatCardState, type Snapshot } from "@moguri-dev/sdk";
+import { arrangeGithubFeed, oneChatCommandProblem, oneChatSuggestions, oneChatView, type GithubFeedGroup, type GithubFeedItem, type DraftEditor, type GithubFeedProblem, type MoguriSdk, type OneChatCard, type OneChatCardState, type Session, type Snapshot } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { ApprovalCard } from "./ApprovalCard.tsx";
 import { Icon } from "./Icon.tsx";
+import { CommandBox, OneChatBox, SentAttachments, useOneChatDraft } from "./OneChatBox.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
 import { dayTime, MessageTime } from "./times.tsx";
 
@@ -32,8 +33,8 @@ function TaskCard({ sdk, snapshot, card, busy, run, wrongProject, showProject }:
     <ApprovalCard sdk={sdk} session={session} snapshot={snapshot} busy={busy} run={run} reviewing={false} />
     {reply === null ? <div className="button-row"><button type="button" onClick={() => setReply("")}>Reply</button><button type="button" disabled={busy} onClick={() => void run(async () => { if (running) await sdk.command({ type: "session.stop", sessionId: card.sessionId }); wrongProject(card); })}>Wrong project</button>
       {session.turnId && <button type="button" disabled={busy || session.status === "stopping"} onClick={() => void run(() => sdk.command({ type: "session.stop", sessionId: card.sessionId }))}>Stop</button>}</div> :
-      <form className="one-chat-reply" onSubmit={(event) => { event.preventDefault(); send(); }}><textarea aria-label={`Reply to ${card.title}`} autoFocus rows={2} value={reply} onChange={(event) => setReply(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(); } }} />
-        <div className="button-row"><button type="submit" className="primary" disabled={busy || !reply.trim()}>Send reply</button><button type="button" onClick={() => setReply(null)}>Cancel</button></div></form>}
+      <form className="one-chat-reply" onSubmit={(event) => { event.preventDefault(); send(); }}><CommandBox label={`Reply to ${card.title}`} reply autoFocus rows={2} value={reply} change={setReply} submit={send} />
+        <div className="button-row"><button type="submit" className="primary" disabled={busy || !reply.trim() || oneChatCommandProblem(reply, true) !== null}>Send reply</button><button type="button" onClick={() => setReply(null)}>Cancel</button></div></form>}
   </article>;
 }
 
@@ -66,11 +67,10 @@ function Feed({ sdk, snapshot, run, work }: { sdk: MoguriSdk; snapshot: Snapshot
 }
 
 /** One chat mode (experimental): one place to type, one chat per project and an inbox. The tasks are ordinary chats, so turning it off loses nothing. */
-export function OneChat({ sdk, snapshot, focusSessionId, busy, run, openSettings }: { sdk: MoguriSdk; snapshot: Snapshot; focusSessionId: string | null; busy: boolean; run: Run; openSettings: () => void }) {
+export function OneChat({ sdk, snapshot, focusSessionId, busy, run, editorFor, openSettings }: { sdk: MoguriSdk; snapshot: Snapshot; focusSessionId: string | null; busy: boolean; run: Run; editorFor: (session: Session) => DraftEditor; openSettings: () => void }) {
   const [view, setView] = useState<View>({ kind: "chat" }), [search, setSearch] = useState(""), [order, setOrder] = useState<"recent" | "name">("recent"), [state, setState] = useState<OneChatCardState | "all">("all");
-  const draftKey = `moguri.one-chat-draft.${sdk.profileId}`, [text, setText] = useState(() => localStorage.getItem(draftKey) ?? ""), [sending, setSending] = useState(false), box = useRef<HTMLTextAreaElement>(null), end = useRef<HTMLDivElement>(null);
-  const all = useMemo(() => oneChatView(snapshot), [snapshot]), feed = snapshot.sessions.find((session) => session.id === snapshot.oneChat.sessionId);
-  useEffect(() => { try { if (text) localStorage.setItem(draftKey, text); else localStorage.removeItem(draftKey); } catch (error) { console.warn("The one chat draft was not saved:", error instanceof Error ? error.message : error); } }, [text, draftKey]);
+  const box = useRef<HTMLTextAreaElement>(null), end = useRef<HTMLDivElement>(null);
+  const all = useMemo(() => oneChatView(snapshot), [snapshot]), feed = snapshot.sessions.find((session) => session.id === snapshot.oneChat.sessionId), draft = useOneChatDraft(sdk, feed, editorFor);
   // A notification or link names a task; its project's chat is where that task is shown here.
   const firstFocus = useRef(focusSessionId);
   useEffect(() => {
@@ -78,16 +78,11 @@ export function OneChat({ sdk, snapshot, focusSessionId, busy, run, openSettings
     firstFocus.current = null;
     const task = snapshot.oneChat.tasks.find((value) => value.sessionId === focusSessionId); setView(task ? { kind: "project", id: task.projectId } : { kind: "chat" });
   }, [focusSessionId]);
-  const fill = (value: string) => { setText(value); setView({ kind: "chat" }); requestAnimationFrame(() => box.current?.focus()); };
+  const fill = (value: string) => { draft.edit(value); setView({ kind: "chat" }); requestAnimationFrame(() => box.current?.focus()); };
   const wrongProject = (card: OneChatCard) => fill(`"${card.title}" was the wrong project. The right one is `);
-  const send = async () => {
-    const value = text.trim(); if (!value || sending) return;
-    setSending(true);
-    try { await run(async () => { await sdk.oneChat.send(value); setText((current) => current.trim() === value ? "" : current); }); } finally { setSending(false); }
-  };
   const project = view.kind === "project" ? all.projects.find((value) => value.projectId === view.id) : undefined;
   const cards = (ids: readonly string[]) => ids.flatMap((id) => all.cards.filter((card) => card.sessionId === id)).map((card) => <TaskCard key={card.sessionId} sdk={sdk} snapshot={snapshot} card={card} busy={busy} run={run} wrongProject={wrongProject} showProject={!project} />);
-  const waiting = feed?.queue.filter((item) => !item.held) ?? [], entries = all.entries.length + waiting.length;
+  const entries = all.entries.length + all.waiting.length;
   useEffect(() => { if (view.kind === "chat") end.current?.scrollIntoView({ block: "end" }); }, [view.kind, entries]);
   const title = (id: string) => snapshot.sessions.find((session) => session.id === id)?.title ?? "a deleted chat", suggestions = oneChatSuggestions(snapshot);
   const projects = all.projects.filter((value) => (state === "all" || value.cards.some((card) => card.state === state)) && value.name.toLowerCase().includes(search.trim().toLowerCase())).sort((a, b) => order === "name" ? a.name.localeCompare(b.name) : 0);
@@ -109,15 +104,15 @@ export function OneChat({ sdk, snapshot, focusSessionId, busy, run, openSettings
       view.kind === "project" ? <section aria-label={`${project?.name ?? "Project"} chat`}><h1>{project?.name ?? "Removed project"}</h1>{project && cards(project.cards.map((card) => card.sessionId).reverse())}</section> :
       <section aria-label="Messages" className="one-chat-messages">
         {!entries && <div className="one-chat-empty"><h1>What should get done?</h1><p>Say it in your own words. Moguri finds the right project and starts there without asking.</p></div>}
-        {all.entries.map((entry) => entry.kind === "user" ? <article key={entry.id} className="one-chat-user"><p>{entry.text}</p><MessageTime at={entry.at} /></article> : entry.kind === "moguri" ? <article key={entry.id} className="one-chat-moguri"><Words text={entry.text} /></article> :
+        {all.entries.map((entry) => entry.kind === "user" ? <article key={entry.id} className="one-chat-user">{entry.text && <p>{entry.text}</p>}<SentAttachments sdk={sdk} sessionId={feed?.id ?? ""} attachments={entry.attachments} /><MessageTime at={entry.at} /></article> : entry.kind === "moguri" ? <article key={entry.id} className="one-chat-moguri"><Words text={entry.text} /></article> :
           entry.kind === "tasks" ? <div key={entry.id} className="one-chat-tasks">{cards(entry.sessionIds)}</div> :
           <p key={entry.id} className="fine-print" role="note">"{title(entry.overlap.earlierSessionId)}" and "{title(entry.overlap.laterSessionId)}" change the same files. The later one was told to adapt.</p>)}
-        {waiting.map((item) => <article key={item.id} className="one-chat-user"><p>{item.text}</p><small>Waiting</small></article>)}
+        {all.waiting.map((item) => <article key={item.id} className="one-chat-user">{item.text && <p>{item.text}</p>}<SentAttachments sdk={sdk} sessionId={feed?.id ?? ""} attachments={item.attachments} /><small>Waiting</small></article>)}
         {all.busy ? <p className="fine-print" role="status"><Icon name="Progress" /> Finding the right project...</p> : feed && ["failed", "partial"].includes(feed.status) && <Alert as="p" className="inline-error" role="alert">{feed.lastError ?? "The last message was not handed over."}</Alert>}
         <div ref={end} /></section>}
     </div>
-    {view.kind === "chat" && <footer className="one-chat-footer">{!text && suggestions.length > 0 && <div className="one-chat-suggestions" aria-label="Suggestions" role="group">{suggestions.map((entry) => <button type="button" key={entry.id} onClick={() => fill(entry.text)}>{entry.text}</button>)}</div>}
-      <form onSubmit={(event) => { event.preventDefault(); void send(); }}><textarea ref={box} aria-label="Message" rows={3} placeholder="Ask for anything, in any project" value={text} onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
-        <button type="submit" className="primary icon-button" aria-label="Send" disabled={sending || !text.trim()}><Icon name="Send" /></button></form></footer>}
+    {view.kind === "chat" && <OneChatBox sdk={sdk} snapshot={snapshot} feed={feed} draft={draft} run={run} input={box}>
+      {suggestions.length > 0 && <div className="one-chat-suggestions" aria-label="Suggestions" role="group">{suggestions.map((entry) => <button type="button" key={entry.id} onClick={() => fill(entry.text)}>{entry.text}</button>)}</div>}
+    </OneChatBox>}
   </section>;
 }
