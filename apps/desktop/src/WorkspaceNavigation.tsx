@@ -1,7 +1,8 @@
 import { lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { cancelledByApp } from "./cancelled.ts";
 import { ClientError, runningSessionNames, runningSessions, sessionShortId, compareSessionPrompts, compareSessions, compareSessionPriority, defaultBoard, defaultProjectConfiguration, fuzzyMatch, kanbanPreferences, sessionIndicator, sessionPullRequestStates, sessionPullRequestUrls, sessionLocalFolder, matchesSessionStatuses, sessionOrderScope, sessionProjectFolder, sessionTitle, type SessionNavigationStatus, type SessionPromptOrder, type MoguriSdk, type NavigationFolder, type Project, type ProjectConfiguration, type Session, type Snapshot, type ProjectArtifactChoice, type ProjectArtifactPreview } from "@moguri-dev/sdk";
-import type { ArtifactMaterialization, BulkSessionAction } from "@moguri-dev/sdk";
+import type { ArtifactMaterialization, BulkSessionAction, ControlDefaults } from "@moguri-dev/sdk";
+import { sessionAgentFailure, sessionAgents, type SessionAgent } from "./session-agents.ts";
 import { ArtifactRepositoryCopy } from "./ArtifactRepositoryCopy.tsx";
 import { Icon } from "./Icon.tsx";
 import { useSessionActions, type SessionActionOwner } from "./SessionActions.tsx";
@@ -61,13 +62,14 @@ const projectDrop = (sourceFolder: string | null, target: ProjectPosition, ratio
   if (ratio >= 0.3 && ratio <= 0.7) return { kind: "new-group" };
   return sourceFolder === null ? { kind: "order", edge: ratio < 0.3 ? "before" : "after" } : null;
 };
-export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archived, issues = false, busy, chooseSession, chooseProject, startSession, openKanban, settings, terminal, modal, allow, prepareSession,
+export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archived, issues = false, busy, chooseSession, chooseProject, startSession, openKanban, settings, setUpAgents, terminal, modal, allow, prepareSession,
   sessionActionRequest, onSessionActionRequestHandled, projectActionRequest, onProjectActionRequestHandled, setupSandbox, tourProjectId }: {
   sdk: MoguriSdk; snapshot: Snapshot; selectedId: string | null; archived: boolean; busy: boolean;
   /** The Issues tab: only projects whose Kanban has open issues. */
   issues?: boolean;
   chooseSession: (id: string) => Promise<void>; chooseProject: (id: string | null) => void; settings: (projectId: string) => void;
-  startSession: (projectId: string | null) => Promise<void>;
+  startSession: (projectId: string | null, overrides?: ControlDefaults) => Promise<void>;
+  setUpAgents: () => void;
   openKanban: (projectId: string) => Promise<void>;
   modal: (open: boolean) => void; allow: () => boolean; terminal?: (projectId: string) => void;
   prepareSession?: (id: string) => Promise<void>;
@@ -233,10 +235,14 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
     setCollapsedFolders((current) => { if (!current.has(group.id)) return current; const next = new Set(current); next.delete(group.id); return next; });
     await chooseSession(result.id!);
   });
-  const createProjectSession = (project: Project) => create(project.id, async () => {
-    await startSession(project.id);
+  const agents = sessionAgents(snapshot);
+  const createProjectSession = (project: Project, agent?: SessionAgent) => create(project.id, async () => {
+    try { await startSession(project.id, agent && { modelId: agent.modelId }); }
+    catch (error) { throw agent ? sessionAgentFailure(error, agent.product) : error; }
     setCollapsedProjects((current) => { if (!current.has(project.id)) return current; const next = new Set(current); next.delete(project.id); return next; });
   });
+  const agentItems = (project: Project, before: () => void) => agents.length ? agents.map((agent) => <button key={agent.harness} role="menuitem" disabled={!canCreate} onClick={() => { before(); createProjectSession(project, agent); }}><Icon name="Agent" />New session with {agent.product}</button>) :
+    <button role="menuitem" onClick={() => { before(); setUpAgents(); }}><Icon name="Agent" />Set up a coding agent…</button>;
   const handledProjectAction = useRef<number | null>(null);
   useEffect(() => {
     const request = projectActionRequest;
@@ -682,6 +688,7 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
     const close = (restore = true) => { const anchor = startMenu.anchor; setStartMenu(null); if (restore) queueMicrotask(() => anchor.isConnected && anchor.focus()); };
     return <WorkspaceContextMenu label={`Start a session in ${project.name}`} point={startMenu} close={close}>
       <button role="menuitem" disabled={!canCreate} onClick={() => { close(false); createProjectSession(project); }}><Icon name="Plus" />New session</button>
+      {agentItems(project, () => close(false))}
       <button role="menuitem" onClick={() => { close(false); open({ kind: "pr", project }); }}><Icon name="PR" />From code change</button>
       <button role="menuitem" onClick={() => { close(false); open({ kind: "work", project }); }}><Icon name="Plan" />From work item</button>
     </WorkspaceContextMenu>;
@@ -692,6 +699,7 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
   </WorkspaceContextMenu>}
   {menu && projectMenu && <WorkspaceContextMenu label={`Project actions for ${projectMenu.name}`} point={menu} close={closeMenu}>
     <button role="menuitem" disabled={!canCreate} onClick={() => createProjectSession(projectMenu)}><Icon name="Plus" />New session</button>
+    {agentItems(projectMenu, () => undefined)}
     <button role="menuitem" onClick={() => open({ kind: "work", project: projectMenu })}><Icon name="Plan" />From work item</button>
     <button role="menuitem" onClick={() => open({ kind: "pr", project: projectMenu })}><Icon name="PR" />From code change</button>
     <MenuSeparator />

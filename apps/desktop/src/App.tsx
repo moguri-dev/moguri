@@ -42,7 +42,7 @@ import { ClaudeSignInBanner } from "./ClaudeSignIn.tsx";
 import { ContinueWorkDialog } from "./ContinueWorkDialog.tsx";
 import { HandoffDialog, HandoffNotice } from "./Handoff.tsx";
 import type { SessionActionOwner } from "./SessionActions.tsx";
-import type { CommandClientAttachment, CommandExecution, CommandViewContext, CommandViewOutcome } from "@moguri-dev/sdk";
+import type { ControlDefaults, CommandClientAttachment, CommandExecution, CommandViewContext, CommandViewOutcome } from "@moguri-dev/sdk";
 import { Queue } from "./QueuedPrompts.tsx";
 import { useSentInput } from "./sent-input.ts";
 import { sessionRepository } from "./reference-links.ts";
@@ -863,12 +863,12 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   useEffect(() => { commandAttachment.current?.wake(); }, [selectedId, settingsTab, settingsUnsaved, panelDirty, profilePending, nativeModal, terminalDismiss, startOpen, palette]);
   const closeStart = () => { setStartOpen(false); document.querySelector<HTMLButtonElement>(".start-trigger")?.focus(); };
   const openStart = () => { if (canNavigate()) { setStartMode("choose"); setStartOpen(true); } };
-  const startSession = async (projectId: string | null) => {
+  const startSession = async (projectId: string | null, overrides?: ControlDefaults) => {
     if (!canNavigate()) throw new Error("Save existing edits before starting a new chat.");
     if (!await confirmTerminalNavigation()) return;
     if (!leaveSurface()) throw new Error("Save existing edits before starting a new chat.");
     await editor?.flush();
-    const result = await client.sessions.create(projectId);
+    const result = await client.sessions.create(projectId, undefined, overrides);
     if (!result.id) throw new Error("The new chat was not acknowledged. Existing drafts are preserved.");
     // A new chat starts with the right sidebar closed instead of reopening the last panel (for example Side chat).
     // An open Terminal stays: it is the user's live console, and the new chat gets its own.
@@ -970,7 +970,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       <div className="nav-tabs"><button aria-pressed={!archived && !boardOpen} onClick={() => openSessionList(false)}>Sessions</button><button aria-pressed={archived && !boardOpen} onClick={() => openSessionList(true)}>Archived</button><button aria-pressed={boardOpen} disabled={!project} onClick={openBoard}>Issues</button></div>
       <div className="nav-scroll">
       {away && <p className="host-current" role="status"><Icon name="Computer" /><span>Working on {away.name}</span><button type="button" className="quiet" onClick={() => void run(async () => { await openHost(null); })}>Back to this computer</button></p>}
-      {snapshot && <WorkspaceNavigation key={client.profileId} sdk={client} snapshot={snapshot} selectedId={externalId ? null : selectedId} archived={archived && !boardOpen} issues={boardOpen} busy={busy} chooseSession={chooseSession} chooseProject={chooseProject} startSession={startSession} tourProjectId={tourTask === "project-chat" ? tourProject(snapshot, tour?.projectId)?.id : undefined} openKanban={openKanban} settings={projectSettings} terminal={projectTerminal} modal={setNativeModal} allow={canNavigate} prepareSession={async (id) => { await editors.current.get(id)?.flush(); }}
+      {snapshot && <WorkspaceNavigation key={client.profileId} sdk={client} snapshot={snapshot} selectedId={externalId ? null : selectedId} archived={archived && !boardOpen} issues={boardOpen} busy={busy} chooseSession={chooseSession} chooseProject={chooseProject} startSession={startSession} tourProjectId={tourTask === "project-chat" ? tourProject(snapshot, tour?.projectId)?.id : undefined} openKanban={openKanban} settings={projectSettings} setUpAgents={() => openSettings("providers")} terminal={projectTerminal} modal={setNativeModal} allow={canNavigate} prepareSession={async (id) => { await editors.current.get(id)?.flush(); }}
         setupSandbox={() => openSettings("sendbox")}
         sessionActionRequest={sessionActionRequest} onSessionActionRequestHandled={(nonce) => setSessionActionRequest((request) => request?.nonce === nonce ? null : request)}
         projectActionRequest={projectActionRequest} onProjectActionRequestHandled={(nonce) => setProjectActionRequest((request) => request?.nonce === nonce ? null : request)} />}

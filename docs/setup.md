@@ -2234,8 +2234,12 @@ Cancellation or uncertain effects remain partial, never retried as a new write.
 Existing advanced Git/review/release operations remain in the collapsed
 **Settings / Integrations / GitHub / Advanced** section.
 
-A project's **+** asks how to start: **New session**, **From code change** or
-**From work item**; the project menu offers the same choices. **From code
+A project's **+** asks how to start: **New session**, **New session with Claude
+Code**, Codex or another agent, **From code change** or **From work item**; the
+project menu offers the same choices. An agent is listed once it is on and signed
+in under **Settings / Models / Providers**; while none is, **Set up a coding
+agent…** opens that page. The session is a normal Moguri chat on your starred model
+of that agent, or else its first one. Agents run only in Local. **From code
 change** lists open pull requests and starts the session as soon as you choose
 one. **From work item** shows the full body to review before **Start session**.
 Either way the session starts idle with an unsent draft. The desktop keeps each

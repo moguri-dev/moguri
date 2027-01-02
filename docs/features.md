@@ -904,6 +904,8 @@ Since 0.38 (protocol 150, [D113](architecture/decisions.md#d113-other-computers-
   and in the terminal.
 - **Ideas.** Keep something for later and start a chat on it when you want to.
 - **Event triggers.** An automation can start from GitHub, Linear or a local webhook.
+- **Sessions on an agent.** A project's **+** starts a session with Claude Code, Codex or
+  another agent you set up.
 - **Handoff.** Give a task to another agent, or ask one for a second opinion.
 - **[Decision advice](settings/decision-providers.md)** from a provider you choose, with the
   reason when one is not ready.
