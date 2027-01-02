@@ -3666,3 +3666,18 @@ Date: 2027-01-01. Status: accepted (owner request). Adopts D153 of moguri-sdk
 - **Another computer** opens the browser there, so its window only says where to go.
 - **The stopped message is not sent again by itself.** Retry stays the user's choice.
 - **Tests.** `tests/claude-installation.test.ts`, `tests/e2e/claude-sign-in.spec.ts`.
+
+## D116. External sessions: find, follow and answer them
+
+Date: 2027-01-02. Status: accepted (owner request). Adopts D156 of moguri-sdk
+(protocol 152).
+
+- **Search, filter and order** sit above the external sessions, like the ones above the
+  chats. Finished sessions are hidden until asked for. The choices last until restart.
+- **Questions get the question box** of a Moguri chat, in the session and in the Inbox.
+  All questions are on one page, because Claude Code waits only for a limited time. One
+  question with one answer is sent by its button.
+- **Follow is one button in the header**, off by default, plus one switch per provider in
+  Settings. The switch never changes a choice made for one session.
+- **Tests.** `tests/external-filters.test.ts`, `tests/external-questions.test.ts`,
+  `tests/e2e/external-sessions.spec.ts`.

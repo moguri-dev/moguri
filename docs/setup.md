@@ -1482,7 +1482,7 @@ Protocol 143 (SDK D127). Off by default.
   first, after the same confirmation. After an update of Moguri that extends
   the hook, **Review and update the hook…** shows the new diff.
 - **Sidebar.** An **External sessions** group lists each session with the
-  orange Claude logo, its kind and state, and **Needs your answer** when a permission request waits.
+  orange Claude logo, its kind and state, and **Needs your answer** when a request waits.
   Working, waiting and idle sessions are listed; finished, failed and stopped ones
   appear with **Show all** or the status filter. Search, **Filter** (provider,
   status, last updated) and **Order** work like the ones above the chats and reset
@@ -1504,6 +1504,16 @@ Protocol 143 (SDK D127). Off by default.
   its own terminal instead (25 seconds by default). Only you answer:
   Autopilot, Kupo and approval rules never do. The same card is at the top of
   the Inbox.
+- **Questions.** When Claude Code asks you something, a question box shows the
+  offered answers as buttons, with a field for your own words (SDK D156). One
+  question is answered by its button. Several are sent together with **Send
+  answers**, and one you leave empty is skipped. **Don't answer** tells Claude
+  Code that you decline. The hook you already installed is enough.
+- **Follow.** **Follow** in the session's header tells your paired phone when this
+  session needs you, finishes or fails. It is off by default. To follow every
+  session instead, turn on **Notify my phone about all Claude Code sessions**
+  under the watch switch; your choice for one session wins. A session you do not
+  follow no longer notifies the phone, also not about permission requests.
 - **The message box** works in every state (SDK D138). A working session reads
   your message after its current step. An idle one in a terminal wakes up and
   takes it as its next prompt. An idle background session, and one that has

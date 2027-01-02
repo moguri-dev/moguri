@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { EXTERNAL_UNMETERED_NOTICE, externalApprovalStatusLabel, externalKindLabel, externalSessionsEnabled, externalStateLabel,
-  type ExternalApproval, type ExternalHooksPreview, type ExternalSession, type ExternalStatus, type MoguriSdk, type Snapshot } from "@moguri-dev/sdk";
+import { EXTERNAL_AGENT_LABELS, EXTERNAL_AGENTS, EXTERNAL_UNMETERED_NOTICE, externalApprovalStatusLabel, externalKindLabel, externalSessionsEnabled, externalStateLabel,
+  type ExternalAgent, type ExternalApproval, type ExternalHooksPreview, type ExternalSession, type ExternalStatus, type MoguriSdk, type Snapshot } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { ALL_EXTERNAL_FILTER, DEFAULT_EXTERNAL_FILTER, filterExternalSessions } from "./external-filters.ts";
+import { ExternalQuestionCard } from "./ExternalQuestionCard.tsx";
 import { ExternalSessionControls } from "./ExternalSessionControls.tsx";
 import { Icon } from "./Icon.tsx";
 import { ModalDialog } from "./ModalDialog.tsx";
@@ -45,7 +46,7 @@ function useSeconds(active: boolean): number {
   return now;
 }
 
-/** One permission request of a Claude Code session, with the user's own answer (D127). The view and the Inbox show the same card. */
+/** One request of a Claude Code session, with the user's own answer (D127). The view and the Inbox show the same card. Questions get a question box. */
 export function ExternalApprovalCard({ sdk, approval, session, open }: { sdk: MoguriSdk; approval: ExternalApproval; session: ExternalSession | null; open?: () => void }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), waiting = approval.status === "waiting", now = useSeconds(waiting);
   const answer = async (allow: boolean) => {
@@ -54,11 +55,13 @@ export function ExternalApprovalCard({ sdk, approval, session, open }: { sdk: Mo
     catch (problem) { const text = externalFailure(problem, "The answer was not delivered."); console.error("External approval:", text); setError(text); }
     finally { setBusy(false); }
   };
+  const status = waiting ? approvalCountdown(approvalSecondsLeft(approval, now)) : externalApprovalStatusLabel(approval);
+  if (approval.questions) return <ExternalQuestionCard sdk={sdk} approval={approval} questions={approval.questions} session={session} status={status} open={open} />;
   return <section className="approval external-approval" aria-label={`Permission request from ${externalTitle(session)}`} data-approval-status={approval.status}><div className="approval-body">
     <div className="approval-heading"><span className="attention-dot" /><strong>Claude Code asks to use {approval.tool}</strong><span>{externalTitle(session)}</span></div>
     {approval.preview ? <pre className="external-preview" tabIndex={0}>{approval.preview}</pre> : <p className="fine-print">Claude Code sent no preview of this call.</p>}
     {session && <p className="fine-print path">Working directory: {session.cwd}</p>}
-    <p className="fine-print">{EXTERNAL_APPROVAL_RULE} {waiting ? approvalCountdown(approvalSecondsLeft(approval, now)) : externalApprovalStatusLabel(approval)}</p>
+    <p className="fine-print">{EXTERNAL_APPROVAL_RULE} {status}</p>
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
   </div>
   {waiting && <div className="approval-footer"><div className="approval-actions">
@@ -68,11 +71,11 @@ export function ExternalApprovalCard({ sdk, approval, session, open }: { sdk: Mo
   </section>;
 }
 
-/** Waiting external permission requests, for the top of the Inbox. They are live requests, not Inbox entries: they have no read state. */
+/** Waiting external permission requests and questions, for the top of the Inbox. They are live requests, not Inbox entries: they have no read state. */
 export function ExternalApprovalsInbox({ sdk, snapshot, open }: { sdk: MoguriSdk; snapshot: Snapshot; open: (id: string) => void }) {
   const waiting = waitingExternal(snapshot);
   if (!waiting.length) return null;
-  return <section className="external-inbox" aria-label="Claude Code permission requests">
+  return <section className="external-inbox" aria-label="Claude Code requests">
     <h2>Claude Code is waiting for you ({waiting.length})</h2>
     {waiting.map(({ approval, session }) => <ExternalApprovalCard key={approval.id} sdk={sdk} approval={approval} session={session} open={session ? () => open(session.id) : undefined} />)}
   </section>;
@@ -95,7 +98,7 @@ export function ExternalSessionsGroup({ snapshot, selectedId, open }: { snapshot
         <ProviderLogo logo="claude" />
         <span className="session-link-text"><span>{externalTitle(session)}</span>
           <small className="session-location">{externalKindLabel(session)}, {externalStateLabel(session.state).toLowerCase()}</small>
-          {waiting.has(session.id) && <small title="A permission request waits for your answer">Needs your answer</small>}</span>
+          {waiting.has(session.id) && <small title="A request waits for your answer">Needs your answer</small>}</span>
       </button></div>)}
     {hidden > 0 && <p className="nav-empty nav-empty-nested external-hidden" role="status">{sessions.length ? `${hidden} more hidden by search or filters.` : "No external session matches."}{" "}
       <button type="button" className="quiet" aria-label="Show all external sessions" onClick={() => setFilter({ ...ALL_EXTERNAL_FILTER, order: filter.order })}>Show all</button></p>}
@@ -129,6 +132,13 @@ export function ExternalSessionsSettings({ sdk, snapshot, disabled }: { sdk: Mog
     if (!settings) throw new Error("Settings are not loaded yet. Nothing was changed.");
     await sdk.settings.update({ ...settings.values, externalSessions: { ...settings.values.externalSessions, enabled: value } }, settings.revision);
   };
+  const followed = snapshot.settings.values.externalSessions?.followAgents ?? [];
+  const followAll = async (agent: ExternalAgent, value: boolean) => {
+    const settings = sdk.settings.get();
+    if (!settings?.values.externalSessions) throw new Error("Settings are not loaded yet. Nothing was changed.");
+    const { followAgents = [], ...rest } = settings.values.externalSessions, agents = value ? [...new Set([...followAgents, agent])] : followAgents.filter((entry) => entry !== agent);
+    await sdk.settings.update({ ...settings.values, externalSessions: { ...rest, ...(agents.length ? { followAgents: agents } : {}) } }, settings.revision);
+  };
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true); setError("");
     try { await action(); } catch (problem) { const text = externalFailure(problem, "Nothing was changed."); console.error("External sessions setting:", text); setError(text); }
@@ -156,11 +166,14 @@ export function ExternalSessionsSettings({ sdk, snapshot, disabled }: { sdk: Mog
     <p className="fine-print">Off by default. On, Moguri runs <code>claude agents --json --all</code> to list the Claude Code sessions on this computer and shows them in the sidebar. {EXTERNAL_UNMETERED_NOTICE}</p>
     <p className="fine-print" role="status" aria-label="External sessions status">{status ? externalStatusText(status) : statusError || "Reading the status…"}</p>
     {enabled && <>
-      <p className="fine-print">Live activity, answering permission requests and messages need one hook in your Claude Code settings. Moguri shows the exact change first, writes only what you confirm, and removes only what it wrote. Turning the switch off removes the hook.</p>
+      <p className="fine-print">Live activity, answering permission requests and questions, and messages need one hook in your Claude Code settings. Moguri shows the exact change first, writes only what you confirm, and removes only what it wrote. Turning the switch off removes the hook.</p>
       {outdated && <p className="fine-print" role="status" aria-label="Hook update">The installed hook is missing a part of this Moguri version. Without it, a message can't wake an idle session.</p>}
       <div className="button-row">{outdated && <button type="button" className="primary" disabled={disabled || busy} onClick={() => void review("install")}>Review and update the hook…</button>}
         {installed ? <button type="button" disabled={disabled || busy} onClick={() => void review("remove")}>Remove the hook…</button> :
         <button type="button" disabled={disabled || busy} onClick={() => void review("install")}>Review and install the hook…</button>}</div>
+      {EXTERNAL_AGENTS.map((agent) => <label className="check-setting" key={agent}><input type="checkbox" role="switch" aria-label={`Notify my phone about all ${EXTERNAL_AGENT_LABELS[agent]} sessions`} checked={followed.includes(agent)} disabled={disabled || busy}
+        onChange={(event) => { const value = event.target.checked; void run(() => followAll(agent, value)); }} />Notify my phone about all {EXTERNAL_AGENT_LABELS[agent]} sessions</label>)}
+      <p className="fine-print">Off by default. A paired phone is told when a session needs you, finishes or fails. To choose one session instead, open it and use Follow. Your choice for one session wins over this switch.</p>
     </>}
     {error && <Alert as="p" className="inline-error" role="alert">{error}</Alert>}
     {consent && <HookConsentDialog preview={consent.preview} busy={busy} error={consentError} confirm={() => void confirm()} close={() => setConsent(null)}
