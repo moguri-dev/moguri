@@ -32,6 +32,11 @@ without the app, use `brew install synctune-io/tap/moguri-tui` instead; both
 install the `moguri` command, so choose one. See the tap's
 [Moguri guide](https://github.com/synctune-io/homebrew-tap/blob/main/docs/moguri.md).
 
+Installed either from `mbianchidev/tap`? That tap is closing.
+[Move to the new one](https://github.com/synctune-io/homebrew-tap/blob/main/docs/migrating-from-mbianchidev-tap.md),
+and don't skip the `brew trust` step: without it, Homebrew stops updating the app
+and refuses to load the `moguri-tui` formula.
+
 ## Install from a release
 
 1. Open the repository's GitHub **Releases** page and download
