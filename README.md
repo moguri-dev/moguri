@@ -49,7 +49,7 @@ checksum, and drag Moguri onto Applications. The build is not notarized, so
 the first launch needs **System Settings > Privacy & Security > Open Anyway**.
 Follow the [installation guide](docs/installation.md) for the exact steps.
 
-**With Homebrew.** `brew install --cask mbianchidev/tap/moguri` installs the
+**With Homebrew.** `brew install --cask synctune-io/tap/moguri` installs the
 same DMG and the `moguri` command; the first launch still needs **Open Anyway**.
 
 **On Linux.** [Releases](https://github.com/moguri-dev/moguri/releases) have a
