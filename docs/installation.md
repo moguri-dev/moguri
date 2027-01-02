@@ -21,16 +21,16 @@ source instead, see [development](development.md).
 ## Install with Homebrew
 
 ```sh
-brew install --cask mbianchidev/tap/moguri
+brew install --cask synctune-io/tap/moguri
 ```
 
 The cask installs the same release DMG after checking its checksum, links the
 `moguri` command, and keeps macOS quarantine, so the first launch still needs
 **Open Anyway** as in step 4 below. After that Moguri updates itself, as after
 a DMG install; see [Upgrade](#upgrade). For the terminal UI and CLI
-without the app, use `brew install mbianchidev/tap/moguri-tui` instead; both
+without the app, use `brew install synctune-io/tap/moguri-tui` instead; both
 install the `moguri` command, so choose one. See the tap's
-[Moguri guide](https://github.com/mbianchidev/homebrew-tap/blob/main/docs/moguri.md).
+[Moguri guide](https://github.com/synctune-io/homebrew-tap/blob/main/docs/moguri.md).
 
 ## Install from a release
 
@@ -346,7 +346,7 @@ See [state, policy and diagnostics](setup.md#state-policy-and-diagnostics).
    line > Remove `moguri` command** first. It removes only the unchanged
    launcher it created, not the PATH line in your shell startup file.
 2. Quit Moguri and move `Moguri.app` from Applications to the Trash, or run
-   `brew uninstall --cask mbianchidev/tap/moguri` if you installed it with
+   `brew uninstall --cask synctune-io/tap/moguri` if you installed it with
    Homebrew.
 
 On Windows, use **Settings > Apps > Installed apps > Moguri > Uninstall**. It

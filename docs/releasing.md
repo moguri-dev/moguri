@@ -102,7 +102,7 @@ becomes `0.32.0`.
 | Tags | Annotated `v<version>` on the squash-merged `release: <version>` commit on `main` |
 | Versions | [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html). Prerelease versions publish GitHub prereleases, which stable installs ignore. Build metadata (`+...`) is rejected because npm and the updater drop it |
 | Build model | GitHub-hosted runners build, attest and publish every merge (D91, 2026-12-18); `scripts/release.sh` is the local fallback |
-| Homebrew | The `moguri` cask and `moguri-tui` formula in `mbianchidev/homebrew-tap` (decided 2026-11-19), updated by the tap's own verified updater; see [Homebrew packages](#homebrew-packages) |
+| Homebrew | The `moguri` cask and `moguri-tui` formula in `synctune-io/homebrew-tap`, which replaces `mbianchidev/homebrew-tap` (decided 2026-11-19), updated by the tap's own verified updater; see [Homebrew packages](#homebrew-packages) |
 
 ### Trust boundary
 
@@ -410,7 +410,8 @@ the SendBox updater read it there directly, while the pinned identity stays
 
 ## Homebrew packages
 
-The owner chose on 2026-11-19 to publish Moguri through `mbianchidev/homebrew-tap`
+The owner chose on 2026-11-19 to publish Moguri through `mbianchidev/homebrew-tap`,
+since moved to `synctune-io/homebrew-tap`
 (first [#26](https://github.com/moguri-dev/moguri/issues/26), then part of
 [#93](https://github.com/moguri-dev/moguri/issues/93)).
 [mbianchidev/homebrew-tap#64](https://github.com/mbianchidev/homebrew-tap/pull/64)
