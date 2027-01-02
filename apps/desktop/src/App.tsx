@@ -975,7 +975,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
         sessionActionRequest={sessionActionRequest} onSessionActionRequestHandled={(nonce) => setSessionActionRequest((request) => request?.nonce === nonce ? null : request)}
         projectActionRequest={projectActionRequest} onProjectActionRequestHandled={(nonce) => setProjectActionRequest((request) => request?.nonce === nonce ? null : request)} />}
       {snapshot && !archived && !boardOpen && <HostSessionsGroup views={hosts.views} current={away?.id ?? null} open={(target, sessionId) => void run(async () => { await openHost(target, sessionId); })} />}
-      {snapshot && !archived && !boardOpen && <ExternalSessionsGroup snapshot={snapshot} selectedId={externalId} open={openExternal} />}
+      {snapshot && !archived && !boardOpen && <ExternalSessionsGroup sdk={client} snapshot={snapshot} selectedId={externalId} open={openExternal} />}
       </div>
       <div className="nav-footer">
         <div className="profile-actions">

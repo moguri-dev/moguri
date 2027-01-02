@@ -46,7 +46,13 @@ test("external Claude Code sessions: hook consent shows the exact change, the si
   await writeFile(claude, `#!/usr/bin/env node
 const args = process.argv.slice(2);
 require("node:fs").appendFileSync(${JSON.stringify(calls)}, args.join(" ") + "\\n");
-if (args[0] === "agents") process.stdout.write(JSON.stringify([{ kind: "background", cwd: ${JSON.stringify(cwd)}, id: "gen12345", sessionId: "${NATIVE_ID}", name: "Generated external work", state: "working", status: "busy", startedAt: 1790000000000 },
+const started = ${JSON.stringify(join(scratch, "started.json"))}, fs = require("node:fs");
+if (args[0] === "--bg") {
+  if (args[1].includes("refused")) { process.stderr.write("generated: Workspace not trusted\\n"); process.exit(1); }
+  fs.writeFileSync(started, JSON.stringify([{ kind: "background", cwd: process.cwd(), id: "9ab01c2d", sessionId: "3a4b9c6d-0f41-4e88-8a3d-8c6e5d2f7143", name: args[1], state: "working", status: "busy", startedAt: 1790000000003 }]));
+  process.stdout.write("backgrounded · 9ab01c2d\\n");
+}
+if (args[0] === "agents") process.stdout.write(JSON.stringify([...(fs.existsSync(started) ? JSON.parse(fs.readFileSync(started, "utf8")) : []), { kind: "background", cwd: ${JSON.stringify(cwd)}, id: "gen12345", sessionId: "${NATIVE_ID}", name: "Generated external work", state: "working", status: "busy", startedAt: 1790000000000 },
   { kind: "interactive", cwd: ${JSON.stringify(cwd)}, sessionId: "${IDLE_ID}", name: "Generated idle terminal", status: "idle", startedAt: 1790000000001 },
   { kind: "background", cwd: ${JSON.stringify(cwd)}, id: "gen67890", sessionId: "2f3a8b5c-9e30-4d77-9f2c-7b5d4c1e6032", name: "Generated finished work", state: "done", startedAt: 1790000000002 }]));
 `);
@@ -242,6 +248,19 @@ if (args[0] === "agents") process.stdout.write(JSON.stringify([{ kind: "backgrou
     await view.getByRole("button", { name: "Stop session", exact: true }).click();
     await expect(view.getByRole("status", { name: "External session status", exact: true })).toHaveText("Claude Code was asked to stop this session.");
     await expect.poll(async () => (await readFile(calls, "utf8")).split("\n")).toContain("stop gen12345");
+
+    // A new session starts in Claude Code itself, in the project's folder, and opens. A refusal keeps the text.
+    await group.getByRole("button", { name: "New Claude Code session", exact: true }).click();
+    const fresh = page.getByRole("dialog", { name: "New Claude Code session", exact: true }), task = fresh.getByRole("textbox", { name: "What should Claude do?", exact: true });
+    await expect(fresh.getByRole("button", { name: "Start session", exact: true })).toBeDisabled();
+    await task.fill("Generated refused work"); await fresh.getByRole("button", { name: "Start session", exact: true }).click();
+    await expect(fresh.getByRole("alert")).toContainText("Workspace not trusted"); await expect(task).toHaveValue("Generated refused work");
+    await page.screenshot({ path: ".moguri/artifacts/external-start.png" });
+    await task.fill("Generated new work"); await fresh.getByRole("button", { name: "Start session", exact: true }).click();
+    await expect(fresh).toHaveCount(0);
+    await expect(view.getByRole("heading", { name: "Generated new work", exact: true })).toBeVisible();
+    await expect(group.getByRole("button", { name: /Generated new work/ })).toHaveAttribute("aria-current", "page");
+    expect((await readFile(calls, "utf8")).split("\n")).toContain("--bg Generated new work");
 
     // Turning the switch off removes the hook first, after showing that change too.
     await page.getByRole("button", { name: "Settings", exact: true }).click();

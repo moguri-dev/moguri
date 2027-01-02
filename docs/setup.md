@@ -1487,6 +1487,12 @@ Protocol 143 (SDK D127). Off by default.
   appear with **Show all** or the status filter. Search, **Filter** (provider,
   status, last updated) and **Order** work like the ones above the chats and reset
   when Moguri restarts.
+- **Start one.** **+** next to **External sessions** (**New Claude Code session**)
+  starts a session in Claude Code itself: choose a project and write the task.
+  Moguri runs `claude --bg` in the project's folder, and the session opens once
+  Claude Code lists it. If Claude Code doesn't trust the folder yet, run `claude`
+  there once and accept it. Codex offers no such start, so use **New session with
+  Codex** in the project's menu.
 - **The chat.** A session opens like any other chat: prompts, answers,
   thoughts, tool calls with their arguments and results, and each turn's model
   and tokens. It follows the session while it is open, and **Show earlier

@@ -2617,7 +2617,7 @@ summary:hover { color: var(--text); }
 .external-activity time { color: var(--muted); font-size: var(--font-size-xs); }
 .external-inbox { margin-bottom: var(--space-4); }
 .external-inbox h2 { margin: 0 0 var(--space-2); font-size: var(--font-size-md); }
-.external-sessions .project-name { cursor: default; }
+.external-sessions .project-name { flex: 1; min-width: 0; cursor: default; }
 .external-sessions .workspace-navigation-tools { padding-block: 0 var(--space-1); }
 .external-sessions .workspace-navigation-tools > .external-order { margin-inline-start: 0; width: auto; }
 .external-hidden .quiet { min-height: 0; padding: 0; color: var(--accent); font-size: inherit; text-decoration: underline; }
@@ -2741,6 +2741,7 @@ summary:hover { color: var(--text); }
 .handoff-dialog { width: min(680px, calc(100vw - 36px)); }
 .handoff-dialog form { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-3); }
 .handoff-dialog .pr-segmented { align-self: start; }
+.start-external-dialog form > :is(p, .setting-field) { margin: 0; padding: 0; }
 .handoff-notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); color: var(--muted); font-size: var(--font-size-md); }
 .host-sessions .project-name { flex: 1; min-width: 0; }
 .host-waiting { color: var(--status-attention); }

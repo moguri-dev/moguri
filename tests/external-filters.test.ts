@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { ExternalSession, Snapshot } from "@moguri-dev/sdk";
+import type { ExternalSession, Snapshot, MoguriSdk } from "@moguri-dev/sdk";
 import { ExternalSessionsGroup } from "../apps/desktop/src/ExternalSessions.tsx";
 import { ALL_EXTERNAL_FILTER, DEFAULT_EXTERNAL_FILTER, externalFilterChanged, filterExternalSessions, type ExternalFilter } from "../apps/desktop/src/external-filters.ts";
 
@@ -30,7 +30,7 @@ test("external sessions are searched, filtered by provider and last update, and 
 });
 
 test("the group says how many sessions the default filter hides", () => {
-  const render = (values: ExternalSession[]) => renderToStaticMarkup(createElement(ExternalSessionsGroup, { selectedId: null, open: () => {}, snapshot: { settings: { values: { externalSessions: { enabled: true } } },
+  const render = (values: ExternalSession[]) => renderToStaticMarkup(createElement(ExternalSessionsGroup, { sdk: {} as MoguriSdk, selectedId: null, open: () => {}, snapshot: { projects: [], settings: { values: { externalSessions: { enabled: true } } },
     external: { sessions: values, approvals: [], actions: [], hooks: null, watch: null } } as unknown as Snapshot }));
   const html = render(sessions);
   assert.match(html, /3 more hidden by search or filters\./); assert.match(html, /aria-label="Filter external sessions"[^>]*aria-pressed="false"/);

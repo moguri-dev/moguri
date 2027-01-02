@@ -3698,3 +3698,19 @@ Date: 2027-01-02. Status: accepted (owner request). Adopts D156 of moguri-sdk
   Settings. The switch never changes a choice made for one session.
 - **Tests.** `tests/external-filters.test.ts`, `tests/external-questions.test.ts`,
   `tests/e2e/external-sessions.spec.ts`.
+
+## D117. Sessions start on a chosen agent, in Moguri or in Claude Code
+
+Date: 2027-01-02. Status: accepted (owner request). Adopts D158 of moguri-sdk.
+
+- **A project's + lists the agents that are ready.** The session is a Moguri chat on that
+  agent, so budgets, approvals and the side panels work. It gets the starred model of the
+  agent, or else its first current one. While no agent is ready, one item opens Providers.
+- **Agents stay Local.** A project whose chats start elsewhere gets an error that says what
+  to change. Moguri never changes the environment on its own.
+- **New Claude Code session** is next to External sessions, because Claude Code owns that
+  session and Moguri's budgets and approval rules don't apply. It runs `claude --bg`.
+- **Codex has no such start.** Its documentation describes no way to start a session in the
+  background and list it, so Codex runs as a Moguri chat.
+- **Tests.** `tests/session-agents.test.ts`, `tests/e2e/workspace-actions.spec.ts`,
+  `tests/e2e/external-sessions.spec.ts`.

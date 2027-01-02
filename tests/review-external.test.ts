@@ -169,9 +169,9 @@ test("the external sessions group is hidden while off and empty, and lists sessi
   const session = (id: string, state: ExternalSession["state"], patch: Partial<ExternalSession> = {}): ExternalSession => ({ id, agent: "claude-code", nativeId: `generated-native-${id}`, shortId: null, cwd: `/generated/${id}`, name: null, state,
     waitingFor: null, background: false, source: { listed: true, hooked: false }, projectId: null, startedAt: null, firstSeenAt: "2026-01-01T00:00:00.000Z", lastSeenAt: "2026-01-01T00:00:00.000Z", lastActivityAt: null, summary: null,
     transcriptPath: null, notes: [], adoptedSessionId: null, revision: 1, ...patch });
-  const snapshot = (enabled: boolean, sessions: ExternalSession[], approvals: ExternalApproval[] = []) => ({ settings: { values: { externalSessions: { enabled } } },
+  const snapshot = (enabled: boolean, sessions: ExternalSession[], approvals: ExternalApproval[] = []) => ({ projects: [], settings: { values: { externalSessions: { enabled } } },
     external: { sessions, approvals, actions: [], hooks: null, watch: null } }) as unknown as Snapshot;
-  const render = (value: Snapshot) => renderToStaticMarkup(createElement(ExternalSessionsGroup, { snapshot: value, selectedId: "idle", open: () => {} }));
+  const render = (value: Snapshot) => renderToStaticMarkup(createElement(ExternalSessionsGroup, { sdk: {} as MoguriSdk, snapshot: value, selectedId: "idle", open: () => {} }));
   assert.equal(render(snapshot(false, [])), "");
   assert.match(render(snapshot(true, [])), /aria-label="External sessions".*No Claude Code session is running outside Moguri\./);
   const html = render(snapshot(true, [session("idle", "idle"), session("gone", "gone"), session("adopted", "idle", { adoptedSessionId: "generated-chat" }), session("asking", "working", { background: true, name: "Generated asking" })],
