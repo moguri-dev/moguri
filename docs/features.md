@@ -166,7 +166,7 @@ that sees only the change and the work item can add its findings.
 [A pull request without a chat](setup.md#reviews-of-a-pull-request-without-a-chat) can be
 reviewed from the board or My Work too.
 [Claude Code sessions started outside Moguri](setup.md#claude-code-sessions-started-outside-moguri)
-can be listed, answered, steered and taken over. A chat a subscription limit stopped can
+can be listed, started, answered, steered and taken over. A chat a subscription limit stopped can
 [continue by itself when the limit resets](setup.md#chats-stopped-at-a-usage-limit). A profile can keep
 [several accounts of one agent](setup.md#several-accounts-of-one-agent), each with its own usage; at a
 limit the chat lists the other accounts and models, and you pick.
@@ -904,6 +904,8 @@ Since 0.38 (protocol 150, [D113](architecture/decisions.md#d113-other-computers-
   and in the terminal.
 - **Ideas.** Keep something for later and start a chat on it when you want to.
 - **Event triggers.** An automation can start from GitHub, Linear or a local webhook.
+- **Sessions on an agent.** A project's **+** starts a session with Claude Code, Codex or
+  another agent you set up.
 - **Handoff.** Give a task to another agent, or ask one for a second opinion.
 - **[Decision advice](settings/decision-providers.md)** from a provider you choose, with the
   reason when one is not ready.

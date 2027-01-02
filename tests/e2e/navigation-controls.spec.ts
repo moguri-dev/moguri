@@ -78,6 +78,45 @@ test("project collapse survives a reload and an empty project shows No sessions"
     await expect(project).toHaveAttribute("aria-expanded", "false");
     await expect(emptyProject.getByRole("button", { name: "generated-empty-project", exact: true })).toHaveAttribute("aria-expanded", "true");
     await expect(emptyProject.getByText("No sessions", { exact: true })).toBeVisible();
+
+    // An empty project and an empty Chats list start a session from their own row.
+    const chats = page.getByRole("region", { name: "Chats", exact: true }), sessions = () => sdk.getState().snapshot!.sessions;
+    await expect(chats.getByText("No chats", { exact: true })).toBeVisible();
+    await page.screenshot({ path: ".moguri/artifacts/empty-lists.png" });
+    await emptyProject.getByRole("button", { name: "New session", exact: true }).click();
+    await expect.poll(() => sessions().filter((session) => session.projectId && sdk.getState().snapshot!.projects.find((entry) => entry.id === session.projectId)!.name === "generated-empty-project").length).toBe(1);
+    await expect(emptyProject.getByText("No sessions", { exact: true })).toHaveCount(0);
+    await chats.locator(".nav-start").click();
+    await expect.poll(() => sessions().filter((session) => session.projectId === null).length).toBe(1);
+    await expect(chats.locator(".nav-start")).toHaveCount(0);
+  } finally { await app.close(); sdk.disconnect(); await f.close(); }
+});
+
+test("the folder button and a right-click on free space import a folder or open Clone repository", async () => {
+  const f = await setupFixture({ responseMode: "text" }), sdk = await new MoguriSdk(f.service.connection).ready(), before = sdk.getState().snapshot!.sessions.length;
+  const folder = join(f.directory, "generated-imported-project"); await mkdir(folder);
+  const app = await launch(f.directory);
+  try {
+    const page = await app.firstWindow(), menu = page.getByRole("menu", { name: "Add a project", exact: true }), dialog = page.getByRole("dialog", { name: "New", exact: true });
+    const add = page.getByRole("button", { name: "Add a project", exact: true });
+    await add.click(); await expect(add).toHaveAttribute("aria-expanded", "true");
+    await expect(menu.getByRole("menuitem")).toHaveText(["Import local folder", "Clone repository"]);
+    await page.screenshot({ path: ".moguri/artifacts/add-project.png" });
+    await page.keyboard.press("Escape"); await expect(menu).toHaveCount(0); await expect(add).toBeFocused();
+    await add.click(); await menu.getByRole("menuitem", { name: "Import local folder", exact: true }).click();
+    await dialog.getByRole("textbox", { name: "Local folder path", exact: true }).fill(folder);
+    await dialog.getByRole("button", { name: "Import", exact: true }).click(); await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Project generated-imported-project", exact: true }).getByRole("button", { name: "New session", exact: true })).toBeVisible();
+    expect(sdk.getState().snapshot!.sessions).toHaveLength(before);
+
+    const list = page.locator(".nav-scroll"), box = (await list.boundingBox())!;
+    await list.click({ button: "right", position: { x: box.width / 2, y: box.height - 6 } });
+    await menu.getByRole("menuitem", { name: "Clone repository", exact: true }).click();
+    await expect(dialog.getByRole("textbox", { name: "Repository URL", exact: true })).toBeVisible();
+    await dialog.getByRole("button", { name: "Close New", exact: true }).click();
+    // A project keeps its own menu.
+    await page.getByRole("region", { name: "Project project", exact: true }).getByRole("button", { name: "project", exact: true }).click({ button: "right" });
+    await expect(page.getByRole("menu", { name: "Project actions for project", exact: true })).toBeVisible(); await expect(menu).toHaveCount(0);
   } finally { await app.close(); sdk.disconnect(); await f.close(); }
 });
 

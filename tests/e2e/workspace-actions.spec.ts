@@ -1,9 +1,12 @@
 import { _electron as electron, expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { kanbanPreferences, MoguriSdk, sessionTitle } from "@moguri-dev/sdk";
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { sessionAgents } from "../../apps/desktop/src/session-agents.ts";
+import { generatedProgram } from "../fixtures/generated-program.ts";
+import { defaultClaudeAgentSettings, kanbanPreferences, MoguriSdk, sessionTitle } from "@moguri-dev/sdk";
 import { setupFixture } from "../fixture.ts";
 import { githubBoardFixture } from "../fixtures/github-board.ts";
 import { openSessionSearch, showKanban, waitForWorkspace } from "./navigation.ts";
@@ -94,7 +97,7 @@ test("a project's hover plus offers how to start and starts a session in that pr
     const before = new Set(fixture.service.controller.snapshot().sessions.map((session) => session.id));
     await plus.click();
     const start = page.getByRole("menu", { name: `Start a session in ${project.name}`, exact: true });
-    await expect(start.getByRole("menuitem")).toHaveText(["New session", "From code change", "From work item"]);
+    await expect(start.getByRole("menuitem")).toHaveText(["New session", "Set up a coding agent…", "From code change", "From work item"]);
     await start.getByRole("menuitem", { name: "New session", exact: true }).click();
     await expect.poll(() => fixture.service.controller.snapshot().sessions.filter((session) => !before.has(session.id)).length).toBe(1);
     const created = fixture.service.controller.snapshot().sessions.find((session) => !before.has(session.id))!;
@@ -103,6 +106,32 @@ test("a project's hover plus offers how to start and starts a session in that pr
     await expect(section.locator(`button[data-session-id="${created.id}"]`)).toHaveAttribute("aria-current", "page");
     expect(fixture.requests).toHaveLength(0);
   } finally { await app.close(); await fixture.close(); }
+});
+
+test("a project's menus start a session on a coding agent that is ready, and lead to Settings while none is", async () => {
+  test.skip(process.platform === "win32", "The generated Claude Code stand-in is a script with a shebang.");
+  const scratch = await mkdtemp(join(tmpdir(), "moguri-generated-session-agent-")), script = join(scratch, "claude.cjs");
+  await copyFile(resolve("tests/fixtures/fake-claude-list.cjs"), script);
+  await writeFile(join(scratch, "claude-state.json"), JSON.stringify({ version: "9.0.1", models: [{ value: "claude-opus-9-1", displayName: "Generated Opus", description: "Generated" }] }));
+  const fixture = await setupFixture({ platform: { claudeAgent: { executable: generatedProgram(join(scratch, "claude"), script), environment: { PATH: process.env.PATH, HOME: scratch }, latestVersion: async () => "9.0.1" } } });
+  const project = fixture.service.controller.snapshot().projects[0]!, sdk = await new MoguriSdk(fixture.service.connection).ready(), app = await launch(fixture.directory);
+  try {
+    const page = await app.firstWindow(), section = page.getByRole("region", { name: `Project ${project.name}`, exact: true });
+    const openMenu = async () => { await section.getByRole("button", { name: project.name, exact: true }).hover(); await section.getByRole("button", { name: `New session in ${project.name}`, exact: true }).click(); };
+    await openMenu();
+    await page.getByRole("menuitem", { name: "Set up a coding agent…", exact: true }).click();
+    await expect(page.getByRole("switch", { name: "Enable Claude Agent", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Back to session", exact: true }).click();
+    const first = sdk.settings.get()!;
+    await sdk.settings.update({ ...first.values, claudeAgent: { ...defaultClaudeAgentSettings(), enabled: true, transport: "stream-json" } }, first.revision);
+    await expect.poll(() => sessionAgents(sdk.getState().snapshot!).map((agent) => agent.product)).toEqual(["Claude Code"]);
+    const before = new Set(fixture.service.controller.snapshot().sessions.map((session) => session.id));
+    await openMenu();
+    await expect(page.getByRole("menu", { name: `Start a session in ${project.name}`, exact: true }).getByRole("menuitem")).toHaveText(["New session", "New session with Claude Code", "From code change", "From work item"]);
+    await page.getByRole("menuitem", { name: "New session with Claude Code", exact: true }).click();
+    await expect.poll(() => fixture.service.controller.snapshot().sessions.find((session) => !before.has(session.id))?.controls.modelId ?? "").toMatch(/^claude-agent\./);
+    await expect(page.getByRole("form", { name: "Message composer" })).toBeVisible();
+  } finally { await app.close(); sdk.disconnect(); await fixture.close(); await rm(scratch, { recursive: true, force: true }); }
 });
 
 test("copy icons acknowledge only completed clipboard writes and surface failures without optimistic success", async () => {

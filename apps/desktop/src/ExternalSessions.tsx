@@ -8,6 +8,7 @@ import { ExternalSessionControls } from "./ExternalSessionControls.tsx";
 import { Icon } from "./Icon.tsx";
 import { ModalDialog } from "./ModalDialog.tsx";
 import { ProviderLogo } from "./ProviderLogo.tsx";
+import { StartExternalSession } from "./StartExternalSession.tsx";
 import { UnifiedDiff } from "./UnifiedDiff.tsx";
 import { approvalCountdown, approvalSecondsLeft, EXTERNAL_APPROVAL_RULE, externalStatusText, externalTitle, hookChangeSummary, waitingExternal } from "./external-sessions.ts";
 
@@ -82,14 +83,17 @@ export function ExternalApprovalsInbox({ sdk, snapshot, open }: { sdk: MoguriSdk
 }
 
 /** The sidebar group of Claude Code sessions started outside Moguri. Hidden while the feature is off and nothing is listed. */
-export function ExternalSessionsGroup({ snapshot, selectedId, open }: { snapshot: Snapshot; selectedId: string | null; open: (id: string) => void }) {
-  const [filter, setFilter] = useState(DEFAULT_EXTERNAL_FILTER);
+export function ExternalSessionsGroup({ sdk, snapshot, selectedId, open }: { sdk: MoguriSdk; snapshot: Snapshot; selectedId: string | null; open: (id: string) => void }) {
+  const [filter, setFilter] = useState(DEFAULT_EXTERNAL_FILTER), [starting, setStarting] = useState(false), [started, setStarted] = useState("");
   const listed = (snapshot.external?.sessions ?? []).filter((session) => session.state !== "gone" && !session.adoptedSessionId);
   if (!externalSessionsEnabled(snapshot.settings.values) && !listed.length) return null;
   const waiting = new Set(waitingExternal(snapshot).map((entry) => entry.approval.externalSessionId));
   const sessions = filterExternalSessions(listed, filter, waiting), hidden = listed.length - sessions.length;
   return <section className="project-group external-sessions" aria-label="External sessions">
-    <header className="project-row"><span className="project-name"><Icon name="External" /><span className="project-label">External sessions</span></span></header>
+    <header className="project-row"><span className="project-name"><Icon name="External" /><span className="project-label">External sessions</span></span>
+      {externalSessionsEnabled(snapshot.settings.values) && <button type="button" className="icon-button" aria-label="New Claude Code session" title={snapshot.projects.length ? "New Claude Code session" : "Add a project first"} disabled={!snapshot.projects.length} onClick={() => { setStarted(""); setStarting(true); }}><Icon name="Plus" /></button>}</header>
+    {starting && <StartExternalSession sdk={sdk} projects={snapshot.projects} close={() => setStarting(false)} started={(id) => { if (id) open(id); else setStarted("Claude Code started the session. It appears here in a moment."); }} />}
+    {started && <p className="nav-empty nav-empty-nested" role="status">{started}</p>}
     {listed.length > 0 && <ExternalSessionControls filter={filter} change={setFilter} />}
     {!listed.length && <p className="nav-empty nav-empty-nested">No Claude Code session is running outside Moguri.</p>}
     {sessions.map((session) => <div className="session-row" key={session.id}>

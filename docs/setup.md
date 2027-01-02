@@ -1487,6 +1487,12 @@ Protocol 143 (SDK D127). Off by default.
   appear with **Show all** or the status filter. Search, **Filter** (provider,
   status, last updated) and **Order** work like the ones above the chats and reset
   when Moguri restarts.
+- **Start one.** **+** next to **External sessions** (**New Claude Code session**)
+  starts a session in Claude Code itself: choose a project and write the task.
+  Moguri runs `claude --bg` in the project's folder, and the session opens once
+  Claude Code lists it. If Claude Code doesn't trust the folder yet, run `claude`
+  there once and accept it. Codex offers no such start, so use **New session with
+  Codex** in the project's menu.
 - **The chat.** A session opens like any other chat: prompts, answers,
   thoughts, tool calls with their arguments and results, and each turn's model
   and tokens. It follows the session while it is open, and **Show earlier
@@ -1998,7 +2004,12 @@ single-repository chat. Click the folder header to expand/collapse it, or use
 **Projects menu / Expand all groups / Collapse all groups**. Which projects and
 groups are collapsed is remembered per profile across restarts on this
 machine; it is desktop presentation state, not synced through the service.
-An expanded project or group with nothing in it shows **No sessions**.
+An expanded project or group with nothing in it shows **No sessions**. An empty
+project also has a **New session** row, and an empty Chats list a **New chat** row.
+The folder button next to the saved filters (**Add a project**) offers **Import
+local folder** and **Clone repository**. A right-click, or a two-finger click on a
+Mac, on the list's free space opens the same menu. Both only add the project; **New**
+also starts a chat in it.
 Edge drops continue to reorder projects.
 
 Folder tools explicitly select a captured repository by ID or original name.
@@ -2234,8 +2245,12 @@ Cancellation or uncertain effects remain partial, never retried as a new write.
 Existing advanced Git/review/release operations remain in the collapsed
 **Settings / Integrations / GitHub / Advanced** section.
 
-A project's **+** asks how to start: **New session**, **From code change** or
-**From work item**; the project menu offers the same choices. **From code
+A project's **+** asks how to start: **New session**, **New session with Claude
+Code**, Codex or another agent, **From code change** or **From work item**; the
+project menu offers the same choices. An agent is listed once it is on and signed
+in under **Settings / Models / Providers**; while none is, **Set up a coding
+agent…** opens that page. The session is a normal Moguri chat on your starred model
+of that agent, or else its first one. Agents run only in Local. **From code
 change** lists open pull requests and starts the session as soon as you choose
 one. **From work item** shows the full body to review before **Start session**.
 Either way the session starts idle with an unsent draft. The desktop keeps each
