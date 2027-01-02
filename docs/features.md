@@ -439,7 +439,9 @@ CLI by default. Direct schemas keep the same exact MCP execution approvals.
 The [workspace experience](architecture/workspace-experience.md) adds
 chart-first **My work, Usage, Cost and Velocity** dashboard pages and a
 profile-private **skill gateway** for local folders and refreshed remote
-archives. Settings use compact information/copy controls and contain Artifacts,
+archives. Every Local session can read your skill folders without asking; changing
+a skill always asks you, and for a folder in Git the agent proposes a draft pull request.
+Settings use compact information/copy controls and contain Artifacts,
 Candidates and unified Sandbox management. Ask Moguri reviews past
 prompts after you agree; `/suggestions` starts with the current project.
 My work also has the [GitHub section](architecture/my-work.md) for repositories you add,
