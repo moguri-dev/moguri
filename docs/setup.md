@@ -2004,7 +2004,12 @@ single-repository chat. Click the folder header to expand/collapse it, or use
 **Projects menu / Expand all groups / Collapse all groups**. Which projects and
 groups are collapsed is remembered per profile across restarts on this
 machine; it is desktop presentation state, not synced through the service.
-An expanded project or group with nothing in it shows **No sessions**.
+An expanded project or group with nothing in it shows **No sessions**. An empty
+project also has a **New session** row, and an empty Chats list a **New chat** row.
+The folder button next to the saved filters (**Add a project**) offers **Import
+local folder** and **Clone repository**. A right-click, or a two-finger click on a
+Mac, on the list's free space opens the same menu. Both only add the project; **New**
+also starts a chat in it.
 Edge drops continue to reorder projects.
 
 Folder tools explicitly select a captured repository by ID or original name.

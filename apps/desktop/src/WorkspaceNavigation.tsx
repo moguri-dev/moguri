@@ -62,7 +62,7 @@ const projectDrop = (sourceFolder: string | null, target: ProjectPosition, ratio
   if (ratio >= 0.3 && ratio <= 0.7) return { kind: "new-group" };
   return sourceFolder === null ? { kind: "order", edge: ratio < 0.3 ? "before" : "after" } : null;
 };
-export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archived, issues = false, busy, chooseSession, chooseProject, startSession, openKanban, settings, setUpAgents, terminal, modal, allow, prepareSession,
+export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archived, issues = false, busy, chooseSession, chooseProject, startSession, openKanban, settings, setUpAgents, addProjectOpen, toggleAddProject, terminal, modal, allow, prepareSession,
   sessionActionRequest, onSessionActionRequestHandled, projectActionRequest, onProjectActionRequestHandled, setupSandbox, tourProjectId }: {
   sdk: MoguriSdk; snapshot: Snapshot; selectedId: string | null; archived: boolean; busy: boolean;
   /** The Issues tab: only projects whose Kanban has open issues. */
@@ -70,6 +70,8 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
   chooseSession: (id: string) => Promise<void>; chooseProject: (id: string | null) => void; settings: (projectId: string) => void;
   startSession: (projectId: string | null, overrides?: ControlDefaults) => Promise<void>;
   setUpAgents: () => void;
+  /** The menu that imports a folder or clones a repository. */
+  addProjectOpen: boolean; toggleAddProject: (anchor: HTMLButtonElement) => void;
   openKanban: (projectId: string) => Promise<void>;
   modal: (open: boolean) => void; allow: () => boolean; terminal?: (projectId: string) => void;
   prepareSession?: (id: string) => Promise<void>;
@@ -235,6 +237,7 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
     setCollapsedFolders((current) => { if (!current.has(group.id)) return current; const next = new Set(current); next.delete(group.id); return next; });
     await chooseSession(result.id!);
   });
+  const createChat = () => create("chats", async () => { await startSession(null); setSelection(null); setBulkRequest(null); });
   const agents = sessionAgents(snapshot);
   const createProjectSession = (project: Project, agent?: SessionAgent) => create(project.id, async () => {
     try { await startSession(project.id, agent && { modelId: agent.modelId }); }
@@ -591,7 +594,9 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
         {!archived && <button type="button" className="icon-button session-group-overview" aria-label={`Overview of group ${group.name}: progress, usage and Stop group`} title="Group overview"
           aria-haspopup="dialog" onClick={() => setGroupOverview(group.id)}><Icon name="Dashboard" /></button>}</div>{tree(null, group.id)}</div>)}
       {more(`project:${project.id}`, roots.length, 5, `sessions in ${project.name}`)}
-      {!matches && !pinned.length && !roots.length && !boardVisible && <p className="nav-empty nav-empty-nested">No sessions</p>}</>}
+      {!matches && !pinned.length && !roots.length && !boardVisible && <>
+        {!archived && !issues && <button type="button" className="quiet nav-start" disabled={!canCreate || creatingTargets.has(project.id)} onClick={() => createProjectSession(project)}><Icon name="Plus" />New session</button>}
+        <p className="nav-empty nav-empty-nested">No sessions</p></>}</>}
     </section>;
   };
   // Archived lists only projects with archived sessions; Issues only projects whose Kanban has issues.
@@ -633,8 +638,10 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
     <div className="project-list" aria-busy={busy || actions.busy || ordering}>
     <SessionNavigationControls key={sdk.profileId} search={search} changeSearch={updateSearch} filters={statusFilters} changeFilters={(values) => updateFiltering(search, values)}
       order={promptOrder} changeOrder={setPromptOrder} statusId={searchStatusId} menuChanged={setControlsOpen}
-      saved={<SavedFilters sdk={sdk} current={{ search, statuses: statusFilters, order: promptOrder }}
-        apply={(filter) => { updateFiltering(filter.search, filter.statuses); setPromptOrder(filter.order); }} />}>
+      saved={<><SavedFilters sdk={sdk} current={{ search, statuses: statusFilters, order: promptOrder }}
+        apply={(filter) => { updateFiltering(filter.search, filter.statuses); setPromptOrder(filter.order); }} />
+        <button type="button" className="icon-button" aria-label="Add a project" title="Import a folder or clone a repository" aria-haspopup="menu" aria-expanded={addProjectOpen}
+          onClick={(event) => toggleAddProject(event.currentTarget)}><Icon name="AddFolder" /></button></>}>
       <button ref={projectsMenuButton} type="button" className="icon-button" aria-label="Projects menu" title="Projects menu" aria-haspopup="menu" aria-expanded={Boolean(foldersMenu)} onClick={(event) => {
         if (foldersMenu) { setFoldersMenu(null); return; }
         const bounds = event.currentTarget.getBoundingClientRect();
@@ -651,7 +658,10 @@ export function WorkspaceNavigation({ sdk, snapshot: current, selectedId, archiv
       {more("prompt-ordered", flatSessions.length, 20, "sessions")}</section> : <>
     {(!matches && !archived || general.length > 0) && !issues && <section className="project-group general-chats" aria-label="Chats" onDragOver={(event) => dragHeader(event, null)} onDrop={(event) => detach(event, null)}><header className="project-row"><button className="project-name" onClick={() => chooseProject(null)}><Icon name="Side chat" /><span className="project-label">Chats</span></button>
       <button type="button" className="icon-button" aria-label="New chat" title="New chat" aria-busy={creatingTargets.has("chats")}
-        disabled={!canCreate || archived || creatingTargets.has("chats")} onClick={() => create("chats", async () => { await startSession(null); setSelection(null); setBulkRequest(null); })}><Icon name="Plus" /></button></header>{bulk(null)}{generalTree(null)}</section>}
+        disabled={!canCreate || archived || creatingTargets.has("chats")} onClick={createChat}><Icon name="Plus" /></button></header>{bulk(null)}{generalTree(null)}
+      {!matches && !archived && !general.some((session) => !session.projectFolderId || !activeFolders.has(session.projectFolderId)) && <>
+        <button type="button" className="quiet nav-start" disabled={!canCreate || creatingTargets.has("chats")} onClick={createChat}><Icon name="Plus" />New chat</button>
+        <p className="nav-empty nav-empty-nested">No chats</p></>}</section>}
     {projects.filter((project) => !folder(project).folderId).map(renderProject)}
     {snapshot.projectFolders.slice().sort((a, b) => a.order - b.order).filter((group) => !matches && !archived && !issues || projects.some((project) => folder(project).folderId === group.id) || !issues && general.some((session) => session.projectFolderId === group.id)).map((group) =>
       <details className="project-folder" key={group.id} open={!collapsedFolders.has(group.id)} onDragOver={(event) => dragProjectGroup(event, group)} onDrop={(event) => dropProjectGroup(event, group)}

@@ -9,8 +9,8 @@ import { joinHostPath, PathField, localPath } from "./PathField.tsx";
 
 export function StartDialog({ sdk, snapshot, start, close, modal, openRepositories, initialMode = "choose", tourTask, added }: {
   sdk: MoguriSdk; snapshot: Snapshot; start: (projectId: string | null) => Promise<void>; close: () => void; modal: (open: boolean) => void;
-  /** "import" opens straight to adding a project from a local folder; Back still shows every option. */
-  initialMode?: "choose" | "import";
+  /** "import" and "clone" open straight to adding a project; Back still shows every option. */
+  initialMode?: "choose" | "import" | "clone";
   /** What the guided tour is waiting for; it can't point into this dialog, so the dialog says it. */
   tourTask?: GuideTask;
   /** Replaces starting a chat once a project was imported or cloned. */
@@ -80,7 +80,7 @@ export function StartDialog({ sdk, snapshot, start, close, modal, openRepositori
         setJobId(result.id);
       });
     }}>
-      <p className="fine-print">Clone into a new Local folder, then start a chat. No hooks, filters, submodules, model calls or automatic login. SSH uses your existing keys and known-hosts verification.</p>
+      <p className="fine-print">{added ? "Clone into a new Local folder and add it as a project." : "Clone into a new Local folder, then start a chat."} No hooks, filters, submodules, model calls or automatic login. SSH uses your existing keys and known-hosts verification.</p>
       <GitHubRepositoryPicker sdk={sdk} selected={repository} disabled={busy || Boolean(jobId)} choose={(value) => { setRepository(value.sshUrl); if (!folder) setFolder(value.fullName.split("/")[1]!); }} />
       <label className="setting-field">Repository URL<input aria-label="Repository URL" placeholder="https://github.com/owner/repository.git" value={repository} disabled={busy || Boolean(jobId)} onChange={(event) => setRepository(event.target.value)} /></label>
       <PathField label="Parent folder" ariaLabel="Clone parent folder" value={parent} onChange={setParent} kind="folder"

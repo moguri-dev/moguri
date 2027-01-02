@@ -40,6 +40,8 @@ import { OneChat } from "./OneChat.tsx";
 import { HostSessionsGroup, useHosts } from "./HostSessions.tsx";
 import { ClaudeSignInBanner } from "./ClaudeSignIn.tsx";
 import { ContinueWorkDialog } from "./ContinueWorkDialog.tsx";
+import { AddProjectMenu } from "./AddProjectMenu.tsx";
+import type { WorkspaceMenuPoint } from "./WorkspaceContextMenu.tsx";
 import { HandoffDialog, HandoffNotice } from "./Handoff.tsx";
 import type { SessionActionOwner } from "./SessionActions.tsx";
 import type { ControlDefaults, CommandClientAttachment, CommandExecution, CommandViewContext, CommandViewOutcome } from "@moguri-dev/sdk";
@@ -226,7 +228,8 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   // The card in it has a link, so the pointer gets a moment to move there.
   const leavePanelTooltip = () => { clearTimeout(panelTooltipTimer.current); panelTooltipTimer.current = setTimeout(() => setPanelTooltip(null), 200); };
   const [palette, setPalette] = useState(false);
-  const [startOpen, setStartOpen] = useState(false), [startMode, setStartMode] = useState<"choose" | "import">("choose");
+  const [startOpen, setStartOpen] = useState(false), [startView, setStartView] = useState<{ mode: "choose" | "import" | "clone"; addOnly: boolean }>({ mode: "choose", addOnly: false });
+  const [addProjectAt, setAddProjectAt] = useState<WorkspaceMenuPoint | null>(null);
   const [navOpen, setNavOpen] = useState(false);
   const [notice, updateNotice] = useState<{ text: string; info: boolean } | null>(null);
   const setNotice = useCallback((text: string | null, info = false) => updateNotice(text ? { text, info } : null), []);
@@ -592,7 +595,7 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     else if (action.kind === "new-session") {
       if (!snapshot?.projects.some((project) => project.id === action.projectId)) setNotice("That project is no longer available. No session was created.");
       else void run(() => startSession(action.projectId));
-    } else if (action.kind === "new-project") { if (canNavigate()) { setStartMode("import"); setStartOpen(true); } }
+    } else if (action.kind === "new-project") showStart("import");
     else setSessionActionRequest({ sessionId: action.sessionId, action: "archive", nonce: ++sessionActionRequestNonce.current });
   };
   useEffect(() => {
@@ -862,7 +865,9 @@ export function App({ client: initialClient, startupScope = null, startupView = 
   }, [client, status]);
   useEffect(() => { commandAttachment.current?.wake(); }, [selectedId, settingsTab, settingsUnsaved, panelDirty, profilePending, nativeModal, terminalDismiss, startOpen, palette]);
   const closeStart = () => { setStartOpen(false); document.querySelector<HTMLButtonElement>(".start-trigger")?.focus(); };
-  const openStart = () => { if (canNavigate()) { setStartMode("choose"); setStartOpen(true); } };
+  const showStart = (mode: "choose" | "import" | "clone", addOnly = false) => { if (canNavigate()) { setStartView({ mode, addOnly }); setStartOpen(true); } };
+  const openStart = () => showStart("choose");
+  const closeAddProject = (restore = true) => { const anchor = addProjectAt?.trigger; setAddProjectAt(null); if (restore && anchor) queueMicrotask(() => { if (anchor.isConnected) anchor.focus(); }); };
   const startSession = async (projectId: string | null, overrides?: ControlDefaults) => {
     if (!canNavigate()) throw new Error("Save existing edits before starting a new chat.");
     if (!await confirmTerminalNavigation()) return;
@@ -968,9 +973,16 @@ export function App({ client: initialClient, startupScope = null, startupView = 
       {/* Resources and list tabs stay pinned; only the session list below them scrolls. */}
       <nav className="global-navigation" aria-label="Profile resources">{globalNavigation.map(({ view, icon }) => <button key={view} className="settings-nav-button" aria-label={globalLabel(view)} aria-description={view === "Attention" && inboxUnread ? "Unread notifications" : view === "Skills" && pendingProposals ? `${pendingProposals} suggested improvement${pendingProposals === 1 ? "" : "s"} to review` : undefined} aria-pressed={globalView === view} onClick={() => openGlobal(view, true)}><Icon name={icon} />{globalLabel(view)}{(view === "Attention" && inboxUnread || view === "Skills" && pendingProposals > 0) && <span className="attention-unread-dot" aria-hidden="true" />}</button>)}</nav>
       <div className="nav-tabs"><button aria-pressed={!archived && !boardOpen} onClick={() => openSessionList(false)}>Sessions</button><button aria-pressed={archived && !boardOpen} onClick={() => openSessionList(true)}>Archived</button><button aria-pressed={boardOpen} disabled={!project} onClick={openBoard}>Issues</button></div>
-      <div className="nav-scroll">
+      <div className="nav-scroll" onContextMenu={(event) => {
+        // Rows with their own menu prevent the default; text fields keep the system menu. Portaled menus bubble here too.
+        if (!snapshot || event.defaultPrevented || !(event.target instanceof Element) || !event.currentTarget.contains(event.target) || event.target.closest("input, textarea, .session-link, .session-row")) return;
+        event.preventDefault(); setAddProjectAt({ x: event.clientX, y: event.clientY, anchor: event.currentTarget, trigger: null });
+      }}>
       {away && <p className="host-current" role="status"><Icon name="Computer" /><span>Working on {away.name}</span><button type="button" className="quiet" onClick={() => void run(async () => { await openHost(null); })}>Back to this computer</button></p>}
-      {snapshot && <WorkspaceNavigation key={client.profileId} sdk={client} snapshot={snapshot} selectedId={externalId ? null : selectedId} archived={archived && !boardOpen} issues={boardOpen} busy={busy} chooseSession={chooseSession} chooseProject={chooseProject} startSession={startSession} tourProjectId={tourTask === "project-chat" ? tourProject(snapshot, tour?.projectId)?.id : undefined} openKanban={openKanban} settings={projectSettings} setUpAgents={() => openSettings("providers")} terminal={projectTerminal} modal={setNativeModal} allow={canNavigate} prepareSession={async (id) => { await editors.current.get(id)?.flush(); }}
+      {snapshot && <WorkspaceNavigation key={client.profileId} sdk={client} snapshot={snapshot} selectedId={externalId ? null : selectedId} archived={archived && !boardOpen} issues={boardOpen} busy={busy} chooseSession={chooseSession} chooseProject={chooseProject} startSession={startSession} tourProjectId={tourTask === "project-chat" ? tourProject(snapshot, tour?.projectId)?.id : undefined} openKanban={openKanban} settings={projectSettings} setUpAgents={() => openSettings("providers")} addProjectOpen={Boolean(addProjectAt?.trigger)} toggleAddProject={(anchor) => {
+          if (addProjectAt) { closeAddProject(); return; }
+          const bounds = anchor.getBoundingClientRect(); setAddProjectAt({ x: bounds.left, y: bounds.bottom, anchor, trigger: anchor });
+        }} terminal={projectTerminal} modal={setNativeModal} allow={canNavigate} prepareSession={async (id) => { await editors.current.get(id)?.flush(); }}
         setupSandbox={() => openSettings("sendbox")}
         sessionActionRequest={sessionActionRequest} onSessionActionRequestHandled={(nonce) => setSessionActionRequest((request) => request?.nonce === nonce ? null : request)}
         projectActionRequest={projectActionRequest} onProjectActionRequestHandled={(nonce) => setProjectActionRequest((request) => request?.nonce === nonce ? null : request)} />}
@@ -1093,9 +1105,10 @@ export function App({ client: initialClient, startupScope = null, startupView = 
     {pastPrompts && snapshot && <PastPromptsDialog key={`past-prompts:${client.profileId}`} sdk={client} snapshot={snapshot} session={snapshot.sessions.find((value) => value.id === pastPrompts.sessionId)} allProjects={pastPrompts.allProjects}
       openSession={chooseSession} modal={setNativeModal} close={() => setPastPrompts(null)} />}
     {snapshot && <InterruptedWorkPrompt key={client.profileId} sdk={client} snapshot={snapshot} open={(id) => void chooseSession(id)} modal={setNativeModal} />}
-    {startOpen && snapshot && <Suspense fallback={<p className="sr-only" role="status">Opening Start...</p>}><StartDialog key={startMode} initialMode={startMode} sdk={client} snapshot={snapshot} start={startSession} tourTask={tourTask} added={tourTask === "project" ? closeStart : undefined} close={closeStart} modal={setNativeModal} openRepositories={() => openSettings("repositories", undefined, closeStart)} /></Suspense>}
+    {addProjectAt && snapshot && <AddProjectMenu point={addProjectAt} localAllowed={snapshot.policy.allowedEnvs.includes("Local")} modal={setNativeModal} choose={(mode) => showStart(mode, true)} close={closeAddProject} />}
+    {startOpen && snapshot && <Suspense fallback={<p className="sr-only" role="status">Opening Start...</p>}><StartDialog key={startView.mode} initialMode={startView.mode} sdk={client} snapshot={snapshot} start={startSession} tourTask={tourTask} added={startView.addOnly || tourTask === "project" ? closeStart : undefined} close={closeStart} modal={setNativeModal} openRepositories={() => openSettings("repositories", undefined, closeStart)} /></Suspense>}
     {tour && snapshot && <Suspense fallback={null}><GuideTour key={client.profileId} profileId={client.profileId} level={tour.level} stepId={tour.step} projectId={tour.projectId} snapshot={snapshot} session={externalId || settingsTab || globalView || boardOpen ? undefined : session}
-      covered={palette || Boolean(handoffFor) || nativeModal || startOpen || Boolean(terminalDismiss)} prepare={prepareTour} draftPrompt={draftForTour} importProject={() => { if (canNavigate()) { setStartMode("import"); setStartOpen(true); } }} askMoguri={() => void run(openAskMoguri)} /></Suspense>}
+      covered={palette || Boolean(handoffFor) || nativeModal || startOpen || Boolean(terminalDismiss)} prepare={prepareTour} draftPrompt={draftForTour} importProject={() => showStart("import")} askMoguri={() => void run(openAskMoguri)} /></Suspense>}
     {palette && <CommandPalette close={() => setPalette(false)} actions={[
       { name: "Take the guided tour", action: async () => openHint("tour") },
       { name: "Start a chat or project", action: async () => openStart() },
