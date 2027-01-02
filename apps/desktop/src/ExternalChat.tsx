@@ -1,5 +1,5 @@
 import { Fragment, lazy, memo, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { EXTERNAL_UNMETERED_NOTICE, externalApprovalStatusLabel, externalKindLabel, externalMessageEffect, externalMessageHint, externalStateLabel, externalStatusLine,
+import { EXTERNAL_UNMETERED_NOTICE, externalApprovalStatusLabel, externalFollowed, externalKindLabel, externalMessageEffect, externalMessageHint, externalStateLabel, externalStatusLine,
   type ExternalActionAvailability, type ExternalActivity, type ExternalChatFeed, type ExternalChatTurn, type ExternalSession, type MoguriSdk, type SessionPanel, type Snapshot } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
 import { ActivityRow, CurrentActivity, TurnActions } from "./ChatActivity.tsx";
@@ -71,13 +71,15 @@ export function ExternalChatView({ sdk, snapshot, feed, toggleNavigation, choose
   };
   const waiting = (snapshot.external?.approvals ?? []).filter((approval) => approval.externalSessionId === id && approval.status === "waiting");
   const problem = (snapshot.external?.actions ?? []).findLast((action) => action.externalSessionId === id);
-  const name = externalTitle(session);
+  const name = externalTitle(session), followed = session !== null && externalFollowed(session, snapshot.settings.values);
   return <>
     <header className="session-header" data-external-session-id={id}>
       <button className="icon-button nav-toggle" aria-label="Toggle projects" onClick={toggleNavigation}><Icon name="Files" /></button>
       <ProviderLogo logo="claude" />
       <div className="session-heading"><h1 tabIndex={-1}>{name}</h1><span>{session ? `${externalKindLabel(session)}, ${externalStateLabel(session.state).toLowerCase()}` : "No longer listed"}</span></div>
       <div className="session-header-actions">
+        {session && <button type="button" aria-pressed={followed} disabled={busy} title={followed ? "Your phone is told when this session needs you, finishes or fails. Press to stop." : "Tells your paired phone when this session needs you, finishes or fails."}
+          onClick={() => void act(() => sdk.external.follow(id, !followed), followed ? "Your phone is no longer told about this session." : "Your phone is told about this session.")}>{followed ? "Following" : "Follow"}</button>}
         <button type="button" disabled={busy || !can("adopt").available} title={can("adopt").reason ?? "Starts a Moguri chat from a copy of this conversation. The Claude Code session keeps its own history."}
           onClick={() => void act(async () => { const result = await sdk.external.adopt(id); if (result.id) await chooseSession(result.id); })}>Take over into a Moguri chat</button>
       </div>
@@ -100,7 +102,7 @@ export function ExternalChatView({ sdk, snapshot, feed, toggleNavigation, choose
       <div className="queued-prompt-body"><span className="queue-text">{note.text}</span></div></article>)}</section>}
     {error && <Alert as="p" className="inline-error external-line" role="alert">{error}</Alert>}
     {problem?.diagnostic && <p className="fine-print external-line">{problem.kind === "prompt" ? "Prompt" : "Stop"}: {problem.diagnostic}</p>}
-    {session && !snapshot.external?.hooks?.installed && <p className="fine-print external-line" role="status">The hook is not installed, so Moguri can't answer this session's permission requests or send it messages. <button type="button" className="quiet" onClick={openSettings}>Open its setting</button></p>}
+    {session && !snapshot.external?.hooks?.installed && <p className="fine-print external-line" role="status">The hook is not installed, so Moguri can't answer this session's permission requests and questions or send it messages. <button type="button" className="quiet" onClick={openSettings}>Open its setting</button></p>}
     {session && outdated && <p className="fine-print external-line" role="status">The installed hook is from an older Moguri and can't wake an idle session. <button type="button" className="quiet" onClick={openSettings}>Update it in Settings</button></p>}
     <ExternalComposer key={id} id={id} busy={busy} prompt={can("prompt")} note={can("note")} stop={can("stop")} live={live} ended={!session?.background} hint={session ? externalMessageHint({ ...session, background: false }) : ""} status={notice}
       send={(text, how) => how === "prompt" ? act(() => sdk.external.prompt(id, text), "The prompt was sent to Claude Code.") : act(() => sdk.external.note(id, text), session && externalMessageEffect(session) === "wait" ? "The message is waiting for this session." : "The message was sent.")}

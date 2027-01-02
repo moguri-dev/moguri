@@ -75,8 +75,12 @@ test("review notes are added, edited, resolved and removed on a line, sent to th
     await expect.poll(() => f.session().turnId).toBeNull();
 
     // A review asks for a model first, then shows what it sends and costs, and starts only on confirmation.
-    await review.getByRole("button", { name: "Review this change", exact: true }).click();
     const confirmation = page.getByRole("dialog", { name: "Review this change", exact: true });
+    // The panel reads the change again when the turn ends and disables the button meanwhile, so a click then opens nothing.
+    await expect(async () => {
+      if (!await confirmation.isVisible()) await review.getByRole("button", { name: "Review this change", exact: true }).click({ timeout: ciTime(2000) });
+      await expect(confirmation).toBeVisible({ timeout: ciTime(2000) });
+    }).toPass({ timeout: ciTime(20_000) });
     await expect(confirmation).toContainText("Choose a review model first. Moguri never picks one for you.");
     await expect(confirmation.getByRole("button", { name: /^Start review/ })).toHaveCount(0);
     await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();

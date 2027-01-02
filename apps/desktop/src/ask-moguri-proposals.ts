@@ -92,10 +92,10 @@ export function mcpServerProposal(value: unknown): Extract<AnswerPart, { type: "
     { type: "stdio", command: proposal.transport.command.trim(), args: proposal.transport.args ?? [] } : { type: "http", url: proposal.transport.url.trim(), auth: proposal.transport.auth ?? "none" } } };
 }
 
-const BLOCK = new RegExp(`^\`\`\`(${SETTING_CHANGE_BLOCK}|${MCP_SERVER_BLOCK})[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n\`\`\`[ \\t]*$`, "gm");
+const BLOCK = new RegExp(`^[ \\t]*\`\`\`(${SETTING_CHANGE_BLOCK}|${MCP_SERVER_BLOCK})[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n[ \\t]*\`\`\`[ \\t]*$`, "gm");
 /**
  * Splits a finished Ask Moguri answer into prose and proposal cards. Only closed fenced blocks with the two proposal languages
- * count; a block that is still streaming, or any other code, stays text.
+ * count, also indented ones, such as a block inside a list; a block that is still streaming, or any other code, stays text.
  */
 export function answerParts(text: string): AnswerPart[] {
   const parts: AnswerPart[] = [];

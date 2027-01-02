@@ -2599,7 +2599,15 @@ summary:hover { color: var(--text); }
 .review-confirmation, .hook-consent { max-width: min(720px, calc(100vw - 24px)); }
 .review-confirmation .facts, .hook-consent .facts { margin: var(--space-3) 0; }
 .hook-consent .unified-diff { max-height: 40vh; border: 1px solid var(--line); border-radius: var(--radius-md); }
-.external-inbox .approval { margin-inline: 0; }
+.external-inbox :is(.approval, .user-question) { margin-inline: 0; }
+.external-question-list { display: flex; flex-direction: column; gap: var(--space-4); min-height: 0; margin: calc(-1 * var(--space-1)); padding: var(--space-1); overflow: auto; overscroll-behavior: contain; }
+.external-question-entry { display: flex; flex-direction: column; gap: var(--space-1-5); flex-shrink: 0; }
+.external-question-entry p { margin: 0; }
+.external-question .question-choices { max-height: none; overflow: visible; flex: none; scrollbar-gutter: auto; }
+.external-question .question-choices button > span { display: flex; flex-direction: column; min-width: 0; }
+.external-question .question-choices small { color: var(--muted); }
+.external-question .question-choices button[aria-pressed="true"] { background: var(--selected); color: var(--selection-text); border-color: var(--accent); }
+.external-question-actions { flex-shrink: 0; justify-content: flex-end; }
 .external-line { flex-shrink: 0; margin: 0 var(--space-6) var(--space-2); }
 .external-line .quiet { min-height: 0; padding: 0; color: var(--accent); font-size: inherit; text-decoration: underline; }
 .session-header > .provider-logo { width: 28px; height: 28px; }
@@ -2610,6 +2618,9 @@ summary:hover { color: var(--text); }
 .external-inbox { margin-bottom: var(--space-4); }
 .external-inbox h2 { margin: 0 0 var(--space-2); font-size: var(--font-size-md); }
 .external-sessions .project-name { cursor: default; }
+.external-sessions .workspace-navigation-tools { padding-block: 0 var(--space-1); }
+.external-sessions .workspace-navigation-tools > .external-order { margin-inline-start: 0; width: auto; }
+.external-hidden .quiet { min-height: 0; padding: 0; color: var(--accent); font-size: inherit; text-decoration: underline; }
 .whats-new-page { max-width: 760px; }
 .release-entry { padding: var(--space-4) 0; border-top: 1px solid var(--soft-line); }
 .release-entry > header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
