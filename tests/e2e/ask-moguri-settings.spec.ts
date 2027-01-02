@@ -17,7 +17,7 @@ test.skip(!desktopHost, DESKTOP_HOST_REASON);
 const fence = (language: string, value: unknown) => `\`\`\`${language}\n${JSON.stringify(value)}\n\`\`\``;
 const ANSWER = [
   "Change it under [Theme](#settings/appearance/theme) or [the tray icon](#settings/general/show-moguri-in-the-menu-bar). Older links: [a removed setting](#settings/appearance/generated-removed-setting) and [a removed section](#settings/generated-removed-section).",
-  fence("moguri-setting-change", { setting: "appearance/theme", from: "system", to: "light" }),
+  `1. Generated step:\n\n${fence("moguri-setting-change", { setting: "appearance/theme", from: "system", to: "light" }).replace(/^/gm, "   ")}`,
   fence("moguri-setting-change", { setting: "budgets/model-prices", to: "refresh" }),
   fence("moguri-mcp-server", { name: "generated-docs", transport: { type: "stdio", command: "generated-mcp", args: ["--stdio"] } }),
   "Generated closing line.",

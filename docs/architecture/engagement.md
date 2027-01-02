@@ -128,7 +128,8 @@ The service redacts everything before a model or the desktop sees it; the
 contract is in moguri-sdk's `docs/architecture/engagement.md`. The bundled
 reference holds this version's docs, the desktop source and the SDK, protocol and
 service source that the SDK package ships, so answers match what is installed and
-work offline. `scripts/moguri-reference.mjs` copies it, and the app package
+work offline. Reading and searching it, and the `moguri_github` tool for Moguri's own
+repositories, follow moguri-sdk D155. `scripts/moguri-reference.mjs` copies it, and the app package
 leaves out the SDK's own copy. The desktop turns a `moguri_report` result into an
 editable card. Only a click opens GitHub's new-issue page, with the text in the
 URL. A text too long for a URL can only be copied.
@@ -144,7 +145,7 @@ and how to propose.
 | Output | Form | What the desktop does |
 | --- | --- | --- |
 | Link | `[Theme](#settings/appearance/theme)` | Opens Settings there ([Settings links](../design.md#settings-links)). |
-| Setting change | A closed fenced block `moguri-setting-change` with `setting`, one of `to`, `add`, `remove` or `edit` with `to`, and optionally `project`, `item` and `from` | Checks it against the registry and shows a confirmation card. |
+| Setting change | A closed fenced block, indented or not, `moguri-setting-change` with `setting`, one of `to`, `add`, `remove` or `edit` with `to`, and optionally `project`, `item` and `from` | Checks it against the registry and shows a confirmation card. |
 | MCP server | A closed fenced block `moguri-mcp-server` with `{ "name", "transport" }` | Shows a card whose only action fills the reviewed **Add a server** form. |
 
 - **Untrusted advice.** Blocks are parsed only from a finished assistant message

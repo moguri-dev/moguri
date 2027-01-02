@@ -5029,6 +5029,11 @@ builds use `dist/moguri-reference` from `npm run build`; set
 away and only Kanban or archived chats remain, the desktop opens one new Ask
 Moguri chat instead of falling back to a project's Kanban board.
 
+It reads and searches these files without asking you, and every command that could
+change something is refused. For stars, downloads, releases, issues and pull
+requests it reads Moguri's own public GitHub repositories, without your account.
+The words it searches for are sent to GitHub.
+
 Ask Moguri can also find out why something doesn't work. It reads redacted facts
 about this installation: versions, service and store health, failures of the last
 7 days by code, queues, providers and what is set up. It never sees chat text,
