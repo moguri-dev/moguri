@@ -28,7 +28,7 @@
     "package:windows": "npm run build && node scripts/package-windows.mjs"
   },
   "dependencies": {
-    "@moguri-dev/sdk": "0.38.3",
+    "@moguri-dev/sdk": "0.38.4",
     "@moguri-dev/tui": "0.38.3",
     "@pierre/diffs": "1.6.4",
     "@types/node": "26.6.5",
