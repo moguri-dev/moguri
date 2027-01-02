@@ -2600,7 +2600,7 @@ summary:hover { color: var(--text); }
 .review-confirmation .facts, .hook-consent .facts { margin: var(--space-3) 0; }
 .hook-consent .unified-diff { max-height: 40vh; border: 1px solid var(--line); border-radius: var(--radius-md); }
 .external-inbox :is(.approval, .user-question) { margin-inline: 0; }
-.external-question-list { display: flex; flex-direction: column; gap: var(--space-4); min-height: 0; margin: -4px; padding: 4px; overflow: auto; overscroll-behavior: contain; }
+.external-question-list { display: flex; flex-direction: column; gap: var(--space-4); min-height: 0; margin: calc(-1 * var(--space-1)); padding: var(--space-1); overflow: auto; overscroll-behavior: contain; }
 .external-question-entry { display: flex; flex-direction: column; gap: var(--space-1-5); flex-shrink: 0; }
 .external-question-entry p { margin: 0; }
 .external-question .question-choices { max-height: none; overflow: visible; flex: none; scrollbar-gutter: auto; }
