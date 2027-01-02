@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { EXTERNAL_UNMETERED_NOTICE, externalApprovalStatusLabel, externalKindLabel, externalSessionsEnabled, externalStateLabel, sortExternalSessions,
+import { EXTERNAL_UNMETERED_NOTICE, externalApprovalStatusLabel, externalKindLabel, externalSessionsEnabled, externalStateLabel,
   type ExternalApproval, type ExternalHooksPreview, type ExternalSession, type ExternalStatus, type MoguriSdk, type Snapshot } from "@moguri-dev/sdk";
 import { Alert } from "./Alert.tsx";
+import { ALL_EXTERNAL_FILTER, DEFAULT_EXTERNAL_FILTER, filterExternalSessions } from "./external-filters.ts";
+import { ExternalSessionControls } from "./ExternalSessionControls.tsx";
 import { Icon } from "./Icon.tsx";
 import { ModalDialog } from "./ModalDialog.tsx";
 import { ProviderLogo } from "./ProviderLogo.tsx";
@@ -78,12 +80,15 @@ export function ExternalApprovalsInbox({ sdk, snapshot, open }: { sdk: MoguriSdk
 
 /** The sidebar group of Claude Code sessions started outside Moguri. Hidden while the feature is off and nothing is listed. */
 export function ExternalSessionsGroup({ snapshot, selectedId, open }: { snapshot: Snapshot; selectedId: string | null; open: (id: string) => void }) {
-  const sessions = sortExternalSessions(snapshot.external?.sessions ?? []).filter((session) => session.state !== "gone" && !session.adoptedSessionId);
-  if (!externalSessionsEnabled(snapshot.settings.values) && !sessions.length) return null;
+  const [filter, setFilter] = useState(DEFAULT_EXTERNAL_FILTER);
+  const listed = (snapshot.external?.sessions ?? []).filter((session) => session.state !== "gone" && !session.adoptedSessionId);
+  if (!externalSessionsEnabled(snapshot.settings.values) && !listed.length) return null;
   const waiting = new Set(waitingExternal(snapshot).map((entry) => entry.approval.externalSessionId));
+  const sessions = filterExternalSessions(listed, filter, waiting), hidden = listed.length - sessions.length;
   return <section className="project-group external-sessions" aria-label="External sessions">
     <header className="project-row"><span className="project-name"><Icon name="External" /><span className="project-label">External sessions</span></span></header>
-    {!sessions.length && <p className="nav-empty nav-empty-nested">No Claude Code session is running outside Moguri.</p>}
+    {listed.length > 0 && <ExternalSessionControls filter={filter} change={setFilter} />}
+    {!listed.length && <p className="nav-empty nav-empty-nested">No Claude Code session is running outside Moguri.</p>}
     {sessions.map((session) => <div className="session-row" key={session.id}>
       <button type="button" className={`session-link ${selectedId === session.id ? "selected" : ""}`.trim()} data-external-session-id={session.id} aria-current={selectedId === session.id ? "page" : undefined} data-external-state={session.state} onClick={() => open(session.id)}>
         <span className="status-dot session-status-dot" data-session-state={waiting.has(session.id) || session.state === "waiting" ? "approval" : session.state === "working" ? "running" : session.state === "failed" ? "failed" : "idle"} aria-hidden="true" />
@@ -92,6 +97,8 @@ export function ExternalSessionsGroup({ snapshot, selectedId, open }: { snapshot
           <small className="session-location">{externalKindLabel(session)}, {externalStateLabel(session.state).toLowerCase()}</small>
           {waiting.has(session.id) && <small title="A permission request waits for your answer">Needs your answer</small>}</span>
       </button></div>)}
+    {hidden > 0 && <p className="nav-empty nav-empty-nested external-hidden" role="status">{sessions.length ? `${hidden} more hidden by search or filters.` : "No external session matches."}{" "}
+      <button type="button" className="quiet" aria-label="Show all external sessions" onClick={() => setFilter({ ...ALL_EXTERNAL_FILTER, order: filter.order })}>Show all</button></p>}
   </section>;
 }
 

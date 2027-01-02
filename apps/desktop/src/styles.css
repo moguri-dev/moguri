@@ -2610,6 +2610,9 @@ summary:hover { color: var(--text); }
 .external-inbox { margin-bottom: var(--space-4); }
 .external-inbox h2 { margin: 0 0 var(--space-2); font-size: var(--font-size-md); }
 .external-sessions .project-name { cursor: default; }
+.external-sessions .workspace-navigation-tools { padding-block: 0 var(--space-1); }
+.external-sessions .workspace-navigation-tools > .external-order { margin-inline-start: 0; width: auto; }
+.external-hidden .quiet { min-height: 0; padding: 0; color: var(--accent); font-size: inherit; text-decoration: underline; }
 .whats-new-page { max-width: 760px; }
 .release-entry { padding: var(--space-4) 0; border-top: 1px solid var(--soft-line); }
 .release-entry > header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }

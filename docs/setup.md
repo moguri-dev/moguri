@@ -1483,6 +1483,10 @@ Protocol 143 (SDK D127). Off by default.
   the hook, **Review and update the hook…** shows the new diff.
 - **Sidebar.** An **External sessions** group lists each session with the
   orange Claude logo, its kind and state, and **Needs your answer** when a permission request waits.
+  Working, waiting and idle sessions are listed; finished, failed and stopped ones
+  appear with **Show all** or the status filter. Search, **Filter** (provider,
+  status, last updated) and **Order** work like the ones above the chats and reset
+  when Moguri restarts.
 - **The chat.** A session opens like any other chat: prompts, answers,
   thoughts, tool calls with their arguments and results, and each turn's model
   and tokens. It follows the session while it is open, and **Show earlier

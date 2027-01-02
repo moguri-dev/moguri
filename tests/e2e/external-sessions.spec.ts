@@ -47,7 +47,8 @@ test("external Claude Code sessions: hook consent shows the exact change, the si
 const args = process.argv.slice(2);
 require("node:fs").appendFileSync(${JSON.stringify(calls)}, args.join(" ") + "\\n");
 if (args[0] === "agents") process.stdout.write(JSON.stringify([{ kind: "background", cwd: ${JSON.stringify(cwd)}, id: "gen12345", sessionId: "${NATIVE_ID}", name: "Generated external work", state: "working", status: "busy", startedAt: 1790000000000 },
-  { kind: "interactive", cwd: ${JSON.stringify(cwd)}, sessionId: "${IDLE_ID}", name: "Generated idle terminal", status: "idle", startedAt: 1790000000001 }]));
+  { kind: "interactive", cwd: ${JSON.stringify(cwd)}, sessionId: "${IDLE_ID}", name: "Generated idle terminal", status: "idle", startedAt: 1790000000001 },
+  { kind: "background", cwd: ${JSON.stringify(cwd)}, id: "gen67890", sessionId: "2f3a8b5c-9e30-4d77-9f2c-7b5d4c1e6032", name: "Generated finished work", state: "done", startedAt: 1790000000002 }]));
 `);
   await chmod(claude, 0o755);
   const port = await freePort();
@@ -97,6 +98,24 @@ if (args[0] === "agents") process.stdout.write(JSON.stringify([{ kind: "backgrou
     await page.getByRole("button", { name: "Back to session", exact: true }).click();
     const row = group.getByRole("button", { name: /Generated external work/ });
     await expect(row).toContainText("working");
+    // A finished session is hidden until asked for; search, filters and order work like the chat list's.
+    const names = group.locator("[data-external-session-id] .session-link-text > span"), finished = group.getByRole("button", { name: /Generated finished work/ });
+    await expect(names).toHaveText(["Generated external work", "Generated idle terminal"]); await expect(group.getByRole("status")).toContainText("1 more hidden");
+    await group.getByRole("button", { name: "Filter external sessions", exact: true }).click();
+    const filters = page.getByRole("menu", { name: "External session filters", exact: true });
+    await expect(filters.getByRole("menuitemcheckbox", { checked: true })).toHaveText(["Working", "Waiting for you", "Idle"]);
+    await mkdir(".moguri/artifacts", { recursive: true }); await page.screenshot({ path: ".moguri/artifacts/external-session-filters.png" });
+    await filters.getByRole("menuitemcheckbox", { name: "Done", exact: true }).click();
+    await expect(finished).toBeVisible();
+    await group.getByRole("button", { name: "Order external sessions", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "Name", exact: true }).click();
+    await expect(names).toHaveText(["Generated external work", "Generated finished work", "Generated idle terminal"]);
+    await group.getByRole("button", { name: "Search external sessions", exact: true }).click();
+    await group.getByRole("searchbox", { name: "Find external sessions", exact: true }).fill("finished");
+    await expect(names).toHaveText(["Generated finished work"]);
+    await group.getByRole("button", { name: "Search external sessions", exact: true }).click();
+    await group.getByRole("button", { name: "Reset external session filters and ordering", exact: true }).click();
+    await expect(finished).toHaveCount(0);
     await row.click();
     await expect(page.locator(".session-link.selected")).toHaveCount(1);
     const view = page.getByRole("main"), chat = view.getByRole("log", { name: "Transcript of Generated external work", exact: true });
